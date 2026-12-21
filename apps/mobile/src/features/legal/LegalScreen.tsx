@@ -72,7 +72,7 @@ export function LegalScreen({ page }: { page: LegalPage }) {
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18, gap: layout.panelGap }}>
           {page === 'about' ? (
             <Panel variant="list" padded={false}>
-              <Row first icon="layers" title="版本" value={Constants.expoConfig?.version ?? '0.1.0'} />
+              <Row first icon="layers" title="版本" value={Constants.expoConfig?.version ?? '—'} />
               <Row icon="cloud" title="当前数据模式" value={provider.id === 'mock' ? '本地示例' : '天气服务'} />
             </Panel>
           ) : null}

@@ -138,7 +138,7 @@ export function SettingsScreen() {
             <Row icon="layers" title="服务条款" chevron onPress={() => router.push('/terms')} />
             <Row icon="settings" title="数据诊断" sub="内测信息与数据状态" chevron onPress={() => router.push('/debug')} />
           </Panel>
-          <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>版本 {Constants.expoConfig?.version ?? '0.1.0'}</T>
+          <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>版本 {Constants.expoConfig?.version ?? '—'}</T>
           <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>
             廿四时 Day24 · 每一次都只问一次天气
           </T>
