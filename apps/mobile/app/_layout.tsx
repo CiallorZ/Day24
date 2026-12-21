@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Stack } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -20,7 +20,9 @@ function StatusBarSync() {
 
 export default function RootLayout() {
   const appearance = useSettings((s) => s.appearance);
+  const onboardingComplete = useSettings((s) => s.onboardingComplete);
   const [hydrated, setHydrated] = useState(() => useSettings.persist.hasHydrated());
+  const [snapshotReady, setSnapshotReady] = useState(false);
 
   useEffect(() => {
     if (hydrated) return;
@@ -28,10 +30,10 @@ export default function RootLayout() {
   }, [hydrated]);
 
   useEffect(() => {
-    void primeFromSnapshot();
-  }, []);
+    if (hydrated) void primeFromSnapshot().finally(() => setSnapshotReady(true));
+  }, [hydrated]);
 
-  const ready = useSettings.persist.hasHydrated() ? true : hydrated;
+  const ready = hydrated && snapshotReady;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -39,6 +41,7 @@ export default function RootLayout() {
         <ThemeProvider preference={appearance}>
           <QueryClientProvider client={queryClient}>
             <StatusBarSync />
+            {ready && !onboardingComplete ? <Redirect href="/onboarding" /> : null}
             {ready ? (
               <Stack
                 screenOptions={{
@@ -48,6 +51,14 @@ export default function RootLayout() {
                 }}
               >
                 <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
+                <Stack.Screen name="permission" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="alert/[id]" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="about" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="privacy" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="licenses" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="terms" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="debug" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="sun" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="cities" options={{ animation: 'slide_from_bottom', presentation: 'modal' }} />
                 <Stack.Screen name="settings" options={{ animation: 'slide_from_right' }} />

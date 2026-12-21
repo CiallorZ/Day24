@@ -1,55 +1,61 @@
 # apps/bff · Day24 聚合层（Cloudflare Worker）
 
-客户端只发**一个**请求：`GET /v1/screen?lat&lon&tz&hours&days&units&aqiScale&name`。
-BFF 在边缘把这五路数据合成一个 `ScreenBundle`，顺手做单位换算与天气码翻译，并按 0.01° 网格缓存。
+客户端只请求一次 `GET /v1/screen?lat&lon&tz&hours&days&units&aqiScale&name`。Worker 持有天气源凭据，聚合数据、换算单位、校验共享契约，并按 0.01° 网格缓存五分钟。
 
-## 为什么需要它（而不是 App 直连和风）
+## 当前数据源
 
-| 问题 | 直连 | 经 BFF |
-|---|---|---|
-| 私钥 | 必须塞进 App 包体，反编译即泄露 | 只在 Worker secret 里 |
-| 体积 | 5 个上游响应 ≈ 60–120 KB | 合成后 2.0 KB gzip |
-| 请求数 | 5 次（弱网下最慢的那次决定体验） | 1 次 |
-| 配额 | 每个用户各打一次 | 同格子的人共享一次（边缘缓存 + single-flight） |
-| 换源 | 改 App，等审核 | 改 Worker，立刻生效 |
+主源为彩云天气 v2.6 综合天气接口，和风天气 v1 代码保留为备用源。单次上游请求覆盖以下能力。
 
-## 分层（改哪一层只看一件事）
+| 数据 | 当前映射 |
+|---|---|
+| 实况 | 温度、体感、湿度、气压、能见度、云量、风、降水强度 |
+| 预报 | 48 小时逐时与套餐允许的逐日数据，当前账号实测返回 3 日 |
+| 空气 | 国标/美标 AQI、48 小时趋势、PM2.5、PM10、O₃、NO₂、SO₂、CO |
+| 生活指数 | 紫外线、舒适度、穿衣、洗车、感冒风险 |
+| 天文 | 日出、日落，并结合本地算法计算正午、黄金时刻和日照长度 |
+| 增强能力 | 分钟级降水与预警按套餐实际返回映射，未返回时明确标注覆盖状态 |
 
-```
-index.ts     路由 / CORS / 客户端 key / ApiError 出口 / waitUntil 写缓存
-bundle.ts   ← 编排（并发取数、部分失败降级、KV 缓存 TTL）  TODO: 目前逻辑内联在 index.ts
-mappers.ts   唯一做单位换算与天气码翻译的地方
-qweather.ts  取数：JWT 签名、401 重签、5xx/429 退避
-jwt.ts       Ed25519/ES256 签名，进程内缓存 15 分钟
-types.ts     最小 Env / KVNamespace 声明（不引 @cloudflare/workers-types）
-```
+城市搜索使用本地城市目录，避免额外消耗天气 API 配额。
 
-## 本地跑
+## 本地运行
+
+在 `apps/bff/.dev.vars` 填写服务端凭据。该文件已被 Git 忽略。
 
 ```bash
-cp ../../.env.example .env      # 填 PROJECT_ID / KEY_ID / PRIVATE_KEY_PEM
-npx wrangler dev                # http://0.0.0.0:8787
+CAIYUN_APP_KEY=<AppKey 或兼容 Token>
+CAIYUN_APP_SECRET=<AppSecret>
+CAIYUN_AUTH_MODE=token
+```
+
+当前账号使用兼容 Token 路径认证已取得真实数据。AppKey/AppSecret 的 HMAC-SHA256 实现按官方样例测试通过，但账号侧签名请求仍返回 `Invalid app key`，因此不能视为已完成生产签名认证。账号支持签名认证后，移除 `CAIYUN_AUTH_MODE=token` 即可走签名路径。
+
+```bash
+npx wrangler dev
 curl localhost:8787/healthz
-curl "localhost:8787/v1/screen?lat=1.3521&lon=103.8198&tz=Asia/Singapore&name=Singapore"
+curl "localhost:8787/v1/screen?lat=39.9042&lon=116.4074&tz=Asia/Shanghai&hours=48&days=7&units=metric&aqiScale=cn&name=北京"
 ```
 
-密钥只走 `wrangler secret put`，不要写进 `wrangler.toml`：
+生产环境使用 `wrangler secret put CAIYUN_APP_KEY`、`CAIYUN_APP_SECRET` 和可选的 `CLIENT_KEY`，不要把凭据写入 `wrangler.toml` 或 `EXPO_PUBLIC_` 变量。
 
-```bash
-npx wrangler secret put QWEATHER_PROJECT_ID
-npx wrangler secret put QWEATHER_KEY_ID
-npx wrangler secret put QWEATHER_PRIVATE_KEY_PEM
-npx wrangler secret put CLIENT_KEY      # 可选：挡扫描器的轻量 header 校验
+Android 预览工程允许局域网 HTTP，便于真机连接 `EXPO_PUBLIC_BFF_URL=http://<内网IP>:8787`。生产 Worker 应改用 HTTPS 公网地址，并关闭该预览网络配置。
+
+## 工程结构
+
+```text
+index.ts             路由、缓存、并发合并、错误出口
+caiyun.ts            彩云签名、取数与上游类型
+caiyun-bundle.ts     彩云整屏聚合
+caiyun-mappers.ts    天气码、单位、预警与生活指数映射
+catalog.ts           本地城市目录与搜索
+qweather.ts          备用源取数与重试
+mappers.ts           备用源单位换算
 ```
 
-## 缓存策略
+`ScreenBundle.parse` 在 Worker 出口和客户端入口各执行一次。风向会归一化到 `0…359`，降水概率统一为 `0…1`，日降水的 `avg` 保留为平均降水强度，不作为累计降水量展示。
 
-- `screen:*` TTL 300s。实况决定整屏新鲜度，逐时/逐日更不敏感，没必要分开。
-- 响应头 `x-cache: hit|miss` 便于观测命中率；`cache-control: public, max-age=60` 让 CDN 再兜一层。
-- 同一网格的并发请求用进程内 `inflight` Map 合并（弱网批量刷新时省配额）。
+## 缓存与降级
 
-## 待办（M1）
-
-- [ ] 把 `buildBundle` 从 `index.ts` 挪到 `bundle.ts`，单独测「逐时挂了仍返回实况」的降级路径
-- [ ] 预警 / 空气质量端点字段以控制台 API Explorer 为准核对（docs/07 T-0.6）
-- [ ] 每组请求的配额计数写回 KV，做日限额告警
+- `screen:*` 缓存 300 秒，响应头 `x-cache: hit|miss` 可用于检查命中。
+- 同一网格的并发请求由 `inflight` 合并，避免重复消耗上游配额。
+- 彩云分钟级降水或预警缺失不会阻塞整屏，覆盖信息通过 `insights.coverage` 传给 UI。
+- 备用和风源的实况失败会返回上游错误，空气和预警可独立降级，客户端使用本地快照兜底。

@@ -8,6 +8,7 @@ export type ScreenRequest = {
   aqiScale: AqiScale;
   signal?: AbortSignal;
   mockWeather?: WeatherCode;
+  mockAgeMinutes?: number;
 };
 
 /**

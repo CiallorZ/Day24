@@ -516,22 +516,30 @@ body.view-gallery{padding:40px}
 .atmos-ridges{position:absolute;left:0;right:0;top:250px;height:200px;opacity:var(--ridge-op);display:none}
 .atmos-layer.is-scenic .atmos-ridges{display:block}
 .atmos-ridges svg{width:100%;height:100%;display:block}
-.weather-scene{display:none;position:absolute;top:95px;left:0;width:100%;height:240px;overflow:hidden;pointer-events:none}
-.is-scenic .weather-scene{display:block}
-.weather-scene svg{position:absolute;inset:0;width:100%;height:240px;overflow:visible}
-.weather-scene .weather-fall{height:360px;animation:weather-fall var(--weather-speed) linear infinite}
+.weather-scene{position:relative;flex:0 0 43%;max-width:156px;aspect-ratio:290 / 240;overflow:hidden;pointer-events:none}
+.weather-scene svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.weather-scene .weather-fall{height:150%;animation:weather-fall var(--weather-speed) linear infinite}
 .weather-sky{animation:weather-drift var(--sky-speed,var(--motion-duration-weather-cloud)) ease-in-out infinite}
-.weather-scene{--weather-cloud-fill:var(--ref-cream)}
+.weather-scene{--weather-cloud-fill:var(--ref-cream);--weather-sun-core:var(--disc);--weather-wind-ink:var(--ref-ridge)}
 .weather-scene.is-wet{--weather-cloud-fill:var(--ref-ridge)}
-.d[data-theme="dark"] .weather-scene{--weather-cloud-fill:var(--ref-ink3)}
+.d[data-theme="dark"] .weather-scene{--weather-cloud-fill:var(--ref-ink3);--weather-sun-core:var(--ref-glow);--weather-wind-ink:var(--ref-ink2)}
+.d[data-theme="dark"] .weather-sun{opacity:.65}
+.weather-scene.is-clearNight .weather-sky{animation:none}
 .weather-sun{transform-origin:314px 80px;animation:weather-pulse var(--motion-duration-weather-sun) ease-in-out infinite}
-.weather-night{animation:weather-pulse var(--motion-duration-weather-night) ease-in-out infinite}
-.weather-bolt{animation:weather-bolt var(--motion-duration-weather-cloud) ease-in-out infinite;opacity:.45}
-@keyframes weather-drift{0%,100%{transform:translateX(0)}50%{transform:translateX(12px)}}
-@keyframes weather-fall{from{transform:translateY(-120px)}to{transform:translateY(0)}}
-@keyframes weather-pulse{0%,100%{opacity:.9}50%{opacity:.65}}
-@keyframes weather-bolt{0%,100%{opacity:.5}50%{opacity:.28}}
-@media(prefers-reduced-motion:reduce){.weather-scene svg,.weather-scene g{animation:none!important}}
+.weather-night{animation:weather-night-pulse var(--motion-duration-weather-night) ease-in-out infinite}
+@keyframes weather-night-pulse{0%,100%{opacity:1}50%{opacity:.88}}
+.weather-bolt{animation:weather-bolt var(--motion-duration-weather-cloud) linear infinite;opacity:0}
+.weather-scene.is-fog .weather-sky,.weather-scene.is-haze .weather-sky{animation-name:weather-fog}
+.weather-scene.is-windy .weather-sky,.weather-scene.is-dust .weather-sky{animation-name:weather-wind}
+.weather-scene.is-snow .weather-fall,.weather-scene.is-sleet .weather-fall{animation-name:weather-snow}
+@keyframes weather-drift{0%,100%{transform:translateX(0)}25%{transform:translateX(12px)}75%{transform:translateX(-12px)}}
+@keyframes weather-fog{0%,100%{transform:translateX(0)}25%{transform:translateX(24px)}75%{transform:translateX(-24px)}}
+@keyframes weather-wind{0%,100%{transform:translateX(0)}25%{transform:translateX(20px)}75%{transform:translateX(-20px)}}
+@keyframes weather-snow{0%{transform:translate(0,-33.333%)}25%{transform:translate(5px,-25%)}50%{transform:translate(0,-16.667%)}75%{transform:translate(-5px,-8.333%)}100%{transform:translate(0,0)}}
+@keyframes weather-fall{from{transform:translateY(-33.333%)}to{transform:translateY(0)}}
+@keyframes weather-pulse{0%,100%{opacity:1}50%{opacity:.74}}
+@keyframes weather-bolt{0%,53%,71%,100%{opacity:0}57%,67%{opacity:.13}62%{opacity:.52}}
+@media(prefers-reduced-motion:reduce){.weather-scene *{animation:none!important}.weather-bolt{display:none}}
 
 /* ---------- status bar ---------- */
 .status{
@@ -550,14 +558,15 @@ body.view-gallery{padding:40px}
 /* ---------- stage / screens ---------- */
 .stage{position:absolute;inset:0;z-index:10}
 .scr{
-  position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding-top:56px;
+  position:absolute;inset:56px 0 90px;overflow-y:auto;overflow-x:hidden;padding-top:0;
   scrollbar-width:none;-webkit-overflow-scrolling:touch;
-  padding-bottom:var(--layout-scroll-bottom-inset);
-  opacity:0;pointer-events:none;transform:translateY(6px);
-  transition:opacity .26s var(--motion-easing-standard),transform .26s var(--motion-easing-standard);
+  padding-bottom:16px;
+  visibility:hidden;pointer-events:none;
 }
 .scr::-webkit-scrollbar{display:none}
-.scr.is-active{opacity:1;pointer-events:auto;transform:none}
+.scr.is-active{visibility:visible;pointer-events:auto}
+.scr[data-screen="sun"]{bottom:0}
+.scr:not(.is-active) .weather-scene *, .scr:not(.is-active) .breath{animation-play-state:paused!important}
 
 /* ---------- floating chrome ---------- */
 .toolbar{display:flex;align-items:center;justify-content:space-between;padding:0 var(--layout-page-margin-hero);margin-top:8px}
@@ -570,7 +579,9 @@ body.view-gallery{padding:40px}
   transition:transform .18s var(--motion-easing-spring),opacity .18s;
   border:0;
 }
-.pill .glyph{color:var(--ref-tint)}
+.pill{max-width:220px;min-width:0}
+.pill .glyph{color:var(--ref-tint);flex-shrink:0}
+.pill .city-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pill:active{transform:scale(var(--motion-press-scale));opacity:var(--motion-press-opacity)}
 .circle{
   width:var(--layout-toolbar-circle);height:var(--layout-toolbar-circle);border-radius:9999px;border:0;
@@ -599,7 +610,14 @@ body.view-gallery{padding:40px}
 .d[data-theme="dark"] .segmented button[aria-selected="true"]{background:color-mix(in srgb,var(--ref-ink3) 55%,var(--ref-well))}
 
 /* ---------- hero block ---------- */
-.hero{padding:0 var(--layout-page-margin-hero);margin-top:16px}
+.hero{padding:0 var(--layout-page-margin-hero);margin-top:14px}
+.hero-row{display:flex;gap:8px;align-items:center}
+.weather-alert{margin:12px var(--layout-page-margin-list) 0;padding:8px 12px;min-height:36px;display:flex;gap:8px;align-items:center;background:color-mix(in srgb,var(--ref-error) 12%,transparent);color:var(--ref-error);border-radius:var(--radius-ribbon);font-size:var(--type-caption-size)}
+.weather-alert span{flex:1}
+.hero-readings{flex:1;min-width:0}
+.hero-readings .eyebrow{overflow-wrap:anywhere}
+.hero.is-dense .weather-scene{max-width:128px}
+@media(prefers-reduced-motion:reduce){.tab-pill,.tabwrap{transition:none!important}}
 .eyebrow{font-size:var(--type-eyebrow-size);font-weight:var(--type-eyebrow-weight);color:var(--sys-text-secondary);line-height:1.25}
 .statement{font-size:var(--type-statement-size);font-weight:600;color:var(--sys-text-primary);line-height:1.32;margin:6px 0 0;max-width:300px}
 .note{font-size:var(--type-note-size);color:var(--sys-text-secondary);line-height:1.4;margin:3px 0 0}
@@ -620,7 +638,7 @@ body.view-gallery{padding:40px}
 /* ---------- panels ---------- */
 .p{
   position:relative;background:var(--ref-glass);border-radius:var(--radius-panel);
-  backdrop-filter:blur(var(--blur-panel)) saturate(1.1);-webkit-backdrop-filter:blur(var(--blur-panel)) saturate(1.1);
+
   box-shadow:var(--elev-glass-css),inset 0 .5px 0 var(--ref-rim),inset 0 -.5px 0 var(--ref-rim-low);
   padding:var(--layout-panel-pad-y) var(--layout-panel-pad-x);
 }
@@ -629,11 +647,18 @@ body.view-gallery{padding:40px}
 .p--tile{background:var(--ref-glass);border-radius:var(--radius-tile);padding:14px 18px 16px}
 .p-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
 .p-title{font-size:var(--type-panel-title-size);font-weight:600;color:var(--sys-text-primary)}
-.p-sub{font-size:15px;color:var(--sys-text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
+.p-sub{font-size:15px;color:var(--sys-text-secondary);font-variant-numeric:tabular-nums;text-align:right;min-width:0}
 .p--list .p-head{padding:12px 18px 8px;margin:0}
 .stack{padding:0 var(--layout-page-margin-hero);display:flex;flex-direction:column;gap:var(--layout-panel-gap)}
 .stack--list{padding:0 var(--layout-page-margin-list);gap:12px}
 .section-label{font-size:var(--type-section-label-size);font-weight:600;color:var(--sys-text-secondary);padding:0 4px 2px}
+.pollutants{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;margin-top:16px}
+.weather-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
+.detail-cell{min-width:0}
+.detail-cell .l{display:block;font-size:12px;color:var(--sys-text-secondary)}
+.detail-cell .v{display:block;margin-top:4px;font-size:17px;color:var(--sys-text-primary);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.detail-cell .u{font-size:12px;color:var(--sys-text-secondary)}
+.data-coverage{padding:0 4px 8px;font-size:13px;line-height:1.5;color:var(--sys-text-secondary)}
 
 /* ---------- rows ---------- */
 .row{display:flex;align-items:center;gap:var(--layout-row-icon-gap);min-height:var(--layout-row-single);padding:0 18px;position:relative}
@@ -654,7 +679,7 @@ body.view-gallery{padding:40px}
 
 /* ---------- single-row panel (next up) ---------- */
 .p--single{
-  display:flex;align-items:center;gap:14px;height:72px;padding:0 18px;
+  display:flex;align-items:center;gap:14px;min-height:72px;padding:10px 18px;
   border-radius:var(--radius-tile);cursor:pointer;
   transition:transform .16s var(--motion-easing-spring),opacity .16s;
 }
@@ -710,7 +735,7 @@ body.view-gallery{padding:40px}
 
 /* ---------- tab bar ---------- */
 .tabwrap{
-  position:absolute;left:0;right:0;bottom:var(--layout-tab-bar-inset-bottom);z-index:30;
+  position:absolute;left:0;right:0;bottom:0;height:90px;z-index:30;background:var(--ref-canvas);padding:8px 0 20px;
   display:flex;justify-content:center;align-items:center;gap:10px;
   transition:opacity .25s var(--motion-easing-standard),transform .25s var(--motion-easing-standard);
 }
@@ -724,7 +749,7 @@ body.view-gallery{padding:40px}
 .tab-pill{
   position:absolute;top:4px;bottom:4px;left:4px;width:calc((216px - 8px) / 3);
   border-radius:9999px;background:var(--ref-well);
-  transition:transform var(--motion-tab-pill-slide) var(--motion-easing-spring);
+  transition:transform var(--motion-duration-fast) var(--motion-easing-out);
 }
 .tabbar button{
   all:unset;position:relative;z-index:1;flex:1;height:100%;border-radius:9999px;cursor:pointer;
@@ -788,6 +813,7 @@ body[data-theme="dark"] .caption{color:#98989F}
   <button type="button" data-act="light" aria-pressed="true">亮色</button>
   <button type="button" data-act="dark" aria-pressed="false">暗色</button>
   <select id="weather-preview" aria-label="天气动效预览"></select>
+  <select id="data-preview" aria-label="数据状态预览"><option value="fresh">新鲜</option><option value="stale">偏旧</option><option value="severe">陈旧</option><option value="snapshot">快照</option></select>
 </div>
 
 <div id="root" style="display:flex;gap:26px;align-items:flex-start"></div>
@@ -830,6 +856,1547 @@ const APP = {
     { name: '上海', temp: 12, cond: '晴', ic: 'sun' },
     { name: '东京', temp: 9, cond: '小雨', ic: 'rain' }
   ]
+};
+const CAIYUN_SAMPLE = {
+  "place": {
+    "name": "北京",
+    "tz": "Asia/Shanghai",
+    "lat": 39.976,
+    "lon": 116.3176
+  },
+  "units": "metric",
+  "current": {
+    "observedAt": "2026-12-21T16:13:30Z",
+    "condition": "partlyCloudy",
+    "text": "少云",
+    "temperature": -5.3,
+    "feelsLike": -8,
+    "humidity": 0.77,
+    "dewPoint": -9.9,
+    "pressure": 1018.5,
+    "visibility": 15.5,
+    "uvIndex": 0,
+    "cloudCover": 0.31,
+    "wind": {
+      "speed": 2.5,
+      "gust": 2.5,
+      "scale": 2,
+      "degree": 330,
+      "compass": "西北"
+    },
+    "precip": {
+      "mmPerHour": 0,
+      "type": "none"
+    }
+  },
+  "hours": [
+    {
+      "at": "2026-12-22T00:00+08:00",
+      "condition": "partlyCloudy",
+      "temperature": -5.3,
+      "feelsLike": -8,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.5,
+      "windDirection": 330.46,
+      "uvIndex": 0,
+      "humidity": 0.77,
+      "cloudCover": 0.31,
+      "visibility": 15.5,
+      "pressure": 1018.5,
+      "aqi": 90
+    },
+    {
+      "at": "2026-12-22T01:00+08:00",
+      "condition": "partlyCloudy",
+      "temperature": -5.9,
+      "feelsLike": -8.8,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.6,
+      "windDirection": 337.01,
+      "uvIndex": 0,
+      "humidity": 0.7,
+      "cloudCover": 0.22,
+      "visibility": 15.5,
+      "pressure": 1018.3,
+      "aqi": 94
+    },
+    {
+      "at": "2026-12-22T02:00+08:00",
+      "condition": "clearNight",
+      "temperature": -6.5,
+      "feelsLike": -9.4,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.8,
+      "windDirection": 332.1,
+      "uvIndex": 0,
+      "humidity": 0.7,
+      "cloudCover": 0.1,
+      "visibility": 15.5,
+      "pressure": 1018.1,
+      "aqi": 88
+    },
+    {
+      "at": "2026-12-22T03:00+08:00",
+      "condition": "clearNight",
+      "temperature": -7,
+      "feelsLike": -10,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.8,
+      "windDirection": 323.28,
+      "uvIndex": 0,
+      "humidity": 0.69,
+      "cloudCover": 0.01,
+      "visibility": 15.4,
+      "pressure": 1017.8,
+      "aqi": 80
+    },
+    {
+      "at": "2026-12-22T04:00+08:00",
+      "condition": "clearNight",
+      "temperature": -7,
+      "feelsLike": -10,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.8,
+      "windDirection": 323.43,
+      "uvIndex": 0,
+      "humidity": 0.69,
+      "cloudCover": 0,
+      "visibility": 15.4,
+      "pressure": 1017.2,
+      "aqi": 70
+    },
+    {
+      "at": "2026-12-22T05:00+08:00",
+      "condition": "clearNight",
+      "temperature": -7,
+      "feelsLike": -10,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 3,
+      "windDirection": 327.48,
+      "uvIndex": 0,
+      "humidity": 0.69,
+      "cloudCover": 0,
+      "visibility": 15.4,
+      "pressure": 1017.1,
+      "aqi": 64
+    },
+    {
+      "at": "2026-12-22T06:00+08:00",
+      "condition": "clearNight",
+      "temperature": -7,
+      "feelsLike": -10,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.8,
+      "windDirection": 330.16,
+      "uvIndex": 0,
+      "humidity": 0.69,
+      "cloudCover": 0,
+      "visibility": 15.9,
+      "pressure": 1017.2,
+      "aqi": 60
+    },
+    {
+      "at": "2026-12-22T07:00+08:00",
+      "condition": "clearNight",
+      "temperature": -9.3,
+      "feelsLike": -12.5,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.9,
+      "windDirection": 341.34,
+      "uvIndex": 0,
+      "humidity": 0.69,
+      "cloudCover": 0,
+      "visibility": 15.4,
+      "pressure": 1017.4,
+      "aqi": 60
+    },
+    {
+      "at": "2026-12-22T08:00+08:00",
+      "condition": "clear",
+      "temperature": -8.8,
+      "feelsLike": -12,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 3.3,
+      "windDirection": 322.13,
+      "uvIndex": 0.91625,
+      "humidity": 0.68,
+      "cloudCover": 0,
+      "visibility": 15.4,
+      "pressure": 1017.6,
+      "aqi": 62
+    },
+    {
+      "at": "2026-12-22T09:00+08:00",
+      "condition": "clear",
+      "temperature": -6.1,
+      "feelsLike": -9.4,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 4.6,
+      "windDirection": 332.03,
+      "uvIndex": 5.9393752,
+      "humidity": 0.62,
+      "cloudCover": 0,
+      "visibility": 16.7,
+      "pressure": 1017.9,
+      "aqi": 62
+    },
+    {
+      "at": "2026-12-22T10:00+08:00",
+      "condition": "clear",
+      "temperature": -3.6,
+      "feelsLike": -6.6,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 4.3,
+      "windDirection": 343.25,
+      "uvIndex": 11.7718752,
+      "humidity": 0.58,
+      "cloudCover": 0,
+      "visibility": 19.2,
+      "pressure": 1018.1,
+      "aqi": 58
+    },
+    {
+      "at": "2026-12-22T11:00+08:00",
+      "condition": "clear",
+      "temperature": -1.5,
+      "feelsLike": -4.3,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 3.5,
+      "windDirection": 44.58,
+      "uvIndex": 15,
+      "humidity": 0.55,
+      "cloudCover": 0,
+      "visibility": 19.4,
+      "pressure": 1018,
+      "aqi": 52
+    },
+    {
+      "at": "2026-12-22T12:00+08:00",
+      "condition": "clear",
+      "temperature": 0.2,
+      "feelsLike": -2.5,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 4.1,
+      "windDirection": 115.89,
+      "uvIndex": 15,
+      "humidity": 0.52,
+      "cloudCover": 0,
+      "visibility": 19.4,
+      "pressure": 1017.1,
+      "aqi": 50
+    },
+    {
+      "at": "2026-12-22T13:00+08:00",
+      "condition": "clear",
+      "temperature": 1.6,
+      "feelsLike": -1.2,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 4.8,
+      "windDirection": 127.91,
+      "uvIndex": 15,
+      "humidity": 0.51,
+      "cloudCover": 0.05,
+      "visibility": 19.4,
+      "pressure": 1016.3,
+      "aqi": 50
+    },
+    {
+      "at": "2026-12-22T14:00+08:00",
+      "condition": "clear",
+      "temperature": 2.4,
+      "feelsLike": -0.5,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 5.5,
+      "windDirection": 143.58,
+      "uvIndex": 12.8918752,
+      "humidity": 0.52,
+      "cloudCover": 0.13,
+      "visibility": 19.4,
+      "pressure": 1015.9,
+      "aqi": 56
+    },
+    {
+      "at": "2026-12-22T15:00+08:00",
+      "condition": "partlyCloudy",
+      "temperature": 2.6,
+      "feelsLike": -0.2,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 5.3,
+      "windDirection": 154.13,
+      "uvIndex": 9.4718752,
+      "humidity": 0.56,
+      "cloudCover": 0.58,
+      "visibility": 19.4,
+      "pressure": 1015.9,
+      "aqi": 66
+    },
+    {
+      "at": "2026-12-22T16:00+08:00",
+      "condition": "partlyCloudy",
+      "temperature": 1.5,
+      "feelsLike": -1.1,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 4.4,
+      "windDirection": 156.18,
+      "uvIndex": 3.84625,
+      "humidity": 0.64,
+      "cloudCover": 0.46,
+      "visibility": 19.4,
+      "pressure": 1016.1,
+      "aqi": 101
+    },
+    {
+      "at": "2026-12-22T17:00+08:00",
+      "condition": "haze",
+      "temperature": -0.4,
+      "feelsLike": -2.9,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 3.6,
+      "windDirection": 168.47,
+      "uvIndex": 0,
+      "humidity": 0.72,
+      "cloudCover": 0.1,
+      "visibility": 19.4,
+      "pressure": 1016.7,
+      "aqi": 105
+    },
+    {
+      "at": "2026-12-22T18:00+08:00",
+      "condition": "haze",
+      "temperature": -1.5,
+      "feelsLike": -3.9,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.2,
+      "windDirection": 191.13,
+      "uvIndex": 0,
+      "humidity": 0.74,
+      "cloudCover": 0.59,
+      "visibility": 19.4,
+      "pressure": 1017.3,
+      "aqi": 141
+    },
+    {
+      "at": "2026-12-22T19:00+08:00",
+      "condition": "haze",
+      "temperature": -2.4,
+      "feelsLike": -4.7,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 1.6,
+      "windDirection": 285.95,
+      "uvIndex": 0,
+      "humidity": 0.75,
+      "cloudCover": 0.13,
+      "visibility": 19.4,
+      "pressure": 1018,
+      "aqi": 119
+    },
+    {
+      "at": "2026-12-22T20:00+08:00",
+      "condition": "haze",
+      "temperature": -3.3,
+      "feelsLike": -5.8,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 1.8,
+      "windDirection": 334.49,
+      "uvIndex": 0,
+      "humidity": 0.74,
+      "cloudCover": 0.23,
+      "visibility": 19.3,
+      "pressure": 1018.6,
+      "aqi": 120
+    },
+    {
+      "at": "2026-12-22T21:00+08:00",
+      "condition": "haze",
+      "temperature": -4.7,
+      "feelsLike": -7.4,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 1.9,
+      "windDirection": 318.09,
+      "uvIndex": 0,
+      "humidity": 0.7,
+      "cloudCover": 0.12,
+      "visibility": 19.2,
+      "pressure": 1019,
+      "aqi": 123
+    },
+    {
+      "at": "2026-12-22T22:00+08:00",
+      "condition": "haze",
+      "temperature": -5.7,
+      "feelsLike": -8.5,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.3,
+      "windDirection": 320.77,
+      "uvIndex": 0,
+      "humidity": 0.69,
+      "cloudCover": 0.2,
+      "visibility": 16.9,
+      "pressure": 1019.4,
+      "aqi": 123
+    },
+    {
+      "at": "2026-12-22T23:00+08:00",
+      "condition": "haze",
+      "temperature": -5.8,
+      "feelsLike": -8.7,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.4,
+      "windDirection": 323.65,
+      "uvIndex": 0,
+      "humidity": 0.68,
+      "cloudCover": 0.03,
+      "visibility": 16.7,
+      "pressure": 1019.7,
+      "aqi": 120
+    },
+    {
+      "at": "2026-12-23T00:00+08:00",
+      "condition": "haze",
+      "temperature": -6.5,
+      "feelsLike": -9.5,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.8,
+      "windDirection": 315,
+      "uvIndex": 0,
+      "humidity": 0.67,
+      "cloudCover": 0.02,
+      "visibility": 16.7,
+      "pressure": 1019.8,
+      "aqi": 116
+    },
+    {
+      "at": "2026-12-23T01:00+08:00",
+      "condition": "haze",
+      "temperature": -6.9,
+      "feelsLike": -9.8,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.5,
+      "windDirection": 315,
+      "uvIndex": 0,
+      "humidity": 0.67,
+      "cloudCover": 0.03,
+      "visibility": 16,
+      "pressure": 1019.6,
+      "aqi": 110
+    },
+    {
+      "at": "2026-12-23T02:00+08:00",
+      "condition": "haze",
+      "temperature": -7.2,
+      "feelsLike": -10.2,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.5,
+      "windDirection": 312.05,
+      "uvIndex": 0,
+      "humidity": 0.67,
+      "cloudCover": 0.01,
+      "visibility": 16,
+      "pressure": 1019.6,
+      "aqi": 102
+    },
+    {
+      "at": "2026-12-23T03:00+08:00",
+      "condition": "clearNight",
+      "temperature": -8,
+      "feelsLike": -11.1,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.7,
+      "windDirection": 320.39,
+      "uvIndex": 0,
+      "humidity": 0.67,
+      "cloudCover": 0.05,
+      "visibility": 16,
+      "pressure": 1019.4,
+      "aqi": 88
+    },
+    {
+      "at": "2026-12-23T04:00+08:00",
+      "condition": "clearNight",
+      "temperature": -8,
+      "feelsLike": -11.2,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 3.4,
+      "windDirection": 326.65,
+      "uvIndex": 0,
+      "humidity": 0.66,
+      "cloudCover": 0.2,
+      "visibility": 16.1,
+      "pressure": 1019.2,
+      "aqi": 70
+    },
+    {
+      "at": "2026-12-23T05:00+08:00",
+      "condition": "clearNight",
+      "temperature": -8,
+      "feelsLike": -11.2,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 3.6,
+      "windDirection": 327.26,
+      "uvIndex": 0,
+      "humidity": 0.65,
+      "cloudCover": 0.09,
+      "visibility": 16,
+      "pressure": 1019.3,
+      "aqi": 56
+    },
+    {
+      "at": "2026-12-23T06:00+08:00",
+      "condition": "clearNight",
+      "temperature": -8.1,
+      "feelsLike": -11.4,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 3.5,
+      "windDirection": 325.82,
+      "uvIndex": 0,
+      "humidity": 0.65,
+      "cloudCover": 0.16,
+      "visibility": 16.1,
+      "pressure": 1019.4,
+      "aqi": 48
+    },
+    {
+      "at": "2026-12-23T07:00+08:00",
+      "condition": "partlyCloudy",
+      "temperature": -8,
+      "feelsLike": -11.3,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 4,
+      "windDirection": 329.04,
+      "uvIndex": 0,
+      "humidity": 0.64,
+      "cloudCover": 0.22,
+      "visibility": 16.1,
+      "pressure": 1019.9,
+      "aqi": 46
+    },
+    {
+      "at": "2026-12-23T08:00+08:00",
+      "condition": "partlyCloudy",
+      "temperature": -7.3,
+      "feelsLike": -10.7,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 4.8,
+      "windDirection": 333.24,
+      "uvIndex": 0.891875,
+      "humidity": 0.62,
+      "cloudCover": 0.21,
+      "visibility": 16.7,
+      "pressure": 1020.4,
+      "aqi": 45
+    },
+    {
+      "at": "2026-12-23T09:00+08:00",
+      "condition": "clear",
+      "temperature": -4.2,
+      "feelsLike": -7.9,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 7.2,
+      "windDirection": 337.56,
+      "uvIndex": 4.591875,
+      "humidity": 0.57,
+      "cloudCover": 0.2,
+      "visibility": 17.9,
+      "pressure": 1020.9,
+      "aqi": 43
+    },
+    {
+      "at": "2026-12-23T10:00+08:00",
+      "condition": "clear",
+      "temperature": -1.4,
+      "feelsLike": -4.9,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 7.6,
+      "windDirection": 339.25,
+      "uvIndex": 9.2856248,
+      "humidity": 0.5,
+      "cloudCover": 0.13,
+      "visibility": 19.2,
+      "pressure": 1021.5,
+      "aqi": 40
+    },
+    {
+      "at": "2026-12-23T11:00+08:00",
+      "condition": "clear",
+      "temperature": 1.3,
+      "feelsLike": -1.9,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 6.3,
+      "windDirection": 342.8,
+      "uvIndex": 12.7806248,
+      "humidity": 0.44,
+      "cloudCover": 0.09,
+      "visibility": 19.4,
+      "pressure": 1021.7,
+      "aqi": 36
+    },
+    {
+      "at": "2026-12-23T12:00+08:00",
+      "condition": "clear",
+      "temperature": 3.7,
+      "feelsLike": 0.7,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 5.7,
+      "windDirection": 340.54,
+      "uvIndex": 14.5968752,
+      "humidity": 0.38,
+      "cloudCover": 0.05,
+      "visibility": 19.4,
+      "pressure": 1021.3,
+      "aqi": 33
+    },
+    {
+      "at": "2026-12-23T13:00+08:00",
+      "condition": "clear",
+      "temperature": 5.3,
+      "feelsLike": 2.5,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 5.1,
+      "windDirection": 342.72,
+      "uvIndex": 14.3918752,
+      "humidity": 0.36,
+      "cloudCover": 0.05,
+      "visibility": 19.4,
+      "pressure": 1020.8,
+      "aqi": 32
+    },
+    {
+      "at": "2026-12-23T14:00+08:00",
+      "condition": "clear",
+      "temperature": 6,
+      "feelsLike": 3.3,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 5.3,
+      "windDirection": 348.61,
+      "uvIndex": 12.3781248,
+      "humidity": 0.38,
+      "cloudCover": 0.05,
+      "visibility": 19.4,
+      "pressure": 1020.4,
+      "aqi": 32
+    },
+    {
+      "at": "2026-12-23T15:00+08:00",
+      "condition": "clear",
+      "temperature": 5.5,
+      "feelsLike": 3.1,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 4.2,
+      "windDirection": 322.04,
+      "uvIndex": 10.283124800000001,
+      "humidity": 0.45,
+      "cloudCover": 0.04,
+      "visibility": 19.4,
+      "pressure": 1020.4,
+      "aqi": 39
+    },
+    {
+      "at": "2026-12-23T16:00+08:00",
+      "condition": "partlyCloudy",
+      "temperature": 3.3,
+      "feelsLike": 1,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 3.2,
+      "windDirection": 250.35,
+      "uvIndex": 4.458125,
+      "humidity": 0.52,
+      "cloudCover": 0.23,
+      "visibility": 19.4,
+      "pressure": 1020.7,
+      "aqi": 50
+    },
+    {
+      "at": "2026-12-23T17:00+08:00",
+      "condition": "clearNight",
+      "temperature": 1.2,
+      "feelsLike": -1.2,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 3.1,
+      "windDirection": 273.99,
+      "uvIndex": 0,
+      "humidity": 0.57,
+      "cloudCover": 0.05,
+      "visibility": 19.4,
+      "pressure": 1021.3,
+      "aqi": 68
+    },
+    {
+      "at": "2026-12-23T18:00+08:00",
+      "condition": "clearNight",
+      "temperature": -0.2,
+      "feelsLike": -2.8,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 3.1,
+      "windDirection": 307.82,
+      "uvIndex": 0,
+      "humidity": 0.57,
+      "cloudCover": 0.02,
+      "visibility": 19.4,
+      "pressure": 1022,
+      "aqi": 82
+    },
+    {
+      "at": "2026-12-23T19:00+08:00",
+      "condition": "clearNight",
+      "temperature": -1.6,
+      "feelsLike": -4.2,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.7,
+      "windDirection": 336.5,
+      "uvIndex": 0,
+      "humidity": 0.58,
+      "cloudCover": 0.08,
+      "visibility": 19.4,
+      "pressure": 1022.7,
+      "aqi": 92
+    },
+    {
+      "at": "2026-12-23T20:00+08:00",
+      "condition": "partlyCloudy",
+      "temperature": -2.8,
+      "feelsLike": -5.5,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.4,
+      "windDirection": 334.2,
+      "uvIndex": 0,
+      "humidity": 0.59,
+      "cloudCover": 0.36,
+      "visibility": 19.3,
+      "pressure": 1023.1,
+      "aqi": 98
+    },
+    {
+      "at": "2026-12-23T21:00+08:00",
+      "condition": "partlyCloudy",
+      "temperature": -4,
+      "feelsLike": -6.8,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.8,
+      "windDirection": 355.54,
+      "uvIndex": 0,
+      "humidity": 0.6,
+      "cloudCover": 0.29,
+      "visibility": 19.2,
+      "pressure": 1023.6,
+      "aqi": 98
+    },
+    {
+      "at": "2026-12-23T22:00+08:00",
+      "condition": "partlyCloudy",
+      "temperature": -4.7,
+      "feelsLike": -7.5,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.4,
+      "windDirection": 342.12,
+      "uvIndex": 0,
+      "humidity": 0.61,
+      "cloudCover": 0.53,
+      "visibility": 19.2,
+      "pressure": 1023.8,
+      "aqi": 96
+    },
+    {
+      "at": "2026-12-23T23:00+08:00",
+      "condition": "partlyCloudy",
+      "temperature": -4.8,
+      "feelsLike": -7.7,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.5,
+      "windDirection": 341.82,
+      "uvIndex": 0,
+      "humidity": 0.6,
+      "cloudCover": 0.77,
+      "visibility": 19.2,
+      "pressure": 1024,
+      "aqi": 88
+    }
+  ],
+  "todayHours": [
+    {
+      "at": "2026-12-22T00:00+08:00",
+      "condition": "partlyCloudy",
+      "temperature": -5.3,
+      "feelsLike": -8,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.5,
+      "windDirection": 330.46,
+      "uvIndex": 0,
+      "humidity": 0.77,
+      "cloudCover": 0.31,
+      "visibility": 15.5,
+      "pressure": 1018.5,
+      "aqi": 90
+    },
+    {
+      "at": "2026-12-22T01:00+08:00",
+      "condition": "partlyCloudy",
+      "temperature": -5.9,
+      "feelsLike": -8.8,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.6,
+      "windDirection": 337.01,
+      "uvIndex": 0,
+      "humidity": 0.7,
+      "cloudCover": 0.22,
+      "visibility": 15.5,
+      "pressure": 1018.3,
+      "aqi": 94
+    },
+    {
+      "at": "2026-12-22T02:00+08:00",
+      "condition": "clearNight",
+      "temperature": -6.5,
+      "feelsLike": -9.4,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.8,
+      "windDirection": 332.1,
+      "uvIndex": 0,
+      "humidity": 0.7,
+      "cloudCover": 0.1,
+      "visibility": 15.5,
+      "pressure": 1018.1,
+      "aqi": 88
+    },
+    {
+      "at": "2026-12-22T03:00+08:00",
+      "condition": "clearNight",
+      "temperature": -7,
+      "feelsLike": -10,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.8,
+      "windDirection": 323.28,
+      "uvIndex": 0,
+      "humidity": 0.69,
+      "cloudCover": 0.01,
+      "visibility": 15.4,
+      "pressure": 1017.8,
+      "aqi": 80
+    },
+    {
+      "at": "2026-12-22T04:00+08:00",
+      "condition": "clearNight",
+      "temperature": -7,
+      "feelsLike": -10,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.8,
+      "windDirection": 323.43,
+      "uvIndex": 0,
+      "humidity": 0.69,
+      "cloudCover": 0,
+      "visibility": 15.4,
+      "pressure": 1017.2,
+      "aqi": 70
+    },
+    {
+      "at": "2026-12-22T05:00+08:00",
+      "condition": "clearNight",
+      "temperature": -7,
+      "feelsLike": -10,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 3,
+      "windDirection": 327.48,
+      "uvIndex": 0,
+      "humidity": 0.69,
+      "cloudCover": 0,
+      "visibility": 15.4,
+      "pressure": 1017.1,
+      "aqi": 64
+    },
+    {
+      "at": "2026-12-22T06:00+08:00",
+      "condition": "clearNight",
+      "temperature": -7,
+      "feelsLike": -10,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.8,
+      "windDirection": 330.16,
+      "uvIndex": 0,
+      "humidity": 0.69,
+      "cloudCover": 0,
+      "visibility": 15.9,
+      "pressure": 1017.2,
+      "aqi": 60
+    },
+    {
+      "at": "2026-12-22T07:00+08:00",
+      "condition": "clearNight",
+      "temperature": -9.3,
+      "feelsLike": -12.5,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.9,
+      "windDirection": 341.34,
+      "uvIndex": 0,
+      "humidity": 0.69,
+      "cloudCover": 0,
+      "visibility": 15.4,
+      "pressure": 1017.4,
+      "aqi": 60
+    },
+    {
+      "at": "2026-12-22T08:00+08:00",
+      "condition": "clear",
+      "temperature": -8.8,
+      "feelsLike": -12,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 3.3,
+      "windDirection": 322.13,
+      "uvIndex": 0.91625,
+      "humidity": 0.68,
+      "cloudCover": 0,
+      "visibility": 15.4,
+      "pressure": 1017.6,
+      "aqi": 62
+    },
+    {
+      "at": "2026-12-22T09:00+08:00",
+      "condition": "clear",
+      "temperature": -6.1,
+      "feelsLike": -9.4,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 4.6,
+      "windDirection": 332.03,
+      "uvIndex": 5.9393752,
+      "humidity": 0.62,
+      "cloudCover": 0,
+      "visibility": 16.7,
+      "pressure": 1017.9,
+      "aqi": 62
+    },
+    {
+      "at": "2026-12-22T10:00+08:00",
+      "condition": "clear",
+      "temperature": -3.6,
+      "feelsLike": -6.6,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 4.3,
+      "windDirection": 343.25,
+      "uvIndex": 11.7718752,
+      "humidity": 0.58,
+      "cloudCover": 0,
+      "visibility": 19.2,
+      "pressure": 1018.1,
+      "aqi": 58
+    },
+    {
+      "at": "2026-12-22T11:00+08:00",
+      "condition": "clear",
+      "temperature": -1.5,
+      "feelsLike": -4.3,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 3.5,
+      "windDirection": 44.58,
+      "uvIndex": 15,
+      "humidity": 0.55,
+      "cloudCover": 0,
+      "visibility": 19.4,
+      "pressure": 1018,
+      "aqi": 52
+    },
+    {
+      "at": "2026-12-22T12:00+08:00",
+      "condition": "clear",
+      "temperature": 0.2,
+      "feelsLike": -2.5,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 4.1,
+      "windDirection": 115.89,
+      "uvIndex": 15,
+      "humidity": 0.52,
+      "cloudCover": 0,
+      "visibility": 19.4,
+      "pressure": 1017.1,
+      "aqi": 50
+    },
+    {
+      "at": "2026-12-22T13:00+08:00",
+      "condition": "clear",
+      "temperature": 1.6,
+      "feelsLike": -1.2,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 4.8,
+      "windDirection": 127.91,
+      "uvIndex": 15,
+      "humidity": 0.51,
+      "cloudCover": 0.05,
+      "visibility": 19.4,
+      "pressure": 1016.3,
+      "aqi": 50
+    },
+    {
+      "at": "2026-12-22T14:00+08:00",
+      "condition": "clear",
+      "temperature": 2.4,
+      "feelsLike": -0.5,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 5.5,
+      "windDirection": 143.58,
+      "uvIndex": 12.8918752,
+      "humidity": 0.52,
+      "cloudCover": 0.13,
+      "visibility": 19.4,
+      "pressure": 1015.9,
+      "aqi": 56
+    },
+    {
+      "at": "2026-12-22T15:00+08:00",
+      "condition": "partlyCloudy",
+      "temperature": 2.6,
+      "feelsLike": -0.2,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 5.3,
+      "windDirection": 154.13,
+      "uvIndex": 9.4718752,
+      "humidity": 0.56,
+      "cloudCover": 0.58,
+      "visibility": 19.4,
+      "pressure": 1015.9,
+      "aqi": 66
+    },
+    {
+      "at": "2026-12-22T16:00+08:00",
+      "condition": "partlyCloudy",
+      "temperature": 1.5,
+      "feelsLike": -1.1,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 4.4,
+      "windDirection": 156.18,
+      "uvIndex": 3.84625,
+      "humidity": 0.64,
+      "cloudCover": 0.46,
+      "visibility": 19.4,
+      "pressure": 1016.1,
+      "aqi": 101
+    },
+    {
+      "at": "2026-12-22T17:00+08:00",
+      "condition": "haze",
+      "temperature": -0.4,
+      "feelsLike": -2.9,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 3.6,
+      "windDirection": 168.47,
+      "uvIndex": 0,
+      "humidity": 0.72,
+      "cloudCover": 0.1,
+      "visibility": 19.4,
+      "pressure": 1016.7,
+      "aqi": 105
+    },
+    {
+      "at": "2026-12-22T18:00+08:00",
+      "condition": "haze",
+      "temperature": -1.5,
+      "feelsLike": -3.9,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.2,
+      "windDirection": 191.13,
+      "uvIndex": 0,
+      "humidity": 0.74,
+      "cloudCover": 0.59,
+      "visibility": 19.4,
+      "pressure": 1017.3,
+      "aqi": 141
+    },
+    {
+      "at": "2026-12-22T19:00+08:00",
+      "condition": "haze",
+      "temperature": -2.4,
+      "feelsLike": -4.7,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 1.6,
+      "windDirection": 285.95,
+      "uvIndex": 0,
+      "humidity": 0.75,
+      "cloudCover": 0.13,
+      "visibility": 19.4,
+      "pressure": 1018,
+      "aqi": 119
+    },
+    {
+      "at": "2026-12-22T20:00+08:00",
+      "condition": "haze",
+      "temperature": -3.3,
+      "feelsLike": -5.8,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 1.8,
+      "windDirection": 334.49,
+      "uvIndex": 0,
+      "humidity": 0.74,
+      "cloudCover": 0.23,
+      "visibility": 19.3,
+      "pressure": 1018.6,
+      "aqi": 120
+    },
+    {
+      "at": "2026-12-22T21:00+08:00",
+      "condition": "haze",
+      "temperature": -4.7,
+      "feelsLike": -7.4,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 1.9,
+      "windDirection": 318.09,
+      "uvIndex": 0,
+      "humidity": 0.7,
+      "cloudCover": 0.12,
+      "visibility": 19.2,
+      "pressure": 1019,
+      "aqi": 123
+    },
+    {
+      "at": "2026-12-22T22:00+08:00",
+      "condition": "haze",
+      "temperature": -5.7,
+      "feelsLike": -8.5,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.3,
+      "windDirection": 320.77,
+      "uvIndex": 0,
+      "humidity": 0.69,
+      "cloudCover": 0.2,
+      "visibility": 16.9,
+      "pressure": 1019.4,
+      "aqi": 123
+    },
+    {
+      "at": "2026-12-22T23:00+08:00",
+      "condition": "haze",
+      "temperature": -5.8,
+      "feelsLike": -8.7,
+      "pop": 0,
+      "precipMm": 0,
+      "windSpeed": 2.4,
+      "windDirection": 323.65,
+      "uvIndex": 0,
+      "humidity": 0.68,
+      "cloudCover": 0.03,
+      "visibility": 16.7,
+      "pressure": 1019.7,
+      "aqi": 120
+    }
+  ],
+  "days": [
+    {
+      "date": "2026-12-22",
+      "condition": "clear",
+      "text": "晴",
+      "min": -9.3,
+      "max": 2.6,
+      "pop": 0,
+      "precipMm": 0,
+      "uvIndexMax": 15,
+      "sunrise": "07:33",
+      "sunset": "16:53",
+      "humidity": 0.66,
+      "cloudCover": 0.14,
+      "visibility": 17.6,
+      "windSpeed": 3.2,
+      "windGust": 5.5,
+      "windDirection": 342.31,
+      "aqi": 84,
+      "aqiMax": 141
+    },
+    {
+      "date": "2026-12-23",
+      "condition": "clear",
+      "text": "晴",
+      "min": -8.1,
+      "max": 6,
+      "pop": 0,
+      "precipMm": 0,
+      "uvIndexMax": 14.595999999999998,
+      "sunrise": "07:33",
+      "sunset": "16:53",
+      "humidity": 0.57,
+      "cloudCover": 0.16,
+      "visibility": 18.1,
+      "windSpeed": 3.9,
+      "windGust": 7.6,
+      "windDirection": 329.78,
+      "aqi": 67,
+      "aqiMax": 116
+    },
+    {
+      "date": "2026-12-24",
+      "condition": "overcast",
+      "text": "阴",
+      "min": -5,
+      "max": 1.9,
+      "pop": 0,
+      "precipMm": 0,
+      "uvIndexMax": 14.956,
+      "sunrise": "07:34",
+      "sunset": "16:54",
+      "humidity": 0.54,
+      "cloudCover": 0.81,
+      "visibility": 17.2,
+      "windSpeed": 3.4,
+      "windGust": 5.5,
+      "windDirection": 14.02,
+      "aqi": 76,
+      "aqiMax": 117
+    }
+  ],
+  "air": {
+    "at": "2026-12-21T16:13:30Z",
+    "aqi": 90,
+    "scale": "cn",
+    "category": "良",
+    "primary": null,
+    "pollutants": [
+      {
+        "key": "pm2_5",
+        "value": 55,
+        "unit": "µg/m³"
+      },
+      {
+        "key": "pm10",
+        "value": 83,
+        "unit": "µg/m³"
+      },
+      {
+        "key": "o3",
+        "value": 2,
+        "unit": "µg/m³"
+      },
+      {
+        "key": "no2",
+        "value": 80,
+        "unit": "µg/m³"
+      },
+      {
+        "key": "so2",
+        "value": 2,
+        "unit": "µg/m³"
+      },
+      {
+        "key": "co",
+        "value": 1.2,
+        "unit": "mg/m³"
+      }
+    ]
+  },
+  "alerts": [],
+  "sun": {
+    "sunrise": "07:33",
+    "solarNoon": "12:14",
+    "sunset": "16:53",
+    "goldenHour": "16:11",
+    "blueHour": "17:13",
+    "dayLengthMinutes": 560,
+    "polar": "none"
+  },
+  "insights": {
+    "summary": "晴，今天傍晚18点钟后转多云，其后晴",
+    "hourlySummary": "晴，今天傍晚18点钟后转多云，其后晴",
+    "lifeIndices": [
+      {
+        "key": "ultraviolet",
+        "title": "紫外线",
+        "index": "1",
+        "description": "最弱"
+      },
+      {
+        "key": "comfort",
+        "title": "体感舒适度",
+        "index": "9",
+        "description": "寒冷"
+      },
+      {
+        "key": "dressing",
+        "title": "穿衣建议",
+        "index": "8",
+        "description": "极冷"
+      },
+      {
+        "key": "carWashing",
+        "title": "洗车建议",
+        "index": "2",
+        "description": "较适宜"
+      },
+      {
+        "key": "coldRisk",
+        "title": "感冒风险",
+        "index": "4",
+        "description": "极易发"
+      }
+    ],
+    "airTrend": [
+      {
+        "at": "2026-12-22T00:00+08:00",
+        "aqi": 90
+      },
+      {
+        "at": "2026-12-22T01:00+08:00",
+        "aqi": 94
+      },
+      {
+        "at": "2026-12-22T02:00+08:00",
+        "aqi": 88
+      },
+      {
+        "at": "2026-12-22T03:00+08:00",
+        "aqi": 80
+      },
+      {
+        "at": "2026-12-22T04:00+08:00",
+        "aqi": 70
+      },
+      {
+        "at": "2026-12-22T05:00+08:00",
+        "aqi": 64
+      },
+      {
+        "at": "2026-12-22T06:00+08:00",
+        "aqi": 60
+      },
+      {
+        "at": "2026-12-22T07:00+08:00",
+        "aqi": 60
+      },
+      {
+        "at": "2026-12-22T08:00+08:00",
+        "aqi": 62
+      },
+      {
+        "at": "2026-12-22T09:00+08:00",
+        "aqi": 62
+      },
+      {
+        "at": "2026-12-22T10:00+08:00",
+        "aqi": 58
+      },
+      {
+        "at": "2026-12-22T11:00+08:00",
+        "aqi": 52
+      },
+      {
+        "at": "2026-12-22T12:00+08:00",
+        "aqi": 50
+      },
+      {
+        "at": "2026-12-22T13:00+08:00",
+        "aqi": 50
+      },
+      {
+        "at": "2026-12-22T14:00+08:00",
+        "aqi": 56
+      },
+      {
+        "at": "2026-12-22T15:00+08:00",
+        "aqi": 66
+      },
+      {
+        "at": "2026-12-22T16:00+08:00",
+        "aqi": 101
+      },
+      {
+        "at": "2026-12-22T17:00+08:00",
+        "aqi": 105
+      },
+      {
+        "at": "2026-12-22T18:00+08:00",
+        "aqi": 141
+      },
+      {
+        "at": "2026-12-22T19:00+08:00",
+        "aqi": 119
+      },
+      {
+        "at": "2026-12-22T20:00+08:00",
+        "aqi": 120
+      },
+      {
+        "at": "2026-12-22T21:00+08:00",
+        "aqi": 123
+      },
+      {
+        "at": "2026-12-22T22:00+08:00",
+        "aqi": 123
+      },
+      {
+        "at": "2026-12-22T23:00+08:00",
+        "aqi": 120
+      },
+      {
+        "at": "2026-12-23T00:00+08:00",
+        "aqi": 116
+      },
+      {
+        "at": "2026-12-23T01:00+08:00",
+        "aqi": 110
+      },
+      {
+        "at": "2026-12-23T02:00+08:00",
+        "aqi": 102
+      },
+      {
+        "at": "2026-12-23T03:00+08:00",
+        "aqi": 88
+      },
+      {
+        "at": "2026-12-23T04:00+08:00",
+        "aqi": 70
+      },
+      {
+        "at": "2026-12-23T05:00+08:00",
+        "aqi": 56
+      },
+      {
+        "at": "2026-12-23T06:00+08:00",
+        "aqi": 48
+      },
+      {
+        "at": "2026-12-23T07:00+08:00",
+        "aqi": 46
+      },
+      {
+        "at": "2026-12-23T08:00+08:00",
+        "aqi": 45
+      },
+      {
+        "at": "2026-12-23T09:00+08:00",
+        "aqi": 43
+      },
+      {
+        "at": "2026-12-23T10:00+08:00",
+        "aqi": 40
+      },
+      {
+        "at": "2026-12-23T11:00+08:00",
+        "aqi": 36
+      },
+      {
+        "at": "2026-12-23T12:00+08:00",
+        "aqi": 33
+      },
+      {
+        "at": "2026-12-23T13:00+08:00",
+        "aqi": 32
+      },
+      {
+        "at": "2026-12-23T14:00+08:00",
+        "aqi": 32
+      },
+      {
+        "at": "2026-12-23T15:00+08:00",
+        "aqi": 39
+      },
+      {
+        "at": "2026-12-23T16:00+08:00",
+        "aqi": 50
+      },
+      {
+        "at": "2026-12-23T17:00+08:00",
+        "aqi": 68
+      },
+      {
+        "at": "2026-12-23T18:00+08:00",
+        "aqi": 82
+      },
+      {
+        "at": "2026-12-23T19:00+08:00",
+        "aqi": 92
+      },
+      {
+        "at": "2026-12-23T20:00+08:00",
+        "aqi": 98
+      },
+      {
+        "at": "2026-12-23T21:00+08:00",
+        "aqi": 98
+      },
+      {
+        "at": "2026-12-23T22:00+08:00",
+        "aqi": 96
+      },
+      {
+        "at": "2026-12-23T23:00+08:00",
+        "aqi": 88
+      }
+    ],
+    "coverage": {
+      "hourlyCount": 48,
+      "dailyCount": 3,
+      "minutelyAvailable": false,
+      "alertsAvailable": false
+    }
+  },
+  "updatedAt": "2026-12-21T16:13:30Z",
+  "attribution": {
+    "text": "数据 彩云天气",
+    "url": "https://caiyunapp.com"
+  }
 };
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const hh = (i) => pad(Math.round(i) % 24) + ':00';
@@ -922,7 +2489,7 @@ function tempChart(values, nowIdx, opts) {
       '<line x1="0" y1="' + baseY + '" x2="' + w + '" y2="' + baseY + '" stroke="var(--border-hairline)" stroke-width="1"/>' +
       '<circle cx="0" cy="' + pts[0][1].toFixed(1) + '" r="4" fill="var(--ref-canvas)" stroke="var(--sys-text-tertiary)" stroke-width="1.5"/>' +
       '<circle cx="' + w + '" cy="' + pts[pts.length - 1][1].toFixed(1) + '" r="4" fill="var(--ref-canvas)" stroke="var(--sys-text-tertiary)" stroke-width="1.5"/>' +
-      '<circle class="breath" cx="' + nx.toFixed(1) + '" cy="' + ny.toFixed(1) + '" r="30" fill="url(#' + o.id + 'g)"/>' +
+      '<circle class="breath" cx="' + nx.toFixed(1) + '" cy="' + ny.toFixed(1) + '" r="20" fill="url(#' + o.id + 'g)"/>' +
       '<circle cx="' + nx.toFixed(1) + '" cy="' + ny.toFixed(1) + '" r="9.5" fill="#fff"/>' +
       '<circle cx="' + nx.toFixed(1) + '" cy="' + ny.toFixed(1) + '" r="5.6" fill="var(--ref-tint)"/>' +
     '</svg>'
@@ -1030,7 +2597,7 @@ const toolbar = ({ back, pill, right }) =>
   '<div class="toolbar">' +
     (back
       ? '<button class="circle" data-act="back" aria-label="返回">' + icon('back', 20) + '</button>'
-      : '<button class="pill" data-act="cities" aria-label="切换城市"><span class="glyph">' + icon('pin', 20) + '</span>' + pill + '</button>') +
+      : '<button class="pill" data-act="cities" aria-label="切换城市"><span class="glyph">' + icon('pin', 20) + '</span><span class="city-label">' + pill + '</span></button>') +
     '<div class="toolbar-group">' + right.map((r) => '<button class="circle" data-act="' + r.act + '" aria-label="' + r.label + '">' + icon(r.ic, 20) + '</button>').join('') + '</div>' +
   '</div>';
 
@@ -1044,49 +2611,102 @@ const ridgeSvg = () =>
 /* ---------- 5. screens -------------------------------------------------- */
 const N = APP.now;
 const WEATHER_SCENES = {
-  clear:['晴','sun',100,'sun'],clearNight:['晴夜','moon',20,'moon'],partlyCloudy:['少云','cloud-sun',88,'sunCloud'],cloudy:['多云','cloud',32,'cloud'],overcast:['阴','cloud',16,'cloud'],fog:['雾','fog',24,'fog'],drizzle:['小雨','drizzle',24,'cloud','drizzle'],rain:['雨','rain',19,'cloud','rain'],thunder:['雷阵雨','thunder',13,'storm','rain'],snow:['雪','snow',34,'cloud','snow'],sleet:['雨夹雪','snow',23,'cloud','sleet'],windy:['大风','wind',50,'wind']
+  clear:['晴','sun',100,'sun'],clearNight:['晴夜','moon',20,'moon'],partlyCloudy:['少云','cloud-sun',88,'sunCloud'],cloudy:['多云','cloud',32,'cloud'],overcast:['阴','cloud',16,'cloud'],fog:['雾','fog',24,'fog'],drizzle:['小雨','drizzle',24,'cloud','drizzle'],rain:['雨','rain',19,'cloud','rain'],thunder:['雷阵雨','thunder',13,'storm','rain'],snow:['雪','snow',34,'cloud','snow'],sleet:['雨夹雪','snow',23,'cloud','sleet'],windy:['大风','wind',50,'wind'],haze:['霾','fog',16,'haze'],dust:['沙尘','wind',25,'dust'],heavyRain:['强降雨','rain',13,'storm','rain'],heavySnow:['强降雪','snow',24,'cloud','snow']
 };
+if (CAIYUN_SAMPLE) {
+  const sample = CAIYUN_SAMPLE;
+  Object.assign(APP.city, { name: sample.place.name, sub: sample.place.name, lat: sample.place.lat, lon: sample.place.lon });
+  Object.assign(APP.now, {
+    temp: Math.round(sample.current.temperature), feels: Math.round(sample.current.feelsLike), cond: sample.current.text,
+    humidity: Math.round(sample.current.humidity * 100), windDir: sample.current.wind.compass,
+    windScale: sample.current.wind.scale, windKmh: sample.current.wind.speed,
+    aqi: sample.air.aqi, aqiCat: sample.air.category, vis: sample.current.visibility,
+    sunrise: sample.sun.sunrise, sunset: sample.sun.sunset, solarNoon: sample.sun.solarNoon,
+    daylight: Math.floor(sample.sun.dayLengthMinutes / 60) + 'h ' + pad(sample.sun.dayLengthMinutes % 60) + 'm'
+  });
+  APP.hourlyTemps = sample.hours.map((hour) => hour.temperature);
+  APP.hourlyPop = sample.hours.map((hour) => Math.round(hour.pop * 100));
+  APP.hourlyIcon = sample.hours.map((hour) => WEATHER_SCENES[hour.condition][1]);
+  APP.nowIndex = 0;
+  APP.week = sample.days.map((day, index) => ({ d: ['今天', '明天', '后天'][index] || day.date.slice(5), ic: WEATHER_SCENES[day.condition][1], min: Math.round(day.min), max: Math.round(day.max) }));
+  APP.cities[0] = { name: sample.place.name, temp: Math.round(sample.current.temperature), cond: sample.current.text, ic: WEATHER_SCENES[sample.current.condition][1], current: true };
+  APP.sample = sample;
+}
 function weatherScene(code) {
   const [, , ,sky,fall] = WEATHER_SCENES[code];
   const cloud = ['sunCloud','cloud','storm'].includes(sky);
   const sun = ['sun','sunCloud'].includes(sky);
-  const svg = '<svg viewBox="0 0 393 240" preserveAspectRatio="none" aria-hidden="true">';
+  const svg = '<svg viewBox="150 0 290 240" aria-hidden="true">';
   const ellipse = (x,y,rx,ry,fill) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#${fill})"/>`;
-  const defs = '<defs><radialGradient id="weather-cloud"><stop offset="0" stop-color="var(--weather-cloud-fill)" stop-opacity=".82"/><stop offset=".55" stop-color="var(--weather-cloud-fill)" stop-opacity=".65"/><stop offset="1" stop-color="var(--weather-cloud-fill)" stop-opacity="0"/></radialGradient><radialGradient id="weather-shade"><stop offset="0" stop-color="var(--ref-ridge)" stop-opacity=".36"/><stop offset="1" stop-color="var(--ref-ridge)" stop-opacity="0"/></radialGradient><linearGradient id="weather-front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--weather-cloud-fill)" stop-opacity=".74"/><stop offset=".65" stop-color="var(--weather-cloud-fill)" stop-opacity=".46"/><stop offset="1" stop-color="var(--weather-cloud-fill)" stop-opacity="0"/></linearGradient><radialGradient id="weather-disc"><stop offset=".52" stop-color="var(--disc)"/><stop offset=".8" stop-color="var(--ref-glow)" stop-opacity=".24"/><stop offset="1" stop-color="var(--ref-glow)" stop-opacity="0"/></radialGradient></defs>';
+  const defs = '<defs><radialGradient id="weather-cloud"><stop offset="0" stop-color="var(--weather-cloud-fill)" stop-opacity=".82"/><stop offset=".55" stop-color="var(--weather-cloud-fill)" stop-opacity=".65"/><stop offset="1" stop-color="var(--weather-cloud-fill)" stop-opacity="0"/></radialGradient><radialGradient id="weather-shade"><stop offset="0" stop-color="var(--ref-ridge)" stop-opacity=".36"/><stop offset="1" stop-color="var(--ref-ridge)" stop-opacity="0"/></radialGradient><linearGradient id="weather-front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--weather-cloud-fill)" stop-opacity=".74"/><stop offset=".65" stop-color="var(--weather-cloud-fill)" stop-opacity=".46"/><stop offset="1" stop-color="var(--weather-cloud-fill)" stop-opacity="0"/></linearGradient><radialGradient id="weather-disc"><stop offset=".33" stop-color="var(--weather-sun-core)"/><stop offset=".40" stop-color="var(--ref-glow)" stop-opacity=".28"/><stop offset=".66" stop-color="var(--ref-glow)" stop-opacity=".12"/><stop offset="1" stop-color="var(--ref-glow)" stop-opacity="0"/></radialGradient></defs>';
   let skyContent = '';
-  if (cloud) skyContent = `<g transform="translate(0 ${sky==='sunCloud'?34:0})">`+ellipse(330,117,103,36,'weather-shade')+ellipse(283,94,60,32,'weather-cloud')+ellipse(330,78,49,38,'weather-cloud')+ellipse(376,106,62,30,'weather-cloud')+'<path d="M219 124 C220 104 243 91 264 98 C266 73 288 58 310 65 C330 43 367 55 373 84 C400 79 421 97 424 122 Q329 149 219 124Z" fill="url(#weather-front)"/>'+(code==='overcast'||sky==='storm'?ellipse(263,52,98,30,'weather-shade'):'')+'</g>';
-  if (sky === 'fog') skyContent = [0,1,2,3].map(i=>ellipse(i%2?234:314,50+i*46,175,27,i%2?'weather-shade':'weather-cloud')).join('');
-  if (sky === 'wind') skyContent = '<g fill="none" stroke="var(--ref-ridge)" stroke-width="1.3" stroke-linecap="round"><path d="M192 61 Q255 44 328 57 Q380 71 373 44 Q368 28 354 43 M164 104 Q246 82 338 94 Q385 100 374 122 Q368 132 354 123 M216 145 Q260 131 310 143 Q355 159 384 143"/></g>';
+  if (cloud) skyContent = `<g transform="translate(0 ${sky==='sunCloud'?34:0})">`+ellipse(330,117,103,36,'weather-shade')+ellipse(283,94,60,32,'weather-cloud')+ellipse(330,78,49,38,'weather-cloud')+ellipse(376,106,62,30,'weather-cloud')+'<path d="M219 124 C220 104 243 91 264 98 C266 73 288 58 310 65 C330 43 367 55 373 84 C400 79 421 97 424 122 Q329 149 219 124Z" fill="url(#weather-front)"/>'+(code==='overcast'||sky==='storm'?ellipse(263,52,118,38,'weather-shade')+ellipse(365,35,115,35,'weather-shade')+ellipse(244,94,86,30,'weather-shade'):'')+'</g>';
+  if (sky === 'fog') skyContent = [0,1,2,3].map(i=>ellipse(i%2?234:314,50+i*46,175+i*12,20+i*5,i%2?'weather-shade':'weather-cloud')).join('');
+  if (sky === 'haze') skyContent = [0,1,2,3,4].map(i=>`<ellipse cx="${i%2?250:326}" cy="${40+i*35}" rx="${155+i*14}" ry="${9+i*2}" fill="url(#${i%2?'weather-shade':'weather-cloud'})" opacity="${.48-i*.045}"/>`).join('')+'<g fill="none" stroke="var(--ref-glow)" stroke-width="1.1" stroke-linecap="round" opacity=".24"><path d="M176 76 H350 M232 111 H416 M164 147 H330"/></g>';
+  if (sky === 'wind') skyContent = '<g fill="none" stroke="var(--weather-wind-ink)" stroke-width="1.3" opacity=".7" stroke-linecap="round"><path d="M192 61 Q255 44 328 57 Q380 71 373 44 Q368 28 354 43 M164 104 Q246 82 338 94 Q385 100 374 122 Q368 132 354 123 M216 145 Q260 131 310 143 Q355 159 384 143"/></g>';
+  if (sky === 'dust') skyContent = '<g fill="none" stroke="var(--ref-glow)" stroke-width="1.4" stroke-linecap="round" opacity=".48"><path d="M172 61 Q250 44 334 57 Q390 69 382 43 M154 104 Q244 82 344 94 Q394 101 384 124 M202 145 Q260 131 318 143 Q362 155 398 140"/></g>'+Array.from({length:16},(_,i)=>`<circle cx="${188+(i*47)%202}" cy="${36+(i*37)%138}" r="${1.2+(i%3)*.4}" fill="${i%3===0?'var(--ref-glow)':'var(--ref-ridge)'}" opacity="${.3+(i%4)*.08}"/>`).join('');
   if (sky === 'moon') skyContent = '<g class="weather-night"><path d="M330 51 A32 32 0 1 0 347 101 A36 36 0 0 1 330 51Z" fill="var(--ref-marker-ring)" stroke="var(--ref-ridge)" opacity=".8"/>'+Array.from({length:12},(_,i)=>`<circle cx="${196+i*15}" cy="${18+(i*43)%143}" r="${1+i%2*.5}" fill="var(--ref-ink2)" opacity=".5"/>`).join('')+'</g>';
   let drops = '';
   if (fall) {
     let state = 2026;
     const random = () => ((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
-    const points = Array.from({length:24},(_,i)=>({x:196+(i+random())/24*197,y:random()*120,size:.5+random()*.5}));
-    drops = '<svg class="weather-fall" viewBox="0 0 393 360" aria-hidden="true">'+[0,1,2].map(tile=>`<g transform="translate(0 ${tile*120})">`+points.map((p,i)=>fall==='snow'||fall==='sleet'&&i%2===0?`<circle cx="${p.x}" cy="${p.y}" r="${2.6*p.size}" fill="var(--ref-ink2)" opacity=".45"/>`:`<path d="M${p.x} ${p.y}l${-(fall==='drizzle'?7:19)*p.size*.3} ${(fall==='drizzle'?7:19)*p.size}" stroke="var(--ref-ink2)" stroke-width="1.2" stroke-linecap="round" opacity=".28"/>`).join('')+'</g>').join('')+'</svg>';
+    const density = code==='drizzle'?14:code==='thunder'||code==='heavyRain'?30:code==='heavySnow'?32:code==='snow'?20:24;
+    const points = Array.from({length:density},(_,i)=>({x:196+(i+random())/density*197,y:random()*120,size:.5+random()*.5}));
+    drops = '<svg class="weather-fall" viewBox="150 0 290 360" aria-hidden="true">'+[0,1,2].map(tile=>`<g transform="translate(0 ${tile*120})">`+points.map((p,i)=>fall==='snow'||fall==='sleet'&&i%2===0?`<circle cx="${p.x}" cy="${p.y}" r="${(code==='heavySnow'?1.6:1)+2.2*p.size*p.size}" fill="var(--ref-ink2)" opacity=".45"/>`:`<path d="M${p.x} ${p.y}l${-(fall==='drizzle'?7:code==='thunder'||code==='heavyRain'?24:17)*p.size*(code==='thunder'||code==='heavyRain'?.48:.24)} ${(fall==='drizzle'?7:code==='thunder'||code==='heavyRain'?24:17)*p.size}" stroke="var(--ref-ink2)" stroke-width="${.7+p.size*.6}" stroke-linecap="round" opacity=".28"/>`).join('')+'</g>').join('')+'</svg>';
   }
-  return `<div class="weather-scene${fall||code==='overcast'?' is-wet':''}" style="--weather-speed:var(--motion-duration-weather-${fall==='sleet'?'drizzle':fall||'cloud'});--sky-speed:var(--motion-duration-weather-${sky==='fog'?'fog':sky==='wind'?'wind':'cloud'})">`+svg+defs+(sun?'<circle class="weather-sun" cx="314" cy="80" r="25" fill="url(#weather-disc)"/>':'')+'<g class="weather-sky">'+skyContent+'</g></svg>'+drops+(sky==='storm'?svg+'<path class="weather-bolt" d="M326 103 L310 135 H326 L315 165 L347 126 H330 L345 103Z" fill="var(--ref-tint)"/></svg>':'')+'</div>';
+  return `<div class="weather-scene is-${code}${fall||code==='overcast'?' is-wet':''}" style="--weather-speed:var(--motion-duration-weather-${fall==='sleet'?'drizzle':fall||'cloud'});--sky-speed:var(--motion-duration-weather-${sky==='fog'||sky==='haze'?'fog':sky==='wind'||sky==='dust'?'wind':sky==='moon'?'night':'cloud'})">`+svg+defs+(sun?'<circle class="weather-sun" cx="314" cy="80" r="46" fill="url(#weather-disc)"/>':'')+'<g class="weather-sky">'+skyContent+'</g></svg>'+drops+(code==='thunder'?svg+'<g class="weather-bolt"><defs><radialGradient id="weather-storm-glow"><stop offset="0" stop-color="var(--ref-glow)" stop-opacity=".44"/><stop offset="1" stop-color="var(--ref-glow)" stop-opacity="0"/></radialGradient></defs><ellipse cx="326" cy="111" rx="54" ry="40" fill="url(#weather-storm-glow)"/><path d="M330 88 L313 116 L327 124 L307 154 M313 116 L294 138 M327 124 L346 137" fill="none" stroke="var(--ref-glow)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></svg>':'')+'</div>';
+}
+
+function dataStatePreview() {
+  const state = new URLSearchParams(location.search).get('data') || 'fresh';
+  if (state === 'fresh') return '';
+  const label = state === 'snapshot' ? '更新暂不可用 · 显示 08:20 的数据' : '数据 08:20 · 可能已过期';
+  return '<div role="status" style="margin:8px var(--layout-page-margin-list);padding:8px 12px;border-radius:var(--radius-ribbon);background:var(--ref-well);color:var(--ref-'+(state==='severe'?'tint':'ink2')+');font-size:13px">'+label+'</div>';
+}
+
+function weatherDetails() {
+  const sample = APP.sample;
+  if (!sample) return '';
+  const trend = sample.insights.airTrend.slice(0, 24).map((point) => point.aqi);
+  const pollutants = sample.air.pollutants.map((item) => '<div class="detail-cell"><span class="l">' + item.key.replace('pm2_5', 'PM2.5').toUpperCase() + '</span><span class="v">' + item.value + ' <span class="u">' + item.unit + '</span></span></div>').join('');
+  const facts = [
+    ['体感温度', Math.round(sample.current.feelsLike) + '°'], ['相对湿度', Math.round(sample.current.humidity * 100) + '%'],
+    ['风速', sample.current.wind.compass + ' ' + sample.current.wind.speed + ' km/h'], ['气压', Math.round(sample.current.pressure) + ' hPa'],
+    ['能见度', sample.current.visibility + ' km'], ['云量', Math.round(sample.current.cloudCover * 100) + '%']
+  ].map(([label, value]) => '<div class="detail-cell"><span class="l">' + label + '</span><span class="v">' + value + '</span></div>').join('');
+  return '<div class="p"><div class="p-head"><span class="p-title">空气质量</span><span class="p-sub">' + sample.air.aqi + ' ' + sample.air.category + ' · 国标</span></div>' +
+    tempChart(trend, 0, { h: 76 }) + '<div class="axis"><span>现在</span><span>12 小时后</span><span>23 小时后</span></div><div class="pollutants">' + pollutants + '</div></div>' +
+    '<div class="p p--list"><div class="p-head"><span class="p-title">生活建议</span></div>' + sample.insights.lifeIndices.map((item) => row({ ic: 'layers', title: item.title, value: item.description })).join('') + '</div>' +
+    '<div class="p"><div class="p-head"><span class="p-title">此刻的天气细节</span></div><div class="weather-facts">' + facts + '</div></div>' +
+    '<div class="data-coverage">实况 · ' + sample.insights.coverage.hourlyCount + ' 小时预报 · ' + sample.insights.coverage.dailyCount + ' 天预报<br>分钟级降水与预警能力按当前套餐实际覆盖显示。<br>' + sample.attribution.text + '</div>';
 }
 
 function screenToday(weather = 'partlyCloudy') {
   const offset = weather === 'snow' ? -33 : weather === 'sleet' ? -28 : 0;
-  const temps = APP.hourlyTemps.map(t=>t+offset);
+  const sample = APP.sample;
+  const isSample = sample && weather === sample.current.condition;
+  const temps = (isSample ? sample.todayHours.map((hour) => hour.temperature) : APP.hourlyTemps.slice(0, 24)).map(t=>t+offset);
   const nowTemp = Math.round(nowPoint(temps, APP.nowIndex, 1, 1, 0, 0).value);
+  const today = APP.week[0];
+  const peak = sample ? sample.hours.reduce((best, hour) => hour.pop > best.pop ? hour : best, sample.hours[0]) : null;
+  const hottest = temps.reduce((best, value, index) => value > best.value ? { value, index } : best, { value: -Infinity, index: 0 });
   return (
     '<section class="scr" data-screen="today">' +
       '<div style="position:relative">' +
         toolbar({ pill: APP.city.name, right: [{ ic: 'bell', act: 'alert', label: '预警与提醒' }] }) +
-        '<div class="hero">' +
+        dataStatePreview() +
+        (weather==='thunder'?'<div class="weather-alert" role="status">'+icon('bell',16)+'<span>雷阵雨黄色预警示例</span>'+icon('chevron',15)+'</div>':'') +
+        '<div class="hero'+(weather==='thunder'?' is-dense':'')+'"><div class="hero-row"><div class="hero-readings">' +
           '<div class="eyebrow">' + icon(WEATHER_SCENES[weather][1], 18) + ' 现在 · ' + WEATHER_SCENES[weather][0] + '</div>' +
-          figure([[String(nowTemp), '°', nowTemp]], 'hero') +
-          '<div class="statement">' + (weather==='partlyCloudy'?'午后转雷阵雨，17 点前后最强':WEATHER_SCENES[weather][0]+' · 本地天气动效预览') + '</div>' +
+          figure([[String(nowTemp), '°']], weather==='thunder'||String(nowTemp).length>2?'panel':'hero') + '</div>' + weatherScene(weather) + '</div>' +
+          '<div class="statement">' + (isSample ? sample.insights.summary : WEATHER_SCENES[weather][0]+' · 本地天气动效预览') + '</div>' +
           '<div class="note">体感 ' + (N.feels+offset) + '° · 湿度 ' + N.humidity + '% · ' + N.windDir + '风 ' + N.windKmh + ' km/h · 日落 ' + N.sunset + '</div>' +
         '</div>' +
-        '<div class="stack" style="margin-top:40px">' +
+        '<div class="stack" style="margin-top:16px">' +
           '<div class="p p--hero">' +
-            '<div class="p-head"><span class="p-title">今日气温</span><span class="p-sub">'+(26+offset)+'° – '+(32+offset)+'°</span></div>' +
-            tempChart(temps, APP.nowIndex, { h: 104 }) +
-            stamps([['日出', N.sunrise], ['最高 14:00', (32+offset)+'°'], ['日落', N.sunset]]) +
+            '<div class="p-head"><span class="p-title">今日气温</span><span class="p-sub">'+(today.min+offset)+'° – '+(today.max+offset)+'°</span></div>' +
+            tempChart(temps, APP.nowIndex, { h: weather==='thunder'?86:96 }) +
+            stamps([['日出', N.sunrise], ['最高 ' + hh(hottest.index), Math.round(hottest.value)+'°'], ['日落', N.sunset]]) +
           '</div>' +
           '<div class="qa">' +
             '<button class="tile" data-act="air"><span class="glow-glyph">' + icon('air', 22) + '</span><span>空气 ' + N.aqi + '</span></button>' +
@@ -1095,11 +2715,12 @@ function screenToday(weather = 'partlyCloudy') {
             '<button class="tile" data-act="share">' + icon('share', 22) + '<span>分享</span></button>' +
           '</div>' +
           '<div class="p p--single" data-act="hourly">' +
-            '<span class="single-glyph">' + icon('thunder', 22) + '</span>' +
-            '<span class="txt"><span class="t">14:00 转雷阵雨</span><span class="s">17 点前后最强 · 降水概率 78%</span></span>' +
+            '<span class="single-glyph">' + icon(peak && peak.pop >= .5 ? 'umbrella' : 'air', 22) + '</span>' +
+            '<span class="txt"><span class="t">' + (peak && peak.pop >= .5 ? '未来有降水可能' : '空气质量 ' + N.aqi + ' · ' + N.aqiCat) + '</span><span class="s">' + (peak && peak.pop >= .5 ? '最高降水概率 ' + Math.round(peak.pop * 100) + '%' : '六种污染物浓度与 24 小时趋势见下方') + '</span></span>' +
             '<span class="chev">' + icon('chevron', 15) + '</span>' +
           '</div>' +
         '</div>' +
+        '<div class="stack" style="margin-top:var(--layout-panel-gap)">' + weatherDetails() + '</div>' +
       '</div>' +
     '</section>'
   );
@@ -1107,12 +2728,14 @@ function screenToday(weather = 'partlyCloudy') {
 
 function screenHourly() {
   const temps = APP.hourlyTemps;
-  const popPairs = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22];
+  const peakPop = Math.max(...APP.hourlyPop);
+  const popPairs = APP.hourlyTemps.map((_, index) => index).filter((index) => index % 4 === 0);
   const pops = popPairs.map((i) => APP.hourlyPop[i]);
   return (
     '<section class="scr" data-screen="hourly">' +
       '<div style="position:relative">' +
         toolbar({ pill: APP.city.name, right: [{ ic: 'search', act: 'cities', label: '搜索城市' }] }) +
+        dataStatePreview() +
         '<div class="title-wrap"><h1 class="large-title">逐时</h1>' +
           '<div class="segmented" role="tablist">' +
             '<button role="tab" aria-selected="true">气温</button>' +
@@ -1122,16 +2745,16 @@ function screenHourly() {
         '</div>' +
         '<div class="stack stack--list" style="margin-top:14px">' +
           '<div class="p" style="border-radius:var(--radius-hero-panel);padding-top:16px">' +
-            '<div class="p-head"><span class="p-title">未来 24 小时气温</span><span class="p-sub">32° 最高 · 14:00</span></div>' +
+            '<div class="p-head"><span class="p-title">未来 ' + temps.length + ' 小时气温</span><span class="p-sub">' + Math.round(Math.max(...temps)) + '° 最高</span></div>' +
             tempChart(temps, APP.nowIndex, { h: 96 }) +
-            '<div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>' +
+            '<div class="axis"><span>现在</span><span>12h</span><span>24h</span><span>36h</span><span>' + temps.length + 'h</span></div>' +
           '</div>' +
           '<div class="p">' +
-            '<div class="p-head"><span class="p-title">降水概率</span><span class="p-sub">17:00 前后 78%</span></div>' +
+            '<div class="p-head"><span class="p-title">降水概率</span><span class="p-sub">最高 ' + peakPop + '%</span></div>' +
             popBars(pops, 5, ['00', '06', '12', '18', '24'], 2, 74) +
           '</div>' +
           '<div class="p">' +
-            '<div class="p-head"><span class="p-title">风</span><span class="p-sub">' + N.windDir + ' ' + N.windScale + ' 级 · 阵风 22 km/h</span></div>' +
+            '<div class="p-head"><span class="p-title">风</span><span class="p-sub">' + N.windDir + ' ' + N.windScale + ' 级 · ' + N.windKmh + ' km/h</span></div>' +
             compass(94) +
           '</div>' +
         '</div>' +
@@ -1148,7 +2771,8 @@ function screenWeek() {
     '<section class="scr" data-screen="week">' +
       '<div style="position:relative">' +
         toolbar({ pill: APP.city.name, right: [{ ic: 'search', act: 'cities', label: '搜索城市' }] }) +
-        '<div class="title-wrap"><h1 class="large-title">七日</h1>' +
+        dataStatePreview() +
+        '<div class="title-wrap"><h1 class="large-title">' + APP.week.length + ' 日预报</h1>' +
           '<div class="segmented" role="tablist">' +
             '<button role="tab" aria-selected="true">气温</button>' +
             '<button role="tab" aria-selected="false">降水</button>' +
@@ -1168,12 +2792,12 @@ function screenWeek() {
             }).join('') +
           '</div>' +
           '<div class="tiles2">' +
-            '<div class="p p--tile tile-fig"><div class="label">本周最热</div>' + figure([['33', '°']], 'tile') + '<div class="note2">周二 · 体感 37°</div></div>' +
-            '<div class="p p--tile tile-fig"><div class="label">最多雨</div>' + figure([['3', '天']], 'tile') + '<div class="note2">累计 42 mm</div></div>' +
+            '<div class="p p--tile tile-fig"><div class="label">预报期最热</div>' + figure([[String(weekMax), '°']], 'tile') + '<div class="note2">' + APP.week.find((day) => day.max === weekMax).d + '</div></div>' +
+            '<div class="p p--tile tile-fig"><div class="label">可能有雨</div>' + figure([[String(APP.sample.days.filter((day) => day.pop >= .5).length), '天']], 'tile') + '<div class="note2">按日降水概率统计</div></div>' +
           '</div>' +
           '<div class="p p--single" data-act="air">' +
             '<span class="single-glyph">' + icon('air', 22) + '</span>' +
-            '<span class="txt"><span class="t">空气质量 ' + N.aqi + ' · ' + N.aqiCat + '</span><span class="s">首要污染物 PM2.5 · 全天良好</span></span>' +
+            '<span class="txt"><span class="t">空气质量 ' + N.aqi + ' · ' + N.aqiCat + '</span><span class="s">六种污染物浓度 · 24 小时趋势</span></span>' +
             '<span class="chev">' + icon('chevron', 15) + '</span>' +
           '</div>' +
         '</div>' +
@@ -1184,25 +2808,27 @@ function screenWeek() {
 
 function screenSun() {
   const frac = 0.42;
+  const daylight = N.daylight.match(/(\d+)h (\d+)m/);
+  const goldenHour = APP.sample ? APP.sample.sun.goldenHour : '18:14';
   return (
     '<section class="scr" data-screen="sun">' +
       '<div style="position:relative">' +
         toolbar({ back: true, right: [{ ic: 'share', act: 'share', label: '分享' }] }) +
         '<div class="hero">' +
-          '<div class="eyebrow">剩余日照 · 今天</div>' +
-          figure([['9', 'h', 9], ['23', 'm']], 'hero') +
-          '<div class="statement">19:04 日落</div>' +
-          '<div class="note">比昨天短 12 秒 · 正午高度角 71°</div>' +
+          '<div class="eyebrow">今日日照</div>' +
+          figure([[daylight[1], 'h', Number(daylight[1])], [daylight[2], 'm']], 'hero') +
+          '<div class="statement">' + N.sunset + ' 日落</div>' +
+          '<div class="note">正午 ' + N.solarNoon + ' · 黄金时刻 ' + goldenHour + '</div>' +
         '</div>' +
         '<div class="stack" style="margin-top:var(--layout-hero-to-panel)">' +
           '<div class="p p--hero">' +
-            '<div class="p-head"><span class="p-title">太阳路径</span><span class="p-sub">现在 41° 高 · 东南偏东</span></div>' +
+            '<div class="p-head"><span class="p-title">太阳路径</span><span class="p-sub">日出 ' + N.sunrise + ' · 日落 ' + N.sunset + '</span></div>' +
             sunArc(frac, 317, 132) +
             stamps([['日出', N.sunrise], ['正午', N.solarNoon], ['日落', N.sunset]]) +
           '</div>' +
           '<div class="p p--single" data-act="noop">' +
             '<span class="single-glyph">' + icon('sun', 22) + '</span>' +
-            '<span class="txt"><span class="t">黄金时刻 18:14</span><span class="s">低角度暖光 · 持续 24 分钟</span></span>' +
+            '<span class="txt"><span class="t">黄金时刻 ' + goldenHour + '</span><span class="s">日落前的低角度暖光</span></span>' +
             '<span class="chev">' + icon('chevron', 15) + '</span>' +
           '</div>' +
           '<button class="btn-primary btn-primary--pinned hit" data-act="remind">' + icon('bell', 17) + '提醒我看日落</button>' +
@@ -1232,13 +2858,10 @@ function sheetAir() {
     '<div class="scrim" data-act="close"></div>' +
     '<div class="sheet">' +
       '<div class="grabber"></div>' +
-      '<div class="sheet-head"><span class="sheet-title">空气质量</span><span class="p-sub">14:00 更新</span></div>' +
-      '<div class="sheet-figure"><div class="eyebrow" style="margin-bottom:2px">AQI · 优</div>' + figure([['42', '']], 'panel') + '</div>' +
+      '<div class="sheet-head"><span class="sheet-title">空气质量</span><span class="p-sub">国标 AQI</span></div>' +
+      '<div class="sheet-figure"><div class="eyebrow" style="margin-bottom:2px">AQI · ' + N.aqiCat + '</div>' + figure([[String(N.aqi), '']], 'panel') + '</div>' +
       '<div class="p p--list" style="padding:0 0 6px">' +
-        row({ ic: 'air', title: 'PM2.5', value: '18 µg/m³' }) +
-        row({ ic: 'air', title: 'PM10', value: '32 µg/m³' }) +
-        row({ ic: 'air', title: 'O₃', value: '46 µg/m³' }) +
-        row({ ic: 'air', title: 'NO₂', value: '21 µg/m³' }) +
+        APP.sample.air.pollutants.map((item) => row({ ic: 'air', title: item.key.replace('pm2_5', 'PM2.5').toUpperCase(), value: item.value + ' ' + item.unit })).join('') +
       '</div>' +
       '<div style="padding:14px 20px 0"><button class="btn-primary hit" data-act="close">好</button></div>' +
     '</div>' +
@@ -1261,7 +2884,6 @@ function device(opts) {
     '<div class="atmos-layer is-' + (active === 'sun' ? 'warm' : active === 'today' ? 'scenic' : 'quiet') + '" style="--weather-glow:'+WEATHER_SCENES[weather][2]+'%;'+(WEATHER_SCENES[weather][2]<60?'--weather-mid:var(--ref-canvas)':'')+'">' +
       '<div class="atmos-ridges">' + ridgeSvg() + '</div>' +
       '<div class="atmos-disc"></div>' +
-      weatherScene(weather) +
     '</div>' +
     statusBar() +
     '<div class="stage">' +
@@ -1270,7 +2892,7 @@ function device(opts) {
     '<div class="tabwrap' + (active === 'sun' ? ' is-hidden' : '') + '">' +
       '<div class="tabbar">' +
         '<div class="tab-pill"></div>' +
-        ['today', 'hourly', 'week'].map((k, i) => '<button data-tab="' + k + '" aria-selected="' + (k === active) + '">' + icon(['sun', 'chart', 'calendar'][i], 24) + '<span class="tl">' + ['今日', '逐时', '七日'][i] + '</span></button>').join('') +
+        ['today', 'hourly', 'week'].map((k, i) => '<button data-tab="' + k + '" aria-selected="' + (k === active) + '">' + icon(['sun', 'chart', 'calendar'][i], 24) + '<span class="tl">' + ['今日', '逐时', '预报'][i] + '</span></button>').join('') +
       '</div>' +
       '<button class="tab-detached" data-act="cities" aria-label="城市">' + icon('search', 24) + '</button>' +
     '</div>' +
@@ -1296,8 +2918,10 @@ function wire(d) {
     const layer = d.querySelector('.atmos-layer');
     layer.className = 'atmos-layer is-' + (name === 'sun' ? 'warm' : name === 'today' ? 'scenic' : 'quiet');
     const active = stage.querySelector('.scr.is-active');
-    if (active) active.scrollTop = 0;
-    resetEntrance(d);
+    if (active && !reduced) {
+      const heading = active.querySelector('.eyebrow, .title-wrap, .large-title');
+      if (heading) heading.animate([{opacity:.88}, {opacity:1}], {duration:120,easing:'cubic-bezier(.16,1,.3,1)'});
+    }
   }
 
   d.addEventListener('click', (e) => {
@@ -1315,7 +2939,7 @@ function wire(d) {
       if (act === 'pick-city') {
         const name = btn.querySelector('.t').textContent;
         const p = d.querySelector('.pill');
-        p.innerHTML = '<span class="glyph">' + icon('pin', 20) + '</span>' + name;
+        p.innerHTML = '<span class="glyph">' + icon('pin', 20) + '</span><span class="city-label">' + name + '</span>';
         closeSheets(d);
       } else closeSheets(d);
       return;
@@ -1331,18 +2955,6 @@ function openSheet(d, id) {
   el.classList.add('is-open');
 }
 function closeSheets(d) { d.querySelectorAll('.sheet-layer').forEach((s) => s.classList.remove('is-open')); }
-
-/* 面板入场：淡入 + 上移 8pt，逐块 40ms 错峰 */
-function resetEntrance(d) {
-  const items = d.querySelectorAll('.scr.is-active .p, .scr.is-active .qa, .scr.is-active .hero, .scr.is-active .title-wrap');
-  if (reduced) return;
-  items.forEach((el, i) => {
-    el.animate(
-      [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
-      { duration: 300, delay: i * 40, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'both' }
-    );
-  });
-}
 
 /* 数字滚动：400ms，只跑一次 */
 function countUp(d) {
@@ -1391,8 +3003,8 @@ if (params.get('ui') === '0') document.querySelector('.page-controls').style.dis
 if (gallery) {
   document.body.classList.add('view-gallery');
   const shots = theme === 'dark'
-    ? [['today', '今日'], ['week', '七日'], ['sun', '日出日落']]
-    : [['today', '今日'], ['hourly', '逐时'], ['week', '七日'], ['sun', '日出日落']];
+    ? [['today', '今日'], ['week', '预报'], ['sun', '日出日落']]
+    : [['today', '今日'], ['hourly', '逐时'], ['week', '预报'], ['sun', '日出日落']];
   shots.forEach(([screen, label]) => {
     const wrap = document.createElement('div');
     wrap.className = 'gwrap';
@@ -1423,6 +3035,14 @@ document.querySelectorAll('.page-controls button').forEach((b) => {
   });
 });
 const weatherSelect = document.querySelector('#weather-preview');
+const dataSelect = document.querySelector('#data-preview');
+dataSelect.value = params.get('data') || 'fresh';
+dataSelect.addEventListener('change', () => {
+  params.set('data', dataSelect.value);
+  params.set('theme', document.body.dataset.theme || theme);
+  params.delete('view');
+  location.search = params.toString();
+});
 Object.entries(WEATHER_SCENES).forEach(([key,value]) => weatherSelect.add(new Option(value[0],key)));
 weatherSelect.value = params.get('weather') || 'partlyCloudy';
 weatherSelect.addEventListener('change', () => {

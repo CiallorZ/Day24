@@ -59,6 +59,8 @@ export type QwWarning = {
   endTime?: string;
   description?: string;
   status?: string;
+  senderName?: string;
+  sender?: string;
 };
 
 /* ---------------- 单位换算（客户端不做数学） ---------------- */
@@ -227,6 +229,7 @@ export function mapWarning(dto: QwWarning, i = 0): Alert {
     type: dto.typeName ?? '',
     issuedAt: dto.issuedTime ?? new Date().toISOString(),
     expiresAt: dto.endTime ?? null,
+    source: dto.senderName ?? dto.sender,
     description: dto.description ?? '',
   };
 }

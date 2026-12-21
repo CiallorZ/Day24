@@ -3,7 +3,7 @@
  * 路径字符串由 @day24/core 的纯函数算好（有单测），Skia 只负责画 ——
  * 因此滚动时没有逐帧对象分配，也没有每帧 React 重渲染。
  */
-import { useEffect, useMemo } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Canvas, Circle, DashPathEffect, Group, LinearGradient, Path, RadialGradient, RoundedRect, vec } from '@shopify/react-native-skia';
 import { cancelAnimation, useDerivedValue, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -16,7 +16,7 @@ import { withAlpha } from '@/lib/color';
 
 /* ---------------- 温度曲线 ---------------- */
 
-export function Curve({
+export const Curve = memo(function Curve({
   values,
   nowIndex,
   width,
@@ -24,6 +24,7 @@ export function Curve({
   padTop = 16,
   padBottom = 18,
   showArea = true,
+  accessibilityLabel,
 }: {
   values: number[];
   nowIndex: number;
@@ -32,6 +33,7 @@ export function Curve({
   padTop?: number;
   padBottom?: number;
   showArea?: boolean;
+  accessibilityLabel?: string;
 }) {
   const { c, isDark } = useTheme();
   const focused = useIsFocused();
@@ -43,14 +45,16 @@ export function Curve({
     [values, nowIndex, plotWidth, height, padTop, padBottom]
   );
   const baseY = height - padBottom + 4;
+  const pastPath = useMemo(() => smoothPath(geo.past), [geo.past]);
+  const futurePath = useMemo(() => smoothPath(geo.future), [geo.future]);
   const area = useMemo(() => {
     if (!showArea) return '';
     return `${smoothPath(geo.points)}L${plotWidth} ${baseY}L0 ${baseY}Z`;
   }, [geo.points, showArea, plotWidth, baseY]);
 
   return (
-    <Canvas style={{ width, height }}>
-      <Group transform={[{ translateX: inset }]}>
+    <Canvas style={{ width: width + 28, height: height + 12, marginHorizontal: -14, marginVertical: -6 }} accessible={Boolean(accessibilityLabel)} accessibilityLabel={accessibilityLabel}>
+      <Group transform={[{ translateX: inset + 14 }, { translateY: 6 }]}>
       {showArea ? (
         <Path path={area}>
           <LinearGradient
@@ -62,9 +66,9 @@ export function Curve({
         </Path>
       ) : null}
 
-      <Path path={smoothPath(geo.past)} style="stroke" strokeWidth={stroke.chartLine} strokeCap="round" color={c.tint} strokeJoin="round" />
+      <Path path={pastPath} style="stroke" strokeWidth={stroke.chartLine} strokeCap="round" color={c.tint} strokeJoin="round" />
       <Path
-        path={smoothPath(geo.future)}
+        path={futurePath}
         style="stroke"
         strokeWidth={stroke.chartLineFuture}
         strokeCap="round"
@@ -78,11 +82,11 @@ export function Curve({
       <Circle cx={0} cy={geo.points[0]![1]} r={4} color={c.ink3} style="stroke" strokeWidth={stroke.endPoint} />
       <Circle cx={plotWidth} cy={geo.points[geo.points.length - 1]![1]} r={4} color={c.ink3} style="stroke" strokeWidth={stroke.endPoint} />
 
-      <NowMarker x={geo.now[0]} y={geo.now[1]} active={focused} />
+      <NowMarker x={geo.now[0]} y={geo.now[1]} radius={20} active={focused} />
       </Group>
     </Canvas>
   );
-}
+});
 
 /* ---------------- 现在点（风格的签名） ---------------- */
 
@@ -94,8 +98,13 @@ export function NowMarker({ x, y, radius = 30, active = false }: { x: number; y:
 
   useEffect(() => {
     breath.value = 1;
-    if (active && !reduced) breath.value = withRepeat(withTiming(motion.markerBreathScale, { duration: motion.duration.breathe }), -1, true);
-    return () => cancelAnimation(breath);
+    const timer = active && !reduced ? setTimeout(() => {
+      breath.value = withRepeat(withTiming(motion.markerBreathScale, { duration: motion.duration.breathe }), -1, true);
+    }, motion.duration.base) : undefined;
+    return () => {
+      if (timer !== undefined) clearTimeout(timer);
+      cancelAnimation(breath);
+    };
   }, [breath, active, reduced]);
 
   return (

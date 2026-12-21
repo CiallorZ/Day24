@@ -1,0 +1,89 @@
+import { ScrollView, View } from 'react-native';
+import Constants from 'expo-constants';
+import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { layout } from '@/design/tokens';
+import { Panel, Row, T } from '@/components/primitives';
+import { Atmosphere } from '@/components/Atmosphere';
+import { Toolbar } from '@/components/chrome';
+import { provider } from '@/data/providers';
+
+export type LegalPage = 'about' | 'privacy' | 'licenses' | 'terms';
+
+const pages: Record<LegalPage, { title: string; subtitle: string; sections: Array<{ title: string; body: string }> }> = {
+  about: {
+    title: '关于廿四时',
+    subtitle: '天气预报，不必热闹。',
+    sections: [
+      { title: '四个问题', body: '今天、逐时预报、多日预报、日出日落。廿四时用大数字、柔和光影与简短判断，帮助你快速做出决定。' },
+      { title: '数据来源', body: '正式数据由彩云天气经自建聚合层提供。预警内容来自发布台站，廿四时只结构化展示，不修改预警正文。' },
+      { title: '精度说明', body: '天气呈现可能经过网格、地形与地表修正，属于估算，不构成官方预报。请以气象主管部门发布的信息为准。' },
+      { title: '地形与地表数据', body: 'Copernicus GLO-30、GHSL、ESA WorldCover 与 Natural Earth。相关能力接入后会保留数据来源署名。' },
+    ],
+  },
+  privacy: {
+    title: '隐私政策',
+    subtitle: '看天气不需要账号。',
+    sections: [
+      { title: '定位用途', body: '只有你主动选择使用当前位置时，App 才申请使用期间定位。坐标用于获取附近天气，不用于广告、跟踪或后台定位。' },
+      { title: '保存在设备上的数据', body: '城市列表、阅读设置和最近的天气快照保存在本机。清除应用数据或卸载应用即可删除。' },
+      { title: '不采集的信息', body: '不读取通讯录、剪贴板、相册列表，不申请后台定位，不接入广告或社交 SDK，不出售个人信息。' },
+      { title: '网络与第三方', body: '真实天气模式下，城市坐标或网格位置会发送到天气聚合服务以获取天气。本地示例模式不需要上传位置。' },
+      { title: '你的选择', body: '你可以拒绝定位并手动选择城市。权限可在系统设置中随时撤回，拒绝权限不影响手动城市查询。' },
+    ],
+  },
+  licenses: {
+    title: '开源许可',
+    subtitle: '主要依赖与署名',
+    sections: [
+      { title: '应用框架', body: 'Expo、React、React Native、Expo Router、React Native Safe Area Context 与 Gesture Handler。各自遵循仓库中的开源许可证。' },
+      { title: '图形与状态', body: 'React Native Skia、React Native SVG、Reanimated、Worklets、TanStack Query、Zustand 与 Zod。' },
+      { title: '数据与地理资料', body: '彩云天气服务遵循其服务条款。Copernicus、GHSL、ESA WorldCover 与 Natural Earth 的署名随相应数据能力提供。' },
+      { title: '完整许可证', body: '发布构建应随包提供完整第三方许可证清单。当前版本可在项目源码与各依赖包中查阅对应 LICENSE 文件。' },
+    ],
+  },
+  terms: {
+    title: '服务条款',
+    subtitle: '核心天气阅读永久免费。',
+    sections: [
+      { title: '免费范围', body: '今天、逐时预报、多日预报、日出日落、空气质量与灾害预警阅读保持免费，不设置账号门槛。' },
+      { title: '信息性质', body: '天气数据存在时间与空间误差。本应用提供辅助信息，不替代气象主管部门发布的预报和预警。' },
+      { title: '安全决定', body: '遇到灾害预警或危险天气，请以当地主管部门和现场指引为准，不要仅依赖应用内展示作出安全决定。' },
+      { title: '订阅说明', body: '当前版本没有订阅、自动续费或应用内购买。未来若提供可选服务，会在购买前明确展示价格、周期、取消与退款方式。' },
+      { title: '服务变化', body: '数据来源、可用地区和功能可能随上游服务调整。重大变化会通过版本说明告知。' },
+    ],
+  },
+};
+
+export function LegalScreen({ page }: { page: LegalPage }) {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const content = pages[page];
+
+  return (
+    <View style={{ flex: 1 }}>
+      <Atmosphere variant="quiet" />
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}>
+        <Toolbar back={() => router.back()} actions={[]} />
+        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
+          <T role="largeTitle">{content.title}</T>
+          <T role="note" style={{ marginTop: 4 }}>{content.subtitle}</T>
+        </View>
+        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18, gap: layout.panelGap }}>
+          {page === 'about' ? (
+            <Panel variant="list" padded={false}>
+              <Row first icon="layers" title="版本" value={Constants.expoConfig?.version ?? '0.1.0'} />
+              <Row icon="cloud" title="当前数据模式" value={provider.id === 'mock' ? '本地示例' : '天气服务'} />
+            </Panel>
+          ) : null}
+          {content.sections.map((section) => (
+            <Panel key={section.title}>
+              <T role="panelTitle">{section.title}</T>
+              <T role="note" style={{ marginTop: 8 }}>{section.body}</T>
+            </Panel>
+          ))}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}

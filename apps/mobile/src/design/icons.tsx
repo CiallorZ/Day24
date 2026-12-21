@@ -166,5 +166,9 @@ export const weatherIcon: Record<WeatherCode, IconName> = {
   snow: 'snow',
   sleet: 'snow',
   windy: 'wind',
+  haze: 'fog',
+  dust: 'wind',
+  heavyRain: 'rain',
+  heavySnow: 'snow',
   unknown: 'cloud',
 };

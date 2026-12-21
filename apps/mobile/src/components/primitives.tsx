@@ -10,6 +10,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
@@ -106,9 +107,9 @@ export function Panel({
 export function PanelHead({ title, summary }: { title: string; summary?: string }) {
   return (
     <View style={styles.panelHead}>
-      <T role="panelTitle">{title}</T>
+      <T role="panelTitle" style={{ flexShrink: 1 }}>{title}</T>
       {summary ? (
-        <T role="note" tabularNums numberOfLines={1} style={{ flexShrink: 1, textAlign: 'right' }}>
+        <T role="note" tabularNums style={{ flexShrink: 1, textAlign: 'right' }}>
           {summary}
         </T>
       ) : null}
@@ -132,6 +133,7 @@ type AnimatedTextInputProps = {
   defaultValue: string;
   editable: false;
   underlineColorAndroid?: string;
+  allowFontScaling?: boolean;
   style: StyleProp<TextStyle>;
 };
 const AnimatedTextInput = Animated.createAnimatedComponent(TextInput) as unknown as ComponentType<AnimatedTextInputProps>;
@@ -147,6 +149,7 @@ function CountUp({ value, style }: { value: number; style: TextStyle }) {
     <AnimatedTextInput
       editable={false}
       underlineColorAndroid="transparent"
+      allowFontScaling={false}
       animatedProps={props}
       defaultValue={String(value)}
       style={[style, { padding: 0 }]}
@@ -190,6 +193,7 @@ export function Figure({
             />
           ) : (
             <Text
+              allowFontScaling={false}
               style={{
                 fontSize: s.size,
                 fontWeight: s.weight,
@@ -204,6 +208,7 @@ export function Figure({
           )}
           {p.u ? (
             <Text
+              allowFontScaling={false}
               style={{
                 fontSize: s.unit,
                 fontWeight: s.weight,
@@ -274,7 +279,7 @@ export function Row({ icon, title, sub, value, current, past, chevron, onPress, 
 
   if (!onPress) return body;
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => (pressed ? { opacity: motion.pressOpacity } : null)}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={[title, sub, value].filter(Boolean).join('，')} style={({ pressed }) => (pressed ? { opacity: motion.pressOpacity } : null)}>
       {body}
     </Pressable>
   );
@@ -369,14 +374,19 @@ export function QuickActions({
   items: Array<{ key: string; icon: IconName; label: string; accent?: boolean; onPress?: () => void }>;
 }) {
   const { c, isDark } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const twoColumns = width < 345 || fontScale > 1.25;
   return (
-    <View style={styles.qaRow}>
+    <View style={[styles.qaRow, twoColumns && { flexWrap: 'wrap' }]}>
       {items.map((it) => (
         <Pressable
           key={it.key}
+          accessibilityRole="button"
+          accessibilityLabel={it.label}
           onPress={it.onPress}
           style={({ pressed }) => [
             styles.qaTile,
+              twoColumns && { flexBasis: '46%' },
             {
               backgroundColor: c.glass,
               borderTopColor: c.rim,
@@ -388,7 +398,7 @@ export function QuickActions({
           ]}
         >
           <Icon name={it.icon} size={22} color={it.accent ? c.tint : c.ink2} />
-          <Text style={[font('chip'), { color: c.ink, marginTop: 7 }]} numberOfLines={1}>
+            <Text style={[font('chip'), { color: c.ink, marginTop: 7, textAlign: 'center' }]}>
             {it.label}
           </Text>
         </Pressable>
@@ -428,6 +438,8 @@ export function SingleRowPanel({
   const { c, isDark } = useTheme();
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[title, sub].filter(Boolean).join('，')}
       onPress={onPress}
       style={({ pressed }) => [
         styles.singleRow,
@@ -445,7 +457,7 @@ export function SingleRowPanel({
       <View style={{ flex: 1, marginLeft: 14, minWidth: 0 }}>
         <T role="rowTitleCurrent">{title}</T>
         {sub ? (
-          <T role="note" style={{ marginTop: 2 }} numberOfLines={2}>
+            <T role="note" style={{ marginTop: 2 }}>
             {sub}
           </T>
         ) : null}
@@ -492,7 +504,9 @@ const styles = StyleSheet.create({
   qaRow: { flexDirection: 'row', gap: 10 },
   qaTile: {
     flex: 1,
-    height: 76,
+    minHeight: 72,
+    paddingVertical: 8,
+    paddingHorizontal: 3,
     borderRadius: radius.tile,
     alignItems: 'center',
     justifyContent: 'center',
@@ -502,7 +516,8 @@ const styles = StyleSheet.create({
   singleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 72,
+    minHeight: 72,
+    paddingVertical: 10,
     paddingHorizontal: 18,
     borderTopWidth: stroke.rim,
     borderBottomWidth: stroke.rim,

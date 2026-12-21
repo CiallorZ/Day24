@@ -6,6 +6,7 @@
 import { ScreenBundle, WeatherText, type Place, type WeatherCode } from '@day24/contract';
 import { compassZh, sunTimes } from '@day24/core';
 import type { ScreenRequest, WeatherProvider } from './types';
+import { searchPlaces } from '../../../../bff/src/catalog.js';
 
 /** 稳定伪随机：同一天同一城市得到同一条曲线 */
 function seeded(seed: number): () => number {
@@ -19,10 +20,10 @@ function seeded(seed: number): () => number {
 
 const CONDITIONS: WeatherCode[] = ['clear', 'partlyCloudy', 'cloudy', 'rain', 'thunder', 'overcast'];
 
-function buildFor(place: Place, at: Date, hours: number, days: number, preview?: WeatherCode): ScreenBundle {
+function buildFor(place: Place, at: Date, hours: number, days: number, preview?: WeatherCode, ageMinutes = 0): ScreenBundle {
   const sun = sunTimes(at, place.lat, place.lon, place.tz);
   const rand = seeded(Math.round(place.lat * 1000) + Math.round(place.lon * 1000) + at.getUTCDate());
-  const base = (preview === 'snow' ? -5 : preview === 'sleet' ? 0 : 26) + rand() * 4; // 日均温
+  const base = (preview === 'snow' ? -5 : ['snow', 'heavySnow'].includes(preview ?? '') ? -5 : preview === 'sleet' ? 0 : 26) + rand() * 4; // 日均温
   const amplitude = 3 + rand() * 2;       // 日较差的一半
 
   const hourOfDay = (d: Date) => Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: place.tz }).format(d));
@@ -41,7 +42,7 @@ function buildFor(place: Place, at: Date, hours: number, days: number, preview?:
   const buildHour = (t: Date) => {
     const h = hourOfDay(t);
     const condition = preview ?? conditionAt(h);
-    const wet = ['rain', 'thunder', 'drizzle', 'snow', 'sleet'].includes(condition);
+    const wet = ['rain', 'heavyRain', 'thunder', 'drizzle', 'snow', 'heavySnow', 'sleet'].includes(condition);
     return {
       at: t.toISOString(),
       condition,
@@ -110,7 +111,7 @@ function buildFor(place: Place, at: Date, hours: number, days: number, preview?:
       },
       precip: {
         mmPerHour: hourPoints[0]?.precipMm ?? 0,
-        type: nowCondition === 'snow' ? 'snow' : nowCondition === 'sleet' ? 'mixed' : ['rain', 'thunder', 'drizzle'].includes(nowCondition) ? 'rain' : 'none',
+        type: ['snow','heavySnow'].includes(nowCondition) ? 'snow' : nowCondition === 'sleet' ? 'mixed' : ['rain', 'heavyRain', 'thunder', 'drizzle'].includes(nowCondition) ? 'rain' : 'none',
       },
     },
     hours: hourPoints,
@@ -129,7 +130,16 @@ function buildFor(place: Place, at: Date, hours: number, days: number, preview?:
         { key: 'no2', value: 21, unit: 'µg/m³' },
       ],
     },
-    alerts: [],
+    alerts: preview === 'thunder' ? [{
+      id: 'preview-thunder',
+      title: '雷阵雨黄色预警示例',
+      level: 'yellow',
+      type: '雷阵雨',
+      issuedAt: at.toISOString(),
+      expiresAt: new Date(at.getTime() + 2 * 3600_000).toISOString(),
+      source: '本地示例发布台站',
+      description: '预计未来两小时局地有雷阵雨，并可能伴有短时大风。请减少户外活动，避开积水与高空坠物。本条为界面验收示例，不是实际气象预警。',
+    }] : [],
     sun: {
       sunrise: sun.sunrise,
       solarNoon: sun.solarNoon,
@@ -139,26 +149,19 @@ function buildFor(place: Place, at: Date, hours: number, days: number, preview?:
       dayLengthMinutes: sun.dayLengthMinutes,
       polar: sun.polar,
     },
-    updatedAt: at.toISOString(),
+    updatedAt: new Date(at.getTime() - ageMinutes * 60_000).toISOString(),
     attribution: { text: preview ? '本地示例数据 · 天气动效预览' : '本地示例数据', url: '' },
   });
 }
 
 export const mockProvider: WeatherProvider = {
   id: 'mock',
-  async getScreen({ place, hours, days, mockWeather }: ScreenRequest) {
+  async getScreen({ place, hours, days, mockWeather, mockAgeMinutes }: ScreenRequest) {
     // 故意慢一点：让骨架结构、骨架屏与入场动画都能被看到
     await new Promise((r) => setTimeout(r, 160));
-    return buildFor(place, new Date(), hours, days, mockWeather);
+    return buildFor(place, new Date(), hours, days, mockWeather, mockAgeMinutes);
   },
   async search(query: string) {
-    const all: Place[] = [
-      { id: 'sg', name: '新加坡', lat: 1.35, lon: 103.82, tz: 'Asia/Singapore' },
-      { id: 'hk', name: '香港', lat: 22.32, lon: 114.17, tz: 'Asia/Hong_Kong' },
-      { id: 'sh', name: '上海', lat: 31.23, lon: 121.47, tz: 'Asia/Shanghai' },
-      { id: 'tyo', name: '东京', lat: 35.68, lon: 139.69, tz: 'Asia/Tokyo' },
-      { id: 'bj', name: '北京', lat: 39.9, lon: 116.41, tz: 'Asia/Shanghai' },
-    ];
-    return all.filter((p) => p.name.includes(query) || query.length === 0);
+    return searchPlaces(query);
   },
 };

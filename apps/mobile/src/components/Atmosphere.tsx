@@ -11,11 +11,11 @@ import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, RadialGradient,
 import { useAtmosphere, useTheme } from '@/design/theme';
 import { withAlpha } from '@/lib/color';
 import type { WeatherCode } from '@day24/contract';
-import { WeatherMotion, weatherGlow } from './WeatherMotion';
+import { weatherGlow } from './WeatherMotion';
 
 export type AtmosphereVariant = 'quiet' | 'scenic' | 'warm';
 
-export const Atmosphere = memo(function Atmosphere({ variant = 'quiet', condition, active = false }: { variant?: AtmosphereVariant; condition?: WeatherCode; active?: boolean }) {
+export const Atmosphere = memo(function Atmosphere({ variant = 'quiet', condition }: { variant?: AtmosphereVariant; condition?: WeatherCode }) {
   const { c, isDark } = useTheme();
   const a = useAtmosphere();
   const { width } = useWindowDimensions();
@@ -61,7 +61,6 @@ export const Atmosphere = memo(function Atmosphere({ variant = 'quiet', conditio
         <Rect x={0} y={0} width={width} height={topHeight} fill="url(#glow)" />
         {variant !== 'quiet' && !scenicWeather ? <Circle cx={glow.x} cy={glow.y} r={19} fill="url(#disc)" /> : null}
       </Svg>
-      {scenicWeather ? <WeatherMotion key={condition} condition={condition} width={width} active={active} /> : null}
       {variant === 'scenic' ? (
         <Svg width={width} height={200} viewBox="0 0 393 200" preserveAspectRatio="none" style={{ position: 'absolute', top: 250 }}>
           <Defs>

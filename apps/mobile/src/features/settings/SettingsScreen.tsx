@@ -15,7 +15,7 @@ import { provider } from '@/data/providers';
 import { WeatherText, type WeatherCode } from '@day24/contract';
 import { Icon, weatherIcon } from '@/design/icons';
 
-const PREVIEW_WEATHERS: Array<WeatherCode | 'auto'> = ['auto', 'clear', 'clearNight', 'partlyCloudy', 'cloudy', 'overcast', 'fog', 'drizzle', 'rain', 'thunder', 'snow', 'sleet', 'windy'];
+const PREVIEW_WEATHERS: Array<WeatherCode | 'auto'> = ['auto', 'clear', 'clearNight', 'partlyCloudy', 'cloudy', 'overcast', 'fog', 'drizzle', 'rain', 'thunder', 'snow', 'sleet', 'windy', 'haze', 'dust', 'heavyRain', 'heavySnow'];
 
 export function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -66,6 +66,17 @@ export function SettingsScreen() {
                 })}
               </View>
             </Panel>
+        </View> : null}
+
+        {provider.id === 'mock' ? <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
+          <SectionLabel>数据状态预览</SectionLabel>
+          <Panel style={{ marginTop: 6 }}>
+            <Segmented
+              items={[{ key: 'fresh', label: '新鲜' }, { key: 'stale', label: '偏旧' }, { key: 'severe', label: '陈旧' }]}
+              value={s.mockAgeMinutes > 180 ? 'severe' : s.mockAgeMinutes > 60 ? 'stale' : 'fresh'}
+              onChange={(value) => { s.setMockAgeMinutes(value === 'severe' ? 240 : value === 'stale' ? 90 : 0); router.navigate('/'); }}
+            />
+          </Panel>
         </View> : null}
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
@@ -120,10 +131,14 @@ export function SettingsScreen() {
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <SectionLabel>关于</SectionLabel>
           <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
-            <Row first icon="layers" title="版本" value={Constants.expoConfig?.version ?? '0.1.0'} />
-            <Row icon="air" title="数据来源" sub="和风天气 · 经自建 BFF 聚合" value="" />
-            <Row icon="settings" title="隐私" sub="坐标只用于取天气，不落库、不上报" value="" />
+            <Row first icon="layers" title="关于与数据来源" chevron onPress={() => router.push('/about')} />
+            <Row icon="pin" title="使用我的位置" sub="只在主动选择时申请，拒绝也能用" chevron onPress={() => router.push('/permission')} />
+            <Row icon="settings" title="隐私政策" chevron onPress={() => router.push('/privacy')} />
+            <Row icon="layers" title="开源许可" chevron onPress={() => router.push('/licenses')} />
+            <Row icon="layers" title="服务条款" chevron onPress={() => router.push('/terms')} />
+            <Row icon="settings" title="数据诊断" sub="内测信息与数据状态" chevron onPress={() => router.push('/debug')} />
           </Panel>
+          <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>版本 {Constants.expoConfig?.version ?? '0.1.0'}</T>
           <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>
             廿四时 Day24 · 每一次都只问一次天气
           </T>

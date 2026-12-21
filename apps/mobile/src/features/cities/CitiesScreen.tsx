@@ -24,8 +24,12 @@ export function CitiesScreen() {
   const { places, place, addPlace, setPlace, removePlace } = useSettings();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[]>([]);
+  const [message, setMessage] = useState('');
+  const searching = query.trim().length > 0;
 
   useEffect(() => {
+    setResults([]);
+    setMessage('');
     if (query.trim().length === 0) {
       setResults([]);
       return;
@@ -34,8 +38,8 @@ export function CitiesScreen() {
     const id = setTimeout(() => {
       provider
         .search(query.trim(), ctrl.signal)
-        .then(setResults)
-        .catch(() => setResults([]));
+        .then(items => { if (!ctrl.signal.aborted) { setResults(items); setMessage(items.length ? '' : '没有找到这个城市'); } })
+        .catch(() => { if (!ctrl.signal.aborted) setMessage('暂时无法搜索，请再试一次。'); });
     }, 250);
     return () => {
       clearTimeout(id);
@@ -50,12 +54,12 @@ export function CitiesScreen() {
         contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
         keyboardShouldPersistTaps="handled"
       >
-        <Toolbar back={() => router.back()} actions={[{ icon: 'pin', label: '定位到当前位置', onPress: () => {} }]} />
+        <Toolbar back={() => router.back()} actions={[{ icon: 'pin', label: '定位到当前位置', onPress: () => router.push('/permission') }]} />
 
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="largeTitle">城市</T>
           <T role="note" style={{ marginTop: 4 }}>
-            最多 12 个；长按删除
+            最多 12 个城市
           </T>
         </View>
 
@@ -80,9 +84,10 @@ export function CitiesScreen() {
         </View>
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 20 }}>
-          <SectionLabel>{results.length > 0 ? '搜索结果' : '已添加'}</SectionLabel>
+          <SectionLabel>{searching ? '搜索结果' : '已添加'}</SectionLabel>
+          {message ? <T role="note" style={{ marginTop: 8 }}>{message}</T> : null}
           <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
-            {(results.length > 0 ? results : places).map((p, i) => (
+            {(searching ? results : places).map((p, i) => (
               <Row
                 key={p.id}
                 first={i === 0}
@@ -93,7 +98,7 @@ export function CitiesScreen() {
                 value={p.id === place.id ? '当前' : undefined}
                 chevron={p.id !== place.id}
                 onPress={() => {
-                  if (results.length > 0) addPlace(p);
+                  if (searching) { if (!addPlace(p)) { setMessage('最多 12 个城市，先删一个。'); return; } }
                   else setPlace(p);
                   router.back();
                 }}

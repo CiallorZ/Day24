@@ -1,6 +1,6 @@
 name = "day24-bff"
 main = "src/index.ts"
-compatibility_date = "2026-11-01"
+compatibility_date = "2025-01-01"
 compatibility_flags = ["nodejs_compat"]
 
 # 边缘缓存：一屏一次请求的关键

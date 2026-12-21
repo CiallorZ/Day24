@@ -9,7 +9,7 @@ const place = { id: 'sg', name: '新加坡', admin: '新加坡', lat: 1.3521, lo
 async function main() {
   const bundle = await mockProvider.getScreen({
     place,
-    hours: 24,
+    hours: 48,
     days: 7,
     units: 'metric',
     aqiScale: 'cn',

@@ -8,7 +8,7 @@ import type { ScreenRequest, WeatherProvider } from './types';
 const BASE = process.env.EXPO_PUBLIC_BFF_URL ?? 'http://127.0.0.1:8787';
 const CLIENT_KEY = process.env.EXPO_PUBLIC_CLIENT_KEY ?? '';
 
-const TIMEOUT_MS = 6000;
+const TIMEOUT_MS = 4000;
 
 async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {
   const ctrl = new AbortController();

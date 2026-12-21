@@ -1,0 +1,1200 @@
+{
+  "device": "2509FPN0BC",
+  "os": "17",
+  "build": "day24-weather-refined.apk",
+  "method": "15-second gfxinfo reset/sample per weather; OS aggregate counters plus last 120 frame records and DisplayPresentTime intervals. Includes Android 17 nonzero frame flags with valid completion/presentation timestamps. Excludes entry animation; no polling during samples. Discards frame records whose IntendedVsync predates the gfxinfo reset timestamp.",
+  "scenes": {
+    "clear": {
+      "gfxinfo": {
+        "Total frames rendered": "1864",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "38 (2.04%)",
+        "50th percentile": "7ms",
+        "90th percentile": "8ms",
+        "95th percentile": "9ms",
+        "99th percentile": "11ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      },
+      "intendedVsync": {
+        "frames": 120,
+        "fps": 60.15,
+        "maxMs": 16.63,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.978
+      },
+      "displayPresent": {
+        "frames": 120,
+        "fps": 60.15,
+        "maxMs": 16.63,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.978
+      },
+      "medianRefreshIntervalMs": 16.63,
+      "elapsedSeconds": 15.0,
+      "completion": {
+        "sampleFrames": 120,
+        "over20ms": 0,
+        "over34ms": 0,
+        "maxMs": 12.42
+      },
+      "appearance": "dark"
+    },
+    "clearNight": {
+      "gfxinfo": {
+        "Total frames rendered": "2096",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "808 (38.55%)",
+        "50th percentile": "8ms",
+        "90th percentile": "23ms",
+        "95th percentile": "24ms",
+        "99th percentile": "26ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      },
+      "intendedVsync": {
+        "frames": 119,
+        "fps": 53.35,
+        "maxMs": 33.27,
+        "over20ms": 15,
+        "over34ms": 0,
+        "spanSeconds": 2.212
+      },
+      "displayPresent": {
+        "frames": 119,
+        "fps": 56.31,
+        "maxMs": 33.26,
+        "over20ms": 8,
+        "over34ms": 0,
+        "spanSeconds": 2.095
+      },
+      "medianRefreshIntervalMs": 16.63,
+      "elapsedSeconds": 15.0,
+      "completion": {
+        "sampleFrames": 119,
+        "over20ms": 104,
+        "over34ms": 0,
+        "maxMs": 27.57
+      },
+      "appearance": "dark"
+    },
+    "partlyCloudy": {
+      "gfxinfo": {
+        "Total frames rendered": "1846",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "70 (3.79%)",
+        "50th percentile": "10ms",
+        "90th percentile": "11ms",
+        "95th percentile": "11ms",
+        "99th percentile": "13ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      },
+      "intendedVsync": {
+        "frames": 118,
+        "fps": 60.11,
+        "maxMs": 16.65,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.947
+      },
+      "displayPresent": {
+        "frames": 118,
+        "fps": 59.1,
+        "maxMs": 49.91,
+        "over20ms": 1,
+        "over34ms": 1,
+        "spanSeconds": 1.98
+      },
+      "medianRefreshIntervalMs": 16.64,
+      "elapsedSeconds": 15.0,
+      "completion": {
+        "sampleFrames": 118,
+        "over20ms": 0,
+        "over34ms": 0,
+        "maxMs": 13.89
+      },
+      "appearance": "light"
+    },
+    "cloudy": {
+      "gfxinfo": {
+        "Total frames rendered": "1858",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "82 (4.41%)",
+        "50th percentile": "9ms",
+        "90th percentile": "10ms",
+        "95th percentile": "11ms",
+        "99th percentile": "13ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      },
+      "intendedVsync": {
+        "frames": 118,
+        "fps": 60.12,
+        "maxMs": 16.65,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.946
+      },
+      "displayPresent": {
+        "frames": 118,
+        "fps": 59.11,
+        "maxMs": 49.89,
+        "over20ms": 1,
+        "over34ms": 1,
+        "spanSeconds": 1.979
+      },
+      "medianRefreshIntervalMs": 16.63,
+      "elapsedSeconds": 15.0,
+      "completion": {
+        "sampleFrames": 118,
+        "over20ms": 0,
+        "over34ms": 0,
+        "maxMs": 14.53
+      },
+      "appearance": "light"
+    },
+    "overcast": {
+      "gfxinfo": {
+        "Total frames rendered": "1822",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "76 (4.17%)",
+        "50th percentile": "9ms",
+        "90th percentile": "10ms",
+        "95th percentile": "11ms",
+        "99th percentile": "14ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      },
+      "intendedVsync": {
+        "frames": 119,
+        "fps": 60.14,
+        "maxMs": 16.64,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.962
+      },
+      "displayPresent": {
+        "frames": 119,
+        "fps": 59.63,
+        "maxMs": 33.26,
+        "over20ms": 1,
+        "over34ms": 0,
+        "spanSeconds": 1.979
+      },
+      "medianRefreshIntervalMs": 16.63,
+      "elapsedSeconds": 15.0,
+      "completion": {
+        "sampleFrames": 119,
+        "over20ms": 0,
+        "over34ms": 0,
+        "maxMs": 16.17
+      },
+      "appearance": "light"
+    },
+    "fog": {
+      "gfxinfo": {
+        "Total frames rendered": "1862",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "70 (3.76%)",
+        "50th percentile": "9ms",
+        "90th percentile": "10ms",
+        "95th percentile": "11ms",
+        "99th percentile": "13ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      },
+      "intendedVsync": {
+        "frames": 119,
+        "fps": 60.11,
+        "maxMs": 16.64,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.963
+      },
+      "displayPresent": {
+        "frames": 119,
+        "fps": 59.61,
+        "maxMs": 33.27,
+        "over20ms": 1,
+        "over34ms": 0,
+        "spanSeconds": 1.98
+      },
+      "medianRefreshIntervalMs": 16.64,
+      "elapsedSeconds": 15.0,
+      "completion": {
+        "sampleFrames": 119,
+        "over20ms": 0,
+        "over34ms": 0,
+        "maxMs": 14.73
+      },
+      "appearance": "light"
+    },
+    "drizzle": {
+      "gfxinfo": {
+        "Total frames rendered": "1864",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "120 (6.44%)",
+        "50th percentile": "10ms",
+        "90th percentile": "11ms",
+        "95th percentile": "12ms",
+        "99th percentile": "13ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      },
+      "intendedVsync": {
+        "frames": 120,
+        "fps": 60.13,
+        "maxMs": 16.64,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.979
+      },
+      "displayPresent": {
+        "frames": 120,
+        "fps": 60.13,
+        "maxMs": 16.64,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.979
+      },
+      "medianRefreshIntervalMs": 16.63,
+      "elapsedSeconds": 15.0,
+      "completion": {
+        "sampleFrames": 120,
+        "over20ms": 0,
+        "over34ms": 0,
+        "maxMs": 14.4
+      },
+      "appearance": "light"
+    },
+    "rain": {
+      "gfxinfo": {
+        "Total frames rendered": "1860",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "166 (8.92%)",
+        "50th percentile": "10ms",
+        "90th percentile": "11ms",
+        "95th percentile": "12ms",
+        "99th percentile": "14ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      },
+      "intendedVsync": {
+        "frames": 120,
+        "fps": 60.12,
+        "maxMs": 16.64,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.979
+      },
+      "displayPresent": {
+        "frames": 120,
+        "fps": 60.12,
+        "maxMs": 16.64,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.979
+      },
+      "medianRefreshIntervalMs": 16.63,
+      "elapsedSeconds": 15.0,
+      "completion": {
+        "sampleFrames": 120,
+        "over20ms": 0,
+        "over34ms": 0,
+        "maxMs": 16.24
+      },
+      "appearance": "light"
+    },
+    "thunder": {
+      "gfxinfo": {
+        "Total frames rendered": "1858",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "166 (8.93%)",
+        "50th percentile": "10ms",
+        "90th percentile": "11ms",
+        "95th percentile": "12ms",
+        "99th percentile": "15ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      },
+      "intendedVsync": {
+        "frames": 120,
+        "fps": 60.12,
+        "maxMs": 16.64,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.979
+      },
+      "displayPresent": {
+        "frames": 120,
+        "fps": 60.12,
+        "maxMs": 16.64,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.979
+      },
+      "medianRefreshIntervalMs": 16.63,
+      "elapsedSeconds": 15.0,
+      "completion": {
+        "sampleFrames": 120,
+        "over20ms": 0,
+        "over34ms": 0,
+        "maxMs": 16.6
+      },
+      "appearance": "light"
+    },
+    "snow": {
+      "gfxinfo": {
+        "Total frames rendered": "1866",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "154 (8.25%)",
+        "50th percentile": "10ms",
+        "90th percentile": "11ms",
+        "95th percentile": "12ms",
+        "99th percentile": "13ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      },
+      "intendedVsync": {
+        "frames": 120,
+        "fps": 60.14,
+        "maxMs": 16.64,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.979
+      },
+      "displayPresent": {
+        "frames": 120,
+        "fps": 60.14,
+        "maxMs": 16.64,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.979
+      },
+      "medianRefreshIntervalMs": 16.63,
+      "elapsedSeconds": 15.0,
+      "completion": {
+        "sampleFrames": 120,
+        "over20ms": 0,
+        "over34ms": 0,
+        "maxMs": 15.09
+      },
+      "appearance": "light"
+    },
+    "sleet": {
+      "gfxinfo": {
+        "Total frames rendered": "1854",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "222 (11.97%)",
+        "50th percentile": "10ms",
+        "90th percentile": "11ms",
+        "95th percentile": "12ms",
+        "99th percentile": "13ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      },
+      "intendedVsync": {
+        "frames": 120,
+        "fps": 60.12,
+        "maxMs": 16.64,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.979
+      },
+      "displayPresent": {
+        "frames": 120,
+        "fps": 60.12,
+        "maxMs": 16.64,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.98
+      },
+      "medianRefreshIntervalMs": 16.64,
+      "elapsedSeconds": 15.0,
+      "completion": {
+        "sampleFrames": 120,
+        "over20ms": 0,
+        "over34ms": 0,
+        "maxMs": 13.7
+      },
+      "appearance": "light"
+    },
+    "windy": {
+      "gfxinfo": {
+        "Total frames rendered": "1854",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "116 (6.26%)",
+        "50th percentile": "10ms",
+        "90th percentile": "11ms",
+        "95th percentile": "12ms",
+        "99th percentile": "13ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      },
+      "intendedVsync": {
+        "frames": 119,
+        "fps": 60.12,
+        "maxMs": 16.65,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.963
+      },
+      "displayPresent": {
+        "frames": 119,
+        "fps": 59.62,
+        "maxMs": 33.27,
+        "over20ms": 1,
+        "over34ms": 0,
+        "spanSeconds": 1.979
+      },
+      "medianRefreshIntervalMs": 16.63,
+      "elapsedSeconds": 15.0,
+      "completion": {
+        "sampleFrames": 119,
+        "over20ms": 0,
+        "over34ms": 0,
+        "maxMs": 15.16
+      },
+      "appearance": "light"
+    }
+  },
+  "tabSwitch": {
+    "method": "Reset and capture each transition individually; one tap, then 0.8s quiet observation. Presentation gaps may include intentional idle after animation.",
+    "samples": [
+      {
+        "gfxinfo": {
+          "Total frames rendered": "220",
+          "Janky frames": "0 (0.00%)",
+          "Janky frames (legacy)": "14 (6.36%)",
+          "50th percentile": "8ms",
+          "90th percentile": "11ms",
+          "95th percentile": "12ms",
+          "99th percentile": "65ms",
+          "Number Missed Vsync": "0",
+          "Number Frame deadline missed": "0"
+        },
+        "intendedVsync": {
+          "frames": 109,
+          "fps": 102.25,
+          "maxMs": 58.23,
+          "over20ms": 2,
+          "over34ms": 1,
+          "spanSeconds": 1.056
+        },
+        "displayPresent": {
+          "frames": 109,
+          "fps": 35.78,
+          "maxMs": 1962.59,
+          "over20ms": 2,
+          "over34ms": 2,
+          "spanSeconds": 3.019
+        },
+        "medianRefreshIntervalMs": 8.32,
+        "transition": "today-hourly",
+        "round": 1,
+        "completion": {
+          "sampleFrames": 109,
+          "over20ms": 2,
+          "over34ms": 2,
+          "maxMs": 78.79
+        }
+      },
+      {
+        "gfxinfo": {
+          "Total frames rendered": "254",
+          "Janky frames": "0 (0.00%)",
+          "Janky frames (legacy)": "80 (31.37%)",
+          "50th percentile": "16ms",
+          "90th percentile": "16ms",
+          "95th percentile": "16ms",
+          "99th percentile": "42ms",
+          "Number Missed Vsync": "0",
+          "Number Frame deadline missed": "0"
+        },
+        "intendedVsync": {
+          "frames": 119,
+          "fps": 114.43,
+          "maxMs": 41.58,
+          "over20ms": 2,
+          "over34ms": 1,
+          "spanSeconds": 1.031
+        },
+        "displayPresent": {
+          "frames": 119,
+          "fps": 112.62,
+          "maxMs": 66.53,
+          "over20ms": 1,
+          "over34ms": 1,
+          "spanSeconds": 1.048
+        },
+        "medianRefreshIntervalMs": 8.32,
+        "transition": "hourly-week",
+        "round": 1,
+        "completion": {
+          "sampleFrames": 119,
+          "over20ms": 2,
+          "over34ms": 2,
+          "maxMs": 69.08
+        }
+      },
+      {
+        "gfxinfo": {
+          "Total frames rendered": "232",
+          "Janky frames": "0 (0.00%)",
+          "Janky frames (legacy)": "6 (2.59%)",
+          "50th percentile": "8ms",
+          "90th percentile": "9ms",
+          "95th percentile": "10ms",
+          "99th percentile": "85ms",
+          "Number Missed Vsync": "0",
+          "Number Frame deadline missed": "0"
+        },
+        "intendedVsync": {
+          "frames": 115,
+          "fps": 109.64,
+          "maxMs": 83.16,
+          "over20ms": 1,
+          "over34ms": 1,
+          "spanSeconds": 1.04
+        },
+        "displayPresent": {
+          "frames": 115,
+          "fps": 67.19,
+          "maxMs": 665.37,
+          "over20ms": 2,
+          "over34ms": 2,
+          "spanSeconds": 1.697
+        },
+        "medianRefreshIntervalMs": 8.32,
+        "transition": "week-today",
+        "round": 1,
+        "completion": {
+          "sampleFrames": 115,
+          "over20ms": 2,
+          "over34ms": 2,
+          "maxMs": 90.56
+        }
+      },
+      {
+        "gfxinfo": {
+          "Total frames rendered": "238",
+          "Janky frames": "0 (0.00%)",
+          "Janky frames (legacy)": "10 (4.20%)",
+          "50th percentile": "8ms",
+          "90th percentile": "10ms",
+          "95th percentile": "10ms",
+          "99th percentile": "53ms",
+          "Number Missed Vsync": "0",
+          "Number Frame deadline missed": "0"
+        },
+        "intendedVsync": {
+          "frames": 118,
+          "fps": 115.31,
+          "maxMs": 49.91,
+          "over20ms": 1,
+          "over34ms": 1,
+          "spanSeconds": 1.015
+        },
+        "displayPresent": {
+          "frames": 118,
+          "fps": 72.89,
+          "maxMs": 590.51,
+          "over20ms": 2,
+          "over34ms": 2,
+          "spanSeconds": 1.605
+        },
+        "medianRefreshIntervalMs": 8.32,
+        "transition": "today-hourly",
+        "round": 2,
+        "completion": {
+          "sampleFrames": 118,
+          "over20ms": 2,
+          "over34ms": 2,
+          "maxMs": 60.86
+        }
+      },
+      {
+        "gfxinfo": {
+          "Total frames rendered": "232",
+          "Janky frames": "0 (0.00%)",
+          "Janky frames (legacy)": "8 (3.45%)",
+          "50th percentile": "7ms",
+          "90th percentile": "8ms",
+          "95th percentile": "10ms",
+          "99th percentile": "40ms",
+          "Number Missed Vsync": "0",
+          "Number Frame deadline missed": "0"
+        },
+        "intendedVsync": {
+          "frames": 114,
+          "fps": 116.13,
+          "maxMs": 33.27,
+          "over20ms": 1,
+          "over34ms": 0,
+          "spanSeconds": 0.973
+        },
+        "displayPresent": {
+          "frames": 114,
+          "fps": 100.64,
+          "maxMs": 166.35,
+          "over20ms": 2,
+          "over34ms": 1,
+          "spanSeconds": 1.123
+        },
+        "medianRefreshIntervalMs": 8.32,
+        "transition": "hourly-week",
+        "round": 2,
+        "completion": {
+          "sampleFrames": 114,
+          "over20ms": 2,
+          "over34ms": 2,
+          "maxMs": 44.69
+        }
+      },
+      {
+        "gfxinfo": {
+          "Total frames rendered": "230",
+          "Janky frames": "0 (0.00%)",
+          "Janky frames (legacy)": "4 (1.74%)",
+          "50th percentile": "8ms",
+          "90th percentile": "10ms",
+          "95th percentile": "11ms",
+          "99th percentile": "69ms",
+          "Number Missed Vsync": "0",
+          "Number Frame deadline missed": "0"
+        },
+        "intendedVsync": {
+          "frames": 114,
+          "fps": 111.36,
+          "maxMs": 66.53,
+          "over20ms": 1,
+          "over34ms": 1,
+          "spanSeconds": 1.015
+        },
+        "displayPresent": {
+          "frames": 114,
+          "fps": 99.17,
+          "maxMs": 133.04,
+          "over20ms": 2,
+          "over34ms": 2,
+          "spanSeconds": 1.139
+        },
+        "medianRefreshIntervalMs": 8.32,
+        "transition": "week-today",
+        "round": 2,
+        "completion": {
+          "sampleFrames": 114,
+          "over20ms": 2,
+          "over34ms": 2,
+          "maxMs": 76.88
+        }
+      },
+      {
+        "gfxinfo": {
+          "Total frames rendered": "224",
+          "Janky frames": "0 (0.00%)",
+          "Janky frames (legacy)": "4 (1.79%)",
+          "50th percentile": "8ms",
+          "90th percentile": "9ms",
+          "95th percentile": "9ms",
+          "99th percentile": "48ms",
+          "Number Missed Vsync": "0",
+          "Number Frame deadline missed": "0"
+        },
+        "intendedVsync": {
+          "frames": 111,
+          "fps": 113.99,
+          "maxMs": 49.92,
+          "over20ms": 1,
+          "over34ms": 1,
+          "spanSeconds": 0.965
+        },
+        "displayPresent": {
+          "frames": 111,
+          "fps": 97.94,
+          "maxMs": 166.39,
+          "over20ms": 2,
+          "over34ms": 2,
+          "spanSeconds": 1.123
+        },
+        "medianRefreshIntervalMs": 8.32,
+        "transition": "today-hourly",
+        "round": 3,
+        "completion": {
+          "sampleFrames": 111,
+          "over20ms": 2,
+          "over34ms": 2,
+          "maxMs": 54.35
+        }
+      },
+      {
+        "gfxinfo": {
+          "Total frames rendered": "238",
+          "Janky frames": "0 (0.00%)",
+          "Janky frames (legacy)": "10 (4.20%)",
+          "50th percentile": "7ms",
+          "90th percentile": "9ms",
+          "95th percentile": "11ms",
+          "99th percentile": "40ms",
+          "Number Missed Vsync": "0",
+          "Number Frame deadline missed": "0"
+        },
+        "intendedVsync": {
+          "frames": 118,
+          "fps": 114.32,
+          "maxMs": 41.6,
+          "over20ms": 1,
+          "over34ms": 1,
+          "spanSeconds": 1.023
+        },
+        "displayPresent": {
+          "frames": 118,
+          "fps": 108.17,
+          "maxMs": 66.56,
+          "over20ms": 2,
+          "over34ms": 2,
+          "spanSeconds": 1.082
+        },
+        "medianRefreshIntervalMs": 8.32,
+        "transition": "hourly-week",
+        "round": 3,
+        "completion": {
+          "sampleFrames": 118,
+          "over20ms": 2,
+          "over34ms": 2,
+          "maxMs": 46.46
+        }
+      },
+      {
+        "gfxinfo": {
+          "Total frames rendered": "228",
+          "Janky frames": "0 (0.00%)",
+          "Janky frames (legacy)": "4 (1.75%)",
+          "50th percentile": "8ms",
+          "90th percentile": "9ms",
+          "95th percentile": "10ms",
+          "99th percentile": "77ms",
+          "Number Missed Vsync": "0",
+          "Number Frame deadline missed": "0"
+        },
+        "intendedVsync": {
+          "frames": 113,
+          "fps": 111.23,
+          "maxMs": 74.91,
+          "over20ms": 1,
+          "over34ms": 1,
+          "spanSeconds": 1.007
+        },
+        "displayPresent": {
+          "frames": 113,
+          "fps": 96.14,
+          "maxMs": 166.39,
+          "over20ms": 2,
+          "over34ms": 2,
+          "spanSeconds": 1.165
+        },
+        "medianRefreshIntervalMs": 8.32,
+        "transition": "week-today",
+        "round": 3,
+        "completion": {
+          "sampleFrames": 113,
+          "over20ms": 2,
+          "over34ms": 2,
+          "maxMs": 83.19
+        }
+      }
+    ],
+    "summary": {
+      "samples": 9,
+      "sampleFrames": 1031,
+      "completionOver20ms": 18,
+      "completionOver34ms": 18,
+      "maxFrameCompletionMs": 90.56,
+      "frameworkJankFrames": 0
+    }
+  },
+  "hourlyScroll": {
+    "method": "Eight native 330ms swipe gestures, alternating directions, captured separately after each 0.25s settle.",
+    "samples": [
+      {
+        "gfxinfo": {
+          "Total frames rendered": "190",
+          "Janky frames": "0 (0.00%)",
+          "Janky frames (legacy)": "0 (0.00%)",
+          "50th percentile": "6ms",
+          "90th percentile": "8ms",
+          "95th percentile": "8ms",
+          "99th percentile": "12ms",
+          "Number Missed Vsync": "0",
+          "Number Frame deadline missed": "0"
+        },
+        "intendedVsync": {
+          "frames": 94,
+          "fps": 118.88,
+          "maxMs": 16.64,
+          "over20ms": 0,
+          "over34ms": 0,
+          "spanSeconds": 0.782
+        },
+        "displayPresent": {
+          "frames": 94,
+          "fps": 82.78,
+          "maxMs": 357.8,
+          "over20ms": 1,
+          "over34ms": 1,
+          "spanSeconds": 1.123
+        },
+        "medianRefreshIntervalMs": 8.32,
+        "completion": {
+          "sampleFrames": 94,
+          "over20ms": 0,
+          "over34ms": 0,
+          "maxMs": 12.16
+        }
+      },
+      {
+        "gfxinfo": {
+          "Total frames rendered": "174",
+          "Janky frames": "0 (0.00%)",
+          "Janky frames (legacy)": "4 (2.30%)",
+          "50th percentile": "7ms",
+          "90th percentile": "8ms",
+          "95th percentile": "9ms",
+          "99th percentile": "13ms",
+          "Number Missed Vsync": "0",
+          "Number Frame deadline missed": "0"
+        },
+        "intendedVsync": {
+          "frames": 86,
+          "fps": 120.15,
+          "maxMs": 8.32,
+          "over20ms": 0,
+          "over34ms": 0,
+          "spanSeconds": 0.707
+        },
+        "displayPresent": {
+          "frames": 86,
+          "fps": 96.35,
+          "maxMs": 183.08,
+          "over20ms": 1,
+          "over34ms": 1,
+          "spanSeconds": 0.882
+        },
+        "medianRefreshIntervalMs": 8.32,
+        "completion": {
+          "sampleFrames": 86,
+          "over20ms": 0,
+          "over34ms": 0,
+          "maxMs": 13.68
+        }
+      },
+      {
+        "gfxinfo": {
+          "Total frames rendered": "176",
+          "Janky frames": "0 (0.00%)",
+          "Janky frames (legacy)": "0 (0.00%)",
+          "50th percentile": "7ms",
+          "90th percentile": "8ms",
+          "95th percentile": "9ms",
+          "99th percentile": "11ms",
+          "Number Missed Vsync": "0",
+          "Number Frame deadline missed": "0"
+        },
+        "intendedVsync": {
+          "frames": 88,
+          "fps": 120.16,
+          "maxMs": 8.33,
+          "over20ms": 0,
+          "over34ms": 0,
+          "spanSeconds": 0.724
+        },
+        "displayPresent": {
+          "frames": 88,
+          "fps": 110.04,
+          "maxMs": 74.9,
+          "over20ms": 1,
+          "over34ms": 1,
+          "spanSeconds": 0.791
+        },
+        "medianRefreshIntervalMs": 8.32,
+        "completion": {
+          "sampleFrames": 88,
+          "over20ms": 0,
+          "over34ms": 0,
+          "maxMs": 11.8
+        }
+      },
+      {
+        "gfxinfo": {
+          "Total frames rendered": "164",
+          "Janky frames": "0 (0.00%)",
+          "Janky frames (legacy)": "0 (0.00%)",
+          "50th percentile": "6ms",
+          "90th percentile": "6ms",
+          "95th percentile": "7ms",
+          "99th percentile": "8ms",
+          "Number Missed Vsync": "0",
+          "Number Frame deadline missed": "0"
+        },
+        "intendedVsync": {
+          "frames": 82,
+          "fps": 114.49,
+          "maxMs": 16.65,
+          "over20ms": 0,
+          "over34ms": 0,
+          "spanSeconds": 0.708
+        },
+        "displayPresent": {
+          "frames": 82,
+          "fps": 94.48,
+          "maxMs": 158.18,
+          "over20ms": 1,
+          "over34ms": 1,
+          "spanSeconds": 0.857
+        },
+        "medianRefreshIntervalMs": 8.32,
+        "completion": {
+          "sampleFrames": 82,
+          "over20ms": 0,
+          "over34ms": 0,
+          "maxMs": 9.04
+        }
+      },
+      {
+        "gfxinfo": {
+          "Total frames rendered": "182",
+          "Janky frames": "0 (0.00%)",
+          "Janky frames (legacy)": "2 (1.10%)",
+          "50th percentile": "6ms",
+          "90th percentile": "7ms",
+          "95th percentile": "7ms",
+          "99th percentile": "11ms",
+          "Number Missed Vsync": "0",
+          "Number Frame deadline missed": "0"
+        },
+        "intendedVsync": {
+          "frames": 90,
+          "fps": 120.17,
+          "maxMs": 8.33,
+          "over20ms": 0,
+          "over34ms": 0,
+          "spanSeconds": 0.741
+        },
+        "displayPresent": {
+          "frames": 90,
+          "fps": 115.0,
+          "maxMs": 41.6,
+          "over20ms": 1,
+          "over34ms": 1,
+          "spanSeconds": 0.774
+        },
+        "medianRefreshIntervalMs": 8.32,
+        "completion": {
+          "sampleFrames": 90,
+          "over20ms": 0,
+          "over34ms": 0,
+          "maxMs": 9.78
+        }
+      },
+      {
+        "gfxinfo": {
+          "Total frames rendered": "166",
+          "Janky frames": "0 (0.00%)",
+          "Janky frames (legacy)": "0 (0.00%)",
+          "50th percentile": "6ms",
+          "90th percentile": "7ms",
+          "95th percentile": "7ms",
+          "99th percentile": "9ms",
+          "Number Missed Vsync": "0",
+          "Number Frame deadline missed": "0"
+        },
+        "intendedVsync": {
+          "frames": 83,
+          "fps": 113.27,
+          "maxMs": 16.65,
+          "over20ms": 0,
+          "over34ms": 0,
+          "spanSeconds": 0.724
+        },
+        "displayPresent": {
+          "frames": 83,
+          "fps": 91.24,
+          "maxMs": 183.08,
+          "over20ms": 1,
+          "over34ms": 1,
+          "spanSeconds": 0.899
+        },
+        "medianRefreshIntervalMs": 8.32,
+        "completion": {
+          "sampleFrames": 83,
+          "over20ms": 0,
+          "over34ms": 0,
+          "maxMs": 9.76
+        }
+      },
+      {
+        "gfxinfo": {
+          "Total frames rendered": "178",
+          "Janky frames": "0 (0.00%)",
+          "Janky frames (legacy)": "0 (0.00%)",
+          "50th percentile": "6ms",
+          "90th percentile": "7ms",
+          "95th percentile": "8ms",
+          "99th percentile": "9ms",
+          "Number Missed Vsync": "0",
+          "Number Frame deadline missed": "0"
+        },
+        "intendedVsync": {
+          "frames": 89,
+          "fps": 120.17,
+          "maxMs": 8.32,
+          "over20ms": 0,
+          "over34ms": 0,
+          "spanSeconds": 0.732
+        },
+        "displayPresent": {
+          "frames": 89,
+          "fps": 112.49,
+          "maxMs": 49.93,
+          "over20ms": 1,
+          "over34ms": 1,
+          "spanSeconds": 0.782
+        },
+        "medianRefreshIntervalMs": 8.32,
+        "completion": {
+          "sampleFrames": 89,
+          "over20ms": 0,
+          "over34ms": 0,
+          "maxMs": 8.76
+        }
+      },
+      {
+        "gfxinfo": {
+          "Total frames rendered": "166",
+          "Janky frames": "0 (0.00%)",
+          "Janky frames (legacy)": "2 (1.20%)",
+          "50th percentile": "6ms",
+          "90th percentile": "7ms",
+          "95th percentile": "7ms",
+          "99th percentile": "14ms",
+          "Number Missed Vsync": "0",
+          "Number Frame deadline missed": "0"
+        },
+        "intendedVsync": {
+          "frames": 83,
+          "fps": 114.56,
+          "maxMs": 16.65,
+          "over20ms": 0,
+          "over34ms": 0,
+          "spanSeconds": 0.716
+        },
+        "displayPresent": {
+          "frames": 83,
+          "fps": 92.95,
+          "maxMs": 174.75,
+          "over20ms": 1,
+          "over34ms": 1,
+          "spanSeconds": 0.882
+        },
+        "medianRefreshIntervalMs": 8.32,
+        "completion": {
+          "sampleFrames": 83,
+          "over20ms": 0,
+          "over34ms": 0,
+          "maxMs": 8.37
+        }
+      }
+    ],
+    "summary": {
+      "samples": 8,
+      "sampleFrames": 695,
+      "completionOver20ms": 0,
+      "completionOver34ms": 0,
+      "maxFrameCompletionMs": 13.68,
+      "frameworkJankFrames": 0
+    }
+  },
+  "limitations": [
+    "Single physical Android device, local mock. The Android gfxinfo cumulative frame count can exceed the number of distinct screen presents; FPS is computed from retained display-presentation timestamps only. The retained trace is a rolling sample (typically 120 entries). Legacy jank is also retained separately. No iOS or low-end device validation.",
+    "For interaction samples, intentional idle intervals between frame presentations are included in the raw displayPresent fields and are not classified as dropped frames. Frame completion latency is the comparison metric for transitions/scrolls. No exact input-to-photon latency instrumentation."
+  ],
+  "clearNightRetest": {
+    "light": {
+      "gfxinfo": {
+        "Total frames rendered": "1820",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "66 (3.63%)",
+        "50th percentile": "10ms",
+        "90th percentile": "11ms",
+        "95th percentile": "11ms",
+        "99th percentile": "12ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      },
+      "intendedVsync": {
+        "frames": 120,
+        "fps": 60.16,
+        "maxMs": 16.63,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.978
+      },
+      "displayPresent": {
+        "frames": 120,
+        "fps": 60.16,
+        "maxMs": 16.63,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.978
+      },
+      "medianRefreshIntervalMs": 16.62,
+      "completion": {
+        "sampleFrames": 120,
+        "over20ms": 0,
+        "over34ms": 0,
+        "maxMs": 12.91
+      },
+      "appearance": "light"
+    },
+    "dark": {
+      "gfxinfo": {
+        "Total frames rendered": "1860",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "30 (1.61%)",
+        "50th percentile": "8ms",
+        "90th percentile": "9ms",
+        "95th percentile": "9ms",
+        "99th percentile": "10ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      },
+      "intendedVsync": {
+        "frames": 120,
+        "fps": 60.16,
+        "maxMs": 16.63,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.978
+      },
+      "displayPresent": {
+        "frames": 120,
+        "fps": 60.16,
+        "maxMs": 16.63,
+        "over20ms": 0,
+        "over34ms": 0,
+        "spanSeconds": 1.978
+      },
+      "medianRefreshIntervalMs": 16.62,
+      "completion": {
+        "sampleFrames": 120,
+        "over20ms": 0,
+        "over34ms": 0,
+        "maxMs": 11.49
+      },
+      "appearance": "dark"
+    }
+  }
+}

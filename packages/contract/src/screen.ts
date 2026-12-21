@@ -69,7 +69,13 @@ export const HourPoint = z.object({
   pop: z.number().min(0).max(1),         // 降水概率
   precipMm: z.number(),
   windSpeed: z.number(),
+  windDirection: z.number().min(0).max(359).optional(),
   uvIndex: z.number().min(0).max(15),
+  humidity: z.number().min(0).max(1).optional(),
+  cloudCover: z.number().min(0).max(1).optional(),
+  visibility: z.number().optional(),
+  pressure: z.number().optional(),
+  aqi: z.number().optional(),
 });
 export type HourPoint = z.infer<typeof HourPoint>;
 
@@ -84,6 +90,14 @@ export const DayPoint = z.object({
   uvIndexMax: z.number().min(0).max(15),
   sunrise: z.string(),
   sunset: z.string(),
+  humidity: z.number().min(0).max(1).optional(),
+  cloudCover: z.number().min(0).max(1).optional(),
+  visibility: z.number().optional(),
+  windSpeed: z.number().optional(),
+  windGust: z.number().optional(),
+  windDirection: z.number().min(0).max(359).optional(),
+  aqi: z.number().optional(),
+  aqiMax: z.number().optional(),
 });
 export type DayPoint = z.infer<typeof DayPoint>;
 
@@ -106,6 +120,7 @@ export const Alert = z.object({
   type: z.string(),                      // 台风 / 暴雨 / 高温…
   issuedAt: z.string(),
   expiresAt: z.string().nullable(),
+  source: z.string().optional(),
   description: z.string(),
 });
 export type Alert = z.infer<typeof Alert>;
@@ -123,9 +138,45 @@ export const SunTimes = z.object({
 export type SunTimes = z.infer<typeof SunTimes>;
 
 export const Attribution = z.object({
-  text: z.string(),                      // 「数据 和风天气」——必须与数据共同显示
+  text: z.string(),                      // 数据来源署名必须与数据共同显示
   url: z.string(),
 });
+
+export const Precision = z.object({
+  grade: z.enum(['street', 'district', 'grid']),
+  sigmaC: z.number().min(0).max(3),
+  elevationM: z.number().optional(),
+  corrected: z.boolean(),
+});
+export type Precision = z.infer<typeof Precision>;
+
+export const LifeIndex = z.object({
+  key: z.enum(['ultraviolet', 'comfort', 'dressing', 'carWashing', 'coldRisk']),
+  title: z.string(),
+  index: z.string(),
+  description: z.string(),
+});
+export type LifeIndex = z.infer<typeof LifeIndex>;
+
+export const WeatherInsights = z.object({
+  summary: z.string().optional(),
+  hourlySummary: z.string().optional(),
+  lifeIndices: z.array(LifeIndex).max(5),
+  airTrend: z.array(z.object({ at: z.string(), aqi: z.number() })).max(48),
+  minutely: z.object({
+    description: z.string().optional(),
+    precipitation: z.array(z.number()).max(120),
+    probability: z.array(z.number().min(0).max(1)).max(4),
+    accumulation: z.array(z.number()).max(2),
+  }).optional(),
+  coverage: z.object({
+    hourlyCount: z.number().int(),
+    dailyCount: z.number().int(),
+    minutelyAvailable: z.boolean(),
+    alertsAvailable: z.boolean(),
+  }),
+});
+export type WeatherInsights = z.infer<typeof WeatherInsights>;
 
 /** 一屏一次拿齐：UI 只读这一个对象 */
 export const ScreenBundle = z.object({
@@ -138,6 +189,8 @@ export const ScreenBundle = z.object({
   air: AirQuality.nullable(),
   alerts: z.array(Alert),
   sun: SunTimes,
+  precision: Precision.optional(),
+  insights: WeatherInsights.optional(),
   updatedAt: z.string(),
   attribution: Attribution,
 });

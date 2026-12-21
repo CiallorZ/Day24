@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { layout } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
-import { Panel, PanelHead, Segmented, T } from '@/components/primitives';
+import { Panel, PanelHead, Row, Segmented, T } from '@/components/primitives';
 import { Toolbar } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { Bars, Curve, Dial } from '@/components/charts';
@@ -16,27 +16,33 @@ import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
 import { nowIndexAt, useNow } from '@/lib/now';
 import { formatClock, formatPercent, formatWind, formatWindFull } from '@/lib/format';
+import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataState';
+import { TabHeading } from '@/components/TabHeading';
 
 type Metric = 'temp' | 'pop' | 'wind';
 
 export function HourlyScreen() {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width: windowWidth } = useWindowDimensions();
+  const width = Math.min(windowWidth - insets.left - insets.right, layout.contentMaxWidthTablet);
   const { c } = useTheme();
   const router = useRouter();
-  const { hour12 } = useSettings();
+  const hour12 = useSettings((state) => state.hour12);
+  const placeName = useSettings((state) => state.place.name);
   const now = useNow();
-  const { data, isLoading, isFetching, refetch } = useScreen();
+  const { data, isLoading, isFetching, refetch, fromSnapshot, isError } = useScreen();
   const [metric, setMetric] = useState<Metric>('temp');
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const offsets = useRef<Record<Metric, number>>({ temp: 0, pop: 0, wind: 0 });
 
   const nowIndex = useMemo(() => (data ? nowIndexAt(data.hours, now) : 0), [data, now]);
+  const hours = useMemo(() => data?.hours ?? [], [data?.hours]);
+  const temperatures = useMemo(() => hours.map((hour) => hour.temperature), [hours]);
+  if (isError && !data) return <WeatherErrorState city={placeName} onCityPress={() => router.push('/cities')} onRetry={() => void refetch()} />;
   if (isLoading || !data) return <View style={{ flex: 1 }}><Atmosphere variant="quiet" /></View>;
 
   const chartW = width - layout.pageMarginList * 2 - layout.panelPadX * 2;
-  const hours = data.hours.slice(0, 24);
-  const labels = [0, 6, 12, 18, 23].map((i) => (hours[i] ? formatClock(hours[i]!.at, data.place.tz, hour12) : ''));
+  const labels = [0, 12, 24, 36, hours.length - 1].map((i) => (hours[i] ? formatClock(hours[i]!.at, data.place.tz, hour12) : ''));
   const temperaturePeak = hours.reduce<(typeof hours)[number] | undefined>((best, hour) => !best || hour.temperature > best.temperature ? hour : best, undefined);
   const peakPop = Math.max(...hours.map((h) => h.pop));
   const peakAt = hours.find((h) => h.pop === peakPop);
@@ -47,7 +53,8 @@ export function HourlyScreen() {
       <Atmosphere variant="quiet" condition={data.current.condition} />
       <ScrollView
         ref={scroll}
-        contentContainerStyle={{ paddingTop: insets.top, paddingBottom: layout.tabBarInsetBottom + layout.tabBarHeight + 28 }}
+        style={{ marginTop: insets.top }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingBottom: 16 }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={isFetching} onRefresh={() => void refetch()} tintColor={c.ink3} />}
       >
@@ -56,9 +63,10 @@ export function HourlyScreen() {
           onCityPress={() => router.push('/cities')}
           actions={[{ icon: 'settings', label: '设置', onPress: () => router.push('/settings') }]}
         />
+        <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 14 }}>
-            <T role="largeTitle">逐时</T>
+            <TabHeading><T role="largeTitle">逐时</T></TabHeading>
             <View style={{ marginTop: 10 }}>
               <Segmented
                 items={[
@@ -69,7 +77,7 @@ export function HourlyScreen() {
                 value={metric}
                 onChange={(next) => {
                   setMetric(next);
-                  scroll.current?.scrollTo({ y: next === 'temp' ? 0 : Math.max(0, offsets.current[next] - insets.top), animated: true });
+                  scroll.current?.scrollTo({ y: next === 'temp' ? 0 : Math.max(0, offsets.current[next]), animated: true });
                 }}
               />
             </View>
@@ -77,20 +85,21 @@ export function HourlyScreen() {
         </View>
         <View onLayout={(e) => { offsets.current.temp = e.nativeEvent.layout.y; }} style={{ paddingHorizontal: layout.pageMarginList, marginTop: 14 }}>
           <Panel variant="hero">
-            <PanelHead title="未来 24 小时气温" summary={temperaturePeak ? `${Math.round(temperaturePeak.temperature)}° 最高 · ${formatClock(temperaturePeak.at, data.place.tz, hour12)}` : undefined} />
-            {hours.length ? <Curve values={hours.map((h) => h.temperature)} nowIndex={nowIndex} width={chartW} height={96} /> : <T role="note">暂无逐时气温</T>}
+            <PanelHead title={`未来 ${hours.length} 小时气温`} summary={temperaturePeak ? `${Math.round(temperaturePeak.temperature)}° 最高 · ${formatClock(temperaturePeak.at, data.place.tz, hour12)}` : undefined} />
+            {data.insights?.hourlySummary ? <T role="note" style={{ marginBottom: 10 }}>{data.insights.hourlySummary}</T> : null}
+            {hours.length ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={96} accessibilityLabel={`未来${hours.length}小时温度，最低 ${Math.round(Math.min(...temperatures))} 度，最高 ${Math.round(Math.max(...temperatures))} 度`} /> : <T role="note">暂无逐时气温</T>}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{labels.map((label, i) => <T key={i} role="axis">{label}</T>)}</View>
           </Panel>
         </View>
         <View onLayout={(e) => { offsets.current.pop = e.nativeEvent.layout.y; }} style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <Panel>
             <PanelHead title="降水概率" summary={peakAt ? `${formatClock(peakAt.at, data.place.tz, hour12)} 前后 ${formatPercent(peakPop)}` : undefined} />
-            {hours.length ? <Bars values={hours.filter((_, i) => i % 2 === 0).map((h) => Math.round(h.pop * 100))} width={chartW} height={74} nowIndex={nowIndex / 2} labels={labels} nowLabel={0} /> : <T role="note">暂无降水数据</T>}
+            {hours.length ? <Bars values={hours.filter((_, i) => i % 4 === 0).map((h) => Math.round(h.pop * 100))} width={chartW} height={74} nowIndex={nowIndex / 4} labels={labels} nowLabel={0} /> : <T role="note">暂无降水数据</T>}
           </Panel>
         </View>
         <View onLayout={(e) => { offsets.current.wind = e.nativeEvent.layout.y; }} style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <Panel>
-            <PanelHead title="风" summary={`${formatWindFull(wind.compass, wind.scale)} · 阵风 ${formatWind(wind.gust, data.units)}`} />
+            <PanelHead title="风" summary={`${formatWindFull(wind.compass, wind.scale)} · 当前 ${formatWind(wind.speed, data.units)}`} />
             <View style={{ alignItems: 'center', marginTop: 2 }}>
               <Dial
                 size={Math.min(chartW, 94)}
@@ -99,6 +108,15 @@ export function HourlyScreen() {
                 sublabel={formatWind(wind.speed, data.units)}
               />
             </View>
+          </Panel>
+        </View>
+
+        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
+          <Panel variant="list" padded={false}>
+            <View style={{ paddingHorizontal: layout.panelPadX, paddingTop: layout.panelPadY }}><T role="panelTitle">未来天气变化</T></View>
+            {hours.filter((_, index) => index % 6 === 0).slice(0, 8).map((hour, index) => (
+              <Row key={hour.at} first={index === 0} title={formatClock(hour.at, data.place.tz, hour12)} sub={`降水 ${formatPercent(hour.pop)} · 湿度 ${hour.humidity !== undefined ? formatPercent(hour.humidity) : '暂无'}`} value={`${Math.round(hour.temperature)}°`} />
+            ))}
           </Panel>
         </View>
 

@@ -16,7 +16,7 @@ OUT = ROOT / "mockups"
 
 # 屏数与主题绑定在原型里（亮色 4 屏 / 暗色 3 屏），这里只决定画布大小
 JOBS = [
-    ("gallery-light", "light", 1600, 1000),
+    ("gallery-light", "light", 1720, 1000),
     ("gallery-dark",  "dark",  1300, 1000),
 ]
 

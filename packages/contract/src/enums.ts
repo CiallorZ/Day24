@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 /**
- * 我们自己的天气现象枚举（12 个）。
- * 上游有 100+ 个 code，全部映射到这里 —— 图标与文案只认这 12 个，
+ * 我们自己的天气现象枚举（16 个有效状态与 unknown）。
+ * 上游有 100+ 个 code，全部映射到这里 —— 图标与文案只认这份枚举，
  * 这样换数据源时视觉不会跑偏（见 docs/05 §5）。
  */
 export const WeatherCode = z.enum([
@@ -19,6 +19,10 @@ export const WeatherCode = z.enum([
   'sleet',        // 雨夹雪 / 冻雨
   'windy',        // 大风 / 沙尘
   'unknown',
+  'haze',
+  'dust',
+  'heavyRain',
+  'heavySnow',
 ]);
 export type WeatherCode = z.infer<typeof WeatherCode>;
 
@@ -44,7 +48,7 @@ export const AlertLevelLabel: Record<AlertLevel, string> = {
   unknown: '预警',
 };
 
-/** 12 个现象的中文名（UI 只用这一份，不再散落文案） */
+/** 天气现象的中文名（UI 只用这一份，不再散落文案） */
 export const WeatherText: Record<WeatherCode, string> = {
   clear: '晴',
   clearNight: '晴',
@@ -59,4 +63,8 @@ export const WeatherText: Record<WeatherCode, string> = {
   sleet: '雨夹雪',
   windy: '大风',
   unknown: '—',
+  haze: '霾',
+  dust: '沙尘',
+  heavyRain: '强降雨',
+  heavySnow: '强降雪',
 };

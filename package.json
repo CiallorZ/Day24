@@ -11,7 +11,7 @@
     "tokens": "node design/build-tokens.mjs",
     "tokens:check": "node design/build-tokens.mjs --check",
     "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/contract/tsconfig.json --noEmit && tsc -p apps/bff/tsconfig.json --noEmit",
-    "test": "tsx --test packages/core/src/*.test.ts packages/contract/src/*.test.ts apps/bff/src/*.test.ts scripts/weather-preview.test.ts",
+    "test": "tsx --test packages/core/src/*.test.ts packages/contract/src/*.test.ts apps/bff/src/*.test.ts scripts/*.test.ts",
     "lint": "node scripts/lint-style.mjs",
     "perf:gate": "node scripts/perf-gate.mjs",
     "ci": "npm run tokens:check && npm run typecheck && npm run test && npm run lint && npm run perf:gate",

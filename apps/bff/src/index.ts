@@ -2,7 +2,7 @@
  * Day24 BFF —— 一屏一次请求。
  *
  * 职责边界（docs/02 §1）：
- *   1. 持有和风 JWT 私钥（客户端永远拿不到）
+ *   1. 持有天气源凭据（客户端永远拿不到）
  *   2. 把 current + hourly + daily + air + warning 聚合成一个 ScreenBundle
  *   3. 按 0.01° 网格做边缘缓存 + 并发去重（single-flight）
  *   4. 单位换算与天气码翻译（唯一改动点）
@@ -21,6 +21,8 @@ import { sunTimes } from '@day24/core';
 import { createUpstream, PATHS, UpstreamError } from './qweather.js';
 import { mapAir, mapCurrent, mapDay, mapHour, mapWarning, isNightAt, type QwAir, type QwCurrent, type QwDay, type QwHour, type QwWarning } from './mappers.js';
 import type { Env } from './types.js';
+import { buildCaiyunBundle } from './caiyun-bundle.js';
+import { searchPlaces } from './catalog.js';
 
 const ATTRIBUTION = { text: '数据 和风天气', url: 'https://www.qweather.com' };
 const TTL_SCREEN = 300; // 实况 5 分钟；其余数据在 bundle 里被它兜住
@@ -51,6 +53,7 @@ const inflight = new Map<string, Promise<Bundle>>();
 /* ---------------- 组装 ---------------- */
 
 async function buildBundle(env: Env, q: Query, placeName: string): Promise<Bundle> {
+  if (env.CAIYUN_APP_KEY) return buildCaiyunBundle(env, q, placeName);
   const up = createUpstream(env);
   const now = new Date();
   const sun = sunTimes(now, q.lat, q.lon, q.tz);
@@ -105,7 +108,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 
     if (url.pathname === ROUTES.health) {
-      return json({ ok: true, ts: new Date().toISOString(), host: env.QWEATHER_API_HOST ? 'configured' : 'missing' });
+      return json({ ok: true, ts: new Date().toISOString(), provider: env.CAIYUN_APP_KEY ? 'caiyun' : env.QWEATHER_API_HOST ? 'qweather' : 'missing' });
     }
 
     // 极轻的客户端鉴权：只用来挡掉扫描器，不承担安全职责（真正的安全是私钥不在客户端）
@@ -116,9 +119,9 @@ export default {
     try {
       if (url.pathname === ROUTES.screen) {
         const q = ScreenQuery.parse(Object.fromEntries(url.searchParams));
-        const key = `screen:${gridKey(q.lat, q.lon)}:${q.hours}:${q.days}:${q.units}:${q.aqiScale}`;
+        const key = `screen:v3:${env.CAIYUN_APP_KEY ? 'caiyun' : 'qweather'}:${gridKey(q.lat, q.lon)}:${q.hours}:${q.days}:${q.units}:${q.aqiScale}:${q.tz}`;
 
-        const cached = (await env.DAY24_CACHE.get(key, 'json')) as Bundle | null;
+        const cached = await env.DAY24_CACHE.get(key, 'json') as Bundle | null;
         if (cached) return json(cached, { headers: { 'x-cache': 'hit', 'cache-control': 'public, max-age=60' } });
 
         let flight = inflight.get(key);
@@ -126,7 +129,7 @@ export default {
           flight = buildBundle(env, q, url.searchParams.get('name') ?? '当前位置').finally(() => inflight.delete(key));
           inflight.set(key, flight);
         }
-        const bundle = await flight;
+        const bundle = ScreenBundle.parse(await flight);
 
         await env.DAY24_CACHE.put(key, JSON.stringify(bundle), { expirationTtl: TTL_SCREEN });
         return json(bundle, { headers: { 'x-cache': 'miss', 'cache-control': 'public, max-age=60' } });
@@ -135,16 +138,7 @@ export default {
       if (url.pathname === ROUTES.search) {
         const q = url.searchParams.get('q');
         if (!q) return fail('bad_request', 400, 'q is required');
-        const up = createUpstream(env);
-        const res = await up.getJson<{ location?: Array<Record<string, string>> }>(PATHS.geo(q));
-        const places: Place[] = (res.location ?? []).map((l) => ({
-          id: l.id ?? `${Number(l.lon)}`,
-          name: l.name ?? '',
-          admin: l.adm1 ?? undefined,
-          lat: Number(l.lat),
-          lon: Number(l.lon),
-          tz: l.tz ?? 'Asia/Shanghai',
-        }));
+        const places = searchPlaces(q);
         return json({ places }, { headers: { 'cache-control': 'public, max-age=86400' } });
       }
 

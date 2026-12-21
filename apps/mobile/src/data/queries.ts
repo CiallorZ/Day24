@@ -1,11 +1,12 @@
 /**
  * 服务器状态：一次 /v1/screen 拿全屏所需的一切（docs/05 §2）。
- * 因此「今日」「逐时」「七日」共享同一个 queryKey —— 切 Tab 不再发请求。
+ * 因此「今日」「逐时」「预报」共享同一个 queryKey —— 切 Tab 不再发请求。
  */
 import { QueryClient, useQuery } from '@tanstack/react-query';
+import { useShallow } from 'zustand/react/shallow';
 import { ScreenBundle } from '@day24/contract';
 import { provider } from './providers';
-import { KEYS, readJSON, writeJSON } from './storage';
+import { readJSON, writeJSON } from './storage';
 import { useSettings } from './store';
 
 export const queryClient = new QueryClient({
@@ -29,48 +30,70 @@ export const screenKey = (args: {
   days: number;
 }) => ['screen', args.id, args.lat.toFixed(3), args.lon.toFixed(3), args.units, args.aqiScale, args.hours, args.days] as const;
 
-export function useScreen() {
-  const { place, units, aqiScale, mockWeather } = useSettings();
-  const preview = provider.id === 'mock' && mockWeather !== 'auto' ? mockWeather : undefined;
-  const key = screenKey({ id: place.id, lat: place.lat, lon: place.lon, units, aqiScale, hours: 24, days: 7 });
+type Snapshot = { key: string; cityId: string; bundle: ScreenBundle };
+type ScreenResult = { bundle: ScreenBundle; fromSnapshot: boolean };
+const snapshotKey = 'day24.snapshots.v2';
+let pendingWrite = Promise.resolve();
 
-  return useQuery({
-    queryKey: preview ? [...key, preview] : key,
+async function readSnapshot(key: string): Promise<ScreenBundle | undefined> {
+  const entries = await readJSON<Snapshot[]>(snapshotKey);
+  if (!Array.isArray(entries)) return undefined;
+  const match = entries.find((entry) => entry.key === key);
+  const parsed = ScreenBundle.safeParse(match?.bundle);
+  return parsed.success ? parsed.data : undefined;
+}
+
+function saveSnapshot(entry: Snapshot) {
+  pendingWrite = pendingWrite.then(async () => {
+    const saved = await readJSON<Snapshot[]>(snapshotKey);
+    const entries = Array.isArray(saved) ? saved : [];
+    await writeJSON(snapshotKey, [entry, ...entries.filter(item => item.cityId !== entry.cityId)].slice(0, 3));
+  });
+}
+
+export function useScreen() {
+  const { place, units, aqiScale, mockWeather, mockAgeMinutes } = useSettings(useShallow((state) => ({
+    place: state.place, units: state.units, aqiScale: state.aqiScale,
+    mockWeather: state.mockWeather, mockAgeMinutes: state.mockAgeMinutes,
+  })));
+  const preview = provider.id === 'mock' && mockWeather !== 'auto' ? mockWeather : undefined;
+  const baseKey = screenKey({ id: place.id, lat: place.lat, lon: place.lon, units, aqiScale, hours: 48, days: 7 });
+  const key = provider.id === 'mock' ? [...baseKey, 'mock', preview ?? 'auto', mockAgeMinutes] : baseKey;
+  const identity = JSON.stringify(baseKey);
+
+  const query = useQuery<ScreenResult>({
+    queryKey: key,
+    staleTime: (query) => query.state.data?.fromSnapshot ? 0 : 60_000,
     queryFn: async ({ signal }) => {
       try {
-        const bundle = await provider.getScreen({ place, hours: 24, days: 7, units, aqiScale, signal, mockWeather: preview });
-        if (!preview) void writeJSON(KEYS.snapshot, { key: place.id, at: Date.now(), bundle });
-        return bundle;
+        const bundle = await provider.getScreen({ place, hours: 48, days: 7, units, aqiScale, signal, mockWeather: preview, mockAgeMinutes });
+        if (provider.id === 'bff' && !signal.aborted) saveSnapshot({ key: identity, cityId: place.id, bundle });
+        return { bundle, fromSnapshot: false };
       } catch (err) {
-        // 断网/上游挂了：拿上一条快照顶上，界面里由 updatedAt 显示「几点的数据」
-        if (preview) throw err;
-        const snap = await readJSON<{ key: string; bundle: unknown }>(KEYS.snapshot);
-        if (snap && snap.key === place.id) return ScreenBundle.parse(snap.bundle);
+        if (provider.id !== 'bff' || signal.aborted) throw err;
+        const bundle = await readSnapshot(identity);
+        if (bundle) return { bundle, fromSnapshot: true };
         throw err;
       }
     },
   });
+  return {
+    data: query.data?.bundle,
+    fromSnapshot: query.data?.fromSnapshot ?? false,
+    isLoading: query.isLoading,
+    isFetching: query.isFetching,
+    isError: query.isError,
+    error: query.error,
+    dataUpdatedAt: query.dataUpdatedAt,
+    refetch: query.refetch,
+  };
 }
 
 /** 首屏用：有快照就立刻渲染，不必等网络 */
 export async function primeFromSnapshot(): Promise<void> {
-  const snap = await readJSON<{ key: string; bundle: unknown }>(KEYS.snapshot);
-  if (!snap) return;
-  try {
-    const bundle = ScreenBundle.parse(snap.bundle);
-    queryClient.setQueryData(
-      screenKey({
-        id: snap.key,
-        lat: bundle.place.lat,
-        lon: bundle.place.lon,
-        units: bundle.units,
-        aqiScale: bundle.air?.scale ?? 'cn',
-        hours: 24,
-        days: 7,
-      }),
-      bundle
-    );
-  } catch {
-    /* 旧版本快照，丢弃即可 */
-  }
+  if (provider.id !== 'bff') return;
+  const { place, units, aqiScale } = useSettings.getState();
+  const key = screenKey({ id: place.id, lat: place.lat, lon: place.lon, units, aqiScale, hours: 48, days: 7 });
+  const bundle = await readSnapshot(JSON.stringify(key));
+  if (bundle && !queryClient.getQueryData(key)) queryClient.setQueryData<ScreenResult>(key, { bundle, fromSnapshot: true }, { updatedAt: 0 });
 }

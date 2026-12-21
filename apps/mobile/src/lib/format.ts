@@ -47,6 +47,27 @@ export function formatClock(iso: string | Date, tz: string, hour12 = false): str
 export const formatUpdatedAt = (iso: string, tz: string, hour12 = false) =>
   `${formatClock(iso, tz, hour12)} 更新`;
 
+export type DataFreshness = {
+  ageMinutes: number;
+  stale: boolean;
+  severe: boolean;
+  label: string;
+};
+
+export function dataFreshness(iso: string, now: Date, tz: string, hour12 = false): DataFreshness {
+  const timestamp = Date.parse(iso);
+  if (!Number.isFinite(timestamp)) return { ageMinutes: 0, stale: true, severe: false, label: '数据时间未知 · 可能已过期' };
+  const ageMinutes = Math.max(0, (now.getTime() - timestamp) / 60_000);
+  const clock = formatClock(iso, tz, hour12);
+  const stale = ageMinutes > 60;
+  return {
+    ageMinutes: Math.floor(ageMinutes),
+    stale,
+    severe: ageMinutes > 180,
+    label: stale ? `数据 ${clock} · 可能已过期` : `${clock} 更新`,
+  };
+}
+
 /** 本地日期 → 今天/明天/周几 */
 export function dayLabel(dateIso: string, nowIso: string, tz: string): string {
   const day = dateIso.slice(0, 10);

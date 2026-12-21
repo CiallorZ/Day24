@@ -3,9 +3,10 @@
  * 这三处是**唯一允许真模糊**的地方（docs/06 §2.2），并且按设备档位收敛半径。
  */
 import { useEffect, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { layout, motion, radius, stroke, sys } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { font } from '@/design/typography';
@@ -24,7 +25,9 @@ function GlassSurface({ children, style }: { children: ReactNode; style?: object
     { borderTopColor: c.rim, borderBottomColor: c.rimLow, ...glassShadow(c.ink, isDark) },
     style,
   ];
-  if (!canBlurChrome()) {
+  // The Android chrome uses the same composited surface throughout navigation.
+  // A native blur surface would have to be reattached for each destination.
+  if (Platform.OS === 'android' || !canBlurChrome()) {
     return <View style={[...base, { backgroundColor: c.glassOpaque }]}>{children}</View>;
   }
   return (
@@ -65,18 +68,18 @@ export function Toolbar({
           onPress={onCityPress}
           accessibilityRole="button"
           accessibilityLabel={`当前城市 ${city ?? ''}，点按切换`}
-          style={({ pressed }) => pressed && { opacity: motion.pressOpacity }}
+          style={({ pressed }) => [styles.cityWrap, pressed && { opacity: motion.pressOpacity }]}
         >
           <GlassSurface style={styles.pill}>
             <Icon name="pin" size={20} color={c.tint} />
-            <Text style={[font('panelTitle'), { color: c.ink, marginLeft: 8 }]} numberOfLines={1}>
+            <Text style={[font('panelTitle'), { color: c.ink, marginLeft: 8, flexShrink: 1 }]} numberOfLines={1}>
               {city ?? '当前位置'}
             </Text>
           </GlassSurface>
         </Pressable>
       )}
 
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 10, flexShrink: 0 }}>
         {actions.map((a) => (
           <Pressable
             key={a.label}
@@ -101,11 +104,8 @@ export type TabKey = 'today' | 'hourly' | 'week';
 const TABS: Array<{ key: TabKey; label: string; icon: IconName }> = [
   { key: 'today', label: '今日', icon: 'sun' },
   { key: 'hourly', label: '逐时', icon: 'chart' },
-  { key: 'week', label: '七日', icon: 'calendar' },
+  { key: 'week', label: '预报', icon: 'calendar' },
 ];
-
-const BAR_W = 216;
-const TAB_W = (BAR_W - 8) / 3;
 
 export function TabBar({
   value,
@@ -117,20 +117,25 @@ export function TabBar({
   onSearch?: () => void;
 }) {
   const { c } = useTheme();
+  const { width } = useWindowDimensions();
+  const { bottom, left, right } = useSafeAreaInsets();
+  const barWidth = Math.min(216, width - left - right - layout.tabBarInsetX * 2 - layout.tabDetachedCircle - 10);
+  const tabWidth = (barWidth - 8) / TABS.length;
   const index = Math.max(0, TABS.findIndex((t) => t.key === value));
   const x = useSharedValue(index);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
-    x.value = withSpring(index, { damping: 20, stiffness: 220 });
-  }, [index, x]);
+    x.value = reducedMotion ? index : withTiming(index, { duration: motion.duration.fast, easing: Easing.out(Easing.cubic) });
+  }, [index, x, reducedMotion]);
 
-  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * TAB_W }] }));
+  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * tabWidth }] }));
 
   return (
-    <View style={styles.tabWrap} pointerEvents="box-none">
-      <GlassSurface style={[styles.tabBar, { width: BAR_W }]}>
+    <View style={[styles.tabWrap, { backgroundColor: c.canvas, paddingBottom: Math.max(bottom, layout.tabBarInsetBottom / 2), paddingLeft: left, paddingRight: right }]}>
+      <GlassSurface style={[styles.tabBar, { width: barWidth }]}>
         <Animated.View
-          style={[styles.tabPill, { width: TAB_W, backgroundColor: c.well, borderRadius: radius.capsule }, pillStyle]}
+          style={[styles.tabPill, { width: tabWidth, backgroundColor: c.well, borderRadius: radius.capsule }, pillStyle]}
         />
         {TABS.map((t) => {
           const selected = t.key === value;
@@ -140,6 +145,8 @@ export function TabBar({
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               onPress={() => {
+                if (selected) return;
+                x.value = reducedMotion ? TABS.indexOf(t) : withTiming(TABS.indexOf(t), { duration: motion.duration.fast, easing: Easing.out(Easing.cubic) });
                 void tapLight();
                 onChange(t.key);
               }}
@@ -255,7 +262,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: layout.pageMarginHero,
     marginTop: 8,
+    gap: 10,
   },
+  cityWrap: { flexShrink: 1 },
   pill: {
     height: layout.toolbarPillHeight,
     borderRadius: radius.capsule,
@@ -273,10 +282,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tabWrap: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: layout.tabBarInsetBottom,
+    paddingTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

@@ -16,13 +16,13 @@ appId: app.day24.mobile
 
 # 逐时：曲线 + 风向盘
 - tapOn: "逐时"
-- assertVisible: "未来 24 小时气温"
+- assertVisible: "未来 48 小时气温"
 - tapOn: "降水"
 - takeScreenshot: e2e/screens/02-hourly-pop
 
-# 七日：列表 + 两个统计卡
-- tapOn: "七日"
-- assertVisible: "本周最热"
+# 多日：列表 + 两个统计卡
+- tapOn: "预报"
+- assertVisible: "预报期最热"
 - takeScreenshot: e2e/screens/03-week
 
 # 详情页：日出日落 → sticky 主按钮 → 返回
@@ -41,7 +41,7 @@ appId: app.day24.mobile
 - assertVisible: "香港"
 
 # 设置：切深色，确认重绘不崩
-- tapOn: "七日"
+- tapOn: "预报"
 - tapOn: "设置"
 - tapOn: "深色"
 - assertVisible: "单位"

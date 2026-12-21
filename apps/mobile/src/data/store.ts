@@ -23,8 +23,12 @@ export type SettingsState = {
   hour12: boolean;
   appearance: ThemePreference;
   mockWeather: WeatherCode | 'auto';
+  onboardingComplete: boolean;
+  mockAgeMinutes: number;
+  completeOnboarding: () => void;
+  setMockAgeMinutes: (minutes: number) => void;
   setPlace: (p: Place) => void;
-  addPlace: (p: Place) => void;
+  addPlace: (p: Place) => boolean;
   removePlace: (id: string) => void;
   setUnits: (u: Units) => void;
   setHour12: (v: boolean) => void;
@@ -43,17 +47,24 @@ export const useSettings = create<SettingsState>()(
       hour12: false,
       appearance: 'system',
       mockWeather: 'auto',
+      onboardingComplete: false,
+      mockAgeMinutes: 0,
+      completeOnboarding: () => set({ onboardingComplete: true }),
+      setMockAgeMinutes: (mockAgeMinutes) => set({ mockAgeMinutes }),
       setPlace: (place) => set({ place }),
-      addPlace: (p) =>
-        set({
-          places: get().places.some((x) => x.id === p.id) ? get().places : [...get().places, p],
-          place: p,
-        }),
-      removePlace: (id) =>
-        set({
-          places: get().places.filter((p) => p.id !== id),
-          place: get().place.id === id ? (get().places[0] ?? SINGAPORE) : get().place,
-        }),
+      addPlace: (p) => {
+        const { places } = get();
+        const existing = places.findIndex((item) => item.id === p.id);
+        if (existing < 0 && places.length >= 12) return false;
+        set({ places: existing < 0 ? [...places, p] : places.map(item => item.id === p.id ? p : item), place: p });
+        return true;
+      },
+      removePlace: (id) => {
+        const { places, place } = get();
+        const remaining = places.filter(item => item.id !== id);
+        if (!remaining.length) return;
+        set({ places: remaining, place: place.id === id ? remaining[0]! : place });
+      },
       setUnits: (units) => set({ units }),
       setHour12: (hour12) => set({ hour12 }),
       setAqiScale: (aqiScale) => set({ aqiScale }),

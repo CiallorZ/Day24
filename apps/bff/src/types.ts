@@ -11,4 +11,7 @@ export interface Env {
   QWEATHER_PRIVATE_KEY_PEM: string;
   CLIENT_KEY?: string;
   CAIYUN_TOKEN?: string;
+  CAIYUN_APP_KEY?: string;
+  CAIYUN_APP_SECRET?: string;
+  CAIYUN_AUTH_MODE?: 'token' | 'signed';
 }

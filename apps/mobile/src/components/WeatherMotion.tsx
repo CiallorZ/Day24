@@ -5,11 +5,14 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, 
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 import { weatherParticles } from '@day24/core';
 import type { WeatherCode } from '@day24/contract';
+import { useIsFocused } from 'expo-router';
 import { motion } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { deviceTier } from '@/lib/deviceTier';
 
-const SCENE_WIDTH = 393;
+// Reserve the complete right-hand scene, including cloud and wind overscan.
+const SCENE_X = 150;
+const SCENE_WIDTH = 290;
 const SCENE_HEIGHT = 240;
 const TILE_HEIGHT = 120;
 
@@ -26,6 +29,10 @@ const profiles = {
   snow: { sky: 'cloud', precipitation: 'snow', duration: motion.duration.weatherSnow, glow: 0.34 },
   sleet: { sky: 'cloud', precipitation: 'sleet', duration: motion.duration.weatherDrizzle, glow: 0.23 },
   windy: { sky: 'wind', precipitation: 'none', duration: motion.duration.weatherWind, glow: 0.50 },
+  haze: { sky: 'haze', precipitation: 'none', duration: motion.duration.weatherFog, glow: 0.16 },
+  dust: { sky: 'dust', precipitation: 'none', duration: motion.duration.weatherWind, glow: 0.25 },
+  heavyRain: { sky: 'storm', precipitation: 'rain', duration: motion.duration.weatherRain, glow: 0.13 },
+  heavySnow: { sky: 'cloud', precipitation: 'snow', duration: motion.duration.weatherSnow, glow: 0.24 },
   unknown: { sky: 'none', precipitation: 'none', duration: motion.duration.weatherCloud, glow: 0.7 },
 } as const satisfies Record<WeatherCode, { sky: string; precipitation: string; duration: number; glow: number }>;
 
@@ -33,6 +40,9 @@ export const weatherGlow = (condition: WeatherCode) => profiles[condition].glow;
 
 export const WeatherMotion = memo(function WeatherMotion({ condition, width, active }: { condition: WeatherCode; width: number; active: boolean }) {
   const { c, isDark } = useTheme();
+  const focused = useIsFocused();
+  const scale = width / SCENE_WIDTH;
+  const height = SCENE_HEIGHT * scale;
   const profile = profiles[condition];
   const initiallyReduced = useReducedMotion();
   const [reduced, setReduced] = useState(initiallyReduced);
@@ -40,7 +50,17 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
   const phase = useSharedValue(0);
   const cloudPhase = useSharedValue(0);
   const low = deviceTier() === 'low';
-  const animate = active && foreground && !reduced && condition !== 'unknown';
+  const [settled, setSettled] = useState(false);
+  const animate = focused && active && settled && foreground && !reduced && condition !== 'unknown';
+
+  useEffect(() => {
+    if (!focused || !active || !foreground || reduced) {
+      setSettled(false);
+      return;
+    }
+    const timer = setTimeout(() => setSettled(true), motion.duration.base);
+    return () => clearTimeout(timer);
+  }, [focused, active, foreground, reduced]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => setForeground(state === 'active'));
@@ -60,21 +80,27 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
     return () => { cancelAnimation(phase); cancelAnimation(cloudPhase); };
   }, [animate, phase, cloudPhase, profile.duration, profile.precipitation]);
 
-  const particles = useMemo(() => weatherParticles(low ? 12 : 24, 2026), [low]);
+  const density = condition === 'drizzle' ? 14 : condition === 'thunder' || condition === 'heavyRain' ? 30 : condition === 'heavySnow' ? 32 : condition === 'snow' ? 20 : 24;
+  const particles = useMemo(() => weatherParticles(low ? Math.ceil(density / 2) : density, 2026), [low, density]);
+  const dustParticles = useMemo(() => weatherParticles(low ? 8 : 16, 731), [low]);
   const stars = useMemo(() => weatherParticles(low ? 6 : 12, 24), [low]);
   const skyStyle = useAnimatedStyle(() => {
     const p = profile.precipitation === 'none' ? phase.value : cloudPhase.value;
     const wave = Math.sin(p * Math.PI * 2);
     return {
-      opacity: profile.sky === 'moon' ? 0.85 + 0.15 * Math.cos(p * Math.PI * 2) : 1,
-      transform: [{ translateX: profile.sky === 'cloud' || profile.sky === 'sunCloud' || profile.sky === 'storm' || profile.sky === 'fog' || profile.sky === 'wind' ? wave * 12 : 0 }],
+      opacity: profile.sky === 'moon' ? 0.94 + 0.06 * Math.cos(p * Math.PI * 2) : 1,
+      transform: [{ translateX: scale * (profile.sky === 'fog' || profile.sky === 'haze' ? wave * 24 : profile.sky === 'wind' || profile.sky === 'dust' ? wave * 20 : profile.sky === 'cloud' || profile.sky === 'sunCloud' || profile.sky === 'storm' ? wave * 12 : 0) }],
     };
   });
   const sunStyle = useAnimatedStyle(() => ({ opacity: 0.87 + 0.13 * Math.cos(phase.value * Math.PI * 2), transform: [{ scale: 1 + 0.055 * Math.sin(phase.value * Math.PI * 2) }] }));
   const fallStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: (phase.value - 1) * TILE_HEIGHT }, { translateX: profile.precipitation === 'snow' || profile.precipitation === 'sleet' ? Math.sin(phase.value * Math.PI * 2) * 9 : 0 }],
+    transform: [{ translateY: (phase.value - 1) * TILE_HEIGHT * scale }, { translateX: profile.precipitation === 'snow' || profile.precipitation === 'sleet' ? Math.sin(phase.value * Math.PI * 2) * 9 * scale : 0 }],
   }));
-  const stormStyle = useAnimatedStyle(() => ({ opacity: 0.28 + 0.22 * (1 + Math.cos(cloudPhase.value * Math.PI * 2)) / 2 }));
+  const stormStyle = useAnimatedStyle(() => {
+    // One restrained, local glow per cloud cycle, with no full-screen flash.
+    const pulse = Math.max(0, 1 - Math.abs(cloudPhase.value - 0.62) / 0.09);
+    return { opacity: animate ? 0.52 * pulse * pulse : 0 };
+  });
   const wet = profile.precipitation !== 'none';
   const cloudColor = isDark ? c.ink3 : wet || condition === 'overcast' ? c.ridge : c.cream;
   const shadeColor = isDark ? c.ink2 : c.ridge;
@@ -85,18 +111,18 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
   if (profile.sky === 'none') return null;
 
   return (
-    <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.scene, { width }]}>
+    <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.scene, { width, height }]}>
       {sun ? (
-        <Animated.View style={[{ position: 'absolute', left: width * 0.8 - 25, top: 55, width: 50, height: 50 }, sunStyle]}>
-          <Svg width={50} height={50}>
-            <Defs><RadialGradient id="sunDisc"><Stop offset="0.52" stopColor={isDark ? c.glow : c.cream} stopOpacity={isDark ? 0.65 : 1} /><Stop offset="0.8" stopColor={c.glow} stopOpacity={isDark ? 0.16 : 0.24} /><Stop offset="1" stopColor={c.glow} stopOpacity={0} /></RadialGradient></Defs>
-            <Circle cx={25} cy={25} r={25} fill="url(#sunDisc)" />
+        <Animated.View style={[{ position: 'absolute', left: (314 - SCENE_X - 46) * scale, top: 34 * scale, width: 92 * scale, height: 92 * scale }, sunStyle]}>
+          <Svg width={92 * scale} height={92 * scale} viewBox="0 0 92 92">
+            <Defs><RadialGradient id="sunDisc"><Stop offset="0.33" stopColor={isDark ? c.glow : c.cream} stopOpacity={isDark ? 0.65 : 1} /><Stop offset="0.40" stopColor={c.glow} stopOpacity={isDark ? 0.20 : 0.28} /><Stop offset="0.66" stopColor={c.glow} stopOpacity={isDark ? 0.08 : 0.12} /><Stop offset="1" stopColor={c.glow} stopOpacity={0} /></RadialGradient></Defs>
+            <Circle cx={46} cy={46} r={46} fill="url(#sunDisc)" />
           </Svg>
         </Animated.View>
       ) : null}
 
       <Animated.View style={[StyleSheet.absoluteFill, skyStyle]}>
-        <Svg width={width} height={SCENE_HEIGHT} viewBox={`0 0 ${SCENE_WIDTH} ${SCENE_HEIGHT}`} preserveAspectRatio="none">
+        <Svg width={width} height={height} viewBox={`${SCENE_X} 0 ${SCENE_WIDTH} ${SCENE_HEIGHT}`}>
           <Defs>
             <RadialGradient id="cloudLight"><Stop offset="0" stopColor={cloudColor} stopOpacity={isDark ? 0.70 : 0.82} /><Stop offset="0.55" stopColor={cloudColor} stopOpacity={isDark ? 0.42 : 0.65} /><Stop offset="1" stopColor={cloudColor} stopOpacity={0} /></RadialGradient>
             <RadialGradient id="cloudShade"><Stop offset="0" stopColor={shadeColor} stopOpacity={isDark ? 0.22 : 0.36} /><Stop offset="0.55" stopColor={shadeColor} stopOpacity={0.18} /><Stop offset="1" stopColor={shadeColor} stopOpacity={0} /></RadialGradient>
@@ -109,7 +135,7 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
               <Ellipse cx={330} cy={78} rx={49} ry={38} fill="url(#cloudLight)" />
               <Ellipse cx={376} cy={106} rx={62} ry={30} fill="url(#cloudLight)" />
               <Path d="M219 124 C220 104 243 91 264 98 C266 73 288 58 310 65 C330 43 367 55 373 84 C400 79 421 97 424 122 Q329 149 219 124Z" fill="url(#cloudFront)" />
-              {condition === 'overcast' || profile.sky === 'storm' ? <Ellipse cx={263} cy={52} rx={98} ry={30} fill="url(#cloudShade)" /> : null}
+              {condition === 'overcast' || profile.sky === 'storm' ? <><Ellipse cx={263} cy={52} rx={118} ry={38} fill="url(#cloudShade)" /><Ellipse cx={365} cy={35} rx={115} ry={35} fill="url(#cloudShade)" /><Ellipse cx={244} cy={94} rx={86} ry={30} fill="url(#cloudShade)" /></> : null}
             </G>
           ) : null}
           {profile.sky === 'moon' ? (
@@ -121,7 +147,15 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
           ) : null}
           {profile.sky === 'fog' ? (
             <G>
-              {[0, 1, 2, 3].map((i) => <Ellipse key={i} cx={i % 2 ? 234 : 314} cy={50 + i * 46} rx={175} ry={27} fill={i % 2 ? 'url(#cloudShade)' : 'url(#cloudLight)'} opacity={0.72} />)}
+              {[0, 1, 2, 3].map((i) => <Ellipse key={i} cx={i % 2 ? 234 : 314} cy={50 + i * 46} rx={175 + i * 12} ry={20 + i * 5} fill={i % 2 ? 'url(#cloudShade)' : 'url(#cloudLight)'} opacity={0.72 - i * 0.10} />)}
+            </G>
+          ) : null}
+          {profile.sky === 'haze' ? (
+            <G>
+              {[0, 1, 2, 3, 4].map((i) => <Ellipse key={i} cx={i % 2 ? 250 : 326} cy={40 + i * 35} rx={155 + i * 14} ry={9 + i * 2} fill={i % 2 ? 'url(#cloudShade)' : 'url(#cloudLight)'} opacity={0.48 - i * 0.045} />)}
+              <G fill="none" stroke={c.glow} strokeWidth={1.1} strokeLinecap="round" opacity={0.24}>
+                <Path d="M176 76 H350 M232 111 H416 M164 147 H330" />
+              </G>
             </G>
           ) : null}
           {profile.sky === 'wind' ? (
@@ -131,21 +165,31 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
               <Path d="M216 145 Q260 131 310 143 Q355 159 384 143" />
             </G>
           ) : null}
+          {profile.sky === 'dust' ? (
+            <G>
+              <G fill="none" stroke={c.glow} strokeWidth={1.4} strokeLinecap="round" opacity={0.48}>
+                <Path d="M172 61 Q250 44 334 57 Q390 69 382 43" />
+                <Path d="M154 104 Q244 82 344 94 Q394 101 384 124" />
+                <Path d="M202 145 Q260 131 318 143 Q362 155 398 140" />
+              </G>
+              {dustParticles.map((particle, i) => <Circle key={i} cx={184 + particle.x * 210} cy={35 + particle.y * 140} r={0.8 + particle.size * 1.4} fill={i % 3 === 0 ? c.glow : shadeColor} opacity={0.24 + particle.size * 0.34} />)}
+            </G>
+          ) : null}
         </Svg>
       </Animated.View>
 
       {profile.precipitation !== 'none' ? (
-        <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width, height: SCENE_HEIGHT + TILE_HEIGHT }, fallStyle]}>
-          <Svg width={width} height={SCENE_HEIGHT + TILE_HEIGHT} viewBox={`0 0 ${SCENE_WIDTH} ${SCENE_HEIGHT + TILE_HEIGHT}`} preserveAspectRatio="none">
+        <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width, height: (SCENE_HEIGHT + TILE_HEIGHT) * scale }, fallStyle]}>
+          <Svg width={width} height={(SCENE_HEIGHT + TILE_HEIGHT) * scale} viewBox={`${SCENE_X} 0 ${SCENE_WIDTH} ${SCENE_HEIGHT + TILE_HEIGHT}`}>
             {[0, 1, 2].map((tile) => (
               <G key={tile} y={tile * TILE_HEIGHT}>
                 {particles.map((p, i) => {
                   const x = 196 + p.x * 197;
                   const y = p.y * TILE_HEIGHT;
                   const snow = profile.precipitation === 'snow' || (profile.precipitation === 'sleet' && i % 2 === 0);
-                  const length = (profile.precipitation === 'drizzle' ? 7 : 19) * p.size;
-                  const opacity = (isDark ? 0.40 : 0.42) * p.size * (0.46 + p.x * 0.54);
-                  return snow ? <Circle key={i} cx={x} cy={y} r={2.6 * p.size} fill={isDark ? c.ink : c.ink2} opacity={opacity * 1.5} /> : <Path key={i} d={`M${x} ${y}l${-length * 0.30} ${length}`} stroke={c.ink2} strokeWidth={1.2} strokeLinecap="round" opacity={opacity} />;
+                  const length = (profile.precipitation === 'drizzle' ? 7 : condition === 'thunder' || condition === 'heavyRain' ? 24 : 17) * p.size;
+                  const opacity = (isDark ? 0.46 : 0.44) * p.size * (0.35 + p.x * 0.65);
+                  return snow ? <Circle key={i} cx={x} cy={y} r={(condition === 'heavySnow' ? 1.6 : 1) + 2.2 * p.size * p.size} fill={isDark ? c.ink : c.ink2} opacity={opacity * 1.5} /> : <Path key={i} d={`M${x} ${y}l${-length * (condition === 'thunder' || condition === 'heavyRain' ? 0.48 : 0.24)} ${length}`} stroke={c.ink2} strokeWidth={0.7 + p.size * 0.6} strokeLinecap="round" opacity={opacity} />;
                 })}
               </G>
             ))}
@@ -153,11 +197,11 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
         </Animated.View>
       ) : null}
 
-      {profile.sky === 'storm' ? <Animated.View style={[StyleSheet.absoluteFill, stormStyle]}><Svg width={width} height={SCENE_HEIGHT} viewBox={`0 0 ${SCENE_WIDTH} ${SCENE_HEIGHT}`}><Path d="M326 103 L310 135 H326 L315 165 L347 126 H330 L345 103Z" fill={c.tint} /></Svg></Animated.View> : null}
+      {condition === 'thunder' && !reduced ? <Animated.View style={[StyleSheet.absoluteFill, stormStyle]}><Svg width={width} height={height} viewBox={`${SCENE_X} 0 ${SCENE_WIDTH} ${SCENE_HEIGHT}`}><Defs><RadialGradient id="stormGlow"><Stop offset="0" stopColor={c.glow} stopOpacity={0.44} /><Stop offset="1" stopColor={c.glow} stopOpacity={0} /></RadialGradient></Defs><Ellipse cx={326} cy={111} rx={54} ry={40} fill="url(#stormGlow)" /><Path d="M330 88 L313 116 L327 124 L307 154 M313 116 L294 138 M327 124 L346 137" fill="none" stroke={c.glow} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" /></Svg></Animated.View> : null}
     </View>
   );
 });
 
 const styles = StyleSheet.create({
-  scene: { position: 'absolute', top: 95, left: 0, height: SCENE_HEIGHT, overflow: 'hidden' },
+  scene: { overflow: 'hidden', flexShrink: 0, alignSelf: 'center' },
 });
