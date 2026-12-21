@@ -16,7 +16,7 @@ const pages: Record<LegalPage, { title: string; subtitle: string; sections: Arra
     subtitle: '天气预报，不必热闹。',
     sections: [
       { title: '四个问题', body: '今天、逐时预报、多日预报、日出日落。廿四时用大数字、柔和光影与简短判断，帮助你快速做出决定。' },
-      { title: '数据来源', body: '正式数据由彩云天气经自建聚合层提供。预警内容来自发布台站，廿四时只结构化展示，不修改预警正文。' },
+      { title: '数据来源', body: '彩云天气提供本地实况与预警，Open-Meteo 提供多模型预报补充，Copernicus CAMS 提供紫外线与空气能力。聚合层会标注来源与融合置信状态。预警正文保持原样。' },
       { title: '精度说明', body: '天气呈现可能经过网格、地形与地表修正，属于估算，不构成官方预报。请以气象主管部门发布的信息为准。' },
       { title: '地形与地表数据', body: 'Copernicus GLO-30、GHSL、ESA WorldCover 与 Natural Earth。相关能力接入后会保留数据来源署名。' },
     ],
@@ -26,9 +26,9 @@ const pages: Record<LegalPage, { title: string; subtitle: string; sections: Arra
     subtitle: '看天气不需要账号。',
     sections: [
       { title: '定位用途', body: '只有你主动选择使用当前位置时，App 才申请使用期间定位。坐标用于获取附近天气，不用于广告、跟踪或后台定位。' },
-      { title: '保存在设备上的数据', body: '城市列表、阅读设置和最近的天气快照保存在本机。清除应用数据或卸载应用即可删除。' },
+      { title: '保存在设备上的数据', body: '城市列表、阅读设置和最近的天气快照保存在系统应用沙箱。定位坐标取整到约 1 公里后保存，原始坐标不写入本地。清除应用数据或卸载应用即可删除。' },
       { title: '不采集的信息', body: '不读取通讯录、剪贴板、相册列表，不申请后台定位，不接入广告或社交 SDK，不出售个人信息。' },
-      { title: '网络与第三方', body: '真实天气模式下，城市坐标或网格位置会发送到天气聚合服务以获取天气。本地示例模式不需要上传位置。' },
+      { title: '网络与第三方', body: '真实天气模式下，取整后的城市坐标会经 HTTPS 发送到自建聚合层，再查询彩云、Open-Meteo 与 CAMS。定位期间系统地理编码服务也会处理取整坐标。本地示例模式不需要上传位置。' },
       { title: '你的选择', body: '你可以拒绝定位并手动选择城市。权限可在系统设置中随时撤回，拒绝权限不影响手动城市查询。' },
     ],
   },
@@ -38,7 +38,7 @@ const pages: Record<LegalPage, { title: string; subtitle: string; sections: Arra
     sections: [
       { title: '应用框架', body: 'Expo、React、React Native、Expo Router、React Native Safe Area Context 与 Gesture Handler。各自遵循仓库中的开源许可证。' },
       { title: '图形与状态', body: 'React Native Skia、React Native SVG、Reanimated、Worklets、TanStack Query、Zustand 与 Zod。' },
-      { title: '数据与地理资料', body: '彩云天气服务遵循其服务条款。Copernicus、GHSL、ESA WorldCover 与 Natural Earth 的署名随相应数据能力提供。' },
+      { title: '数据与地理资料', body: '彩云天气遵循其服务条款。Open-Meteo 数据按 CC BY 4.0 署名并经聚合层加权、去重与单位转换。CAMS 数据由 Copernicus 提供。商业发布前需确认 Open-Meteo 商业许可。' },
       { title: '完整许可证', body: '发布构建应随包提供完整第三方许可证清单。当前版本可在项目源码与各依赖包中查阅对应 LICENSE 文件。' },
     ],
   },

@@ -21,7 +21,7 @@ import { sunTimes } from '@day24/core';
 import { createUpstream, PATHS, UpstreamError } from './qweather.js';
 import { mapAir, mapCurrent, mapDay, mapHour, mapWarning, isNightAt, type QwAir, type QwCurrent, type QwDay, type QwHour, type QwWarning } from './mappers.js';
 import type { Env } from './types.js';
-import { buildCaiyunBundle } from './caiyun-bundle.js';
+import { buildFusedBundle } from './weather-fusion.js';
 import { searchPlaces } from './catalog.js';
 
 const ATTRIBUTION = { text: '数据 和风天气', url: 'https://www.qweather.com' };
@@ -53,7 +53,7 @@ const inflight = new Map<string, Promise<Bundle>>();
 /* ---------------- 组装 ---------------- */
 
 async function buildBundle(env: Env, q: Query, placeName: string): Promise<Bundle> {
-  if (env.CAIYUN_APP_KEY) return buildCaiyunBundle(env, q, placeName);
+  if (env.CAIYUN_APP_KEY) return buildFusedBundle(env, q, placeName);
   const up = createUpstream(env);
   const now = new Date();
   const sun = sunTimes(now, q.lat, q.lon, q.tz);

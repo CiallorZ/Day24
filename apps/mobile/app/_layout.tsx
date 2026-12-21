@@ -2,16 +2,21 @@
  * 根布局：主题 → 查询 → 手势/安全区 → 路由栈。
  * 顺序很重要：ThemeProvider 必须在任何会读 useTheme 的组件之前。
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '@/design/theme';
 import { useSettings } from '@/data/store';
-import { primeFromSnapshot, queryClient } from '@/data/queries';
+import { queryClient } from '@/data/queries';
+import { prepareStartup } from '@/data/startup';
+import { BootSplash } from '@/components/BootSplash';
+
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 function StatusBarSync() {
   const { isDark } = useTheme();
@@ -22,7 +27,14 @@ export default function RootLayout() {
   const appearance = useSettings((s) => s.appearance);
   const onboardingComplete = useSettings((s) => s.onboardingComplete);
   const [hydrated, setHydrated] = useState(() => useSettings.persist.hasHydrated());
-  const [snapshotReady, setSnapshotReady] = useState(false);
+  const [startupReady, setStartupReady] = useState(false);
+  const [bootVisible, setBootVisible] = useState(true);
+  const finishBoot = useCallback(() => setBootVisible(false), []);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => { void SplashScreen.hideAsync().catch(() => undefined); });
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
     if (hydrated) return;
@@ -30,10 +42,12 @@ export default function RootLayout() {
   }, [hydrated]);
 
   useEffect(() => {
-    if (hydrated) void primeFromSnapshot().finally(() => setSnapshotReady(true));
+    if (!hydrated) return;
+    let active = true;
+    const minimum = new Promise<void>((resolve) => setTimeout(resolve, 850));
+    void Promise.all([prepareStartup(), minimum]).finally(() => { if (active) setStartupReady(true); });
+    return () => { active = false; };
   }, [hydrated]);
-
-  const ready = hydrated && snapshotReady;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -41,8 +55,8 @@ export default function RootLayout() {
         <ThemeProvider preference={appearance}>
           <QueryClientProvider client={queryClient}>
             <StatusBarSync />
-            {ready && !onboardingComplete ? <Redirect href="/onboarding" /> : null}
-            {ready ? (
+            {startupReady && !onboardingComplete ? <Redirect href="/onboarding" /> : null}
+            {startupReady ? (
               <Stack
                 screenOptions={{
                   headerShown: false,
@@ -63,9 +77,8 @@ export default function RootLayout() {
                 <Stack.Screen name="cities" options={{ animation: 'slide_from_bottom', presentation: 'modal' }} />
                 <Stack.Screen name="settings" options={{ animation: 'slide_from_right' }} />
               </Stack>
-            ) : (
-              <View style={{ flex: 1 }} />
-            )}
+            ) : <View style={{ flex: 1 }} />}
+            {bootVisible ? <BootSplash exiting={startupReady} onFinished={finishBoot} /> : null}
           </QueryClientProvider>
         </ThemeProvider>
       </SafeAreaProvider>

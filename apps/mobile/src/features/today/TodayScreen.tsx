@@ -11,7 +11,7 @@ import { layout, radius } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { font } from '@/design/typography';
 import { Icon, weatherIcon } from '@/design/icons';
-import { Panel, PanelHead, Figure, QuickActions, Row, SingleRowPanel, Stamps, T } from '@/components/primitives';
+import { Panel, PanelHead, Figure, QuickActions, Row, Stamps, T } from '@/components/primitives';
 import { Toolbar } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { Curve } from '@/components/charts';
@@ -26,6 +26,11 @@ import { WeatherDataState } from '@/components/WeatherDataState';
 import { WeatherMotion } from '@/components/WeatherMotion';
 import { TabHeading } from '@/components/TabHeading';
 import { WeatherDetails } from './WeatherDetails';
+import { InsightCarousel } from '@/components/InsightCarousel';
+import { buildSmartInsights } from '@/lib/insights';
+import { tapLight } from '@/lib/haptics';
+import { SourceAttribution } from '@/components/SourceAttribution';
+import { useReducedMotion } from 'react-native-reanimated';
 
 export function TodayScreen() {
   const router = useRouter();
@@ -38,6 +43,8 @@ export function TodayScreen() {
   const now = useNow();
   const { data, isLoading, isError, refetch, isFetching, fromSnapshot } = useScreen();
   const [airOpen, setAirOpen] = useState(false);
+  const [weatherReplay, setWeatherReplay] = useState(0);
+  const reducedMotion = useReducedMotion();
 
   const todayHours = data?.todayHours ?? data?.hours ?? [];
   const temperatures = useMemo(() => todayHours.map((hour) => hour.temperature), [todayHours]);
@@ -73,7 +80,6 @@ export function TodayScreen() {
   const today = data.days[0];
   const peak = data.hours.reduce<(typeof data.hours)[number] | undefined>((best, hour) => !best || hour.pop > best.pop ? hour : best, undefined);
   const umbrella = peak !== undefined && peak.pop > 0.5;
-  const precipitationLabel = ['snow','heavySnow'].includes(peak?.condition ?? '') ? '雪' : peak?.condition === 'sleet' ? '雨夹雪' : '雨';
   const alert = data.alerts[0];
   const dateFormat = new Intl.DateTimeFormat('en-CA', { timeZone: data.place.tz });
   const peakTime = peak ? `${dateFormat.format(new Date(peak.at)) === dateFormat.format(now) ? '' : '明日 '}${formatClock(peak.at, data.place.tz, hour12)}` : '';
@@ -81,7 +87,13 @@ export function TodayScreen() {
   const shareWeather = () => void Share.share({ message: `${data.place.name} ${Math.round(data.current.temperature)}° ${data.current.text} · ${statement}` });
   const temperature = Math.round(data.current.temperature);
   const artWidth = Math.min(156, Math.max(90, (width - layout.pageMarginHero * 2) * 0.43));
-  const figureSize = compact || String(temperature).length > 2 || fontScale > 1.35 ? 'panel' : 'hero';
+  const figureSize = compact || fontScale > 1.35 ? 'panel' : 'hero';
+  const nextDay = data.days[1];
+  const smartInsights = buildSmartInsights({
+    now, timezone: data.place.tz, minTemp: today?.min ?? data.current.temperature, maxTemp: today?.max ?? data.current.temperature,
+    nextDayPop: nextDay?.pop ?? peak?.pop ?? 0, nextDayMin: nextDay?.min, nextDayMax: nextDay?.max, nextDayText: nextDay?.text,
+    peakPop: peak?.pop ?? 0, peakLabel: peakTime || undefined, aqi: data.air?.aqi, uvIndex: data.current.uvIndex, alertTitle: alert?.title,
+  });
 
 
   return (
@@ -89,7 +101,7 @@ export function TodayScreen() {
       <Atmosphere variant="scenic" condition={data.current.condition} />
       <ScrollView
         style={{ marginTop: insets.top }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingBottom: 16 }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingBottom: layout.scrollBottomInset + insets.bottom }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={isFetching} onRefresh={() => void refetch()} tintColor={c.ink3} />}
       >
@@ -125,7 +137,9 @@ export function TodayScreen() {
               </TabHeading>
               <Figure size={figureSize} pairs={[{ n: temperature, u: '°' }]} />
             </View>
-            <WeatherMotion key={data.current.condition} condition={data.current.condition} width={artWidth} active={!airOpen} />
+            <Pressable accessibilityRole="button" accessibilityLabel={`重播${data.current.text}动效`} onPress={() => { if (!reducedMotion) setWeatherReplay((value) => value + 1); void tapLight(); }} style={({ pressed }) => ({ opacity: pressed ? 0.82 : 1, transform: [{ scale: pressed && !reducedMotion ? 0.97 : 1 }] })}>
+              <WeatherMotion key={`${data.current.condition}-${weatherReplay}`} condition={data.current.condition} width={artWidth} active={!airOpen} />
+            </Pressable>
           </View>
           <T role="statement" style={{ marginTop: 6 }}>{statement}</T>
           <T role="note" style={{ marginTop: 3 }}>体感 {Math.round(data.current.feelsLike)}° · 湿度 {formatPercent(data.current.humidity)} · {data.current.wind.compass}风 {formatWind(data.current.wind.speed, data.units).replace(/ /g, '\u00a0')} · 日落 {data.sun.sunset}</T>
@@ -158,26 +172,17 @@ export function TodayScreen() {
         </View>
 
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: layout.panelGap }}>
-          <SingleRowPanel
-            icon={umbrella ? (precipitationLabel === '雨' ? 'umbrella' : 'snow') : 'air'}
-            title={umbrella ? `${peakTime} 可能有${precipitationLabel}` : data.air ? `空气 ${data.air.aqi} ${data.air.category}` : '空气数据暂缺'}
-            sub={
-              umbrella
-                ? `降水概率 ${formatPercent(peak!.pop)} · ${precipitationLabel === '雨' ? '记得带伞' : '注意保暖'}`
-                : data.air
-                  ? `${aqiAdvice(data.air.aqi)} · ${data.air.primary ? `首要污染物 ${data.air.primary}` : '六种污染物浓度见详情'}`
-                  : '稍后自动重试'
-            }
-            onPress={() => (umbrella ? router.push('/hourly') : setAirOpen(true))}
-          />
+          <InsightCarousel items={smartInsights} onAction={(insight) => {
+            if (insight.action === 'hourly') router.push('/hourly');
+            else if (insight.action === 'alert' && alert) router.push({ pathname: '/alert/[id]', params: { id: alert.id } });
+            else setAirOpen(true);
+          }} />
         </View>
 
         <WeatherDetails data={data} width={width} onAir={() => setAirOpen(true)} />
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 6 }}>
-          <T role="note" style={{ textAlign: 'center' }}>
-            {formatClock(data.updatedAt, data.place.tz, hour12)} 更新 · {data.attribution.text}
-          </T>
+          <SourceAttribution data={data} prefix={`${formatClock(data.updatedAt, data.place.tz, hour12)} 更新`} />
         </View>
       </ScrollView>
 

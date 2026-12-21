@@ -13,7 +13,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       detachInactiveScreens
-      screenOptions={{ headerShown: false, animation: 'none' }}
+      screenOptions={{ headerShown: false, animation: 'fade' }}
       // 自绘标签栏：浮空胶囊 + 分离圆钮，系统的 tabBar 无法做出这个形状
       tabBar={({ state, navigateToTab }) => (
         <TabBar

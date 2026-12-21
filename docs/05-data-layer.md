@@ -219,3 +219,6 @@ export function sunTimes(date: Date, lat: number, lon: number, tz: string): SunT
 3. 上游任一子接口 5xx 时，其余数据照常展示（用故障注入测）；
 4. 密钥扫描通过：`eas build` 产物中不存在 `Bearer`、私钥、`api.qweather` 字样；
 5. 归因文案在今日屏与分享图上都可见。
+# 多源融合补充（2026-12-22）
+
+彩云继续承担本地实况、预警和国标空气数据，Open-Meteo 提供多模型补充与独立兜底，CAMS 提供紫外线和美标空气能力。融合阈值、矢量风向、来源署名、许可与降级顺序见 [`11-code-review-v2.md`](11-code-review-v2.md)。

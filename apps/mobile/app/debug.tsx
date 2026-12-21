@@ -40,6 +40,11 @@ export default function DebugPage() {
             <Row title="温度误差带" value={data?.precision ? `±${data.precision.sigmaC.toFixed(1)}℃` : '未提供'} />
             <Row title="地形修正" value={data?.precision ? (data.precision.corrected ? '已应用' : '未应用') : '未提供'} />
           </Panel>
+          <Panel variant="list" padded={false}>
+            <Row first title="融合状态" value={data?.insights?.fusion?.confidence ?? '单源或未提供'} />
+            <Row title="源温差" value={data?.insights?.fusion?.temperatureSpreadC != null ? `${data.insights.fusion.temperatureSpreadC.toFixed(1)}℃` : '未提供'} />
+            <Row title="数据来源" value={data?.insights?.sources?.filter((item) => item.status !== 'unavailable').map((item) => item.name).join(' · ') ?? data?.attribution.text ?? '未提供'} />
+          </Panel>
           <T role="note">上游耗时与缓存命中需要 BFF 诊断字段接入后显示。当前不会用推测值填充。</T>
         </View>
       </ScrollView>

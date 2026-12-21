@@ -5,12 +5,13 @@
 import { ScreenBundle, ROUTES, type Place } from '@day24/contract';
 import type { ScreenRequest, WeatherProvider } from './types';
 
-const BASE = process.env.EXPO_PUBLIC_BFF_URL ?? 'http://127.0.0.1:8787';
+const BASE = process.env.EXPO_PUBLIC_BFF_URL ?? '';
 const CLIENT_KEY = process.env.EXPO_PUBLIC_CLIENT_KEY ?? '';
 
 const TIMEOUT_MS = 4000;
 
 async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {
+  if (!BASE) throw new Error('missing EXPO_PUBLIC_BFF_URL');
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   const onAbort = () => ctrl.abort();

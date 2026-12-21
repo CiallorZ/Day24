@@ -24,8 +24,10 @@ export type SettingsState = {
   appearance: ThemePreference;
   mockWeather: WeatherCode | 'auto';
   onboardingComplete: boolean;
+  locationOptIn: boolean;
   mockAgeMinutes: number;
   completeOnboarding: () => void;
+  setLocationOptIn: (enabled: boolean) => void;
   setMockAgeMinutes: (minutes: number) => void;
   setPlace: (p: Place) => void;
   addPlace: (p: Place) => boolean;
@@ -48,15 +50,17 @@ export const useSettings = create<SettingsState>()(
       appearance: 'system',
       mockWeather: 'auto',
       onboardingComplete: false,
+      locationOptIn: false,
       mockAgeMinutes: 0,
       completeOnboarding: () => set({ onboardingComplete: true }),
+      setLocationOptIn: (locationOptIn) => set({ locationOptIn }),
       setMockAgeMinutes: (mockAgeMinutes) => set({ mockAgeMinutes }),
-      setPlace: (place) => set({ place }),
+      setPlace: (place) => set({ place, locationOptIn: false }),
       addPlace: (p) => {
         const { places } = get();
         const existing = places.findIndex((item) => item.id === p.id);
         if (existing < 0 && places.length >= 12) return false;
-        set({ places: existing < 0 ? [...places, p] : places.map(item => item.id === p.id ? p : item), place: p });
+        set({ places: existing < 0 ? [...places, p] : places.map(item => item.id === p.id ? p : item), place: p, locationOptIn: false });
         return true;
       },
       removePlace: (id) => {

@@ -11,21 +11,20 @@
       "bundleIdentifier": "app.day24.mobile",
       "supportsTablet": true,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "用你所在的位置显示当地的天气。坐标只保存在本机。",
+        "NSLocationWhenInUseUsageDescription": "用于获取附近天气。仅在使用期间访问，坐标取整后查询。",
         "UIBackgroundModes": []
       }
     },
     "android": {
       "package": "app.day24.mobile",
-      "usesCleartextTraffic": true,
-      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "POST_NOTIFICATIONS"]
+      "permissions": ["ACCESS_COARSE_LOCATION"]
     },
     "plugins": [
       "expo-router",
-      ["expo-location", { "locationWhenInUsePermission": "用你所在的位置显示当地的天气。" }],
+      "./plugins/withPrivacy",
+      ["expo-location", { "locationWhenInUsePermission": "用于获取附近天气，仅在使用期间访问。", "isAndroidBackgroundLocationEnabled": false, "isAndroidForegroundServiceEnabled": false }],
       ["expo-splash-screen", { "backgroundColor": "#F6F6F4", "image": "./assets/splash.png", "imageWidth": 120 }],
-      "expo-sqlite",
-      "expo-notifications"
+      "expo-sqlite"
     ],
     "experiments": { "typedRoutes": true },
     "extra": { "router": { "origin": false } }

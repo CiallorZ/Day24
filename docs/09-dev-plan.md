@@ -23,7 +23,7 @@
 | 7 | 核心算法 `@day24/core` | ✅ | 20 个单测：日出日落对天文台 ±6 min、极昼/极夜、曲线切分 |
 | 8 | BFF `apps/bff`（聚合 / 缓存 / 降级 / 换算） | ✅ 彩云真实上游已联调 | 6 个彩云专项测试；`/healthz`、`/v1/screen`、`/v1/place/search` 已验证 |
 | 9 | App `apps/mobile`（9 路由 / 6 屏 / 11 组件 / 数据层） | 🚧 Android 独立 APK 已在模拟器与实体机运行；帧时间基线已归档 | `mockups/device/weather/`，`reports/perf/2026-12-21-2509FPN0BC.json` |
-| 10 | 门禁：令牌 / 类型 / 单测 / 设计约束 / 性能 | ✅ | `npm run ci` 全绿（51 tests），样本约 2.83 KB gzip |
+| 10 | 门禁：令牌 / 类型 / 单测 / 设计约束 / 性能 | ✅ | `npm run ci` 全绿（57 tests），样本约 2.87 KB gzip |
 | 11 | App 图标与启动图 | ✅ 占位版 | `python3 design/make-app-icons.py` 可复现，建议发布前由设计替换 |
 | 12 | E2E 冒烟（Maestro） | 🚧 ADB UI 冒烟已通过，Maestro 待运行 | 三主屏、降水切换、日出日落、空气、城市、深色；`apps/mobile/e2e/smoke.yaml` 已更新 |
 | 13 | Sentry / EAS Update / 商店素材 | ⏳ | 需账号，见 P6 |
@@ -32,9 +32,9 @@
 
 ```
 ✓ tokens up to date
-# tests 51  # pass 51  # fail 0
+# tests 57  # pass 57  # fail 0
 ✓ 设计门禁通过（0 条警告）
-✓ 一屏响应：16.9 KB 原始 / 2.83 KB gzip（预算 6 KB）
+✓ 一屏响应：16.9 KB 原始 / 2.87 KB gzip（预算 6 KB）
 ✓ 路由数 3，首屏请求数 = 1
 ```
 
@@ -82,6 +82,12 @@
 **天气动效打磨（2026-12-21）**
 
 **彩云与新增天气复测（2026-12-22）**
+
+**体验、融合与合规复核（2026-12-22）**
+
+- ✅ 主温度增至 116pt，开屏共享 QueryClient 预取，关注卡片按语境轮换，底栏横滑与天气点击重播已接入，iOS 26+ 原生 Liquid Glass 带完整降级。
+- ✅ 彩云 + Open-Meteo + CAMS 融合已联通，佛山真实响应返回 48 小时与 7 日，源温差 2.4°C；独立兜底、异常温差和矢量风向有专项测试。
+- ✅ 粗略定位、HTTPS、禁止系统备份与权限合并移除规则经 Release 最终 Manifest 核对。Expo Doctor 20/20、双平台 Hermes 导出、Android arm64 Release 构建、57 项测试和原型交互通过，APK 已确认包含 JS bundle。详见 `docs/11-code-review-v2.md`。
 
 - ✅ 今日长页面使用彩云真实数据完成实体机复测。当前天气约 120.18fps，8 次滚动无超过 20ms 的完成耗时，最大 16.37ms。9 次标签切换仍有慢帧，最大 68.36ms；PSS 487244KB，导航与内存继续保留为专项。
 - ✅ 霾、沙尘、强降雨、强降雪分别采样 15 秒，实显约 60.04–60.07fps，合计 480 条有效帧记录均无超过 20ms 的完成耗时，系统 Vsync 与 deadline miss 为 0。强降雨无雷光，强降雪粒径和密度已核对，霾与沙尘采用不同动态图层。见 `docs/06-performance.md §14–15`。

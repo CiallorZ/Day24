@@ -2,10 +2,12 @@
  * 浮空 chrome：工具条胶囊/圆、胶囊标签栏、底部弹层。
  * 这三处是**唯一允许真模糊**的地方（docs/06 §2.2），并且按设备档位收敛半径。
  */
-import { useEffect, type ReactNode } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { layout, motion, radius, stroke, sys } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
@@ -20,6 +22,12 @@ import { tapLight } from '@/lib/haptics';
 
 function GlassSurface({ children, style }: { children: ReactNode; style?: object }) {
   const { c, isDark } = useTheme();
+  const [reduceTransparency, setReduceTransparency] = useState(false);
+  useEffect(() => {
+    void AccessibilityInfo.isReduceTransparencyEnabled().then(setReduceTransparency);
+    const subscription = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setReduceTransparency);
+    return () => subscription.remove();
+  }, []);
   const base = [
     styles.glass,
     { borderTopColor: c.rim, borderBottomColor: c.rimLow, ...glassShadow(c.ink, isDark) },
@@ -27,8 +35,11 @@ function GlassSurface({ children, style }: { children: ReactNode; style?: object
   ];
   // The Android chrome uses the same composited surface throughout navigation.
   // A native blur surface would have to be reattached for each destination.
-  if (Platform.OS === 'android' || !canBlurChrome()) {
+  if (reduceTransparency || Platform.OS === 'android' || !canBlurChrome()) {
     return <View style={[...base, { backgroundColor: c.glassOpaque }]}>{children}</View>;
+  }
+  if (isLiquidGlassAvailable() && isGlassEffectAPIAvailable()) {
+    return <GlassView glassEffectStyle="regular" colorScheme={isDark ? 'dark' : 'light'} style={[...base, { backgroundColor: 'transparent' }]}>{children}</GlassView>;
   }
   return (
     <BlurView intensity={chromeBlurRadius()} tint={isDark ? 'dark' : 'light'} style={[...base, { backgroundColor: c.glass }]}>
@@ -124,6 +135,17 @@ export function TabBar({
   const index = Math.max(0, TABS.findIndex((t) => t.key === value));
   const x = useSharedValue(index);
   const reducedMotion = useReducedMotion();
+  const swipe = Gesture.Pan()
+    .runOnJS(true)
+    .activeOffsetX([-16, 16])
+    .failOffsetY([-12, 12])
+    .onEnd((event) => {
+      if (Math.abs(event.translationX) < 44) return;
+      const next = Math.max(0, Math.min(TABS.length - 1, index + (event.translationX < 0 ? 1 : -1)));
+      if (next === index) return;
+      void tapLight();
+      onChange(TABS[next]!.key);
+    });
 
   useEffect(() => {
     x.value = reducedMotion ? index : withTiming(index, { duration: motion.duration.fast, easing: Easing.out(Easing.cubic) });
@@ -132,7 +154,8 @@ export function TabBar({
   const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * tabWidth }] }));
 
   return (
-    <View style={[styles.tabWrap, { backgroundColor: c.canvas, paddingBottom: Math.max(bottom, layout.tabBarInsetBottom / 2), paddingLeft: left, paddingRight: right }]}>
+    <View style={[styles.tabWrap, { backgroundColor: 'transparent', paddingBottom: Math.max(bottom, layout.tabBarInsetBottom / 2), paddingLeft: left, paddingRight: right }]}>
+      <GestureDetector gesture={swipe}><View>
       <GlassSurface style={[styles.tabBar, { width: barWidth }]}>
         <Animated.View
           style={[styles.tabPill, { width: tabWidth, backgroundColor: c.well, borderRadius: radius.capsule }, pillStyle]}
@@ -158,6 +181,7 @@ export function TabBar({
           );
         })}
       </GlassSurface>
+      </View></GestureDetector>
 
       {onSearch ? (
         <Pressable

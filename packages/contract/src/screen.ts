@@ -175,6 +175,16 @@ export const WeatherInsights = z.object({
     minutelyAvailable: z.boolean(),
     alertsAvailable: z.boolean(),
   }),
+  sources: z.array(z.object({
+    id: z.enum(['caiyun', 'open-meteo', 'cams', 'qweather']),
+    name: z.string(),
+    url: z.string().url(),
+    status: z.enum(['used', 'fallback', 'unavailable']),
+  })).max(4).optional(),
+  fusion: z.object({
+    confidence: z.enum(['high', 'medium', 'review', 'single-source', 'fallback']),
+    temperatureSpreadC: z.number().min(0).nullable(),
+  }).optional(),
 });
 export type WeatherInsights = z.infer<typeof WeatherInsights>;
 

@@ -19,6 +19,7 @@ import { dayLabel, formatPercent, formatUpdatedAt } from '@/lib/format';
 import { Icon, weatherIcon } from '@/design/icons';
 import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataState';
 import { TabHeading } from '@/components/TabHeading';
+import { SourceAttribution } from '@/components/SourceAttribution';
 
 export function WeekScreen() {
   const insets = useSafeAreaInsets();
@@ -47,7 +48,7 @@ export function WeekScreen() {
       <Atmosphere variant="quiet" condition={data.current.condition} />
       <ScrollView
         style={{ marginTop: insets.top }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingBottom: 16 }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingBottom: layout.scrollBottomInset + insets.bottom }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={isFetching} onRefresh={() => void refetch()} tintColor={c.ink3} />}
       >
@@ -107,9 +108,7 @@ export function WeekScreen() {
         ) : null}
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 6 }}>
-          <T role="note" style={{ textAlign: 'center' }}>
-            {formatUpdatedAt(data.updatedAt, data.place.tz, hour12)} · {data.attribution.text}
-          </T>
+          <SourceAttribution data={data} prefix={formatUpdatedAt(data.updatedAt, data.place.tz, hour12)} />
         </View>
       </ScrollView>
     </View>

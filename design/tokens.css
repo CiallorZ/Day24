@@ -53,12 +53,12 @@
   --sys-semantic-success: var(--ref-success);
   --type-family-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
   --type-family-numeric: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans SC", system-ui, sans-serif;
-  --type-hero-figure-size: 96px;
+  --type-hero-figure-size: 116px;
   --type-hero-figure-weight: 500;
-  --type-hero-figure-tracking: -2.4px;
+  --type-hero-figure-tracking: -2.8px;
   --type-hero-figure-line-height: 1.05;
   --type-hero-figure-color: var(--ref-ink);
-  --type-hero-unit-size: 38px;
+  --type-hero-unit-size: 42px;
   --type-hero-unit-weight: 500;
   --type-hero-unit-tracking: 0px;
   --type-hero-unit-line-height: 1.05;

@@ -51,6 +51,28 @@ function saveSnapshot(entry: Snapshot) {
   });
 }
 
+async function loadScreenResult(args: {
+  place: ReturnType<typeof useSettings.getState>['place'];
+  units: ReturnType<typeof useSettings.getState>['units'];
+  aqiScale: ReturnType<typeof useSettings.getState>['aqiScale'];
+  preview?: Parameters<typeof provider.getScreen>[0]['mockWeather'];
+  mockAgeMinutes: number;
+  identity: string;
+  signal: AbortSignal;
+}): Promise<ScreenResult> {
+  const { place, units, aqiScale, preview, mockAgeMinutes, identity, signal } = args;
+  try {
+    const bundle = await provider.getScreen({ place, hours: 48, days: 7, units, aqiScale, signal, mockWeather: preview, mockAgeMinutes });
+    if (provider.id === 'bff' && !signal.aborted) saveSnapshot({ key: identity, cityId: place.id, bundle });
+    return { bundle, fromSnapshot: false };
+  } catch (err) {
+    if (provider.id !== 'bff' || signal.aborted) throw err;
+    const bundle = await readSnapshot(identity);
+    if (bundle) return { bundle, fromSnapshot: true };
+    throw err;
+  }
+}
+
 export function useScreen() {
   const { place, units, aqiScale, mockWeather, mockAgeMinutes } = useSettings(useShallow((state) => ({
     place: state.place, units: state.units, aqiScale: state.aqiScale,
@@ -64,18 +86,7 @@ export function useScreen() {
   const query = useQuery<ScreenResult>({
     queryKey: key,
     staleTime: (query) => query.state.data?.fromSnapshot ? 0 : 60_000,
-    queryFn: async ({ signal }) => {
-      try {
-        const bundle = await provider.getScreen({ place, hours: 48, days: 7, units, aqiScale, signal, mockWeather: preview, mockAgeMinutes });
-        if (provider.id === 'bff' && !signal.aborted) saveSnapshot({ key: identity, cityId: place.id, bundle });
-        return { bundle, fromSnapshot: false };
-      } catch (err) {
-        if (provider.id !== 'bff' || signal.aborted) throw err;
-        const bundle = await readSnapshot(identity);
-        if (bundle) return { bundle, fromSnapshot: true };
-        throw err;
-      }
-    },
+    queryFn: ({ signal }) => loadScreenResult({ place, units, aqiScale, preview, mockAgeMinutes, identity, signal }),
   });
   return {
     data: query.data?.bundle,
@@ -96,4 +107,18 @@ export async function primeFromSnapshot(): Promise<void> {
   const key = screenKey({ id: place.id, lat: place.lat, lon: place.lon, units, aqiScale, hours: 48, days: 7 });
   const bundle = await readSnapshot(JSON.stringify(key));
   if (bundle && !queryClient.getQueryData(key)) queryClient.setQueryData<ScreenResult>(key, { bundle, fromSnapshot: true }, { updatedAt: 0 });
+}
+
+/** 开屏预取与三主屏共享同一个 QueryClient 和查询键。 */
+export async function prefetchLatestWeather(): Promise<void> {
+  if (provider.id !== 'bff') return;
+  const { place, units, aqiScale } = useSettings.getState();
+  const key = screenKey({ id: place.id, lat: place.lat, lon: place.lon, units, aqiScale, hours: 48, days: 7 });
+  const identity = JSON.stringify(key);
+  await queryClient.prefetchQuery({
+    queryKey: key,
+    queryFn: ({ signal }) => loadScreenResult({ place, units, aqiScale, preview: undefined, mockAgeMinutes: 0, identity, signal }),
+    staleTime: 60_000,
+    retry: 0,
+  });
 }

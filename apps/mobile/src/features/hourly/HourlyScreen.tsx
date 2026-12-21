@@ -18,6 +18,7 @@ import { nowIndexAt, useNow } from '@/lib/now';
 import { formatClock, formatPercent, formatWind, formatWindFull } from '@/lib/format';
 import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataState';
 import { TabHeading } from '@/components/TabHeading';
+import { SourceAttribution } from '@/components/SourceAttribution';
 
 type Metric = 'temp' | 'pop' | 'wind';
 
@@ -54,7 +55,7 @@ export function HourlyScreen() {
       <ScrollView
         ref={scroll}
         style={{ marginTop: insets.top }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingBottom: 16 }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingBottom: layout.scrollBottomInset + insets.bottom }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={isFetching} onRefresh={() => void refetch()} tintColor={c.ink3} />}
       >
@@ -115,15 +116,13 @@ export function HourlyScreen() {
           <Panel variant="list" padded={false}>
             <View style={{ paddingHorizontal: layout.panelPadX, paddingTop: layout.panelPadY }}><T role="panelTitle">未来天气变化</T></View>
             {hours.filter((_, index) => index % 6 === 0).slice(0, 8).map((hour, index) => (
-              <Row key={hour.at} first={index === 0} title={formatClock(hour.at, data.place.tz, hour12)} sub={`降水 ${formatPercent(hour.pop)} · 湿度 ${hour.humidity !== undefined ? formatPercent(hour.humidity) : '暂无'}`} value={`${Math.round(hour.temperature)}°`} />
+              <Row key={hour.at} first={index === 0} title={formatClock(hour.at, data.place.tz, hour12)} sub={`降水 ${formatPercent(hour.pop)} · 湿度 ${hour.humidity !== undefined ? formatPercent(hour.humidity) : '暂无'} · 紫外线 ${Math.round(hour.uvIndex)}`} value={`${Math.round(hour.temperature)}°`} />
             ))}
           </Panel>
         </View>
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 6 }}>
-          <T role="note" style={{ textAlign: 'center' }}>
-            {data.attribution.text}
-          </T>
+          <SourceAttribution data={data} />
         </View>
       </ScrollView>
     </View>

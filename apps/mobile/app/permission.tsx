@@ -13,6 +13,7 @@ export default function PermissionPage() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const addPlace = useSettings((state) => state.addPlace);
+  const setLocationOptIn = useSettings((state) => state.setLocationOptIn);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -34,6 +35,7 @@ export default function PermissionPage() {
         setMessage('最多 12 个城市，先删一个。');
         return;
       }
+      setLocationOptIn(true);
       router.replace('/');
     } catch {
       setMessage('暂时没拿到位置，你可以手动选择城市。');
