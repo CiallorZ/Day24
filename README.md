@@ -4,19 +4,19 @@
 
 廿四时是一款克制、安静的天气 App。它用大数字、柔和光影和随天气变化的动效，回答今天、逐时、多日与日出日落这四个问题。
 
-[![Version](https://img.shields.io/badge/version-0.1.0-B4791F)](https://github.com/CiallorZ/Day24/releases/tag/v0.1.0)
+[![Version](https://img.shields.io/badge/version-0.2.0-B4791F)](https://github.com/CiallorZ/Day24/tree/v0.2.0)
 [![CI](https://github.com/CiallorZ/Day24/actions/workflows/ci.yml/badge.svg)](https://github.com/CiallorZ/Day24/actions/workflows/ci.yml)
 [![Expo SDK 58](https://img.shields.io/badge/Expo-SDK_58-1B1B1B)](https://expo.dev/)
 
-[下载 Android 预览版](https://github.com/CiallorZ/Day24/releases/tag/v0.1.0) · [查看开发进度](docs/09-dev-plan.md) · [阅读设计规范](DESIGN.md)
+[下载上一版 Android 预览包](https://github.com/CiallorZ/Day24/releases/tag/v0.1.0) · [查看开发进度](docs/09-dev-plan.md) · [阅读设计规范](DESIGN.md)
 
 产品规格 v2.0 已归档，当前实施对照见 [`docs/10-product-spec-v2.md`](docs/10-product-spec-v2.md)。
 
 ![廿四时产品界面](mockups/gallery-light.png)
 
-## 0.1 版本
+## 0.2 版本
 
-当前版本已经完成 Android 实体机安装和天气动效实测。主分支支持通过 BFF 使用彩云真实数据，默认仍可用本地示例数据体验完整界面。
+v0.2.0（build 2）已在 Android 17 实体机覆盖安装，三屏横滑、点按、滚动与强降雪动效经过复测。当前手机验证包采用本地示例数据；真实天气模式需连接 HTTPS BFF。详细结果及整改意见见 [真机复测报告](docs/12-v0.2.0-device-review.md)。
 
 - **今日天气**。首屏保留完整天气视觉，向下自然滑动查看空气趋势、污染物、生活指数和天气细节。
 - **16 种天气动效**。晴、晴夜、云、雾、雨、雪、雷阵雨、大风，以及带悬浮层的霾、带风切颗粒的沙尘和分级强降水拥有各自的动态场景。
