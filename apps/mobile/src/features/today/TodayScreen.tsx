@@ -35,9 +35,11 @@ import { useReducedMotion } from 'react-native-reanimated';
 export function TodayScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
   const width = Math.min(windowWidth - insets.left - insets.right, layout.contentMaxWidthTablet);
   const compact = width < 365;
+  const tightFold = windowHeight - insets.top - insets.bottom < 865;
+  const sectionGap = tightFold ? 10 : layout.panelGap;
   const { c } = useTheme();
   const hour12 = useSettings((state) => state.hour12);
   const now = useNow();
@@ -60,7 +62,7 @@ export function TodayScreen() {
             <T role="statement">没拿到天气</T>
             <T role="note" style={{ marginTop: 8 }}>检查网络后再试一次，或手动换个城市。</T>
           </View>
-          <View style={{ paddingBottom: 16 }}>
+          <View style={{ paddingBottom: layout.scrollBottomInset + insets.bottom }}>
             <Pressable accessibilityRole="button" onPress={() => void refetch()} style={{ minHeight: layout.primaryButtonHeight, alignItems: 'center', justifyContent: 'center', backgroundColor: c.glow, borderRadius: radius.capsule }}>
               <T role="button">重试</T>
             </Pressable>
@@ -126,7 +128,7 @@ export function TodayScreen() {
         ) : null}
 
         {/* hero：城市已在工具栏，这里只留「现在」与现象 */}
-        <View style={styles.hero} accessible accessibilityLabel={`现在 ${Math.round(data.current.temperature)} 度，${data.current.text}，体感 ${Math.round(data.current.feelsLike)} 度。${statement}`}>
+        <View style={[styles.hero, tightFold && { marginTop: 8 }]} accessible accessibilityLabel={`现在 ${Math.round(data.current.temperature)} 度，${data.current.text}，体感 ${Math.round(data.current.feelsLike)} 度。${statement}`}>
           <View style={styles.heroRow}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <TabHeading style={{ flex: 1, minWidth: 0 }}>
@@ -146,10 +148,10 @@ export function TodayScreen() {
         </View>
 
         {/* 温度面板：96–104pt 高的曲线 + 三枚 stamp，无坐标轴 */}
-        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 16 }}>
+        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: sectionGap }}>
           <Panel variant="hero">
             <PanelHead title="今日气温" summary={today ? `${Math.round(today.min)}° – ${Math.round(today.max)}°` : undefined} />
-            {todayHours.length > 0 ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={96} accessibilityLabel={`今日温度曲线，最低 ${Math.round(Math.min(...todayHours.map((hour) => hour.temperature)))} 度，最高 ${Math.round(maxTemp)} 度，现在 ${Math.round(data.current.temperature)} 度。`} /> : <T role="note">暂无逐时温度</T>}
+            {todayHours.length > 0 ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={tightFold ? 82 : 96} accessibilityLabel={`今日温度曲线，最低 ${Math.round(Math.min(...todayHours.map((hour) => hour.temperature)))} 度，最高 ${Math.round(maxTemp)} 度，现在 ${Math.round(data.current.temperature)} 度。`} /> : <T role="note">暂无逐时温度</T>}
             <Stamps
               items={[
                 { label: '日出', value: data.sun.sunrise },
@@ -160,7 +162,7 @@ export function TodayScreen() {
           </Panel>
         </View>
 
-        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: layout.panelGap }}>
+        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: sectionGap }}>
           <QuickActions
             items={[
               { key: 'air', icon: 'air', label: data.air ? `空气 ${data.air.aqi}` : '空气质量', accent: true, onPress: () => setAirOpen(true) },
@@ -171,7 +173,7 @@ export function TodayScreen() {
           />
         </View>
 
-        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: layout.panelGap }}>
+        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: sectionGap }}>
           <InsightCarousel items={smartInsights} onAction={(insight) => {
             if (insight.action === 'hourly') router.push('/hourly');
             else if (insight.action === 'alert' && alert) router.push({ pathname: '/alert/[id]', params: { id: alert.id } });

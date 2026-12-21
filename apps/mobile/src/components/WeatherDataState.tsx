@@ -20,7 +20,7 @@ export function WeatherErrorState({ city, onCityPress, onRetry }: { city: string
           <T role="statement">没拿到天气</T>
           <T role="note" style={{ marginTop: 8, textAlign: 'center' }}>检查网络后再试一次，或手动换个城市。</T>
         </View>
-        <View style={{ paddingHorizontal: layout.pageMarginHero, paddingBottom: 16 }}>
+        <View style={{ paddingHorizontal: layout.pageMarginHero, paddingBottom: layout.scrollBottomInset + insets.bottom }}>
           <PrimaryButton label="重试" onPress={onRetry} />
         </View>
       </View>

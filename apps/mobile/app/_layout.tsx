@@ -2,9 +2,9 @@
  * 根布局：主题 → 查询 → 手势/安全区 → 路由栈。
  * 顺序很重要：ThemeProvider 必须在任何会读 useTheme 的组件之前。
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { Redirect, Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Redirect, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -21,6 +21,14 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 function StatusBarSync() {
   const { isDark } = useTheme();
   return <StatusBar style={isDark ? 'light' : 'dark'} />;
+}
+
+function NavigationCanvas({ children }: { children: ReactNode }) {
+  const { c, isDark } = useTheme();
+  const base = isDark ? DarkTheme : DefaultTheme;
+  return <NavigationThemeProvider value={{ ...base, colors: { ...base.colors, background: c.canvas, card: c.canvas, text: c.ink, border: c.hairline, primary: c.tint } }}>
+    <View style={{ flex: 1, backgroundColor: c.canvas }}>{children}</View>
+  </NavigationThemeProvider>;
 }
 
 export default function RootLayout() {
@@ -53,6 +61,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <ThemeProvider preference={appearance}>
+          <NavigationCanvas>
           <QueryClientProvider client={queryClient}>
             <StatusBarSync />
             {startupReady && !onboardingComplete ? <Redirect href="/onboarding" /> : null}
@@ -80,6 +89,7 @@ export default function RootLayout() {
             ) : <View style={{ flex: 1 }} />}
             {bootVisible ? <BootSplash exiting={startupReady} onFinished={finishBoot} /> : null}
           </QueryClientProvider>
+          </NavigationCanvas>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

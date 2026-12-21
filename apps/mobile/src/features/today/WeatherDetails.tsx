@@ -67,7 +67,7 @@ export function WeatherDetails({ data, width, onAir }: { data: ScreenBundle; wid
             ['相对湿度', formatPercent(data.current.humidity)],
             ['风速', `${data.current.wind.compass} ${formatWind(data.current.wind.speed, data.units)}`],
             ['气压', `${Math.round(data.current.pressure)} hPa`],
-            ['能见度', `${data.current.visibility} ${data.units === 'metric' ? 'km' : 'mi'}`],
+            ['能见度', `${data.current.visibility.toFixed(1)}\u00a0${data.units === 'metric' ? 'km' : 'mi'}`],
             ['云量', formatPercent(data.current.cloudCover)],
           ].map(([label, value]) => (
             <View key={label} style={{ width: '50%', paddingVertical: 10 }}>

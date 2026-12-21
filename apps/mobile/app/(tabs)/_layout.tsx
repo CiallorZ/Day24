@@ -1,23 +1,37 @@
 import { Tabs, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState, type ReactNode, type ComponentRef } from 'react';
+import { Platform, View } from 'react-native';
+import { BlurTargetView } from 'expo-blur';
+import { useReducedMotion } from 'react-native-reanimated';
 import { TabBar, type TabKey } from '@/components/chrome';
-import { deviceTier } from '@/lib/deviceTier';
+import { canBlurChrome, deviceTier } from '@/lib/deviceTier';
+import { useTheme } from '@/design/theme';
 
 const ROUTE: Record<TabKey, string> = { today: 'index', hourly: 'hourly', week: 'week' };
 const KEY: Record<string, TabKey> = { index: 'today', hourly: 'hourly', week: 'week' };
 
 export default function TabsLayout() {
   const router = useRouter();
+  const { c } = useTheme();
+  const reduced = useReducedMotion();
+  const [targets, setTargets] = useState<Record<string, ComponentRef<typeof View> | null>>({});
+  const register = useCallback((name: string, target: ComponentRef<typeof View> | null) => {
+    setTargets(previous => previous[name] === target ? previous : { ...previous, [name]: target });
+  }, []);
+  const blurTargets = useMemo(() => Object.fromEntries(Object.entries(targets).map(([name, current]) => [name, { current }])), [targets]);
   // Avoid React Activity effect teardown on capable devices while allowing the
   // native navigator to detach offscreen surfaces and reclaim graphics memory.
   const keepEffects = deviceTier() === 'high';
   return (
     <Tabs
       detachInactiveScreens
-      screenOptions={{ headerShown: false, animation: 'fade' }}
+      screenOptions={{ headerShown: false, animation: reduced || deviceTier() === 'low' ? 'none' : 'fade', sceneStyle: { backgroundColor: c.canvas } }}
+      screenLayout={({ route, children }) => <TabScene name={route.name} register={register}>{children}</TabScene>}
       // 自绘标签栏：浮空胶囊 + 分离圆钮，系统的 tabBar 无法做出这个形状
       tabBar={({ state, navigateToTab }) => (
         <TabBar
           value={KEY[state.routes[state.index]?.name ?? 'index'] ?? 'today'}
+          blurTarget={blurTargets[state.routes[state.index]?.name ?? 'index']}
           onChange={(k) => {
             const route = state.routes.find((item) => item.name === ROUTE[k]);
             if (route) navigateToTab(route.key);
@@ -31,4 +45,10 @@ export default function TabsLayout() {
       <Tabs.Screen name="week" activityEnabled={!keepEffects} />
     </Tabs>
   );
+}
+
+function TabScene({ name, register, children }: { name: string; register: (name: string, target: ComponentRef<typeof View> | null) => void; children: ReactNode }) {
+  const target = useCallback((view: ComponentRef<typeof View> | null) => register(name, view), [name, register]);
+  if (Platform.OS !== 'android' || Number(Platform.Version) < 31 || !canBlurChrome()) return <View style={{ flex: 1 }}>{children}</View>;
+  return <BlurTargetView ref={target} style={{ flex: 1 }}>{children}</BlurTargetView>;
 }

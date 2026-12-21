@@ -558,7 +558,7 @@ body.view-gallery{padding:40px}
 /* ---------- stage / screens ---------- */
 .stage{position:absolute;inset:0;z-index:10}
 .scr{
-  position:absolute;inset:56px 0 90px;overflow-y:auto;overflow-x:hidden;padding-top:0;
+  position:absolute;inset:56px 0 0;overflow-y:auto;overflow-x:hidden;padding-top:0;
   scrollbar-width:none;-webkit-overflow-scrolling:touch;
   padding-bottom:var(--layout-scroll-bottom-inset);
   visibility:hidden;pointer-events:none;
@@ -610,7 +610,7 @@ body.view-gallery{padding:40px}
 .d[data-theme="dark"] .segmented button[aria-selected="true"]{background:color-mix(in srgb,var(--ref-ink3) 55%,var(--ref-well))}
 
 /* ---------- hero block ---------- */
-.hero{padding:0 var(--layout-page-margin-hero);margin-top:14px}
+.hero{padding:0 var(--layout-page-margin-hero);margin-top:8px}
 .hero-row{display:flex;gap:8px;align-items:center}
 .weather-alert{margin:12px var(--layout-page-margin-list) 0;padding:8px 12px;min-height:36px;display:flex;gap:8px;align-items:center;background:color-mix(in srgb,var(--ref-error) 12%,transparent);color:var(--ref-error);border-radius:var(--radius-ribbon);font-size:var(--type-caption-size)}
 .weather-alert span{flex:1}
@@ -740,14 +740,14 @@ body.view-gallery{padding:40px}
 
 /* ---------- tab bar ---------- */
 .tabwrap{
-  position:absolute;left:0;right:0;bottom:0;height:90px;z-index:30;background:var(--ref-canvas);padding:8px 0 20px;
+  position:absolute;left:0;right:0;bottom:0;height:90px;z-index:30;background:transparent;pointer-events:none;padding:8px 0 20px;
   display:flex;justify-content:center;align-items:center;gap:10px;
   transition:opacity .25s var(--motion-easing-standard),transform .25s var(--motion-easing-standard);
 }
 .tabwrap.is-hidden{opacity:0;transform:translateY(14px);pointer-events:none}
 .tabbar{
-  position:relative;display:flex;align-items:center;height:var(--layout-tab-bar-height);width:216px;
-  border-radius:9999px;background:var(--ref-glass);backdrop-filter:blur(var(--blur-chrome)) saturate(1.1);
+  position:relative;display:flex;align-items:center;height:var(--layout-tab-bar-height);width:216px;pointer-events:auto;
+  border-radius:9999px;background:linear-gradient(180deg,var(--ref-rim-low),transparent 52%),var(--ref-glass-clear);backdrop-filter:blur(var(--blur-chrome)) saturate(1.1);
   box-shadow:var(--elev-glass-css),inset 0 .5px 0 var(--ref-rim),inset 0 -.5px 0 var(--ref-rim-low);
   padding:4px;
 }
@@ -764,7 +764,7 @@ body.view-gallery{padding:40px}
 .tabbar button .tl{font-size:var(--type-tab-label-size);font-weight:600;letter-spacing:0}
 .tabbar button[aria-selected="true"],.tabbar button[aria-selected="true"] .tl{color:var(--ref-tint)}
 .tab-detached{
-  width:var(--layout-tab-detached-circle);height:var(--layout-tab-detached-circle);border-radius:9999px;
+  width:var(--layout-tab-detached-circle);height:var(--layout-tab-detached-circle);border-radius:9999px;pointer-events:auto;
   background:var(--ref-glass);backdrop-filter:blur(var(--blur-chrome)) saturate(1.1);
   box-shadow:var(--elev-glass-css),inset 0 .5px 0 var(--ref-rim),inset 0 -.5px 0 var(--ref-rim-low);
   display:flex;align-items:center;justify-content:center;color:var(--sys-text-primary);border:0;cursor:pointer;
@@ -779,11 +779,14 @@ body.view-gallery{padding:40px}
 .sheet-layer.is-open .scrim{opacity:1}
 .sheet{
   position:absolute;left:0;right:0;bottom:0;border-radius:var(--radius-sheet) var(--radius-sheet) 0 0;
-  background:var(--ref-glass-opaque);backdrop-filter:blur(var(--blur-sheet)) saturate(1.1);
+  background:color-mix(in srgb,var(--ref-marker-ring) 97%,transparent);backdrop-filter:blur(var(--blur-sheet)) saturate(1.1);
   box-shadow:0 -10px 30px rgba(17,17,19,.10),inset 0 .5px 0 var(--ref-rim);
   padding:8px 0 30px;transform:translateY(100%);transition:transform .32s var(--motion-easing-standard);
 }
 .sheet-layer.is-open .sheet{transform:none}
+.d[data-theme="dark"] .sheet{background:color-mix(in srgb,var(--ref-well) 97%,transparent)}
+.d[data-theme="dark"] .scrim{background:color-mix(in srgb,var(--ref-canvas) 48%,transparent)}
+@media(prefers-reduced-motion:reduce){.sheet,.scrim,.tab-detached,.hit{transition:none!important}.hit:active,.tab-detached:active{transform:none}}
 .grabber{width:36px;height:5px;border-radius:9999px;background:var(--sys-text-tertiary);margin:6px auto 10px}
 .sheet-head{padding:0 20px 10px;display:flex;align-items:baseline;justify-content:space-between}
 .sheet-title{font-size:var(--type-statement-size);font-weight:600;color:var(--sys-text-primary)}
@@ -2677,7 +2680,7 @@ function weatherDetails() {
   const facts = [
     ['体感温度', Math.round(sample.current.feelsLike) + '°'], ['相对湿度', Math.round(sample.current.humidity * 100) + '%'],
     ['风速', sample.current.wind.compass + ' ' + sample.current.wind.speed + ' km/h'], ['气压', Math.round(sample.current.pressure) + ' hPa'],
-    ['能见度', sample.current.visibility + ' km'], ['云量', Math.round(sample.current.cloudCover * 100) + '%']
+    ['能见度', Number(sample.current.visibility).toFixed(1) + '\u00a0km'], ['云量', Math.round(sample.current.cloudCover * 100) + '%']
   ].map(([label, value]) => '<div class="detail-cell"><span class="l">' + label + '</span><span class="v">' + value + '</span></div>').join('');
   return '<div class="p"><div class="p-head"><span class="p-title">空气质量</span><span class="p-sub">' + sample.air.aqi + ' ' + sample.air.category + ' · 国标</span></div>' +
     tempChart(trend, 0, { h: 76 }) + '<div class="axis"><span>现在</span><span>12 小时后</span><span>23 小时后</span></div><div class="pollutants">' + pollutants + '</div></div>' +
@@ -2707,10 +2710,10 @@ function screenToday(weather = 'partlyCloudy') {
           '<div class="statement">' + (isSample ? sample.insights.summary : WEATHER_SCENES[weather][0]+' · 本地天气动效预览') + '</div>' +
           '<div class="note">体感 ' + (N.feels+offset) + '° · 湿度 ' + N.humidity + '% · ' + N.windDir + '风 ' + N.windKmh + ' km/h · 日落 ' + N.sunset + '</div>' +
         '</div>' +
-        '<div class="stack" style="margin-top:16px">' +
+        '<div class="stack" style="margin-top:10px;gap:10px">' +
           '<div class="p p--hero">' +
             '<div class="p-head"><span class="p-title">今日气温</span><span class="p-sub">'+(today.min+offset)+'° – '+(today.max+offset)+'°</span></div>' +
-            tempChart(temps, APP.nowIndex, { h: weather==='thunder'?86:96 }) +
+            tempChart(temps, APP.nowIndex, { h:82 }) +
             stamps([['日出', N.sunrise], ['最高 ' + hh(hottest.index), Math.round(hottest.value)+'°'], ['日落', N.sunset]]) +
           '</div>' +
           '<div class="qa">' +

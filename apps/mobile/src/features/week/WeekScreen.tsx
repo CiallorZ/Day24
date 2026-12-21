@@ -86,7 +86,7 @@ export function WeekScreen() {
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap, flexDirection: 'row', gap: 10 }}>
           <StatTile label="预报期最热" pairs={[{ n: hottest ? Math.round(hottest.max) : '—', u: '°' }]} note={hottest ? dayLabel(hottest.date, data.updatedAt, data.place.tz) : '暂无数据'} />
-          <StatTile label="可能有雨" pairs={[{ n: rainDays, u: '天' }]} note={`平均降水强度 ${Math.round(rain / Math.max(1, data.days.length))} ${data.units === 'metric' ? 'mm/h' : 'in/h'}`} />
+          <StatTile label="可能有雨" pairs={[{ n: rainDays, u: '天' }]} note={`平均降水强度 ${Math.round(rain / Math.max(1, data.days.length))}\u00a0${data.units === 'metric' ? 'mm/\u2060h' : 'in/\u2060h'}`} />
         </View>
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
