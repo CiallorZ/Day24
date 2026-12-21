@@ -1,0 +1,23 @@
+{
+  "device": "2509FPN0BC",
+  "os": "Android 17",
+  "build": "Day24-weather-preview.apk / release JS bundle / local mock",
+  "method": "Android gfxinfo frame timeline; capture after interactions to avoid polling interference",
+  "metrics": { "滚动帧率": 60 },
+  "weatherAnimation": {
+    "durationSecondsPerScene": 15,
+    "scenes": {
+      "clear": { "frames": 1094, "maxVsyncIntervalMs": 24.97, "over34ms": 0 },
+      "rain": { "frames": 1011, "meanFps": 60.14, "maxVsyncIntervalMs": 16.64, "over20ms": 0 },
+      "snow": { "frames": 1057, "maxVsyncIntervalMs": 24.97, "over34ms": 0 },
+      "thunderstorm": { "frames": 1014, "meanFps": 60.13, "maxVsyncIntervalMs": 16.64, "over20ms": 0 }
+    }
+  },
+  "hourlyScroll": { "gestures": 8, "over20ms": 0, "maxVsyncIntervalMs": 16.65, "maxCompletionMs": 11.39 },
+  "tabSwitch": { "transitions": 9, "over20ms": 12, "maxVsyncIntervalMs": 66.56, "maxCompletionMs": 78.4 },
+  "limitations": [
+    "Native frame timeline only; Hermes JavaScript profiling was not collected",
+    "One high-memory Android device; low-end device behavior remains unverified",
+    "High-frequency gfxinfo polling was rejected for interaction benchmarks because it amplified jank"
+  ]
+}

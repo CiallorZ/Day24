@@ -1,0 +1,22 @@
+name = "day24-bff"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# 边缘缓存：一屏一次请求的关键
+[[kv_namespaces]]
+binding = "DAY24_CACHE"
+id = "REPLACE_WITH_KV_ID"
+preview_id = "REPLACE_WITH_PREVIEW_KV_ID"
+
+[vars]
+QWEATHER_API_HOST = "REPLACE_WITH_YOUR_API_HOST"
+
+# secrets（不要写进这里）：
+#   wrangler secret put QWEATHER_PROJECT_ID
+#   wrangler secret put QWEATHER_KEY_ID
+#   wrangler secret put QWEATHER_PRIVATE_KEY_PEM
+#   wrangler secret put CLIENT_KEY
+
+[observability]
+enabled = true

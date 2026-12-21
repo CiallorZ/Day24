@@ -1,0 +1,510 @@
+/**
+ * 设计系统原语（docs/03 §5）。
+ * 规则：这里没有一处字面量颜色/圆角/字号 —— 全部来自 design/tokens。
+ * 拆分说明：M1 稳定后可把一个文件拆成 components/panel.tsx 等，导出名保持不变即可。
+ */
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import Animated, { useSharedValue, withTiming, useAnimatedProps, useAnimatedStyle } from 'react-native-reanimated';
+import { layout, motion, radius, stroke, type as typeScale } from '@/design/tokens';
+import { useTheme } from '@/design/theme';
+import { figureScale, font, tabular, type FigureSize, type TypeRole } from '@/design/typography';
+import { chipShadow, glassShadow } from '@/design/elevation';
+import { Icon, type IconName } from '@/design/icons';
+import { withAlpha } from '@/lib/color';
+
+/* ============================ Text ============================ */
+
+export function T({
+  role,
+  color,
+  children,
+  style,
+  numberOfLines,
+  tabularNums,
+}: {
+  role: TypeRole;
+  color?: string;
+  children: ReactNode;
+  style?: StyleProp<TextStyle>;
+  numberOfLines?: number;
+  tabularNums?: boolean;
+}) {
+  const { c } = useTheme();
+  const tokenColor = typeScale.roles[role].color;
+  const textColor = tokenColor === 'text.secondary' ? c.ink2 : c.ink;
+  return (
+    <Text
+      numberOfLines={numberOfLines}
+      style={[font(role), { color: color ?? textColor }, tabularNums && tabular(), style]}
+      allowFontScaling={role !== 'tabLabel' && role !== 'axis' && role !== 'stampLabel'}
+    >
+      {children}
+    </Text>
+  );
+}
+
+/* ============================ Panel ============================ */
+
+type PanelVariant = 'hero' | 'list' | 'tile' | 'single' | 'plain';
+
+const PANEL_RADIUS: Record<PanelVariant, number> = {
+  hero: radius.heroPanel,
+  list: radius.panel,
+  tile: radius.tile,
+  single: radius.tile,
+  plain: radius.panel,
+};
+
+/**
+ * 面板 = 玻璃。**不做实时模糊**：背后永远是我们自己画的平滑渐变，
+ * 半透明白 + 白边 + 一层柔和阴影在观感上等价，成本却从「每帧采样」降到「一次合成」。
+ */
+export function Panel({
+  variant = 'plain',
+  children,
+  style,
+  padded = true,
+}: {
+  variant?: PanelVariant;
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  padded?: boolean;
+}) {
+  const { c, isDark } = useTheme();
+  return (
+    <View
+      style={[
+        styles.panel,
+        {
+          borderRadius: PANEL_RADIUS[variant],
+          backgroundColor: variant === 'hero' ? c.glassClear : c.glass,
+          borderTopColor: c.rim,
+          borderBottomColor: c.rimLow,
+          paddingHorizontal: padded ? layout.panelPadX : 0,
+          paddingVertical: padded ? layout.panelPadY : 0,
+          ...glassShadow(c.ink, isDark),
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** 面板头：左标题 / 右摘要（15pt 灰，tabular） */
+export function PanelHead({ title, summary }: { title: string; summary?: string }) {
+  return (
+    <View style={styles.panelHead}>
+      <T role="panelTitle">{title}</T>
+      {summary ? (
+        <T role="note" tabularNums numberOfLines={1} style={{ flexShrink: 1, textAlign: 'right' }}>
+          {summary}
+        </T>
+      ) : null}
+    </View>
+  );
+}
+
+export function SectionLabel({ children }: { children: ReactNode }) {
+  return (
+    <View style={{ paddingHorizontal: 4, paddingBottom: 2 }}>
+      <T role="sectionLabel">{children}</T>
+    </View>
+  );
+}
+
+/* ============================ Figure ============================ */
+
+// Reanimated 的 animatedProps 在 TextInput 上不被 RN 类型覆盖，这里给它一个明确的形状
+type AnimatedTextInputProps = {
+  animatedProps: unknown;
+  defaultValue: string;
+  editable: false;
+  underlineColorAndroid?: string;
+  style: StyleProp<TextStyle>;
+};
+const AnimatedTextInput = Animated.createAnimatedComponent(TextInput) as unknown as ComponentType<AnimatedTextInputProps>;
+
+function CountUp({ value, style }: { value: number; style: TextStyle }) {
+  const progress = useSharedValue(value);
+  useEffect(() => {
+    progress.value = withTiming(value, { duration: motion.duration.count });
+  }, [value, progress]);
+
+  const props = useAnimatedProps(() => ({ text: String(Math.round(progress.value)) }) as never);
+  return (
+    <AnimatedTextInput
+      editable={false}
+      underlineColorAndroid="transparent"
+      animatedProps={props}
+      defaultValue={String(value)}
+      style={[style, { padding: 0 }]}
+    />
+  );
+}
+
+export type FigurePair = { n: string | number; u?: string; animate?: boolean };
+
+/**
+ * 大数字：数字 500 字重、单位 40% 灰、同基线；两对之间 13% 字号间距。
+ * 96 / 64 / 36 三档，对应 hero / panel / tile。
+ */
+export function Figure({
+  size = 'hero',
+  pairs,
+  color,
+  unitColor,
+}: {
+  size?: FigureSize;
+  pairs: FigurePair[];
+  color?: string;
+  unitColor?: string;
+}) {
+  const { c } = useTheme();
+  const s = figureScale[size];
+  return (
+    <View style={[styles.figure, { marginTop: 2 }]}>
+      {pairs.map((p, i) => (
+        <View key={i} style={[styles.pair, i > 0 && { marginLeft: s.pairGap }]}>
+          {typeof p.n === 'number' && p.animate ? (
+            <CountUp
+              value={p.n}
+              style={{
+                fontSize: s.size,
+                fontWeight: s.weight,
+                letterSpacing: s.tracking,
+                color: color ?? c.ink,
+                includeFontPadding: false,
+              }}
+            />
+          ) : (
+            <Text
+              style={{
+                fontSize: s.size,
+                fontWeight: s.weight,
+                letterSpacing: s.tracking,
+                color: color ?? c.ink,
+                fontVariant: ['proportional-nums'],
+                includeFontPadding: false,
+              }}
+            >
+              {p.n}
+            </Text>
+          )}
+          {p.u ? (
+            <Text
+              style={{
+                fontSize: s.unit,
+                fontWeight: s.weight,
+                color: unitColor ?? c.ink2,
+                marginLeft: s.gap,
+                includeFontPadding: false,
+              }}
+            >
+              {p.u}
+            </Text>
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/* ============================ Row ============================ */
+
+export type RowProps = {
+  icon?: IconName;
+  title: string;
+  sub?: string;
+  value?: string;
+  current?: boolean;
+  past?: boolean;
+  chevron?: boolean;
+  onPress?: () => void;
+  first?: boolean;
+};
+
+/** 行：54pt 单行 / 66pt 带副行；分隔线 0.5pt、左缩进 60、最后一行不画 */
+export function Row({ icon, title, sub, value, current, past, chevron, onPress, first }: RowProps) {
+  const { c } = useTheme();
+  const iconColor = current ? c.tint : past ? c.ink3 : c.ink2;
+  const body = (
+    <View style={[styles.row, { minHeight: sub ? layout.rowDouble : layout.rowSingle }]}>
+      {!first ? (
+        <View style={[styles.separator, { backgroundColor: c.hairline, left: layout.rowSeparatorInset }]} />
+      ) : null}
+      {icon ? (
+        <View style={[styles.rowIcon, { width: layout.rowIconColumn }]}>
+          <Icon name={icon} size={layout.rowIconSize} color={iconColor} />
+        </View>
+      ) : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T role={current ? 'rowTitleCurrent' : 'rowTitle'} color={past ? c.ink2 : undefined}>
+          {title}
+        </T>
+        {sub ? (
+          <T role="note" color={current ? c.tint : c.ink2} style={{ marginTop: 2 }}>
+            {sub}
+          </T>
+        ) : null}
+      </View>
+      {value !== undefined ? (
+        <T role={current ? 'rowValueCurrent' : 'rowValue'} tabularNums numberOfLines={1}>
+          {value}
+        </T>
+      ) : null}
+      {chevron ? (
+        <View style={{ marginLeft: 8 }}>
+          <Icon name="chevron" size={15} color={c.ink3} />
+        </View>
+      ) : null}
+    </View>
+  );
+
+  if (!onPress) return body;
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => (pressed ? { opacity: motion.pressOpacity } : null)}>
+      {body}
+    </Pressable>
+  );
+}
+
+
+
+/* ============================ Stamps ============================ */
+
+export function Stamps({ items }: { items: Array<{ label: string; value: string }> }) {
+  return (
+    <View style={styles.stamps}>
+      {items.map((it, i) => (
+        <View
+          key={it.label}
+          style={[
+            { flex: 1 },
+            i === 1 && { alignItems: 'center' },
+            i === 2 && { alignItems: 'flex-end' },
+          ]}
+        >
+          <T role="stampLabel">{it.label}</T>
+          <T role="stampValue" tabularNums style={{ marginTop: 2 }}>
+            {it.value}
+          </T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/* ============================ Segmented ============================ */
+
+export function Segmented<T extends string>({
+  items,
+  value,
+  onChange,
+}: {
+  items: Array<{ key: T; label: string }>;
+  value: T;
+  onChange: (key: T) => void;
+}) {
+  const { c, isDark } = useTheme();
+  const index = Math.max(0, items.findIndex((i) => i.key === value));
+  const x = useSharedValue(index);
+  const [trackWidth, setTrackWidth] = useState(0);
+
+  useEffect(() => {
+    x.value = withTiming(index, { duration: motion.duration.fast });
+  }, [index, x]);
+
+  const itemWidth = Math.max(0, trackWidth - layout.segmentedInset * 2) / items.length;
+  const pill = useAnimatedStyle(() => ({
+    transform: [{ translateX: x.value * itemWidth }],
+    width: itemWidth,
+  }));
+
+  return (
+    <View onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)} style={[styles.segmentTrack, { backgroundColor: c.well, borderRadius: radius.capsule }]}>
+      <Animated.View
+        style={[
+          styles.segmentPill,
+          pill as never,
+          {
+              backgroundColor: isDark ? withAlpha(c.ink3, 0.55) : c.markerRing,
+            borderRadius: radius.capsule,
+            ...chipShadow(c.ink, isDark),
+          },
+        ]}
+      />
+      {items.map((it) => (
+          <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: it.key === value }} style={styles.segmentItem} onPress={() => onChange(it.key)}>
+          <Text
+            style={[
+              font('chip'),
+              { color: c.ink, fontWeight: it.key === value ? '600' : '500' },
+            ]}
+          >
+            {it.label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/* ============================ Quick actions / tiles ============================ */
+
+export function QuickActions({
+  items,
+}: {
+  items: Array<{ key: string; icon: IconName; label: string; accent?: boolean; onPress?: () => void }>;
+}) {
+  const { c, isDark } = useTheme();
+  return (
+    <View style={styles.qaRow}>
+      {items.map((it) => (
+        <Pressable
+          key={it.key}
+          onPress={it.onPress}
+          style={({ pressed }) => [
+            styles.qaTile,
+            {
+              backgroundColor: c.glass,
+              borderTopColor: c.rim,
+              borderBottomColor: c.rimLow,
+              ...glassShadow(c.ink, isDark),
+              transform: [{ scale: pressed ? motion.pressScale : 1 }],
+              opacity: pressed ? motion.pressOpacity : 1,
+            },
+          ]}
+        >
+          <Icon name={it.icon} size={22} color={it.accent ? c.tint : c.ink2} />
+          <Text style={[font('chip'), { color: c.ink, marginTop: 7 }]} numberOfLines={1}>
+            {it.label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+export function StatTile({ label, pairs, note }: { label: string; pairs: FigurePair[]; note?: string }) {
+  return (
+    <Panel variant="tile" style={{ flex: 1 }}>
+      <T role="label">{label}</T>
+      <Figure size="tile" pairs={pairs} />
+      {note ? (
+        <T role="note" style={{ marginTop: 1 }}>
+          {note}
+        </T>
+      ) : null}
+    </Panel>
+  );
+}
+
+/** 单行面板：72pt，22pt 图标 + 17/600 标题 + 15 灰副行 + chevron */
+export function SingleRowPanel({
+  icon,
+  title,
+  sub,
+  accent = true,
+  onPress,
+}: {
+  icon: IconName;
+  title: string;
+  sub?: string;
+  accent?: boolean;
+  onPress?: () => void;
+}) {
+  const { c, isDark } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.singleRow,
+        {
+          backgroundColor: c.glass,
+          borderRadius: radius.tile,
+          borderTopColor: c.rim,
+          borderBottomColor: c.rimLow,
+          ...glassShadow(c.ink, isDark),
+          transform: [{ scale: pressed ? motion.pressScale : 1 }],
+        },
+      ]}
+    >
+      <Icon name={icon} size={22} color={accent ? c.tint : c.ink2} />
+      <View style={{ flex: 1, marginLeft: 14, minWidth: 0 }}>
+        <T role="rowTitleCurrent">{title}</T>
+        {sub ? (
+          <T role="note" style={{ marginTop: 2 }} numberOfLines={2}>
+            {sub}
+          </T>
+        ) : null}
+      </View>
+      <Icon name="chevron" size={15} color={c.ink3} />
+    </Pressable>
+  );
+}
+
+/* ============================ styles ============================ */
+
+const styles = StyleSheet.create({
+  panel: {
+    borderTopWidth: stroke.rim,
+    borderBottomWidth: stroke.rim,
+    overflow: 'hidden',
+  },
+  panelHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+    gap: 12,
+  },
+  figure: { flexDirection: 'row', alignItems: 'baseline' },
+  pair: { flexDirection: 'row', alignItems: 'baseline' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    gap: layout.rowIconGap,
+  },
+  rowIcon: { alignItems: 'center', justifyContent: 'center' },
+  separator: { position: 'absolute', top: 0, right: 0, height: StyleSheet.hairlineWidth },
+  stamps: { flexDirection: 'row', marginTop: 10, paddingHorizontal: 2 },
+  segmentTrack: {
+    flexDirection: 'row',
+    height: layout.segmentedHeight,
+    padding: layout.segmentedInset,
+    position: 'relative',
+  },
+  segmentPill: { position: 'absolute', top: 2, bottom: 2, left: 2 },
+  segmentItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  qaRow: { flexDirection: 'row', gap: 10 },
+  qaTile: {
+    flex: 1,
+    height: 76,
+    borderRadius: radius.tile,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderTopWidth: stroke.rim,
+    borderBottomWidth: stroke.rim,
+  },
+  singleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 72,
+    paddingHorizontal: 18,
+    borderTopWidth: stroke.rim,
+    borderBottomWidth: stroke.rim,
+  },
+});

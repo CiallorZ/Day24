@@ -1,0 +1,254 @@
+/**
+ * 图表：一个面板 = 一张 Skia canvas（docs/06 §3）。
+ * 路径字符串由 @day24/core 的纯函数算好（有单测），Skia 只负责画 ——
+ * 因此滚动时没有逐帧对象分配，也没有每帧 React 重渲染。
+ */
+import { useEffect, useMemo } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Canvas, Circle, DashPathEffect, Group, LinearGradient, Path, RadialGradient, RoundedRect, vec } from '@shopify/react-native-skia';
+import { cancelAnimation, useDerivedValue, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { useIsFocused } from 'expo-router';
+import { arcPoints, smoothPath, splitAtNow, splitByProgress, type Point } from '@day24/core';
+import { motion, stroke } from '@/design/tokens';
+import { useTheme } from '@/design/theme';
+import { font } from '@/design/typography';
+import { withAlpha } from '@/lib/color';
+
+/* ---------------- 温度曲线 ---------------- */
+
+export function Curve({
+  values,
+  nowIndex,
+  width,
+  height,
+  padTop = 16,
+  padBottom = 18,
+  showArea = true,
+}: {
+  values: number[];
+  nowIndex: number;
+  width: number;
+  height: number;
+  padTop?: number;
+  padBottom?: number;
+  showArea?: boolean;
+}) {
+  const { c, isDark } = useTheme();
+  const focused = useIsFocused();
+  const inset = 10;
+  const plotWidth = width - inset * 2;
+
+  const geo = useMemo(
+    () => splitAtNow(values, nowIndex, plotWidth, height, padTop, padBottom),
+    [values, nowIndex, plotWidth, height, padTop, padBottom]
+  );
+  const baseY = height - padBottom + 4;
+  const area = useMemo(() => {
+    if (!showArea) return '';
+    return `${smoothPath(geo.points)}L${plotWidth} ${baseY}L0 ${baseY}Z`;
+  }, [geo.points, showArea, plotWidth, baseY]);
+
+  return (
+    <Canvas style={{ width, height }}>
+      <Group transform={[{ translateX: inset }]}>
+      {showArea ? (
+        <Path path={area}>
+          <LinearGradient
+            start={vec(0, 0)}
+            end={vec(0, height)}
+            colors={[withAlpha(c.glow, isDark ? 0.20 : 0.42), withAlpha(c.glow, isDark ? 0.02 : 0.04)]}
+            positions={[0, 1]}
+          />
+        </Path>
+      ) : null}
+
+      <Path path={smoothPath(geo.past)} style="stroke" strokeWidth={stroke.chartLine} strokeCap="round" color={c.tint} strokeJoin="round" />
+      <Path
+        path={smoothPath(geo.future)}
+        style="stroke"
+        strokeWidth={stroke.chartLineFuture}
+        strokeCap="round"
+        color={isDark ? c.ink2 : c.ink3}
+        strokeJoin="round"
+      >
+        <DashPathEffect intervals={[1, 5]} />
+      </Path>
+
+      {/* 两端空心点 */}
+      <Circle cx={0} cy={geo.points[0]![1]} r={4} color={c.ink3} style="stroke" strokeWidth={stroke.endPoint} />
+      <Circle cx={plotWidth} cy={geo.points[geo.points.length - 1]![1]} r={4} color={c.ink3} style="stroke" strokeWidth={stroke.endPoint} />
+
+      <NowMarker x={geo.now[0]} y={geo.now[1]} active={focused} />
+      </Group>
+    </Canvas>
+  );
+}
+
+/* ---------------- 现在点（风格的签名） ---------------- */
+
+export function NowMarker({ x, y, radius = 30, active = false }: { x: number; y: number; radius?: number; active?: boolean }) {
+  const { c } = useTheme();
+  const reduced = useReducedMotion();
+  const breath = useSharedValue(1);
+  const haloRadius = useDerivedValue(() => radius * breath.value);
+
+  useEffect(() => {
+    breath.value = 1;
+    if (active && !reduced) breath.value = withRepeat(withTiming(motion.markerBreathScale, { duration: motion.duration.breathe }), -1, true);
+    return () => cancelAnimation(breath);
+  }, [breath, active, reduced]);
+
+  return (
+    <Group>
+      <Circle cx={x} cy={y} r={haloRadius} opacity={0.9}>
+        <RadialGradient
+          c={vec(x, y)}
+          r={haloRadius}
+          colors={[withAlpha(c.glow, 0.8), withAlpha(c.glow, 0.2), withAlpha(c.glow, 0)]}
+          positions={[0, 0.6, 1]}
+        />
+      </Circle>
+      <Circle cx={x} cy={y} r={9.5} color={c.markerRing} />
+      <Circle cx={x} cy={y} r={5.6} color={c.tint} />
+    </Group>
+  );
+}
+
+/* ---------------- 降水柱 ---------------- */
+
+export function Bars({
+  values,
+  width,
+  height,
+  nowIndex,
+  labels,
+  nowLabel,
+}: {
+  values: number[];
+  width: number;
+  height: number;
+  nowIndex: number;
+  labels: string[];
+  nowLabel: number;
+}) {
+  const { c } = useTheme();
+  const n = values.length;
+  const gap = 7;
+  const bw = (width - gap * (n - 1)) / n;
+  const max = 100;
+
+  return (
+    <View>
+      <Canvas style={{ width, height }}>
+        {values.map((v, i) => {
+          const bh = Math.max(3, (v / max) * (height - 18));
+          const x = i * (bw + gap);
+          const y = height - bh - 14;
+          const current = Math.abs(i - nowIndex) < 0.6;
+          return <RoundedRect key={i} x={x} y={y} width={bw} height={bh} r={4} color={current ? c.tint : c.well} />;
+        })}
+      </Canvas>
+      <View style={styles.axis}>
+        {labels.map((l, i) => (
+          <Text key={l + i} style={[font(i === nowLabel ? 'axisCurrent' : 'axis'), { color: i === nowLabel ? c.ink : c.ink2 }]}>
+            {l}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/* ---------------- 太阳路径弧 ---------------- */
+
+export function SunArc({ progress, width, height }: { progress: number; width: number; height: number }) {
+  const { c } = useTheme();
+  const focused = useIsFocused();
+  const inset = 24;
+  const plotWidth = width - inset * 2;
+  const plotHeight = height - 16;
+  const points = useMemo(() => arcPoints(plotWidth, plotHeight), [plotWidth, plotHeight]);
+  const { past, future, at } = useMemo(() => splitByProgress(points, progress), [points, progress]);
+  const baseY = plotHeight - 14;
+
+  return (
+    <Canvas style={{ width, height }}>
+      <Group transform={[{ translateX: inset }]}>
+      <Path path={`M0 ${baseY}L${plotWidth} ${baseY}`} style="stroke" strokeWidth={1} color={c.hairline} />
+      <Path path={smoothPath(past)} style="stroke" strokeWidth={stroke.chartLine} strokeCap="round" color={c.tint} />
+      <Path path={smoothPath(future)} style="stroke" strokeWidth={stroke.chartLineFuture} strokeCap="round" color={c.ink3}><DashPathEffect intervals={[1, 5]} /></Path>
+      <Circle cx={6} cy={baseY} r={4} color={c.ink3} style="stroke" strokeWidth={stroke.endPoint} />
+      <Circle cx={plotWidth - 6} cy={baseY} r={4} color={c.ink3} style="stroke" strokeWidth={stroke.endPoint} />
+      <NowMarker x={at[0]} y={at[1]} radius={30} active={focused} />
+      </Group>
+    </Canvas>
+  );
+}
+
+/* ---------------- 风向盘 ---------------- */
+
+export function Dial({
+  size,
+  direction,
+  label,
+  sublabel,
+}: {
+  size: number;
+  direction: number;
+  label: string;
+  sublabel: string;
+}) {
+  const { c } = useTheme();
+  const cx = size / 2;
+  const r = cx - 8;
+
+  const ticks = useMemo(() => {
+    let d = '';
+    for (let i = 0; i < 72; i++) {
+      const a = ((i * 5 - 90) * Math.PI) / 180;
+      const major = i % 9 === 0;
+      const mid = i % 3 === 0;
+      const len = major ? 9 : mid ? 6 : 3;
+      d += `M${(cx + Math.cos(a) * r).toFixed(2)} ${(cx + Math.sin(a) * r).toFixed(2)}L${(
+        cx +
+        Math.cos(a) * (r - len)
+      ).toFixed(2)} ${(cx + Math.sin(a) * (r - len)).toFixed(2)}`;
+    }
+    return d;
+  }, [cx, r]);
+
+  const arc = useMemo(() => {
+    const a1 = ((direction - 90) * Math.PI) / 180;
+    const rr = r - 14;
+    return {
+      path: `M${cx} ${cx - rr}A${rr} ${rr} 0 ${direction > 180 ? 1 : 0} 1 ${(cx + Math.cos(a1) * rr).toFixed(2)} ${(cx + Math.sin(a1) * rr).toFixed(2)}`,
+      x: cx + Math.cos(a1) * rr,
+      y: cx + Math.sin(a1) * rr,
+    };
+  }, [cx, r, direction]);
+
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <Canvas style={{ width: size, height: size }}>
+        <Path path={ticks} style="stroke" strokeWidth={1} color={c.ink3} strokeCap="round" />
+        <Path path={arc.path} style="stroke" strokeWidth={4} strokeCap="round" color={c.tint} />
+        <Circle cx={arc.x} cy={arc.y} r={16} opacity={0.9}>
+          <RadialGradient c={vec(arc.x, arc.y)} r={16} colors={[withAlpha(c.glow, 0.8), withAlpha(c.glow, 0)]} />
+        </Circle>
+        <Circle cx={arc.x} cy={arc.y} r={8} color={c.markerRing} />
+        <Circle cx={arc.x} cy={arc.y} r={4.6} color={c.tint} />
+      </Canvas>
+      {/* 文字用 RN 渲染：Skia 的 Text 需要字体文件，系统字这里更合适 */}
+      <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
+        <Text style={[font('panelTitle'), { color: c.ink }]}>{label}</Text>
+        <Text style={[font('caption'), { color: c.ink2, marginTop: 2 }]}>{sublabel}</Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  axis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 7 },
+});
+
+export type { Point };

@@ -1,0 +1,113 @@
+/**
+ * 逐时（docs/04 §3）
+ * 只回答一个问题：接下来会发生什么。所以一条曲线 + 一个风向盘 + 一个结论句，没有行列表。
+ */
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { layout } from '@/design/tokens';
+import { useTheme } from '@/design/theme';
+import { Panel, PanelHead, Segmented, T } from '@/components/primitives';
+import { Toolbar } from '@/components/chrome';
+import { Atmosphere } from '@/components/Atmosphere';
+import { Bars, Curve, Dial } from '@/components/charts';
+import { useScreen } from '@/data/queries';
+import { useSettings } from '@/data/store';
+import { nowIndexAt, useNow } from '@/lib/now';
+import { formatClock, formatPercent, formatWind, formatWindFull } from '@/lib/format';
+
+type Metric = 'temp' | 'pop' | 'wind';
+
+export function HourlyScreen() {
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const { c } = useTheme();
+  const router = useRouter();
+  const { hour12 } = useSettings();
+  const now = useNow();
+  const { data, isLoading, isFetching, refetch } = useScreen();
+  const [metric, setMetric] = useState<Metric>('temp');
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const offsets = useRef<Record<Metric, number>>({ temp: 0, pop: 0, wind: 0 });
+
+  const nowIndex = useMemo(() => (data ? nowIndexAt(data.hours, now) : 0), [data, now]);
+  if (isLoading || !data) return <View style={{ flex: 1 }}><Atmosphere variant="quiet" /></View>;
+
+  const chartW = width - layout.pageMarginList * 2 - layout.panelPadX * 2;
+  const hours = data.hours.slice(0, 24);
+  const labels = [0, 6, 12, 18, 23].map((i) => (hours[i] ? formatClock(hours[i]!.at, data.place.tz, hour12) : ''));
+  const temperaturePeak = hours.reduce<(typeof hours)[number] | undefined>((best, hour) => !best || hour.temperature > best.temperature ? hour : best, undefined);
+  const peakPop = Math.max(...hours.map((h) => h.pop));
+  const peakAt = hours.find((h) => h.pop === peakPop);
+  const wind = data.current.wind;
+
+  return (
+    <View style={{ flex: 1 }}>
+      <Atmosphere variant="quiet" condition={data.current.condition} />
+      <ScrollView
+        ref={scroll}
+        contentContainerStyle={{ paddingTop: insets.top, paddingBottom: layout.tabBarInsetBottom + layout.tabBarHeight + 28 }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={isFetching} onRefresh={() => void refetch()} tintColor={c.ink3} />}
+      >
+        <Toolbar
+          city={data.place.name}
+          onCityPress={() => router.push('/cities')}
+          actions={[{ icon: 'settings', label: '设置', onPress: () => router.push('/settings') }]}
+        />
+
+        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 14 }}>
+            <T role="largeTitle">逐时</T>
+            <View style={{ marginTop: 10 }}>
+              <Segmented
+                items={[
+                  { key: 'temp', label: '气温' },
+                  { key: 'pop', label: '降水' },
+                  { key: 'wind', label: '风' },
+                ]}
+                value={metric}
+                onChange={(next) => {
+                  setMetric(next);
+                  scroll.current?.scrollTo({ y: next === 'temp' ? 0 : Math.max(0, offsets.current[next] - insets.top), animated: true });
+                }}
+              />
+            </View>
+
+        </View>
+        <View onLayout={(e) => { offsets.current.temp = e.nativeEvent.layout.y; }} style={{ paddingHorizontal: layout.pageMarginList, marginTop: 14 }}>
+          <Panel variant="hero">
+            <PanelHead title="未来 24 小时气温" summary={temperaturePeak ? `${Math.round(temperaturePeak.temperature)}° 最高 · ${formatClock(temperaturePeak.at, data.place.tz, hour12)}` : undefined} />
+            {hours.length ? <Curve values={hours.map((h) => h.temperature)} nowIndex={nowIndex} width={chartW} height={96} /> : <T role="note">暂无逐时气温</T>}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{labels.map((label, i) => <T key={i} role="axis">{label}</T>)}</View>
+          </Panel>
+        </View>
+        <View onLayout={(e) => { offsets.current.pop = e.nativeEvent.layout.y; }} style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
+          <Panel>
+            <PanelHead title="降水概率" summary={peakAt ? `${formatClock(peakAt.at, data.place.tz, hour12)} 前后 ${formatPercent(peakPop)}` : undefined} />
+            {hours.length ? <Bars values={hours.filter((_, i) => i % 2 === 0).map((h) => Math.round(h.pop * 100))} width={chartW} height={74} nowIndex={nowIndex / 2} labels={labels} nowLabel={0} /> : <T role="note">暂无降水数据</T>}
+          </Panel>
+        </View>
+        <View onLayout={(e) => { offsets.current.wind = e.nativeEvent.layout.y; }} style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
+          <Panel>
+            <PanelHead title="风" summary={`${formatWindFull(wind.compass, wind.scale)} · 阵风 ${formatWind(wind.gust, data.units)}`} />
+            <View style={{ alignItems: 'center', marginTop: 2 }}>
+              <Dial
+                size={Math.min(chartW, 94)}
+                direction={wind.degree}
+                label={wind.compass}
+                sublabel={formatWind(wind.speed, data.units)}
+              />
+            </View>
+          </Panel>
+        </View>
+
+        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 6 }}>
+          <T role="note" style={{ textAlign: 'center' }}>
+            {data.attribution.text}
+          </T>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}

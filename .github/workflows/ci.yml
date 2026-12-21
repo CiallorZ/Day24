@@ -1,0 +1,58 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22.13, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+
+      # 设计令牌是唯一真源：生成物过期 = 有人手改了 tokens.css/ts
+      - name: tokens are up to date
+        run: node design/build-tokens.mjs --check
+
+      - name: typecheck
+        run: pnpm typecheck
+
+      - name: unit tests
+        run: pnpm test
+
+      - name: mobile typecheck
+        run: pnpm --dir apps/mobile typecheck
+
+      - name: lint（禁止字面量样式 / 每屏必须有氛围层 / 原型零外链）
+        run: pnpm lint
+
+      # 性能门禁：令牌同步 + 一屏响应体积 + 首屏请求数 + 真机基准报告（若有）
+      - name: perf gate
+        run: pnpm perf:gate
+
+  preview-build:
+    needs: static
+    if: github.event_name == 'push' && vars.EAS_PREVIEW_BUILD == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22.13, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: EAS preview build
+        working-directory: apps/mobile
+        run: eas build --profile preview --platform all --non-interactive --no-wait

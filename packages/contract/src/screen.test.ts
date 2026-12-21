@@ -1,0 +1,132 @@
+/**
+ * 契约测试：BFF 与 App 之间的边界。
+ * 这里断言的每一条，都对应一次真实会发生的故障（字段漏传、单位漂移、越界数值）。
+ */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { GRID, ROUTES, ScreenBundle, ScreenQuery, gridKey } from './index.js';
+
+const bundle = {
+  place: { name: '新加坡', tz: 'Asia/Singapore', lat: 1.3521, lon: 103.8198 },
+  units: 'metric',
+  current: {
+    observedAt: '2026-12-20T04:00:00Z',
+    condition: 'partlyCloudy',
+    text: '多云',
+    temperature: 30.2,
+    feelsLike: 34.1,
+    humidity: 0.78,
+    dewPoint: 26.1,
+    pressure: 1010,
+    visibility: 18,
+    uvIndex: 6,
+    cloudCover: 0.42,
+    wind: { speed: 14, gust: 22, scale: 3, degree: 135, compass: '东南' },
+    precip: { mmPerHour: 0, type: 'none' },
+  },
+  hours: [
+    { at: '2026-12-20T04:00:00Z', condition: 'partlyCloudy', temperature: 30.2, feelsLike: 34.1, pop: 0.12, precipMm: 0, windSpeed: 14, uvIndex: 6 },
+    { at: '2026-12-20T05:00:00Z', condition: 'rain', temperature: 29.4, feelsLike: 33, pop: 0.78, precipMm: 2.4, windSpeed: 16, uvIndex: 4 },
+  ],
+  days: [
+    {
+      date: '2026-12-20',
+      condition: 'partlyCloudy',
+      text: '多云',
+      min: 26,
+      max: 31,
+      pop: 0.4,
+      precipMm: 3.2,
+      uvIndexMax: 8,
+      sunrise: '06:58',
+      sunset: '19:03',
+    },
+  ],
+  air: {
+    at: '2026-12-20T04:00:00Z',
+    aqi: 42,
+    scale: 'cn',
+    category: '优',
+    primary: 'PM2.5',
+    pollutants: [{ key: 'pm2_5', value: 18, unit: 'µg/m³' }],
+  },
+  alerts: [],
+  sun: {
+    sunrise: '06:58',
+    solarNoon: '12:59',
+    sunset: '19:03',
+    goldenHour: '18:31',
+    blueHour: '19:21',
+    dayLengthMinutes: 725,
+    polar: 'none',
+  },
+  updatedAt: '2026-12-20T04:00:00Z',
+  attribution: { text: '数据 和风天气', url: 'https://www.qweather.com' },
+};
+
+test('解析一份完整 bundle', () => {
+  const parsed = ScreenBundle.parse(bundle);
+  assert.equal(parsed.current.temperature, 30.2);
+  assert.equal(parsed.hours.length, 2);
+  assert.equal(parsed.air?.aqi, 42);
+});
+
+test('air 可以为 null（无监测站）', () => {
+  const parsed = ScreenBundle.parse({ ...bundle, air: null });
+  assert.equal(parsed.air, null);
+});
+
+test('今日曲线可选且与未来逐时数据独立', () => {
+  assert.equal(ScreenBundle.parse(bundle).todayHours, undefined);
+  const todayHours = Array.from({ length: 24 }, () => bundle.hours[0]);
+  assert.equal(ScreenBundle.parse({ ...bundle, todayHours }).todayHours?.length, 24);
+  assert.throws(() => ScreenBundle.parse({ ...bundle, todayHours: Array.from({ length: 26 }, () => bundle.hours[0]) }));
+});
+
+test('未知天气码被拒绝，不会静默变成「多云」', () => {
+  const bad = { ...bundle, current: { ...bundle.current, condition: 'hailstorm' } };
+  assert.throws(() => ScreenBundle.parse(bad));
+});
+
+test('湿度与云量必须在 0..1', () => {
+  assert.throws(() => ScreenBundle.parse({ ...bundle, current: { ...bundle.current, humidity: 78 } }));
+  assert.throws(() => ScreenBundle.parse({ ...bundle, current: { ...bundle.current, cloudCover: 1.4 } }));
+});
+
+test('降水概率越界被拒绝', () => {
+  const bad = { ...bundle, hours: [{ ...bundle.hours[0], pop: 78 }] };
+  assert.throws(() => ScreenBundle.parse(bad));
+});
+
+test('逐时数组不得超过 48 条', () => {
+  const hours = Array.from({ length: 49 }, () => bundle.hours[0]);
+  assert.throws(() => ScreenBundle.parse({ ...bundle, hours }));
+});
+
+test('units 只接受 metric / imperial', () => {
+  assert.throws(() => ScreenBundle.parse({ ...bundle, units: 'si' }));
+});
+
+test('ScreenQuery 会 coerce 查询串里的数字并补默认值', () => {
+  const q = ScreenQuery.parse({ lat: '1.3521', lon: '103.8198', tz: 'Asia/Singapore' });
+  assert.equal(q.lat, 1.3521);
+  assert.equal(q.hours, 24);
+  assert.equal(q.days, 7);
+  assert.equal(q.units, 'metric');
+});
+
+test('ScreenQuery 拒绝超范围的纬度', () => {
+  assert.throws(() => ScreenQuery.parse({ lat: '91', lon: '0', tz: 'UTC' }));
+});
+
+test('gridKey 按 0.01° 取整，合并同格请求', () => {
+  assert.equal(GRID, 0.01);
+  assert.equal(gridKey(1.35219, 103.81981), gridKey(1.35348, 103.82049));
+  assert.notEqual(gridKey(1.35, 103.82), gridKey(1.36, 103.82));
+});
+
+test('路由常量与 BFF 实现一致', () => {
+  assert.equal(ROUTES.screen, '/v1/screen');
+  assert.equal(ROUTES.search, '/v1/place/search');
+  assert.equal(ROUTES.health, '/healthz');
+});

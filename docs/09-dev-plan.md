@@ -1,0 +1,227 @@
+# 09 · 开发计划与当前进度（交接给 CodeX）
+
+> **这份文件是唯一需要不断更新的计划表。** 每完成一个任务就改 §1 的状态与 §3 的复选框，并在当日条目写清「改了什么、怎么验证的」。
+> 视觉争议看 [`../DESIGN.md`](../DESIGN.md)；架构看 [`02-architecture.md`](02-architecture.md)；里程碑口径看 [`07-roadmap.md`](07-roadmap.md)。
+> 给 AI 代理的操作约定在 [`../AGENTS.md`](../AGENTS.md)。
+
+最后更新：2026-12-21 · 接手人：CodeX
+
+---
+
+## 1. 进度快照
+
+| # | 模块 | 状态 | 证据 |
+|---|---|---|---|
+| 1 | 设计规范（`DESIGN.md`，与线上原文逐字节一致） | ✅ | `curl` diff 通过 |
+| 2 | 设计令牌（451 变量，三层 ref/sys/comp） | ✅ | `npm run tokens:check` → up to date |
+| 3 | 效果图 7 张（亮 4 屏 + 暗 1 屏 + 2 画廊） | ✅ | `python3 design/shoot.py`、`design/gallery.py` 可复现 |
+| 4 | 可交互原型（零外链、三 Tab、弹层、亮暗） | ✅ | `prototype/index.html`；Playwright 交互验收通过，`console errors: []` |
+| 5 | 开发文档 01–08 | ✅ | `docs/` |
+| 6 | 契约 `@day24/contract` | ✅ | `npm run typecheck` + 12 个契约单测 |
+| 7 | 核心算法 `@day24/core` | ✅ | 20 个单测：日出日落对天文台 ±6 min、极昼/极夜、曲线切分 |
+| 8 | BFF `apps/bff`（聚合 / 缓存 / 降级 / 换算） | ✅ 代码完成，⏳ 未连真实上游 | 8 个映射单测；`/healthz`、`/v1/screen`、`/v1/place/search` 已实现 |
+| 9 | App `apps/mobile`（9 路由 / 6 屏 / 11 组件 / 数据层） | 🚧 Android 独立 APK 已在模拟器与实体机运行；帧时间基线已归档 | `mockups/device/weather/`，`reports/perf/2026-12-21-2509FPN0BC.json` |
+| 10 | 门禁：令牌 / 类型 / 单测 / 设计约束 / 性能 | ✅ | `npm run ci` 全绿（43 tests），样本约 2.65 KB gzip |
+| 11 | App 图标与启动图 | ✅ 占位版 | `python3 design/make-app-icons.py` 可复现，建议发布前由设计替换 |
+| 12 | E2E 冒烟（Maestro） | 🚧 ADB UI 冒烟已通过，Maestro 待运行 | 三主屏、降水切换、日出日落、空气、城市、深色；`apps/mobile/e2e/smoke.yaml` 已更新 |
+| 13 | Sentry / EAS Update / 商店素材 | ⏳ | 需账号，见 P6 |
+
+`npm run ci` 的当前输出（可直接比对）：
+
+```
+✓ tokens up to date
+# tests 43  # pass 43  # fail 0
+✓ 设计门禁通过（0 条警告）
+✓ 一屏响应：12.1 KB 原始 / 2.65 KB gzip（预算 6 KB）
+✓ 路由数 3，首屏请求数 = 1
+```
+
+---
+
+## 2. 已验证 / 未验证
+
+**已验证（可信任）**
+
+- 令牌流水线：改 `tokens.json` → 重新生成 → 原型注入，一步到位；`--check` 能拦住手改生成物。
+- 太阳算法（`packages/core/src/sun.ts`）：新加坡 2026-12-20 日出 06:58 / 日落 19:03（±6 min）、北极圈 6 月极昼 / 12 月极夜、正午高度角与方位角。
+- 曲线数学（`packages/core/src/path.ts`）：等距 x、平线居中、`now` 点按真实比例落位、越界索引被夹住。
+- 契约（`ScreenBundle`）：未知天气码、湿度 >1、`pop > 1`、超过 48 条逐时、非法 units 全部被拒。
+- 单位换算（`apps/bff/src/mappers.ts`）：metric 直通、imperial → ℉/mph/mi、按上游 `unit` 字段换算。
+- 设计约束门禁：颜色 / 圆角 / 字号字面量、每屏氛围层、原型零外链。
+
+**未验证（你的第一批工作）**
+
+- App 能否在真机启动（本机没有 Android SDK / Xcode / 设备）。
+- 真机上的原生编译、安装与首屏渲染。
+- 与真实上游的联调（缺和风密钥）：预警 / 空气质量 / 天文端点字段需控制台 API Explorer 核对。
+- 视觉与效果图的像素级一致（需要真机截图才能算 SSIM）。
+
+**本次已验证（2026-12-20）**
+
+- Node `v26.13.1` 满足 SDK 58 的版本要求，`pnpm` `9.12.0` 已安装。
+- `pnpm install` 与 `cd apps/mobile && npx expo install --fix` 完成，根目录生成 `pnpm-lock.yaml`，冻结安装通过。
+- 移动端 `pnpm exec tsc -p tsconfig.json --noEmit` 通过。
+- `npx expo-doctor@latest` 通过 20/20 项检查。
+- `npx expo export --platform android` 成功生成 Android Hermes bundle，Metro 可解析 workspace 中的 TypeScript 源码。
+- `npm run ci` 通过，40 个单测通过，设计门禁与性能门禁通过。
+- Android SDK 与无线真机已确认在线，`adb` 设备为 `10.0.0.75:40351`，型号 `2509FPN0BC`。
+- 已实际执行 `npx expo run:android --device 10.0.0.75:40351`。Gradle、Expo modules、Skia Java 编译与 Android 资源处理已启动，最终卡在 Windows CMake 启动 `prefab_command.bat`，APK 尚未生成。
+
+**本次迭代（2026-12-21）**
+
+- ✅ P0-1：冻结依赖安装成功；用 `pnpm install --frozen-lockfile --config.node-linker=hoisted` 在 D 盘短路径副本消除 prefab 长路径问题。交付目录当前无 `.git`，无法提交 lockfile。
+- ✅ P0-2：SDK 37.0 / Build Tools 37.0.0、JDK 17、CMake 对象文件路径上限与可配置 staging directory 修正后，成功构建 arm64 独立 APK。Android 36 模拟器与 Android 17 实体机均已安装运行。
+- 🚧 P0-3/4：ADB UI 自动化冒烟全部通过，保存今日/逐时/七日/日出日落亮暗八屏以及空气、城市、设置截图到 `mockups/device/emulator-*.png`。实体机天气截图与帧时间已归档，Maestro 尚未安装运行。
+- 🚧 P0-5：模拟器 `am start -W` 冷启动 Activity 耗时一次为 1926 ms；首帧与 P50/P95 待测。
+- 🚧 P1：完成氛围渐隐、Android 玻璃阴影、排版色阶、分段控件、曲线虚线与七日区间条、今日/逐时/七日/天文布局的原型对齐；重新生成 7 张原型效果图。新增 `design/visual-diff.py` 与差图，实际动态示例数据和 Android 截图 SSIM 约 0.57–0.66，尚未达到 0.97 出口；Storybook 待完成。
+- 修正太阳正午算法、示例天气文案、同日温度曲线、风向文字及中文星期；兼容原有 bundle 的可选 `todayHours` 字段。41 个单测与移动端 tsc 通过，性能门禁在 Windows 下真实执行。
+- 安装包 `D:/Codex/day24-delivery/Day24-Android-preview.apk` 为 29,933,580 字节，使用本地 mock、调试签名、release bundle、关闭 minify、启用 legacy native packaging。模拟器预览画廊 `D:/Codex/day24-delivery/Day24-preview.png`。
+- Windows 构建复现（在短路径并采用 hoisted 依赖的 `apps/mobile/android` 下）：`gradlew.bat :app:assembleRelease -PreactNativeArchitectures=arm64-v8a -Pday24.cmakeStagingDir=D:/Codex/d24cxx -Pandroid.enableMinifyInReleaseBuilds=false -Pexpo.useLegacyPackaging=true`。
+
+**天气动效打磨（2026-12-21）**
+
+- ✅ 今天屏按 WeatherCode 渲染 12 种动态天气场景，分辨晴夜、云、雾、不同降水和风。卡片分块入场与曲线标记呼吸已接入 UI 线程动效，逐时/七日背景光感随天气变化。
+- ✅ 模拟器逐个选择 12 种天气并截屏，检查亮色全套和雨、晴夜、雷阵雨、雪的暗色版本。8 种代表场景进行了多帧差异验证，系统减少动态效果开启时天气区域的连续两帧差异为 0 像素。
+- ✅ 原型增加天气预览控件，12 种场景与减少动态效果的 Playwright 检查通过，重新生成效果图。新增天气粒子与 mock 场景契约测试，CI 共 43 例通过，移动端 tsc 通过，gzip 样本约 2.64 KB。
+- 交付 `D:/Codex/day24-weather-delivery/Day24-weather-preview.apk` 和实际模拟器截图拼图、GIF 多帧动效。收尾版本修正暗色主按钮、分段控件对比度和太阳路径光点裁切，再次安装并实测。截图归档 `mockups/device/weather/`。
+- ✅ 实体机 `2509FPN0BC` 已安装运行。四种代表天气各连续采样 15 秒，稳定动画约 60fps；8 次逐时滚动无超过 20ms 的帧间隔。9 次标签切换有 12 个超过 20ms 的帧间隔，最大 66.56ms，转场仍需打磨。测试边界见 `docs/06-performance.md §11` 和 `reports/perf/2026-12-21-2509FPN0BC.json`。SSIM 0.97 出口、Hermes JS 采样和 Storybook 尚待完成。
+
+---
+
+## 3. 任务队列（从上往下做，别跳）
+
+> 估时单位 pd（1 人日）。每个任务都有 **验收** 与 **验证命令**，两条都过才算完成。
+
+### P0 · 让 App 真的跑起来（1 pd）— 阻塞项
+
+| 任务 | 要点 | 验收 |
+|---|---|---|
+| **P0-1** 装依赖 | `pnpm i`；提交生成的 `pnpm-lock.yaml`，并把 CI 改回 `--frozen-lockfile`；`cd apps/mobile && npx expo install --fix` | `pnpm install --frozen-lockfile`、Expo Doctor 通过；lockfile 已生成 |
+| **P0-2** 修首次运行错误 | 自绘 TabBar 使用 SDK 58 的 `navigateToTab` 与 route key；修正移动端旧令牌引用、RN 0.88 类型与 TypeScript 6 配置；Metro 回退解析 workspace 中的 `.js` 源引用 | 移动端 `tsc` 绿；Android bundle 导出成功；待真机安装确认 |
+| **P0-3** 冒烟 | 起真机后 `maestro test e2e`（流程已在仓库里，选择器走的都是无障碍标签） | 5 张截图落在 `e2e/screens/`，无断言失败 |
+| **P0-4** 真机截图存档 | 三屏 × 亮暗各一张放进 `mockups/device/`，命名 `device-<screen>-<theme>.png` | 有图可查；README 里补一行说明 |
+| **P0-5** 记录启动耗时 | 在 `_layout.tsx` 与今日屏 `onLayout` 打点，输出到 console | 拿到冷启动 P50/P95 两个数，写进本文件 §5 |
+
+### P1 · 视觉对齐（M1 出口，3–5 pd）
+
+| 任务 | 要点 | 验收 |
+|---|---|---|
+| **P1-1** 视觉回归脚本 | 写 `design/visual-diff.py`：真机截图 vs `mockups/shot-*.png`，同尺寸后算 SSIM | 单屏 SSIM ≥ 0.97，输出差值热图到 `mockups/diff/` |
+| **P1-2** 氛围层校准 | 只调 `src/components/Atmosphere.tsx` 与 `theme.tsx` 的 `useAtmosphere()` 五个参数 | SSIM 提升到阈值；暗色下不出现亮带 |
+| **P1-3** 大数字基线 | `Figure` 的数字/单位同基线、字距、两对数字间距（13%） | 与效果图并排看不出差异 |
+| **P1-4** 面板玻璃 | `Panel` 的 `glass`/`glassClear`/`rim` 三值与效果图对齐；暗色阴影为 0 | 亮暗两套都过 SSIM |
+| **P1-5** Storybook | 11 个原语各一页；令牌页展示 ref/sys/comp | `npx expo start` 能打开 story |
+
+### P2 · 数据层（M2，2–3 pd）
+
+| 任务 | 要点 | 验收 |
+|---|---|---|
+| **P2-1** 拆 `bundle.ts` | 把 `buildBundle` 从 `apps/bff/src/index.ts` 挪出；为「逐时/逐日挂了仍返回实况」写降级测试（mock `fetch`） | `npm run test` 新增 ≥3 个用例 |
+| **P2-2** 端点核对（T-0.6） | 控制台 API Explorer 核对预警、空气质量、天文端点；改 `apps/bff/src/qweather.ts` 的 `PATHS` 与 `mappers.ts` | 三个端点各 curl 通一次，响应过 `ScreenBundle.parse` |
+| **P2-3** 契约黄金样本 | 存 3 份真实上游响应到 `apps/bff/src/__fixtures__/`，断言 mapper 输出与 golden 一致 | 单测覆盖 12 个天气码全部路径 |
+| **P2-4** 离线与陈旧标记 | `src/data/queries.ts`：快照命中时在 UI 上标注「数据时间」；超过 3 小时给一行提示，不允许静默 | 飞行模式冷启动：今日屏有内容 + 标注时间 |
+| **P2-5** 定位与城市上限 | `expo-location` 授权流程；最多 12 城；移除当前城市的兜底 | 拒绝授权后仍可用手选城市 |
+
+### P3 · 三主屏数据驱动（M3，2–3 pd）
+
+| 任务 | 要点 | 验收 |
+|---|---|---|
+| **P3-1** 曲线 scrub | 长按拖动查看逐点数值（`Gesture.Pan` + shared value，绝不 setState 逐帧） | 单帧 JS ≤ 8ms（DevTools 采样） |
+| **P3-2** 七日温度区间条 | 在行内画区间条（用 `radius.progress`，不新增圆角档） | 与 `mockups/shot-week-light.png` 一致 |
+| **P3-3** 空态 / 错误态 | 统一 `features/*/Empty.tsx`：无空气站、无预警、上游 502、超时 | 四个分支都能手动触发并有截图 |
+| **P3-4** 无障碍 | VoiceOver/TalkBack 走一遍：大数字念「三十度，体感三十四度」；图表提供文字摘要 | `docs/03 §8` 检查表全勾 |
+
+### P4 · 扩展（M4，3 pd）
+
+- **P4-1** 预警详情页（`app/alert/[id].tsx`）：级别、生效/失效时间、全文、来源。
+- **P4-2** 空气弹层补全：6 项污染物 + 建议文案（已有 `aqiAdvice`）。
+- **P4-3** 通知：日出提醒、降雨提醒、预警推送（`expo-notifications`，本地调度 + 权限引导）。
+- **P4-4** 深链 `day24://`：`/sun`、`/cities`、`/alert/:id` 可从通知与分享卡片进入。
+
+### P5 · 打磨（M5，3 pd）
+
+- 入场动效按 `docs/06` 的分块 40ms delay；`reduceMotion` 时只留 opacity。
+- 把 `reports/perf/*.json` 接进 `npm run perf:gate`（门禁已支持，缺数据）。
+- 真机基准：Redmi Note 12 / Pixel 7a / iPhone SE 3 / iPhone 16，四台各填一行 `docs/06` 预算表。
+- 小组件（iOS WidgetKit / Android Glance）与雷达图：`docs/04` 有规格，按优先级取。
+
+### P6 · 发布（M6，3 pd）
+
+- `eas build --profile preview` → TestFlight / 内测分发；`eas submit` 走生产。
+- Sentry 三类 issue（stall > 200ms / frozen frame / slow start）+ 首屏 p95 看板。
+- OTA：`preview` / `production` 双 channel 已在 `eas.json` 配好，验证一次热更可下发。
+- 商店素材：用 `mockups/gallery-*.png` + `apps/mobile/assets/icon.png`（正式版请设计重出图标）。
+
+---
+
+## 4. 关键路径
+
+```
+P0-1 → P0-2 → P0-3 → P1-1 → P1-2/P1-3/P1-4 → P1-5
+                                  │
+             P2-2（要密钥）───────┴→ P2-1 → P2-3 → P2-4 → P3-* → P4-* → P5-* → P6
+```
+
+- **P0-2 是全仓库唯一真正的未知**：三处 SDK 58 API 细节。其余都在本机跑绿过。
+- P2-2 需要和风密钥，可以与 P1 并行（它在服务端，不依赖 App 跑起来）。
+
+---
+
+## 5. 真机实测清单（P0/P5 各做一次）
+
+**机型**（`docs/06 §1`）：Redmi Note 12（4GB，决定模糊降级）/ Pixel 7a / iPhone SE 3 / iPhone 16（120Hz）。
+
+| 观测项 | 手段 | 目标 | 本次实测 |
+|---|---|---|---|
+| 冷启动 → 首帧（有缓存） | `expo-splash-screen` 打点 → `onLayout` | ≤ 500ms | ⏳ |
+| 冷启动 → 可交互 | 首屏 query 渲染完成 | ≤ 1.2s | ⏳ |
+| 滚动帧率 | Sentry RN 帧率 | ≥ 55fps | ✅ Android 原生帧时间：8 次逐时滚动无 >20ms 间隔 |
+| 单帧 JS | DevTools / Hermes 采样 | ≤ 4ms | ⏳ |
+| Tab 切换 → 内容可见 | 打点 | ≤ 120ms | 🚧 最大帧间隔 66.56ms；内容可见打点待补 |
+| 内存稳定态 | Xcode / AS | ≤ 180MB | ⏳ |
+| 包体（APK arm64 / ipa） | EAS 报表 | ≤ 32MB / ≤ 45MB | ⏳ |
+
+顺手要看的四件事（纸面检查，1 分钟）：暗色下有没有亮带、低端机上工具条模糊是否可关、`now` 点是否落在曲线的真实位置、退化到 4 小时陈旧数据时有没有提示。
+
+---
+
+## 6. 风险登记
+
+| 风险 | 触发信号 | 缓解 |
+|---|---|---|
+| 首次编译失败（版本漂移） | `expo install --fix` 后仍报 peer 冲突 | 以 `npx expo-doctor` 输出为准逐个修；不要手工降 SDK |
+| Skia 2.14 API 与代码写法不一致 | `t=LinearGradient` props 报错 | 只用 `@shopify/react-native-skia` 2.14 文档；必要时退回 `react-native-svg` 画弧（弧只有一条路径） |
+| 和风 v1 字段与预期不符 | `ScreenBundle.parse` 抛 ZodError | 用 `apps/bff/src/mappers.ts` 兜住（唯一改动点）；加 golden fixture 防回归 |
+| 低端安卓掉帧 | 滚动 < 50fps | `deviceTier()` 关模糊；图表降到单层渐变；`FlashList` 替换普通列表 |
+| 115 天等待：v7 停服（2027-08-01） | 和风公告 | 早已全量走 v1，无 v7 依赖 |
+| 令牌被手改 | `tokens:check` 变红 | 生成物文件头已写「Do not edit」，CI 拦截 |
+
+---
+
+## 7. 本次交付包内容
+
+```
+day24-v0.1.0/
+├─ AGENTS.md                ★ 给 CodeX 的工作手册（先读）
+├─ README.md  HANDOFF.md  DELIVERY.md
+├─ DESIGN.md                Native 规范原文
+├─ docs/01…09              开发文档 + 本计划
+├─ design/                 tokens.json（真源）· build-tokens.mjs · shoot.py · gallery.py · make-app-icons.py · 生成物
+├─ prototype/index.html    可交互原型（零外链）
+├─ mockups/                7 张效果图
+├─ packages/contract, packages/core
+├─ apps/bff, apps/mobile
+├─ scripts/                lint-style.mjs · perf-gate.mjs · bundle-sample.ts
+├─ .github/workflows/ci.yml
+└─ 工程配置：package.json · pnpm-workspace.yaml · tsconfig*.json · .editorconfig · .env.example · .gitignore
+```
+
+**不含**：`node_modules/`、`.fonts/`（17MB 中文字体，截图用，见 §8）、`pnpm-lock.yaml`（由 P0-1 生成并提交）。
+
+---
+
+## 8. 环境备忘
+
+- 截图/图标脚本需要 `playwright`（`python3 -m playwright install chromium`，**不要加 `--with-deps`**，非 root 会失败）。
+- 中文截图需要系统字体：`mkdir -p ~/.fonts && cp NotoSansSC.ttf ~/.fonts/ && fc-cache -f`。
+- 沙箱里的 Node 20 跑不了 Expo SDK 58；本机 `npm run ci` 用的是 `tsx`（已在 devDependencies）。

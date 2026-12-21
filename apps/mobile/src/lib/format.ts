@@ -1,0 +1,76 @@
+/**
+ * 格式化：所有「人看到的东西」都从这里出。
+ * 单位换算已经在 BFF 做过（bundle.units），这里只负责「怎么显示」。
+ */
+import type { Units } from '@day24/contract';
+
+const PAD = (n: number) => (n < 10 ? `0${n}` : String(n));
+
+/** 「30°」——大数字里数字与单位分开渲染，这里给的是无障碍与列表用的一体化文本 */
+export const formatTemp = (v: number, units: Units) =>
+  `${Math.round(v)}°${units === 'imperial' ? 'F' : ''}`;
+
+export const formatTempValue = (v: number) => String(Math.round(v));
+
+export const formatWind = (v: number, units: Units) =>
+  `${Math.round(v)} ${units === 'imperial' ? 'mph' : 'km/h'}`;
+
+export const formatVisibility = (v: number, units: Units) =>
+  `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units === 'imperial' ? 'mi' : 'km'}`;
+
+/** 0..1 → 「78%」 */
+export const formatPercent = (ratio: number) => `${Math.round(ratio * 100)}%`;
+
+/** 分钟 → Figure 的两对数字（剩余日照 9h 23m） */
+export function splitDuration(minutes: number): { h: string; m: string } {
+  const total = Math.max(0, Math.round(minutes));
+  return { h: String(Math.floor(total / 60)), m: PAD(total % 60) };
+}
+
+export const formatDuration = (minutes: number) => {
+  const { h, m } = splitDuration(minutes);
+  return `${h}h ${m}m`;
+};
+
+/** ISO → 地点本地「14:00」；12 小时制时带 AM/PM */
+export function formatClock(iso: string | Date, tz: string, hour12 = false): string {
+  const d = typeof iso === 'string' ? new Date(iso) : iso;
+  return new Intl.DateTimeFormat(hour12 ? 'en-US' : 'en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12,
+    timeZone: tz,
+  }).format(d);
+}
+
+/** 「14:02 更新」 */
+export const formatUpdatedAt = (iso: string, tz: string, hour12 = false) =>
+  `${formatClock(iso, tz, hour12)} 更新`;
+
+/** 本地日期 → 今天/明天/周几 */
+export function dayLabel(dateIso: string, nowIso: string, tz: string): string {
+  const day = dateIso.slice(0, 10);
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(nowIso));
+  if (day === today) return '今天';
+  const d = new Date(`${day}T12:00:00Z`);
+  return `周${'日一二三四五六'[d.getUTCDay()] ?? '—'}`;
+}
+
+/** 「东南风 3 级」 */
+export const formatWindFull = (compass: string, scale: number) => `${compass}风 ${scale} 级`;
+
+/** 空气质量等级 → 一句人话（不引入颜色，规范要求用文字表达轻重） */
+export function aqiAdvice(aqi: number): string {
+  if (aqi <= 50) return '空气很好，适合开窗';
+  if (aqi <= 100) return '可以正常活动';
+  if (aqi <= 150) return '敏感人群减少户外运动';
+  if (aqi <= 200) return '建议戴口罩出门';
+  if (aqi <= 300) return '尽量留在室内';
+  return '避免外出，关闭门窗';
+}
+
+export const uvAdvice = (uv: number) =>
+  uv <= 2 ? '紫外线弱' : uv <= 5 ? '中等' : uv <= 7 ? '较强，注意防晒' : uv <= 10 ? '很强，避开正午' : '极强，尽量别晒';
+
+/** 太阳高度角 → 「现在 41° 高」 */
+export const formatAltitude = (deg: number) => `${Math.round(deg)}°`;

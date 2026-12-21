@@ -1,0 +1,151 @@
+import { z } from 'zod';
+import { AlertLevel, AqiScale, PrecipType, Units, WeatherCode } from './enums.js';
+
+/** 0.01° 精度：约 1.1 km，够用且降低可识别性（docs/05 §7） */
+const Lat = z.number().min(-90).max(90);
+const Lon = z.number().min(-180).max(180);
+
+export const Place = z.object({
+  id: z.string(),                       // 稳定 id：`${lat.toFixed(2)},${lon.toFixed(2)}`
+  name: z.string(),
+  admin: z.string().optional(),
+  lat: Lat,
+  lon: Lon,
+  tz: z.string(),                       // IANA，例如 Asia/Singapore
+});
+export type Place = z.infer<typeof Place>;
+
+/** App → BFF 的唯一查询参数 */
+export const ScreenQuery = z.object({
+  // 来自 URLSearchParams，一律是字符串 —— 这里 coerce，BFF 才能直接 parse(Object.fromEntries(...))
+  lat: z.coerce.number().min(-90).max(90),
+  lon: z.coerce.number().min(-180).max(180),
+  tz: z.string(),
+  hours: z.coerce.number().int().min(1).max(48).default(24),
+  days: z.coerce.number().int().min(1).max(10).default(7),
+  units: Units.default('metric'),
+  aqiScale: AqiScale.default('cn'),
+  lang: z.enum(['zh', 'en']).default('zh'),
+});
+export type ScreenQuery = z.infer<typeof ScreenQuery>;
+
+/**
+ * 约定：所有数值的**单位由 bundle.units 决定**（metric: ℃ / km/h / km；imperial: ℉ / mph / mi）。
+ * 换算只在 BFF 做一次，客户端不做数学，只做格式化。
+ */
+const Temperature = z.number();
+
+export const CurrentWeather = z.object({
+  observedAt: z.string(),
+  condition: WeatherCode,
+  text: z.string(),
+  temperature: Temperature,
+  feelsLike: Temperature,
+  humidity: z.number().min(0).max(1),
+  dewPoint: Temperature,
+  pressure: z.number(),                  // hPa
+  visibility: z.number(),                 // km（imperial 时为 mi）
+  uvIndex: z.number().min(0).max(15),
+  cloudCover: z.number().min(0).max(1),
+  wind: z.object({
+    speed: z.number(),                   // 单位随 bundle.units：km/h | mph
+    gust: z.number(),
+    scale: z.number(),                   // 蒲福风级
+    degree: z.number().min(0).max(359),
+    compass: z.string(),                 // 中文八方位：北/东北/东…
+  }),
+  precip: z.object({
+    mmPerHour: z.number(),
+    type: PrecipType,
+  }),
+});
+export type CurrentWeather = z.infer<typeof CurrentWeather>;
+
+export const HourPoint = z.object({
+  at: z.string(),
+  condition: WeatherCode,
+  temperature: Temperature,
+  feelsLike: Temperature,
+  pop: z.number().min(0).max(1),         // 降水概率
+  precipMm: z.number(),
+  windSpeed: z.number(),
+  uvIndex: z.number().min(0).max(15),
+});
+export type HourPoint = z.infer<typeof HourPoint>;
+
+export const DayPoint = z.object({
+  date: z.string(),                      // YYYY-MM-DD（地点本地日）
+  condition: WeatherCode,
+  text: z.string(),
+  min: Temperature,
+  max: Temperature,
+  pop: z.number().min(0).max(1),
+  precipMm: z.number(),
+  uvIndexMax: z.number().min(0).max(15),
+  sunrise: z.string(),
+  sunset: z.string(),
+});
+export type DayPoint = z.infer<typeof DayPoint>;
+
+export const AirQuality = z.object({
+  at: z.string(),
+  aqi: z.number().int(),
+  scale: AqiScale,
+  category: z.string(),                  // 优 / 良 / 轻度污染…
+  primary: z.string().nullable(),        // 首要污染物
+  pollutants: z.array(
+    z.object({ key: z.enum(['pm2_5', 'pm10', 'o3', 'no2', 'so2', 'co']), value: z.number(), unit: z.string() })
+  ),
+});
+export type AirQuality = z.infer<typeof AirQuality>;
+
+export const Alert = z.object({
+  id: z.string(),
+  title: z.string(),
+  level: AlertLevel,
+  type: z.string(),                      // 台风 / 暴雨 / 高温…
+  issuedAt: z.string(),
+  expiresAt: z.string().nullable(),
+  description: z.string(),
+});
+export type Alert = z.infer<typeof Alert>;
+
+/** 本地算法也算一份，BFF 只做交叉校验；客户端以本地为准（docs/05 §6） */
+export const SunTimes = z.object({
+  sunrise: z.string(),                   // HH:mm（地点本地时）
+  solarNoon: z.string(),
+  sunset: z.string(),
+  goldenHour: z.string(),
+  blueHour: z.string(),
+  dayLengthMinutes: z.number().int(),
+  polar: z.enum(['none', 'midnightSun', 'polarNight']),
+});
+export type SunTimes = z.infer<typeof SunTimes>;
+
+export const Attribution = z.object({
+  text: z.string(),                      // 「数据 和风天气」——必须与数据共同显示
+  url: z.string(),
+});
+
+/** 一屏一次拿齐：UI 只读这一个对象 */
+export const ScreenBundle = z.object({
+  place: Place.pick({ name: true, tz: true, lat: true, lon: true }),
+  units: Units,
+  current: CurrentWeather,
+  hours: z.array(HourPoint).max(48),
+  todayHours: z.array(HourPoint).max(25).optional(),
+  days: z.array(DayPoint).max(10),
+  air: AirQuality.nullable(),
+  alerts: z.array(Alert),
+  sun: SunTimes,
+  updatedAt: z.string(),
+  attribution: Attribution,
+});
+export type ScreenBundle = z.infer<typeof ScreenBundle>;
+
+export const ApiError = z.object({
+  code: z.enum(['bad_request', 'upstream_unavailable', 'quota', 'unauthorized', 'internal']),
+  message: z.string(),
+  requestId: z.string(),
+});
+export type ApiError = z.infer<typeof ApiError>;

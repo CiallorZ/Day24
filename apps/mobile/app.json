@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "廿四时",
+    "slug": "day24",
+    "scheme": "day24",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "app.day24.mobile",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "用你所在的位置显示当地的天气。坐标只保存在本机。",
+        "UIBackgroundModes": []
+      }
+    },
+    "android": {
+      "package": "app.day24.mobile",
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "POST_NOTIFICATIONS"]
+    },
+    "plugins": [
+      "expo-router",
+      ["expo-location", { "locationWhenInUsePermission": "用你所在的位置显示当地的天气。" }],
+      ["expo-splash-screen", { "backgroundColor": "#F6F6F4", "image": "./assets/splash.png", "imageWidth": 120 }],
+      "expo-sqlite",
+      "expo-notifications"
+    ],
+    "experiments": { "typedRoutes": true },
+    "extra": { "router": { "origin": false } }
+  }
+}

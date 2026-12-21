@@ -1,0 +1,49 @@
+# 冒烟 · 廿四时（Maestro）
+#
+# 跑法：npx expo run:ios（或 android 真机/模拟器）后
+#   maestro test e2e
+# 只用 data 与无障碍标签定位，不依赖坐标 —— 坐标系一变就失效的测试等于没有测试。
+appId: app.day24.mobile
+---
+- launchApp:
+    clearState: true
+    arguments:
+      EXPO_PUBLIC_PROVIDER: mock # 无密钥跑通全流程
+
+- assertVisible: "现在.*"
+- assertVisible: "今日气温"
+- takeScreenshot: e2e/screens/01-today
+
+# 逐时：曲线 + 风向盘
+- tapOn: "逐时"
+- assertVisible: "未来 24 小时气温"
+- tapOn: "降水"
+- takeScreenshot: e2e/screens/02-hourly-pop
+
+# 七日：列表 + 两个统计卡
+- tapOn: "七日"
+- assertVisible: "本周最热"
+- takeScreenshot: e2e/screens/03-week
+
+# 详情页：日出日落 → sticky 主按钮 → 返回
+- tapOn: "今日"
+- tapOn: "日出日落"
+- assertVisible: "太阳路径"
+- assertVisible: "每天日出提醒我"
+- takeScreenshot: e2e/screens/04-sun
+- tapOn: "返回"
+
+# 城市切换（模态）
+- tapOn:
+    text: ".*点按切换" # 城市胶囊的无障碍标签
+- assertVisible: "已添加"
+- tapOn: "香港"
+- assertVisible: "香港"
+
+# 设置：切深色，确认重绘不崩
+- tapOn: "七日"
+- tapOn: "设置"
+- tapOn: "深色"
+- assertVisible: "单位"
+- takeScreenshot: e2e/screens/05-settings-dark
+- tapOn: "返回"

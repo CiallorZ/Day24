@@ -1,0 +1,328 @@
+/**
+ * 浮空 chrome：工具条胶囊/圆、胶囊标签栏、底部弹层。
+ * 这三处是**唯一允许真模糊**的地方（docs/06 §2.2），并且按设备档位收敛半径。
+ */
+import { useEffect, type ReactNode } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BlurView } from 'expo-blur';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { layout, motion, radius, stroke, sys } from '@/design/tokens';
+import { useTheme } from '@/design/theme';
+import { font } from '@/design/typography';
+import { Icon, type IconName } from '@/design/icons';
+import { glassShadow } from '@/design/elevation';
+import { withAlpha } from '@/lib/color';
+import { canBlurChrome, chromeBlurRadius } from '@/lib/deviceTier';
+import { tapLight } from '@/lib/haptics';
+
+/* ---------------- 玻璃底：chrome 专用 ---------------- */
+
+function GlassSurface({ children, style }: { children: ReactNode; style?: object }) {
+  const { c, isDark } = useTheme();
+  const base = [
+    styles.glass,
+    { borderTopColor: c.rim, borderBottomColor: c.rimLow, ...glassShadow(c.ink, isDark) },
+    style,
+  ];
+  if (!canBlurChrome()) {
+    return <View style={[...base, { backgroundColor: c.glassOpaque }]}>{children}</View>;
+  }
+  return (
+    <BlurView intensity={chromeBlurRadius()} tint={isDark ? 'dark' : 'light'} style={[...base, { backgroundColor: c.glass }]}>
+      {children}
+    </BlurView>
+  );
+}
+
+/* ---------------- 工具条 ---------------- */
+
+export function Toolbar({
+  city,
+  onCityPress,
+  back,
+  actions,
+}: {
+  city?: string;
+  onCityPress?: () => void;
+  back?: () => void;
+  actions: Array<{ icon: IconName; onPress: () => void; label: string }>;
+}) {
+  const { c } = useTheme();
+  return (
+    <View style={styles.toolbar}>
+      {back ? (
+        <Pressable
+          onPress={back}
+          accessibilityLabel="返回"
+          style={({ pressed }) => [styles.circleWrap, pressed && { opacity: motion.pressOpacity }]}
+        >
+          <GlassSurface style={styles.circle}>
+            <Icon name="back" size={layout.toolbarGlyph} color={c.ink} />
+          </GlassSurface>
+        </Pressable>
+      ) : (
+        <Pressable
+          onPress={onCityPress}
+          accessibilityRole="button"
+          accessibilityLabel={`当前城市 ${city ?? ''}，点按切换`}
+          style={({ pressed }) => pressed && { opacity: motion.pressOpacity }}
+        >
+          <GlassSurface style={styles.pill}>
+            <Icon name="pin" size={20} color={c.tint} />
+            <Text style={[font('panelTitle'), { color: c.ink, marginLeft: 8 }]} numberOfLines={1}>
+              {city ?? '当前位置'}
+            </Text>
+          </GlassSurface>
+        </Pressable>
+      )}
+
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        {actions.map((a) => (
+          <Pressable
+            key={a.label}
+            onPress={a.onPress}
+            accessibilityLabel={a.label}
+            style={({ pressed }) => [styles.circleWrap, pressed && { opacity: motion.pressOpacity }]}
+          >
+            <GlassSurface style={styles.circle}>
+              <Icon name={a.icon} size={layout.toolbarGlyph} color={c.ink} />
+            </GlassSurface>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/* ---------------- 标签栏 ---------------- */
+
+export type TabKey = 'today' | 'hourly' | 'week';
+
+const TABS: Array<{ key: TabKey; label: string; icon: IconName }> = [
+  { key: 'today', label: '今日', icon: 'sun' },
+  { key: 'hourly', label: '逐时', icon: 'chart' },
+  { key: 'week', label: '七日', icon: 'calendar' },
+];
+
+const BAR_W = 216;
+const TAB_W = (BAR_W - 8) / 3;
+
+export function TabBar({
+  value,
+  onChange,
+  onSearch,
+}: {
+  value: TabKey;
+  onChange: (k: TabKey) => void;
+  onSearch?: () => void;
+}) {
+  const { c } = useTheme();
+  const index = Math.max(0, TABS.findIndex((t) => t.key === value));
+  const x = useSharedValue(index);
+
+  useEffect(() => {
+    x.value = withSpring(index, { damping: 20, stiffness: 220 });
+  }, [index, x]);
+
+  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * TAB_W }] }));
+
+  return (
+    <View style={styles.tabWrap} pointerEvents="box-none">
+      <GlassSurface style={[styles.tabBar, { width: BAR_W }]}>
+        <Animated.View
+          style={[styles.tabPill, { width: TAB_W, backgroundColor: c.well, borderRadius: radius.capsule }, pillStyle]}
+        />
+        {TABS.map((t) => {
+          const selected = t.key === value;
+          return (
+            <Pressable
+              key={t.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              onPress={() => {
+                void tapLight();
+                onChange(t.key);
+              }}
+              style={styles.tabItem}
+            >
+              <Icon name={t.icon} size={layout.tabGlyph} color={selected ? c.tint : c.ink} />
+              <Text style={[font('tabLabel'), { color: selected ? c.tint : c.ink, marginTop: 3 }]}>{t.label}</Text>
+            </Pressable>
+          );
+        })}
+      </GlassSurface>
+
+      {onSearch ? (
+        <Pressable
+          onPress={onSearch}
+          accessibilityLabel="城市"
+          style={({ pressed }) => [styles.detached, pressed && { opacity: motion.pressOpacity }]}
+        >
+          <GlassSurface style={styles.detachedCircle}>
+            <Icon name="search" size={24} color={c.ink} />
+          </GlassSurface>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/* ---------------- 弹层 ---------------- */
+
+export function Sheet({
+  visible,
+  onClose,
+  title,
+  summary,
+  children,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  title: string;
+  summary?: string;
+  children: ReactNode;
+}) {
+  const { c, isDark } = useTheme();
+  const y = useSharedValue(1);
+
+  useEffect(() => {
+    y.value = withTiming(visible ? 0 : 1, { duration: motion.duration.base });
+  }, [visible, y]);
+
+  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: y.value * 420 }] }));
+  if (!visible) return null;
+
+  return (
+    <Modal transparent visible animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable
+        style={[styles.scrim, { backgroundColor: withAlpha(c.ink, 0.18) }]}
+        onPress={onClose}
+        accessibilityLabel="关闭"
+      />
+      <Animated.View
+        style={[
+          styles.sheet,
+          sheetStyle,
+          { backgroundColor: isDark ? c.glassOpaque : withAlpha(c.markerRing, 0.96), borderTopColor: c.rim },
+        ]}
+      >
+        <View style={[styles.grabber, { backgroundColor: c.ink3 }]} />
+        <View style={styles.sheetHead}>
+          <Text style={[font('statement'), { color: c.ink }]}>{title}</Text>
+          {summary ? <Text style={[font('note') as never, { color: c.ink2 }]}>{summary}</Text> : null}
+        </View>
+        {children}
+      </Animated.View>
+    </Modal>
+  );
+}
+
+/* ---------------- 主按钮 ---------------- */
+
+export function PrimaryButton({ label, icon, onPress }: { label: string; icon?: IconName; onPress?: () => void }) {
+  const { c } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [
+        styles.primary,
+        {
+          backgroundColor: c.glow,
+          shadowColor: c.glow,
+          transform: [{ scale: pressed ? motion.pressScale : 1 }],
+          opacity: pressed ? motion.pressOpacity : 1,
+        },
+      ]}
+    >
+      {icon ? <Icon name={icon} size={17} color={sys.text.onGlow} /> : null}
+      <Text style={[font('button'), { color: sys.text.onGlow, marginLeft: icon ? 8 : 0 }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/* ---------------- styles ---------------- */
+
+const styles = StyleSheet.create({
+  glass: {
+    borderTopWidth: stroke.rim,
+    borderBottomWidth: stroke.rim,
+    overflow: 'hidden',
+  },
+  toolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: layout.pageMarginHero,
+    marginTop: 8,
+  },
+  pill: {
+    height: layout.toolbarPillHeight,
+    borderRadius: radius.capsule,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    maxWidth: 220,
+  },
+  circleWrap: { borderRadius: radius.circle },
+  circle: {
+    width: layout.toolbarCircle,
+    height: layout.toolbarCircle,
+    borderRadius: radius.circle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: layout.tabBarInsetBottom,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  tabBar: {
+    height: layout.tabBarHeight,
+    borderRadius: radius.capsule,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 4,
+  },
+  tabPill: { position: 'absolute', top: 4, bottom: 4, left: 4 },
+  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', height: '100%' },
+  detached: { borderRadius: radius.circle },
+  detachedCircle: {
+    width: layout.tabDetachedCircle,
+    height: layout.tabDetachedCircle,
+    borderRadius: radius.circle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scrim: StyleSheet.absoluteFill, // 颜色在组件里由 withAlpha(c.ink, .18) 给出
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    borderTopWidth: stroke.rim,
+    paddingBottom: 34,
+  },
+  grabber: { width: 36, height: 5, borderRadius: radius.progress, alignSelf: 'center', marginTop: 8, marginBottom: 12 },
+  sheetHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 10,
+  },
+  primary: {
+    height: layout.primaryButtonHeight,
+    borderRadius: radius.capsule,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
