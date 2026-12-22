@@ -4,11 +4,11 @@
 
 廿四时是一款克制、安静的天气 App。它用大数字、柔和光影和随天气变化的动效，回答今天、逐时、多日与日出日落这四个问题。
 
-[![Version](https://img.shields.io/badge/version-0.2.0-B4791F)](https://github.com/CiallorZ/Day24/tree/v0.2.0)
+[![Version](https://img.shields.io/badge/version-0.2.2-B4791F)](https://github.com/CiallorZ/Day24/releases/tag/v0.2.2)
 [![CI](https://github.com/CiallorZ/Day24/actions/workflows/ci.yml/badge.svg)](https://github.com/CiallorZ/Day24/actions/workflows/ci.yml)
 [![Expo SDK 58](https://img.shields.io/badge/Expo-SDK_58-1B1B1B)](https://expo.dev/)
 
-[下载上一版 Android 预览包](https://github.com/CiallorZ/Day24/releases/tag/v0.1.0) · [查看开发进度](docs/09-dev-plan.md) · [阅读设计规范](DESIGN.md)
+[下载 Android 原生玻璃预览包](https://github.com/CiallorZ/Day24/releases/tag/v0.2.2) · [查看开发进度](docs/09-dev-plan.md) · [阅读设计规范](DESIGN.md)
 
 产品规格 v2.0 已归档，当前实施对照见 [`docs/10-product-spec-v2.md`](docs/10-product-spec-v2.md)。
 
@@ -16,7 +16,7 @@
 
 ## 0.2 版本
 
-v0.2.0（build 2）已在 Android 17 实体机覆盖安装，三屏横滑、点按、滚动与强降雪动效经过复测。当前手机验证包采用本地示例数据；真实天气模式需连接 HTTPS BFF。详细结果及整改意见见 [真机复测报告](docs/12-v0.2.0-device-review.md)。
+v0.2.2（build 4）加入 Android 13+ 局部 RenderNode / AGSL 液态玻璃、浅深色高光与独立手势，并修复底栏黑块和关注卡遮挡。手机验证包使用本地示例天气；真实天气模式需连接 HTTPS BFF。模拟器性能对照见 [原生玻璃实验报告](docs/14-glass-native-experiment.md)。
 
 - **今日天气**。首屏保留完整天气视觉，向下自然滑动查看空气趋势、污染物、生活指数和天气细节。
 - **16 种天气动效**。晴、晴夜、云、雾、雨、雪、雷阵雨、大风，以及带悬浮层的霾、带风切颗粒的沙尘和分级强降水拥有各自的动态场景。
@@ -35,7 +35,7 @@ v0.2.0（build 2）已在 Android 17 实体机覆盖安装，三屏横滑、点�
 
 ### Android 预览包
 
-在 [v0.1.0 Release](https://github.com/CiallorZ/Day24/releases/tag/v0.1.0) 下载 `Day24-v0.1.0-android-preview.apk`。
+在 [v0.2.2 Release](https://github.com/CiallorZ/Day24/releases/tag/v0.2.2) 下载 `Day24-v0.2.2-build4-android-preview.apk`。这是 Release 优化构建，使用 debug 签名，适合内部真机体验。
 
 预览包适用于 arm64 Android 设备，使用本地示例数据与调试签名。它用于产品体验和开发验收，不是应用商店生产包。进入「今日 → 天气提醒 → 天气动效预览」可以切换天气场景。
 
@@ -89,20 +89,20 @@ EXPO_PUBLIC_BFF_URL=http://<内网IP>:8787
 
 | 项目 | 当前结果 |
 |---|---|
-| Android 实体机 | 已在 `2509FPN0BC`、Android 17 安装运行 |
+| Android 原生玻璃 | Android 13+ RenderNode / AGSL 局部材质已构建并在模拟器验证 |
 | 天气动画 | 12 种既有天气完成复测；霾、沙尘、强降雨、强降雪最新采样约 60.04–60.07fps，480 条帧记录无 >20ms 完成耗时 |
 | 今日长页面滚动 | 彩云真实数据版 8 次手势无超过 20ms 的帧完成耗时，最大 16.37ms |
 | 标签切换 | 仍有转场慢帧，彩云版最大帧完成耗时 68.36ms，继续优化 |
 | 响应体积 | 示例聚合响应约 2.83 KB gzip，预算 6 KB |
 | 真实上游 | 北京、香港、佛山、新加坡彩云响应通过共享契约，48 小时与当前套餐 3 日数据完整 |
-| 自动化检查 | 51 项测试及 CI 门禁通过 |
+| 自动化检查 | 57 项测试及 CI 门禁通过 |
 
 测量口径和限制见 [`docs/06-performance.md`](docs/06-performance.md)，原始摘要见 [`reports/perf/2026-12-22-2509FPN0BC-caiyun.json`](reports/perf/2026-12-22-2509FPN0BC-caiyun.json) 与 [`reports/perf/2026-12-22-2509FPN0BC-weather-v2.json`](reports/perf/2026-12-22-2509FPN0BC-weather-v2.json)。彩云版实测 PSS 487244KB，内存尚未达标。当前数据不替代 Hermes JS 采样，也不代表低端 Android 或 iOS 的表现。
 
 ## 工程结构
 
 ```text
-apps/mobile/          Expo App、路由、组件与数据层
+apps/mobile/          Expo App、路由、组件、数据层及 Android 局部原生模块
 apps/bff/             Cloudflare Worker 天气聚合层
 packages/contract/    BFF 与 App 共享的 Zod 契约
 packages/core/        太阳算法、曲线与天气粒子纯函数
@@ -115,7 +115,7 @@ scripts/              设计约束和性能门禁
 
 ## 发布状态与边界
 
-- v0.1.0 Release 中的 APK 使用本地示例数据。主分支彩云联调版本需要连接 BFF，生产 Worker 与生产签名尚未部署。
+- v0.2.2 预览 APK 使用本地示例数据与 debug 签名。主分支彩云联调版本需要连接 BFF，生产 Worker 与生产签名尚未部署。
 - iOS 工程代码已具备，但尚未进行真机构建与验收。
 - 像素级视觉回归、Maestro、Hermes JS 采样和更多设备覆盖仍在任务队列中。
 - 生产发布需要配置通知、隐私清单、商店素材与正式签名。

@@ -29,6 +29,7 @@ src/
   features/<screen>/    屏幕实现，一屏一目录
   data/                 provider 接口 + mock/bff 实现、TanStack Query、zustand 设置
   lib/                  format（所有文案）、now（唯一的「现在」）、deviceTier、haptics
+modules/day24-glass/   Android 原生局部玻璃，Expo 自动链接；JS 与无障碍仍由 RN 负责
 e2e/                    Maestro 冒烟流程
 ```
 
@@ -41,3 +42,7 @@ e2e/                    Maestro 冒烟流程
 ## 性能开关
 
 `src/lib/deviceTier.ts` 决定「真玻璃 / 合成玻璃」：只有浮空 chrome（工具条、标签栏、弹层）在 high 档才开 `BlurView`，内容面板永远是半透明 + 白边 + 阴影的合成玻璃。低端安卓上整屏模糊会一帧吃掉 6–10ms，这是本项目最贵的错误。
+
+## 构建产物
+
+Android 开发预览由 `assembleRelease` 产出。当前 Gradle release 配置使用 debug 签名，适合内部体验，正式发布需配置独立签名密钥。Android 13+ 的局部 AGSL 玻璃在 `modules/day24-glass` 中实现；API 31–32 及低内存设备沿用原有降级。

@@ -19,7 +19,6 @@ docs/perf/*.json
 *.keystore
 *.jks
 **/.kotlin/
-MANIFEST.txt
 # 交付包与临时真机截图（产品画廊除外）
 *.zip
 mockups/device/*

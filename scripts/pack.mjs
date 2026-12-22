@@ -2,21 +2,22 @@
 /**
  * 打交付包：node scripts/pack.mjs
  *
- * 复制到暂存目录 → 生成 MANIFEST.txt → zip（-X 去掉多余属性）→ 打印体积与 sha256。
+ * 复制到系统暂存目录 → 生成 MANIFEST.txt → 在父目录创建 zip，避免自包含。
  * 明确排除：依赖目录、缓存、字体（17MB）、真机截图、旧压缩包。
  * 产物：<repo>/day24-v<version>.zip
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 const NAME = `day24-v${pkg.version}`;
-const STAGE = join('/tmp', 'day24-pack');
-const ZIP = join(ROOT, `${NAME}.zip`);
+const STAGE = mkdtempSync(join(tmpdir(), 'day24-pack-'));
+const ZIP = join(STAGE, `${NAME}.zip`);
 
 const EXCLUDES = [
   'node_modules',
@@ -33,6 +34,7 @@ const EXCLUDES = [
   'mockups/device',
   'mockups/diff',
   'apps/mobile/e2e/screens',
+  'docs/product-spec-v2',
   'reports/perf',
   '*.zip',
   '*.tsbuildinfo',
@@ -55,7 +57,6 @@ function walk(dir, base = dir, out = []) {
   return out;
 }
 
-rmSync(STAGE, { recursive: true, force: true });
 rmSync(ZIP, { force: true });
 run('mkdir', ['-p', join(STAGE, NAME)]);
 

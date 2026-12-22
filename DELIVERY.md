@@ -16,7 +16,13 @@
 | 门禁 | `scripts/lint-style.mjs`（设计约束）、`scripts/perf-gate.mjs`（体积/请求数）、`.github/workflows/ci.yml` | ✅ 全绿 |
 | 图标识材 | `apps/mobile/assets/*`（`design/make-app-icons.py` 可复现，发布前建议设计重出） | ✅ 占位版 |
 
-**不含**：`node_modules/`、`.fonts/`（17MB 中文字体，仅截图脚本用）、`pnpm-lock.yaml`（第一次 `pnpm i` 生成后请提交）。
+**当前交付**：GitHub v0.2.2 prerelease 提供 APK，源码由 Git 提交与标签对应。`npm run pack` 仅用于生成源码 ZIP 到系统临时目录，不会把压缩包或清单写入仓库。
+
+依赖目录、构建目录、临时真机截图与 .env 均通过 .gitignore 排除，最新 Git 中已包含 `pnpm-lock.yaml`。
+
+历史骨架说明见下文。
+
+**历史初始交付不含**：`node_modules/`、`.fonts/`（17MB 中文字体，仅截图脚本用）。
 
 ---
 
