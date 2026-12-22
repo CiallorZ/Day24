@@ -782,6 +782,7 @@ body.view-gallery{padding:40px}
 .sheet-layer.is-open .scrim{opacity:1}
 .sheet{
   position:absolute;left:0;right:0;bottom:0;border-radius:var(--radius-sheet) var(--radius-sheet) 0 0;
+  max-height:85%;overflow-y:auto;
   background:color-mix(in srgb,var(--ref-marker-ring) 97%,transparent);backdrop-filter:blur(var(--blur-sheet)) saturate(1.1);
   box-shadow:0 -10px 30px rgba(17,17,19,.10),inset 0 .5px 0 var(--ref-rim);
   padding:8px 0 30px;transform:translateY(100%);transition:transform .32s var(--motion-easing-standard);
@@ -805,6 +806,8 @@ body.view-gallery{padding:40px}
 }
 
 .btn-primary--pinned{position:sticky;bottom:20px;margin-top:6px}
+.btn-primary:disabled{opacity:.55;cursor:default}
+.btn-primary.is-enabled{background:var(--ref-well);color:var(--sys-text-primary);box-shadow:inset 0 .5px 0 var(--ref-rim)}
 .scr[data-screen="sun"]{padding-bottom:24px}
 
 /* ---------- press feedback ---------- */
@@ -2807,7 +2810,7 @@ function screenWeek() {
           '</div>' +
           '<div class="tiles2">' +
             '<div class="p p--tile tile-fig"><div class="label">预报期最热</div>' + figure([[String(weekMax), '°']], 'tile') + '<div class="note2">' + APP.week.find((day) => day.max === weekMax).d + '</div></div>' +
-            '<div class="p p--tile tile-fig"><div class="label">可能有雨</div>' + figure([[String(APP.sample.days.filter((day) => day.pop >= .5).length), '天']], 'tile') + '<div class="note2">按日降水概率统计</div></div>' +
+            '<div class="p p--tile tile-fig"><div class="label">可能有雨</div>' + figure([[String(APP.sample.days.filter((day) => day.pop >= .5).length), '天']], 'tile') + '<div class="note2">日均降水量 ' + (APP.sample.days.reduce((sum,day)=>sum+day.precipMm,0)/APP.sample.days.length).toFixed(1) + ' mm</div></div>' +
           '</div>' +
           '<div class="p p--single" data-act="air">' +
             '<span class="single-glyph">' + icon('air', 22) + '</span>' +
@@ -2845,7 +2848,8 @@ function screenSun() {
             '<span class="txt"><span class="t">黄金时刻 ' + goldenHour + '</span><span class="s">日落前的低角度暖光</span></span>' +
             '<span class="chev">' + icon('chevron', 15) + '</span>' +
           '</div>' +
-          '<button class="btn-primary btn-primary--pinned hit" data-act="remind">' + icon('bell', 17) + '提醒我看日落</button>' +
+          '<button class="btn-primary btn-primary--pinned hit" data-act="remind">' + icon('bell', 17) + '每天日出提醒我</button>' +
+          '<div class="note2" id="sun-reminder-note" style="text-align:center;margin-top:8px">按当前城市日出时间提醒，可随时关闭</div>' +
         '</div>' +
       '</div>' +
     '</section>'
@@ -2978,7 +2982,14 @@ function wire(d) {
     if (act === 'sun') return setTab('sun');
     if (act === 'back' || act === 'hourly') return setTab(act === 'hourly' ? 'hourly' : 'today');
     if (act === 'close') return closeSheets(d);
-    if (act === 'pick-city' || act === 'remind' || act === 'share' || act === 'alert' || act === 'radar') {
+    if (act === 'remind') {
+      const enabled = btn.classList.toggle('is-enabled');
+      btn.innerHTML = icon('bell', 17) + (enabled ? '关闭日出提醒' : '每天日出提醒我');
+      const note = d.querySelector('#sun-reminder-note');
+      if (note) note.textContent = enabled ? '已安排未来 14 次日出提醒' : '按当前城市日出时间提醒，可随时关闭';
+      return;
+    }
+    if (act === 'pick-city' || act === 'share' || act === 'alert' || act === 'radar') {
       if (act === 'pick-city') {
         const name = btn.querySelector('.t').textContent;
         const p = d.querySelector('.pill');

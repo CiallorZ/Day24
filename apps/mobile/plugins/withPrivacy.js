@@ -4,6 +4,8 @@ const ALLOWED_PERMISSIONS = new Set([
   'android.permission.INTERNET',
   'android.permission.ACCESS_COARSE_LOCATION',
   'android.permission.VIBRATE',
+  'android.permission.POST_NOTIFICATIONS',
+  'android.permission.RECEIVE_BOOT_COMPLETED',
 ]);
 
 const REMOVE_FROM_MERGED_MANIFEST = [
@@ -12,7 +14,6 @@ const REMOVE_FROM_MERGED_MANIFEST = [
   'android.permission.FOREGROUND_SERVICE_LOCATION',
   'android.permission.READ_EXTERNAL_STORAGE',
   'android.permission.WRITE_EXTERNAL_STORAGE',
-  'android.permission.POST_NOTIFICATIONS',
 ];
 
 /** Keep the generated native project aligned with the app's data-minimisation policy. */

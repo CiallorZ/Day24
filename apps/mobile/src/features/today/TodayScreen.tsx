@@ -13,14 +13,14 @@ import { useTheme } from '@/design/theme';
 import { font } from '@/design/typography';
 import { Icon, weatherIcon } from '@/design/icons';
 import { Panel, PanelHead, Figure, QuickActions, Row, Stamps, T } from '@/components/primitives';
-import { Toolbar } from '@/components/chrome';
+import { PrimaryButton, Toolbar } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { Curve } from '@/components/charts';
 import { Sheet } from '@/components/chrome';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
 import { useNow, nowIndexAt } from '@/lib/now';
-import { aqiAdvice, formatClock, formatPercent, formatWind } from '@/lib/format';
+import { aqiAdvice, formatClock, formatDateTime, formatPercent, formatWind } from '@/lib/format';
 import { withAlpha } from '@/lib/color';
 import { CloudySkeleton } from './Skeleton';
 import { WeatherDataState } from '@/components/WeatherDataState';
@@ -33,6 +33,7 @@ import { buildSmartInsights } from '@/lib/insights';
 import { tapLight } from '@/lib/haptics';
 import { SourceAttribution } from '@/components/SourceAttribution';
 import { useReducedMotion } from 'react-native-reanimated';
+import { alertLevelText } from '@/lib/alertGuidance';
 
 export function TodayScreen() {
   const router = useRouter();
@@ -49,6 +50,7 @@ export function TodayScreen() {
   const now = useNow();
   const { data, isLoading, isError, refetch, isFetching, fromSnapshot } = useScreen();
   const [airOpen, setAirOpen] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
   const [weatherReplay, setWeatherReplay] = useState(0);
   const reducedMotion = useReducedMotion();
   const openAir = useCallback(() => setAirOpen(true), []);
@@ -88,6 +90,14 @@ export function TodayScreen() {
   const peak = data.hours.reduce<(typeof data.hours)[number] | undefined>((best, hour) => !best || hour.pop > best.pop ? hour : best, undefined);
   const umbrella = peak !== undefined && peak.pop > 0.5;
   const alert = data.alerts[0];
+  const openAlert = (id: string) => {
+    setAlertsOpen(false);
+    router.push({ pathname: '/alert/[id]', params: { id } });
+  };
+  const openAlerts = () => {
+    if (data.alerts.length > 1) setAlertsOpen(true);
+    else if (alert) openAlert(alert.id);
+  };
   const dateFormat = new Intl.DateTimeFormat('en-CA', { timeZone: data.place.tz });
   const peakTime = peak ? `${dateFormat.format(new Date(peak.at)) === dateFormat.format(now) ? '' : '明日 '}${formatClock(peak.at, data.place.tz, hour12)}` : '';
   const statement = data.insights?.summary ?? (umbrella ? `${peakTime} 降水概率最高` : peak ? '接下来降水概率较低' : '逐时天气数据暂缺');
@@ -129,7 +139,7 @@ export function TodayScreen() {
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
 
         {alert ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`${alert.title}，查看预警详情`} onPress={() => router.push({ pathname: '/alert/[id]', params: { id: alert.id } })}>
+          <Pressable accessibilityRole="button" accessibilityLabel={data.alerts.length > 1 ? `查看全部 ${data.alerts.length} 条天气预警` : `${alert.title}，查看预警详情`} onPress={openAlerts}>
           <View style={[styles.ribbon, { backgroundColor: withAlpha(c.error, 0.12) }]}>
             <Icon name="bell" size={16} color={c.error} />
             <T role="caption" color={c.error} style={{ marginLeft: 8, flex: 1 }}>{alert.title}{data.alerts.length > 1 ? ` · 另有 ${data.alerts.length - 1} 条` : ''}</T>
@@ -187,7 +197,7 @@ export function TodayScreen() {
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: sectionGap }}>
           <InsightCarousel items={smartInsights} onAction={(insight) => {
             if (insight.action === 'hourly') router.push('/hourly');
-            else if (insight.action === 'alert' && alert) router.push({ pathname: '/alert/[id]', params: { id: alert.id } });
+            else if (insight.action === 'alert' && alert) openAlerts();
             else setAirOpen(true);
           }} />
         </View>
@@ -205,7 +215,7 @@ export function TodayScreen() {
         visible={airOpen}
         onClose={() => setAirOpen(false)}
         title="空气质量"
-        summary={data.air ? `${data.air.category} · ${data.air.scale === 'cn' ? '国标' : 'AQI'}` : '暂无'}
+        summary={data.air ? `${data.air.category} · ${data.air.scale === 'cn' ? '国标' : '美标'}` : '暂无'}
       >
         <View style={{ paddingHorizontal: 20 }}>
           {data.air ? (
@@ -214,6 +224,7 @@ export function TodayScreen() {
               <T role="note" style={{ marginTop: 4 }}>
                 {aqiAdvice(data.air.aqi)}
               </T>
+              <T role="caption" style={{ marginTop: 4 }}>监测数据 {formatDateTime(data.air.at, data.place.tz, hour12)}</T>
               <View style={{ marginTop: 14 }}>
                 {data.air.pollutants.map((p, i) => (
                   <Row
@@ -228,6 +239,23 @@ export function TodayScreen() {
           ) : (
             <T role="rowTitle">这一带暂未覆盖监测站</T>
           )}
+          {data.air ? <View style={{ marginTop: 18 }}><PrimaryButton label="好" onPress={() => setAirOpen(false)} /></View> : null}
+        </View>
+      </Sheet>
+
+      <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} title="天气预警" summary={`${data.alerts.length} 条`}>
+        <View style={{ paddingHorizontal: 20 }}>
+          <Panel variant="list" padded={false}>
+            {data.alerts.map((item, index) => <Row
+              key={item.id}
+              first={index === 0}
+              icon="bell"
+              title={item.title}
+              sub={`${alertLevelText(item.level)}预警 · ${formatDateTime(item.issuedAt, data.place.tz, hour12)}`}
+              chevron
+              onPress={() => openAlert(item.id)}
+            />)}
+          </Panel>
         </View>
       </Sheet>
     </View>

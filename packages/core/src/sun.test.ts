@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { sunTimes, solarPosition, daylightLeft } from './index.js';
+import { sunTimes, solarPosition, daylightLeft, sunriseAt } from './index.js';
 
 const toMinutes = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number);
@@ -35,6 +35,13 @@ test('新加坡全年昼长都在 11.5–12.5 小时之间', () => {
       `${month} 月昼长 ${r.dayLengthMinutes} 超出赤道附近应有的范围`
     );
   }
+});
+
+test('日出绝对时刻与页面使用的地方时一致', () => {
+  const at = new Date('2026-12-20T04:00:00Z');
+  const sunrise = sunriseAt(at, 1.3521, 103.8198);
+  assert.ok(sunrise);
+  assert.equal(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Singapore' }).format(sunrise), sunTimes(at, 1.3521, 103.8198, 'Asia/Singapore').sunrise);
 });
 
 test('香港冬至：日出约 07:00', () => {

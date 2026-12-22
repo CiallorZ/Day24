@@ -3,7 +3,7 @@
  * 这三处是**唯一允许真模糊**的地方（docs/06 §2.2），并且按设备档位收敛半径。
  */
 import { useEffect, useLayoutEffect, useState, type ReactNode, type RefObject, type ComponentRef } from 'react';
-import { AccessibilityInfo, findNodeHandle, Keyboard, Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle, type ViewProps } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle, type ViewProps } from 'react-native';
 import { requireNativeView } from 'expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
@@ -294,6 +294,7 @@ export function Sheet({
   const { c, isDark } = useTheme();
   const reduced = useReducedMotion();
   const { bottom } = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const y = useSharedValue(1);
 
   useEffect(() => {
@@ -314,7 +315,7 @@ export function Sheet({
         style={[
           styles.sheet,
           sheetStyle,
-          { paddingBottom: Math.max(bottom + 12, 24), backgroundColor: withAlpha(isDark ? c.well : c.markerRing, 0.97), borderTopColor: c.rim },
+          { maxHeight: height * 0.85, backgroundColor: withAlpha(isDark ? c.well : c.markerRing, 0.97), borderTopColor: c.rim },
         ]}
       >
         <View style={[styles.grabber, { backgroundColor: c.ink3 }]} />
@@ -322,7 +323,14 @@ export function Sheet({
           <Text style={[font('statement'), { color: c.ink }]}>{title}</Text>
           {summary ? <Text style={[font('note') as never, { color: c.ink2 }]}>{summary}</Text> : null}
         </View>
-        {children}
+        <ScrollView
+          style={{ flexGrow: 0 }}
+          contentContainerStyle={{ paddingBottom: Math.max(bottom + 12, 24) }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {children}
+        </ScrollView>
       </Animated.View>
     </Modal>
   );
@@ -330,19 +338,21 @@ export function Sheet({
 
 /* ---------------- 主按钮 ---------------- */
 
-export function PrimaryButton({ label, icon, onPress }: { label: string; icon?: IconName; onPress?: () => void }) {
+export function PrimaryButton({ label, icon, onPress, disabled = false }: { label: string; icon?: IconName; onPress?: () => void; disabled?: boolean }) {
   const { c } = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       style={({ pressed }) => [
         styles.primary,
         {
           backgroundColor: c.glow,
           shadowColor: c.glow,
           transform: [{ scale: pressed ? motion.pressScale : 1 }],
-          opacity: pressed ? motion.pressOpacity : 1,
+          opacity: disabled ? 0.55 : pressed ? motion.pressOpacity : 1,
         },
       ]}
     >

@@ -128,6 +128,8 @@ function buildFor(place: Place, at: Date, hours: number, days: number, preview?:
         { key: 'pm10', value: 32, unit: 'µg/m³' },
         { key: 'o3', value: 46, unit: 'µg/m³' },
         { key: 'no2', value: 21, unit: 'µg/m³' },
+        { key: 'so2', value: 6, unit: 'µg/m³' },
+        { key: 'co', value: 0.8, unit: 'mg/m³' },
       ],
     },
     alerts: preview === 'thunder' ? [{
@@ -139,6 +141,15 @@ function buildFor(place: Place, at: Date, hours: number, days: number, preview?:
       expiresAt: new Date(at.getTime() + 2 * 3600_000).toISOString(),
       source: '本地示例发布台站',
       description: '预计未来两小时局地有雷阵雨，并可能伴有短时大风。请减少户外活动，避开积水与高空坠物。本条为界面验收示例，不是实际气象预警。',
+    }, {
+      id: 'preview-wind',
+      title: '大风蓝色预警示例',
+      level: 'blue',
+      type: '大风',
+      issuedAt: new Date(at.getTime() - 30 * 60_000).toISOString(),
+      expiresAt: new Date(at.getTime() + 4 * 3600_000).toISOString(),
+      source: '本地示例发布台站',
+      description: '预计局地有短时大风，请固定室外物品并注意高空坠物。本条为界面验收示例，不是实际气象预警。',
     }] : [],
     sun: {
       sunrise: sun.sunrise,

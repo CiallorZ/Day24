@@ -3,7 +3,8 @@
  * 顺序很重要：ThemeProvider 必须在任何会读 useTheme 的组件之前。
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { AppState, Linking, View } from 'react-native';
+import * as Notifications from 'expo-notifications';
 import { DarkTheme, DefaultTheme, Redirect, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -15,6 +16,7 @@ import { useSettings } from '@/data/store';
 import { queryClient } from '@/data/queries';
 import { prepareStartup } from '@/data/startup';
 import { BootSplash } from '@/components/BootSplash';
+import { syncSunriseReminder } from '@/data/sunriseNotifications';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -34,6 +36,10 @@ function NavigationCanvas({ children }: { children: ReactNode }) {
 export default function RootLayout() {
   const appearance = useSettings((s) => s.appearance);
   const onboardingComplete = useSettings((s) => s.onboardingComplete);
+  const place = useSettings((s) => s.place);
+  const sunriseReminderEnabled = useSettings((s) => s.sunriseReminderEnabled);
+  const setSunriseReminderEnabled = useSettings((s) => s.setSunriseReminderEnabled);
+  const notificationResponse = Notifications.useLastNotificationResponse();
   const [hydrated, setHydrated] = useState(() => useSettings.persist.hasHydrated());
   const [startupReady, setStartupReady] = useState(false);
   const [bootVisible, setBootVisible] = useState(true);
@@ -56,6 +62,31 @@ export default function RootLayout() {
     void Promise.all([prepareStartup(), minimum]).finally(() => { if (active) setStartupReady(true); });
     return () => { active = false; };
   }, [hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    let active = true;
+    const synchronize = async () => {
+      try {
+        const result = await syncSunriseReminder(sunriseReminderEnabled, place);
+        if (active && result.status === 'permission-denied') setSunriseReminderEnabled(false);
+      } catch {
+        // 保留现有系统调度，下次回到前台再重试。
+      }
+    };
+    void synchronize();
+    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') void synchronize(); });
+    return () => { active = false; subscription.remove(); };
+  }, [hydrated, place, sunriseReminderEnabled, setSunriseReminderEnabled]);
+
+  useEffect(() => {
+    if (!startupReady) return;
+    const data = notificationResponse?.notification.request.content.data;
+    if (data?.kind === 'sunrise' && data.url === 'day24://sun') {
+      void Linking.openURL(data.url);
+      void Notifications.clearLastNotificationResponse();
+    }
+  }, [notificationResponse, startupReady]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

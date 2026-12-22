@@ -15,6 +15,14 @@ appId: app.day24.mobile
 - assertVisible: "今日气温"
 - takeScreenshot: e2e/screens/01-today
 
+# 空气详情：六项污染物、监测时间、关闭按钮
+- tapOn: "空气 [0-9]+"
+- assertVisible: "监测数据.*"
+- assertVisible: "SO2"
+- assertVisible: "CO"
+- takeScreenshot: e2e/screens/01-air-detail
+- tapOn: "好"
+
 # 逐时：曲线 + 风向盘
 - tapOn: "逐时"
 - assertVisible: "未来 48 小时气温"
@@ -26,12 +34,23 @@ appId: app.day24.mobile
 - tapOn: "预报"
 - assertVisible: "预报期最热"
 - assertVisible: "预报，已选中"
+- assertVisible: "日均降水量.*"
 - takeScreenshot: e2e/screens/03-week
 
 # 详情页：日出日落 → sticky 主按钮 → 返回
 - tapOn: "今日"
 - tapOn: "日出日落"
 - assertVisible: "太阳路径"
+- assertVisible: "每天日出提醒我"
+- tapOn: "黄金时刻.*"
+- assertVisible: "蓝调时刻"
+- tapOn: "每天日出提醒我"
+- tapOn:
+    text: "Allow|允许"
+    optional: true
+- assertVisible: "关闭日出提醒"
+- assertVisible: ".*已安排未来 14 次.*"
+- tapOn: "关闭日出提醒"
 - assertVisible: "每天日出提醒我"
 - takeScreenshot: e2e/screens/04-sun
 - tapOn: "返回"
@@ -50,4 +69,15 @@ appId: app.day24.mobile
 - tapOn: "深色"
 - assertVisible: "单位"
 - takeScreenshot: e2e/screens/05-settings-dark
-- tapOn: "返回"
+
+# 多预警列表与第二条预警详情
+- tapOn: "预览雷阵雨"
+- assertVisible: "查看全部 2 条天气预警"
+- tapOn: "查看全部 2 条天气预警"
+- assertVisible: "大风蓝色预警示例"
+- takeScreenshot: e2e/screens/06-alert-list
+- tapOn: "大风蓝色预警示例"
+- assertVisible: "预警原文"
+- assertVisible: "发布台站：本地示例发布台站"
+- assertVisible: "可以做什么"
+- takeScreenshot: e2e/screens/07-alert-detail

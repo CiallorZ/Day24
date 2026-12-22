@@ -91,7 +91,17 @@ def main() -> None:
 
     favicon = icon.resize((48, 48), Image.LANCZOS)
     favicon.save(OUT / "favicon.png")
-    print("✓ apps/mobile/assets/{icon,adaptive-icon,splash,favicon}.png")
+
+    notification = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(notification)
+    r = S * 0.28
+    cy = S * 0.52 + r / 2
+    width = int(S * 0.055)
+    d.arc([CX - r, cy - r, CX + r, cy + r], 190, 350, fill=(255, 255, 255, 255), width=width)
+    dot_r = S * 0.065
+    d.ellipse([CX - dot_r, cy - r - dot_r, CX + dot_r, cy - r + dot_r], fill=(255, 255, 255, 255))
+    notification.resize((96, 96), Image.LANCZOS).save(OUT / "notification-icon.png")
+    print("✓ apps/mobile/assets/{icon,adaptive-icon,splash,favicon,notification-icon}.png")
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ import { Icon, weatherIcon } from '@/design/icons';
 import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataState';
 import { TabHeading } from '@/components/TabHeading';
 import { SourceAttribution } from '@/components/SourceAttribution';
+import { averageDailyPrecipitation } from '@/lib/weatherMetrics';
 
 export function WeekScreen() {
   const insets = useSafeAreaInsets();
@@ -35,7 +36,7 @@ export function WeekScreen() {
   if (isError && !data) return <WeatherErrorState city={placeName} onCityPress={() => router.push('/cities')} onRetry={() => void refetch()} />;
   if (isLoading || !data) return <View style={{ flex: 1 }}><Atmosphere variant="quiet" /></View>;
 
-  const rain = data.days.reduce((s, d) => s + d.precipMm, 0);
+  const averageRain = averageDailyPrecipitation(data.days);
   const hottest = data.days.reduce<(typeof data.days)[number] | undefined>((best, day) => !best || day.max > best.max ? day : best, undefined);
   const minTemp = Math.min(...data.days.map((d) => d.min));
   const maxTemp = Math.max(...data.days.map((d) => d.max));
@@ -86,7 +87,7 @@ export function WeekScreen() {
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap, flexDirection: 'row', gap: 10 }}>
           <StatTile label="预报期最热" pairs={[{ n: hottest ? Math.round(hottest.max) : '—', u: '°' }]} note={hottest ? dayLabel(hottest.date, data.updatedAt, data.place.tz) : '暂无数据'} />
-          <StatTile label="可能有雨" pairs={[{ n: rainDays, u: '天' }]} note={`平均降水强度 ${Math.round(rain / Math.max(1, data.days.length))}\u00a0${data.units === 'metric' ? 'mm/\u2060h' : 'in/\u2060h'}`} />
+          <StatTile label="可能有雨" pairs={[{ n: rainDays, u: '天' }]} note={averageRain === null ? '暂无降水数据' : `日均降水量 ${averageRain.toFixed(1)}\u00a0${data.units === 'metric' ? 'mm' : 'in'}`} />
         </View>
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>

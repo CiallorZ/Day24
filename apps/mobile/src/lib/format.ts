@@ -43,6 +43,11 @@ export function formatClock(iso: string | Date, tz: string, hour12 = false): str
   }).format(d);
 }
 
+export function formatDateTime(iso: string, tz: string, hour12 = false): string {
+  const date = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz }).format(new Date(iso));
+  return `${date} ${formatClock(iso, tz, hour12)}`;
+}
+
 /** 「14:02 更新」 */
 export const formatUpdatedAt = (iso: string, tz: string, hour12 = false) =>
   `${formatClock(iso, tz, hour12)} 更新`;

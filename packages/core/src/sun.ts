@@ -125,6 +125,11 @@ export function sunTimes(at: Date, lat: number, lon: number, tz: string): SunRes
   };
 }
 
+/** 日出的绝对时刻，供系统通知等需要时间戳的功能使用。 */
+export function sunriseAt(at: Date, lat: number, lon: number): Date | null {
+  return timeAtAltitude(at, lat, lon, -(ZENITH - 90), true);
+}
+
 /** 剩余日照（分钟）：日落后返回 0 */
 export function daylightLeft(at: Date, lat: number, lon: number): number {
   const t = sunTimes(at, lat, lon, 'UTC');

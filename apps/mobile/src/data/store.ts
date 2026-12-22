@@ -27,6 +27,7 @@ export type SettingsState = {
   onboardingComplete: boolean;
   locationOptIn: boolean;
   mockAgeMinutes: number;
+  sunriseReminderEnabled: boolean;
   completeOnboarding: () => void;
   setLocationOptIn: (enabled: boolean) => void;
   setMockAgeMinutes: (minutes: number) => void;
@@ -38,6 +39,7 @@ export type SettingsState = {
   setAqiScale: (s: AqiScale) => void;
   setAppearance: (a: ThemePreference) => void;
   setMockWeather: (weather: WeatherCode | 'auto') => void;
+  setSunriseReminderEnabled: (enabled: boolean) => void;
 };
 
 export const useSettings = create<SettingsState>()(
@@ -53,6 +55,7 @@ export const useSettings = create<SettingsState>()(
       onboardingComplete: false,
       locationOptIn: false,
       mockAgeMinutes: 0,
+      sunriseReminderEnabled: false,
       completeOnboarding: () => set({ onboardingComplete: true }),
       setLocationOptIn: (locationOptIn) => set({ locationOptIn }),
       setMockAgeMinutes: (mockAgeMinutes) => set({ mockAgeMinutes }),
@@ -76,6 +79,7 @@ export const useSettings = create<SettingsState>()(
       setAqiScale: (aqiScale) => set({ aqiScale }),
       setAppearance: (appearance) => set({ appearance }),
       setMockWeather: (mockWeather) => set({ mockWeather }),
+      setSunriseReminderEnabled: (sunriseReminderEnabled) => set({ sunriseReminderEnabled }),
     }),
     {
       name: KEYS.settings,
