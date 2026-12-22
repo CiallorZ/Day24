@@ -9,6 +9,25 @@ import time
 from pathlib import Path
 
 
+def parse_meminfo(raw: str) -> dict[str, int | None]:
+    """Extract PSS columns and native bitmap allocations, in KiB."""
+    def value(pattern: str) -> int | None:
+        match = re.search(pattern, raw, re.MULTILINE)
+        return int(match.group(1)) if match else None
+
+    total = value(r"TOTAL PSS:\s+(\d+)")
+    if total is None:
+        raise RuntimeError("App process memory sample missing TOTAL PSS")
+    return {
+        "pssKiB": total,
+        "nativeHeapPssKiB": value(r"^\s*Native Heap\s+(\d+)\s+\d+"),
+        "otherMmapPssKiB": value(r"^\s*Other mmap\s+(\d+)\s+\d+"),
+        "unknownPssKiB": value(r"^\s*Unknown\s+(\d+)\s+\d+"),
+        "bitmapAllocatedKiB": value(r"Bitmap \(malloced\):\s+\d+\s+(\d+)"),
+        "viewCount": value(r"Views:\s+(\d+)"),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--minutes", type=int, default=15)
@@ -24,13 +43,10 @@ def main() -> None:
 
     def sample(minute: int, started: float) -> dict[str, float | int | None]:
         raw = adb("shell", "dumpsys", "meminfo", args.package)
-        total = re.search(r"TOTAL PSS:\s+(\d+)", raw)
-        native = re.search(r"Native Heap\s+(\d+)\s+(\d+)", raw)
         return {
             "minute": minute,
             "elapsedSeconds": round(time.monotonic() - started, 1),
-            "pssKiB": int(total.group(1)) if total else None,
-            "nativeHeapPssKiB": int(native.group(2)) if native else None,
+            **parse_meminfo(raw),
         }
 
     adb("shell", "am", "force-stop", args.package)
@@ -38,6 +54,7 @@ def main() -> None:
     time.sleep(10)
     started = time.monotonic()
     samples = [sample(0, started)]
+    args.output.write_text(json.dumps({"samples": samples}, indent=2))
 
     for minute in range(1, args.minutes + 1):
         cycle = time.monotonic()

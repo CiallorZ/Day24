@@ -6,6 +6,7 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import type { AqiScale, Place, Units, WeatherCode } from '@day24/contract';
 import type { ThemePreference } from '@/design/theme';
 import { KEYS, kv } from './storage';
+import { canonicalPlace, normalizeSavedPlaces } from './placeIdentity';
 
 const zustandStorage: StateStorage = {
   getItem: (k) => kv.getItem(k),
@@ -43,7 +44,7 @@ export const useSettings = create<SettingsState>()(
   persist(
     (set, get) => ({
       place: SINGAPORE,
-      places: [SINGAPORE, { id: 'hk', name: '香港', lat: 22.3193, lon: 114.1694, tz: 'Asia/Hong_Kong' }],
+      places: [SINGAPORE, { id: 'hongkong', name: '香港', lat: 22.3193, lon: 114.1694, tz: 'Asia/Hong_Kong' }],
       units: 'metric',
       aqiScale: 'cn',
       hour12: false,
@@ -55,8 +56,9 @@ export const useSettings = create<SettingsState>()(
       completeOnboarding: () => set({ onboardingComplete: true }),
       setLocationOptIn: (locationOptIn) => set({ locationOptIn }),
       setMockAgeMinutes: (mockAgeMinutes) => set({ mockAgeMinutes }),
-      setPlace: (place) => set({ place, locationOptIn: false }),
-      addPlace: (p) => {
+      setPlace: (place) => set({ place: canonicalPlace(place), locationOptIn: false }),
+      addPlace: (input) => {
+        const p = canonicalPlace(input);
         const { places } = get();
         const existing = places.findIndex((item) => item.id === p.id);
         if (existing < 0 && places.length >= 12) return false;
@@ -75,6 +77,13 @@ export const useSettings = create<SettingsState>()(
       setAppearance: (appearance) => set({ appearance }),
       setMockWeather: (mockWeather) => set({ mockWeather }),
     }),
-    { name: KEYS.settings, storage: createJSONStorage(() => zustandStorage) }
+    {
+      name: KEYS.settings,
+      storage: createJSONStorage(() => zustandStorage),
+      merge: (persisted, current) => {
+        const settings = { ...current, ...(persisted as Partial<SettingsState> | undefined) };
+        return { ...settings, place: canonicalPlace(settings.place), places: normalizeSavedPlaces(settings.places) };
+      },
+    }
   )
 );

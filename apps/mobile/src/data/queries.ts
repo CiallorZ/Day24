@@ -8,6 +8,7 @@ import { ScreenBundle } from '@day24/contract';
 import { provider } from './providers';
 import { readJSON, writeJSON } from './storage';
 import { useSettings } from './store';
+import { canonicalPlaceId, legacyHongKongSnapshotKey } from './placeIdentity';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -38,7 +39,8 @@ let pendingWrite = Promise.resolve();
 async function readSnapshot(key: string): Promise<ScreenBundle | undefined> {
   const entries = await readJSON<Snapshot[]>(snapshotKey);
   if (!Array.isArray(entries)) return undefined;
-  const match = entries.find((entry) => entry.key === key);
+  const legacyKey = legacyHongKongSnapshotKey(key);
+  const match = entries.find((entry) => entry.key === key) ?? (legacyKey ? entries.find((entry) => entry.key === legacyKey) : undefined);
   const parsed = ScreenBundle.safeParse(match?.bundle);
   return parsed.success ? parsed.data : undefined;
 }
@@ -47,7 +49,7 @@ function saveSnapshot(entry: Snapshot) {
   pendingWrite = pendingWrite.then(async () => {
     const saved = await readJSON<Snapshot[]>(snapshotKey);
     const entries = Array.isArray(saved) ? saved : [];
-    await writeJSON(snapshotKey, [entry, ...entries.filter(item => item.cityId !== entry.cityId)].slice(0, 3));
+    await writeJSON(snapshotKey, [entry, ...entries.filter(item => canonicalPlaceId(item.cityId, item.bundle?.place?.tz) !== entry.cityId)].slice(0, 3));
   });
 }
 
