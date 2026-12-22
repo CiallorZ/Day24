@@ -1,0 +1,4 @@
+{
+  "platforms": ["android"],
+  "android": { "modules": ["app.day24.glass.Day24GlassModule"] }
+}

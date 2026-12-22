@@ -2,8 +2,9 @@
  * 浮空 chrome：工具条胶囊/圆、胶囊标签栏、底部弹层。
  * 这三处是**唯一允许真模糊**的地方（docs/06 §2.2），并且按设备档位收敛半径。
  */
-import { useEffect, useState, type ReactNode, type RefObject, type ComponentRef } from 'react';
-import { AccessibilityInfo, Keyboard, Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useLayoutEffect, useState, type ReactNode, type RefObject, type ComponentRef } from 'react';
+import { AccessibilityInfo, findNodeHandle, Keyboard, Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle, type ViewProps } from 'react-native';
+import { requireNativeView } from 'expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -21,19 +22,29 @@ import { tapLight } from '@/lib/haptics';
 
 /* ---------------- 玻璃底：chrome 专用 ---------------- */
 
-function GlassSurface({ children, style, blurTarget }: { children: ReactNode; style?: StyleProp<ViewStyle>; blurTarget?: RefObject<ComponentRef<typeof View> | null> }) {
-  const { c, isDark } = useTheme();
+function useReduceTransparency() {
   const [reduceTransparency, setReduceTransparency] = useState(false);
   useEffect(() => {
     void AccessibilityInfo.isReduceTransparencyEnabled().then(setReduceTransparency);
     const subscription = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setReduceTransparency);
     return () => subscription.remove();
   }, []);
+  return reduceTransparency;
+}
+
+type GlassDockProps = ViewProps & { targetTag: number; panelWidth: number; dark: boolean; tintColor: string };
+const NativeGlassDock = Platform.OS === 'android' && Number(Platform.Version) >= 33
+  ? requireNativeView<GlassDockProps>('Day24Glass') : null;
+
+function GlassSurface({ children, style, blurTarget, externalGlass = false }: { children: ReactNode; style?: StyleProp<ViewStyle>; blurTarget?: RefObject<ComponentRef<typeof View> | null>; externalGlass?: boolean }) {
+  const { c, isDark } = useTheme();
+  const reduceTransparency = useReduceTransparency();
   const base = [
     styles.glass,
     { borderColor: c.rimLow, borderTopColor: c.rim, ...glassShadow(c.ink, isDark) },
     style,
   ];
+  if (externalGlass) return <View style={base}>{children}</View>;
   if (reduceTransparency) return <View style={[...base, { backgroundColor: isDark ? c.well : c.markerRing }]}>{children}</View>;
   if (Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable()) {
     return <GlassView glassEffectStyle="regular" colorScheme={isDark ? 'dark' : 'light'} style={[...base, { backgroundColor: 'transparent' }]}>{children}</GlassView>;
@@ -141,6 +152,13 @@ export function TabBar({
   const index = Math.max(0, TABS.findIndex((t) => t.key === value));
   const x = useSharedValue(index);
   const reducedMotion = useReducedMotion();
+  const reduceTransparency = useReduceTransparency();
+  const [targetTag, setTargetTag] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    setTargetTag(blurTarget?.current ? findNodeHandle(blurTarget.current) ?? null : null);
+  }, [blurTarget]);
+  const sharedGlass = !!NativeGlassDock && canBlurChrome() && !reduceTransparency && targetTag !== null && !!onSearch;
+  const legacyBlurTarget = NativeGlassDock ? undefined : blurTarget;
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
@@ -176,8 +194,10 @@ export function TabBar({
   if (keyboardVisible) return null;
   return (
     <View pointerEvents="box-none" style={[styles.tabWrap, { paddingBottom: Math.max(bottom, layout.tabBarInsetBottom / 2), paddingLeft: left, paddingRight: right }]}>
+      <View pointerEvents="box-none" style={styles.dockRow}>
+      {sharedGlass && NativeGlassDock ? <NativeGlassDock pointerEvents="none" style={StyleSheet.absoluteFill} targetTag={targetTag!} panelWidth={barWidth} dark={isDark} tintColor={isDark ? c.well : c.markerRing} /> : null}
       <GestureDetector gesture={swipe}><View>
-      <GlassSurface style={[styles.tabBar, { width: barWidth }]} blurTarget={blurTarget}>
+      <GlassSurface style={[styles.tabBar, { width: barWidth }]} blurTarget={legacyBlurTarget} externalGlass={sharedGlass}>
         <Animated.View
           pointerEvents="none" style={[styles.tabPill, { width: tabWidth, backgroundColor: isDark ? withAlpha(c.markerRing, 0.13) : withAlpha(c.well, 0.82), borderRadius: radius.capsule }, pillStyle]}
         />
@@ -210,11 +230,12 @@ export function TabBar({
           accessibilityLabel="城市"
           style={({ pressed }) => [styles.detached, pressed && { opacity: motion.pressOpacity }]}
         >
-          <GlassSurface style={styles.detachedCircle} blurTarget={blurTarget}>
+          <GlassSurface style={styles.detachedCircle} blurTarget={legacyBlurTarget} externalGlass={sharedGlass}>
             <Icon name="search" size={24} color={c.ink} />
           </GlassSurface>
         </Pressable>
       ) : null}
+      </View>
     </View>
   );
 }
@@ -335,6 +356,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
   },
+  dockRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   tabBar: {
     height: layout.tabBarHeight,
     borderRadius: radius.capsule,

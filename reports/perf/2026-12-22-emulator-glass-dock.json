@@ -1,0 +1,139 @@
+{
+  "date": "2026-12-22",
+  "device": "Day24 Android emulator",
+  "androidApi": 36,
+  "architecture": "x86_64 with arm64 translation",
+  "memoryKb": 5039860,
+  "resolution": "1080x2400",
+  "provider": "mock snow",
+  "theme": "dark",
+  "baseline": {
+    "version": "0.2.1",
+    "build": 3,
+    "commit": "03329b4",
+    "samples": {
+      "0-idle": {
+        "frames": 172,
+        "jank": 137,
+        "p95_ms": 101,
+        "missed": 137,
+        "elapsed_s": 6.0
+      },
+      "0-nav": {
+        "frames": 181,
+        "jank": 121,
+        "p95_ms": 97,
+        "missed": 121,
+        "elapsed_s": 7.73
+      },
+      "0-drag": {
+        "frames": 159,
+        "jank": 84,
+        "p95_ms": 101,
+        "missed": 84,
+        "elapsed_s": 5.19
+      },
+      "0-scroll": {
+        "frames": 151,
+        "jank": 118,
+        "p95_ms": 97,
+        "missed": 118,
+        "elapsed_s": 5.02
+      },
+      "1-idle": {
+        "frames": 175,
+        "jank": 140,
+        "p95_ms": 101,
+        "missed": 140,
+        "elapsed_s": 6.0
+      },
+      "1-nav": {
+        "frames": 180,
+        "jank": 127,
+        "p95_ms": 101,
+        "missed": 127,
+        "elapsed_s": 7.71
+      },
+      "1-drag": {
+        "frames": 156,
+        "jank": 79,
+        "p95_ms": 97,
+        "missed": 79,
+        "elapsed_s": 5.18
+      },
+      "1-scroll": {
+        "frames": 141,
+        "jank": 114,
+        "p95_ms": 101,
+        "missed": 114,
+        "elapsed_s": 4.99
+      },
+      "pss_kb": 348609
+    }
+  },
+  "candidate": {
+    "version": "0.2.2",
+    "build": 4,
+    "sha256": "8B25914C08C284C6F23C74EBA0C8D9F760E91E31E77B4CFEC11648A8C01F2D56",
+    "samples": {
+      "0-idle": {
+        "frames": 304,
+        "jank": 62,
+        "p95_ms": 65,
+        "missed": 62,
+        "elapsed_s": 6.0
+      },
+      "0-nav": {
+        "frames": 282,
+        "jank": 48,
+        "p95_ms": 65,
+        "missed": 48,
+        "elapsed_s": 7.66
+      },
+      "0-drag": {
+        "frames": 222,
+        "jank": 33,
+        "p95_ms": 65,
+        "missed": 33,
+        "elapsed_s": 5.14
+      },
+      "0-scroll": {
+        "frames": 251,
+        "jank": 55,
+        "p95_ms": 65,
+        "missed": 55,
+        "elapsed_s": 4.99
+      },
+      "1-idle": {
+        "frames": 303,
+        "jank": 63,
+        "p95_ms": 65,
+        "missed": 63,
+        "elapsed_s": 6.0
+      },
+      "1-nav": {
+        "frames": 278,
+        "jank": 47,
+        "p95_ms": 65,
+        "missed": 47,
+        "elapsed_s": 7.62
+      },
+      "1-drag": {
+        "frames": 221,
+        "jank": 31,
+        "p95_ms": 65,
+        "missed": 31,
+        "elapsed_s": 5.12
+      },
+      "1-scroll": {
+        "frames": 253,
+        "jank": 51,
+        "p95_ms": 65,
+        "missed": 51,
+        "elapsed_s": 5.0
+      },
+      "pss_kb": 365479
+    }
+  },
+  "method": "Two rounds per build; identical ADB position and duration, gfxinfo reset per scenario. Steady weather 6s, six tab taps, four mixed 650/150ms swipes, four 350ms scroll gestures. System gfxinfo counts and per-window P95; PSS at end. Emulator measurements only."
+}

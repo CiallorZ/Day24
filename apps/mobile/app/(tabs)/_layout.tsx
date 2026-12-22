@@ -50,5 +50,8 @@ export default function TabsLayout() {
 function TabScene({ name, register, children }: { name: string; register: (name: string, target: ComponentRef<typeof View> | null) => void; children: ReactNode }) {
   const target = useCallback((view: ComponentRef<typeof View> | null) => register(name, view), [name, register]);
   if (Platform.OS !== 'android' || Number(Platform.Version) < 31 || !canBlurChrome()) return <View style={{ flex: 1 }}>{children}</View>;
+  // Android 13+ records the dock's ROI directly; the older native BlurView
+  // still needs a dedicated Expo target on API 31–32.
+  if (Number(Platform.Version) >= 33) return <View ref={target} collapsable={false} style={{ flex: 1 }}>{children}</View>;
   return <BlurTargetView ref={target} style={{ flex: 1 }}>{children}</BlurTargetView>;
 }

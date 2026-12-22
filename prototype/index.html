@@ -747,8 +747,8 @@ body.view-gallery{padding:40px}
 .tabwrap.is-hidden{opacity:0;transform:translateY(14px);pointer-events:none}
 .tabbar{
   position:relative;display:flex;align-items:center;height:var(--layout-tab-bar-height);width:216px;pointer-events:auto;
-  border-radius:9999px;background:linear-gradient(180deg,var(--ref-rim-low),transparent 52%),var(--ref-glass-clear);backdrop-filter:blur(var(--blur-chrome)) saturate(1.1);
-  box-shadow:var(--elev-glass-css),inset 0 .5px 0 var(--ref-rim),inset 0 -.5px 0 var(--ref-rim-low);
+  border-radius:9999px;background:linear-gradient(135deg,var(--ref-rim-low),transparent 42%,color-mix(in srgb,var(--ref-ink) 3%,transparent)),var(--ref-glass-clear);backdrop-filter:blur(12px) saturate(1.1);
+  box-shadow:var(--elev-glass-css),inset .8px 1px 0 var(--ref-rim),inset -1px -1px 2px var(--ref-rim-low);
   padding:4px;
 }
 .tab-pill{
@@ -765,7 +765,7 @@ body.view-gallery{padding:40px}
 .tabbar button[aria-selected="true"],.tabbar button[aria-selected="true"] .tl{color:var(--ref-tint)}
 .tab-detached{
   width:var(--layout-tab-detached-circle);height:var(--layout-tab-detached-circle);border-radius:9999px;pointer-events:auto;
-  background:var(--ref-glass);backdrop-filter:blur(var(--blur-chrome)) saturate(1.1);
+  background:linear-gradient(135deg,var(--ref-rim-low),transparent 45%,color-mix(in srgb,var(--ref-ink) 3%,transparent)),var(--ref-glass-clear);backdrop-filter:blur(12px) saturate(1.1);
   box-shadow:var(--elev-glass-css),inset 0 .5px 0 var(--ref-rim),inset 0 -.5px 0 var(--ref-rim-low);
   display:flex;align-items:center;justify-content:center;color:var(--sys-text-primary);border:0;cursor:pointer;
   transition:transform .18s var(--motion-easing-spring);
