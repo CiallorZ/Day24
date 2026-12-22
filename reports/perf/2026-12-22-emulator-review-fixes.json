@@ -1,0 +1,74 @@
+{
+  "samples": [
+    {
+      "minute": 0,
+      "elapsedSeconds": 0.3,
+      "pssKiB": 158488,
+      "nativeHeapPssKiB": 46337,
+      "otherMmapPssKiB": 8308,
+      "unknownPssKiB": 18324,
+      "bitmapAllocatedKiB": 3669,
+      "viewCount": 297
+    },
+    {
+      "minute": 1,
+      "elapsedSeconds": 60.5,
+      "pssKiB": 187337,
+      "nativeHeapPssKiB": 70049,
+      "otherMmapPssKiB": 8838,
+      "unknownPssKiB": 22228,
+      "bitmapAllocatedKiB": 5619,
+      "viewCount": 536
+    },
+    {
+      "minute": 2,
+      "elapsedSeconds": 120.7,
+      "pssKiB": 198268,
+      "nativeHeapPssKiB": 74206,
+      "otherMmapPssKiB": 8860,
+      "unknownPssKiB": 25432,
+      "bitmapAllocatedKiB": 5672,
+      "viewCount": 536
+    },
+    {
+      "minute": 3,
+      "elapsedSeconds": 180.9,
+      "pssKiB": 202645,
+      "nativeHeapPssKiB": 76266,
+      "otherMmapPssKiB": 8878,
+      "unknownPssKiB": 28424,
+      "bitmapAllocatedKiB": 5646,
+      "viewCount": 536
+    },
+    {
+      "minute": 4,
+      "elapsedSeconds": 241.1,
+      "pssKiB": 207225,
+      "nativeHeapPssKiB": 78886,
+      "otherMmapPssKiB": 8890,
+      "unknownPssKiB": 31340,
+      "bitmapAllocatedKiB": 5646,
+      "viewCount": 536
+    },
+    {
+      "minute": 5,
+      "elapsedSeconds": 301.3,
+      "pssKiB": 211845,
+      "nativeHeapPssKiB": 81086,
+      "otherMmapPssKiB": 8906,
+      "unknownPssKiB": 34120,
+      "bitmapAllocatedKiB": 5619,
+      "viewCount": 536
+    },
+    {
+      "minute": 6,
+      "elapsedSeconds": 361.5,
+      "pssKiB": 211213,
+      "nativeHeapPssKiB": 79934,
+      "otherMmapPssKiB": 8922,
+      "unknownPssKiB": 36136,
+      "bitmapAllocatedKiB": 5619,
+      "viewCount": 536
+    }
+  ]
+}

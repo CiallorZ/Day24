@@ -22,7 +22,7 @@ import { createUpstream, PATHS, UpstreamError } from './qweather.js';
 import { mapAir, mapCurrent, mapDay, mapHour, mapWarning, isNightAt, type QwAir, type QwCurrent, type QwDay, type QwHour, type QwWarning } from './mappers.js';
 import type { Env } from './types.js';
 import { buildFusedBundle } from './weather-fusion.js';
-import { searchPlaces } from './catalog.js';
+import { searchGlobalPlaces } from './geocoding.js';
 
 const ATTRIBUTION = { text: '数据 和风天气', url: 'https://www.qweather.com' };
 const TTL_SCREEN = 300; // 实况 5 分钟；其余数据在 bundle 里被它兜住
@@ -138,7 +138,7 @@ export default {
       if (url.pathname === ROUTES.search) {
         const q = url.searchParams.get('q');
         if (!q) return fail('bad_request', 400, 'q is required');
-        const places = searchPlaces(q);
+        const places = await searchGlobalPlaces(q);
         return json({ places }, { headers: { 'cache-control': 'public, max-age=86400' } });
       }
 

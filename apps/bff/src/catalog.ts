@@ -47,5 +47,6 @@ export const PLACES: Place[] = [
 
 export function searchPlaces(query: string): Place[] {
   const term = query.trim().toLowerCase();
+  if (!term) return [];
   return PLACES.filter((place) => place.name.includes(term) || place.id.includes(term) || place.admin?.includes(term)).slice(0, 10);
 }

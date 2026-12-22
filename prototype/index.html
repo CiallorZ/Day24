@@ -759,7 +759,7 @@ body.view-gallery{padding:40px}
 .tabbar button{
   all:unset;position:relative;z-index:1;flex:1;height:100%;border-radius:9999px;cursor:pointer;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  color:var(--sys-text-secondary);opacity:.85;transform:translateY(1px) scale(.94);
+  color:var(--sys-text-secondary);opacity:1;transform:translateY(1px) scale(.94);
   transition:color var(--motion-duration-fast) var(--motion-easing-out),opacity var(--motion-duration-fast) var(--motion-easing-out),transform var(--motion-duration-fast) var(--motion-easing-out);
 }
 .tabbar button:active{transform:scale(.96)}
@@ -2944,7 +2944,11 @@ function wire(d) {
 
   function setTab(name) {
     stage.querySelectorAll('.scr').forEach((s) => s.classList.toggle('is-active', s.dataset.screen === name));
-    d.querySelectorAll('.tabbar button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+    d.querySelectorAll('.tabbar button').forEach((b) => {
+      const selected = b.dataset.tab === name;
+      b.setAttribute('aria-selected', String(selected));
+      b.setAttribute('aria-label', b.textContent + (selected ? '，已选中' : ''));
+    });
     const i = TABS.indexOf(name);
     if (i >= 0) pill.style.transform = 'translateX(' + i * ((216 - 8) / 3) + 'px)';
     tabwrap.classList.toggle('is-hidden', name === 'sun');

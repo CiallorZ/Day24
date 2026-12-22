@@ -53,7 +53,7 @@ export function WeekScreen() {
         refreshControl={<RefreshControl refreshing={isFetching} onRefresh={() => void refetch()} tintColor={c.ink3} />}
       >
         <Toolbar
-          city={data.place.name}
+          city={placeName}
           onCityPress={() => router.push('/cities')}
           actions={[{ icon: 'settings', label: '设置', onPress: () => router.push('/settings') }]}
         />

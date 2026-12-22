@@ -10,6 +10,7 @@ appId: app.day24.mobile
     arguments:
       EXPO_PUBLIC_PROVIDER: mock # 无密钥跑通全流程
 
+- tapOn: "开始使用"
 - assertVisible: "现在.*"
 - assertVisible: "今日气温"
 - takeScreenshot: e2e/screens/01-today
@@ -17,12 +18,14 @@ appId: app.day24.mobile
 # 逐时：曲线 + 风向盘
 - tapOn: "逐时"
 - assertVisible: "未来 48 小时气温"
+- assertVisible: "逐时，已选中"
 - tapOn: "降水"
 - takeScreenshot: e2e/screens/02-hourly-pop
 
 # 多日：列表 + 两个统计卡
 - tapOn: "预报"
 - assertVisible: "预报期最热"
+- assertVisible: "预报，已选中"
 - takeScreenshot: e2e/screens/03-week
 
 # 详情页：日出日落 → sticky 主按钮 → 返回
@@ -39,6 +42,7 @@ appId: app.day24.mobile
 - assertVisible: "已添加"
 - tapOn: "香港"
 - assertVisible: "香港"
+- assertVisible: "当前城市 香港，点按切换"
 
 # 设置：切深色，确认重绘不崩
 - tapOn: "预报"

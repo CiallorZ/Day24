@@ -45,6 +45,7 @@ export function TodayScreen() {
   const heroToPanel = tightFold ? layout.heroToPanelTight : layout.heroToPanel;
   const { c } = useTheme();
   const hour12 = useSettings((state) => state.hour12);
+  const placeName = useSettings((state) => state.place.name);
   const now = useNow();
   const { data, isLoading, isError, refetch, isFetching, fromSnapshot } = useScreen();
   const [airOpen, setAirOpen] = useState(false);
@@ -61,7 +62,7 @@ export function TodayScreen() {
       <View style={{ flex: 1 }}>
         <Atmosphere variant="scenic" />
         <View style={{ flex: 1, paddingTop: insets.top, paddingHorizontal: layout.pageMarginHero }}>
-          <Toolbar city="廿四时" onCityPress={() => router.push('/cities')} actions={[]} />
+          <Toolbar city={placeName} onCityPress={() => router.push('/cities')} actions={[]} />
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
             <T role="statement">没拿到天气</T>
             <T role="note" style={{ marginTop: 8 }}>检查网络后再试一次，或手动换个城市。</T>
@@ -118,7 +119,7 @@ export function TodayScreen() {
         refreshControl={<RefreshControl refreshing={isFetching} onRefresh={() => void refetch()} tintColor={c.ink3} />}
         ListHeaderComponent={<>
         <Toolbar
-          city={data.place.name}
+          city={placeName}
           onCityPress={() => router.push('/cities')}
           actions={[
             { icon: 'bell', label: '天气提醒', onPress: () => router.push('/settings') },

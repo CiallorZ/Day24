@@ -16,7 +16,7 @@ const pages: Record<LegalPage, { title: string; subtitle: string; sections: Arra
     subtitle: '天气预报，不必热闹。',
     sections: [
       { title: '四个问题', body: '今天、逐时预报、多日预报、日出日落。廿四时用大数字、柔和光影与简短判断，帮助你快速做出决定。' },
-      { title: '数据来源', body: '彩云天气提供本地实况与预警，Open-Meteo 提供多模型预报补充，Copernicus CAMS 提供紫外线与空气能力。聚合层会标注来源与融合置信状态。预警正文保持原样。' },
+      { title: '数据来源', body: '彩云天气提供本地实况与预警，Open-Meteo 提供多模型预报补充及基于 GeoNames 的全球城市搜索，Copernicus CAMS 提供紫外线与空气能力。聚合层会标注来源与融合置信状态。预警正文保持原样。' },
       { title: '精度说明', body: '天气呈现可能经过网格、地形与地表修正，属于估算，不构成官方预报。请以气象主管部门发布的信息为准。' },
       { title: '地形与地表数据', body: 'Copernicus GLO-30、GHSL、ESA WorldCover 与 Natural Earth。相关能力接入后会保留数据来源署名。' },
     ],

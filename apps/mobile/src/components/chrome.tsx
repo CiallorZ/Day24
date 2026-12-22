@@ -144,7 +144,6 @@ function TabButton({ item, itemIndex, position, selected, onPress, reducedMotion
   const { c } = useTheme();
   const pressed = useSharedValue(0);
   const animatedStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [0.85, 1, 0.85], Extrapolation.CLAMP),
     transform: [
       { translateY: reducedMotion ? 0 : interpolate(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [1, 0, 1], Extrapolation.CLAMP) },
       { scale: reducedMotion ? 1 : interpolate(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [0.94, 1, 0.94], Extrapolation.CLAMP) * (1 - pressed.value * 0.04) },
@@ -156,6 +155,7 @@ function TabButton({ item, itemIndex, position, selected, onPress, reducedMotion
   return (
     <Pressable
       accessibilityRole="tab"
+      accessibilityLabel={`${item.label}${selected ? '，已选中' : ''}`}
       accessibilityState={{ selected }}
       onPress={onPress}
       onPressIn={() => { pressed.value = withTiming(1, { duration: motion.duration.instant }); }}

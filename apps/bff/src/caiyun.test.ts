@@ -68,6 +68,10 @@ test('彩云完整聚合通过契约，保留套餐实际返回的覆盖范围',
     status: 'ok', server_time: 1797897600, timezone: 'Asia/Shanghai', unit: 'metric:v2',
     result: {
       realtime,
+      minutely: {
+        datasource: 'radar', description: '未来一小时不会下雨',
+        precipitation_2h: [0, 0.1], probability: [0, 0.1, 0.2, 0.1], accumulation: [0, 0.1],
+      },
       hourly: {
         temperature: [hour], apparent_temperature: [hour], precipitation: [{ ...hour, value: 2, probability: 50 }],
         skycon: [{ datetime: hour.datetime, value: 'PARTLY_CLOUDY_DAY' }],
@@ -92,6 +96,10 @@ test('彩云完整聚合通过契约，保留套餐实际返回的覆盖范围',
     assert.equal(bundle.hours[0]?.pop, 0.5);
     assert.equal(bundle.days[0]?.sunrise, '07:30');
     assert.equal(bundle.insights?.coverage.dailyCount, 1);
+    assert.equal(bundle.insights?.coverage.minutelyAvailable, true);
+    assert.equal(bundle.insights?.minutely?.description, '未来一小时不会下雨');
+    assert.deepEqual(bundle.insights?.minutely?.precipitation, [0, 0.1]);
+    assert.deepEqual(bundle.insights?.minutely?.probability, [0, 0.1, 0.2, 0.1]);
     assert.equal(bundle.insights?.coverage.alertsAvailable, false);
   } finally {
     globalThis.fetch = original;

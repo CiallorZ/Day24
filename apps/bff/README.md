@@ -39,6 +39,8 @@ curl "localhost:8787/v1/screen?lat=39.9042&lon=116.4074&tz=Asia/Shanghai&hours=4
 
 App 禁止明文 HTTP。真机和模拟器应连接 `EXPO_PUBLIC_BFF_URL=https://<Worker 域名>`。局域网 HTTP 仅限临时测试构建，在仓库外的构建副本单独开启，不把该网络配置带回主工程。
 
+城市搜索使用本地目录优先，随后查询 Open-Meteo Geocoding（GeoNames），远端失败时回退本地目录。返回结果包含稳定 ID、坐标和 IANA 时区。公共接口用于非商业预览，商业发布前需改用 Open-Meteo 商业地理编码端点并配置凭据。
+
 ## 工程结构
 
 ```text
