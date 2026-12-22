@@ -51,7 +51,7 @@ export function CitiesScreen() {
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" />
       <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
+        style={{ marginTop: insets.top }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
         keyboardShouldPersistTaps="handled"
       >
         <Toolbar back={() => router.back()} actions={[{ icon: 'pin', label: '定位到当前位置', onPress: () => router.push('/permission') }]} />

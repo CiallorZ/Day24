@@ -23,7 +23,7 @@
 | 7 | 核心算法 `@day24/core` | ✅ | 20 个单测：日出日落对天文台 ±6 min、极昼/极夜、曲线切分 |
 | 8 | BFF `apps/bff`（聚合 / 缓存 / 降级 / 换算） | ✅ 彩云真实上游已联调 | 6 个彩云专项测试；`/healthz`、`/v1/screen`、`/v1/place/search` 已验证 |
 | 9 | App `apps/mobile`（9 路由 / 6 屏 / 11 组件 / 数据层） | 🚧 Android 独立 APK 已在模拟器与实体机运行；帧时间基线已归档 | `mockups/device/weather/`，`reports/perf/2026-12-21-2509FPN0BC.json` |
-| 10 | 门禁：令牌 / 类型 / 单测 / 设计约束 / 性能 | ✅ | `npm run ci` 全绿（57 tests），样本约 2.87 KB gzip |
+| 10 | 门禁：令牌 / 类型 / 单测 / 设计约束 / 性能 | ✅ | `npm run ci` 全绿（60 tests），样本约 3.03 KB gzip |
 | 11 | App 图标与启动图 | ✅ 占位版 | `python3 design/make-app-icons.py` 可复现，建议发布前由设计替换 |
 | 12 | E2E 冒烟（Maestro） | 🚧 ADB UI 冒烟已通过，Maestro 待运行 | 三主屏、降水切换、日出日落、空气、城市、深色；`apps/mobile/e2e/smoke.yaml` 已更新 |
 | 13 | Sentry / EAS Update / 商店素材 | ⏳ | 需账号，见 P6 |
@@ -32,15 +32,26 @@
 
 ```
 ✓ tokens up to date
-# tests 57  # pass 57  # fail 0
+# tests 60  # pass 60  # fail 0
 ✓ 设计门禁通过（0 条警告）
-✓ 一屏响应：16.9 KB 原始 / 2.87 KB gzip（预算 6 KB）
+✓ 一屏响应：16.9 KB 原始 / 3.03 KB gzip（预算 6 KB）
 ✓ 路由数 3，首屏请求数 = 1
 ```
 
 ---
 
 ## 2. 已验证 / 未验证
+
+**v0.2.3 数据、布局与定位整改（2026-12-22）**
+
+- 中档设备曲线光点改为静态，减少所有已挂载 Skia 图表的持续重绘。同环境两轮对照静置慢帧 39.0%→28.3%、滚动慢帧 43.6%→33.4%、末次 PSS 409.7→387.0 MiB；导航慢帧占比 34.0%→36.5%，P95 79→75ms。原生玻璃降频实验退化已撤回。详见 [`15-memory-performance-review.md`](15-memory-performance-review.md)。
+- 今日下方详情改为 FlashList 按可见区域挂载，空气、生活建议、实况与覆盖信息使用稳定卡片类型；异构卡片回收池关闭以释放离屏原生视图。高档设备光点动画补充 AppState 后台暂停。新增 2 项卡片数据测试，CI 共 60 项。
+- 可见卡片版两轮导航慢帧由静态光点版 36.5%→33.2%，P95 75ms。15 分钟固定工作负载完成 90 次标签点击与 60 次滚动，第 10–15 分钟 PSS 均值 407.0 MiB、最终 402.1 MiB，Native Heap 有回收回落，未见持续单调增长，但仍高于预算。
+- 统一位置授权判断和定位实现，授权页与启动流程共享系统服务检查及错误文案。上一版 GMS Balanced 请求在已授权后仍弹高精度设置；本版 Android 改用 Framework 低功耗定位、12 秒超时和最近位置兜底，反向地理编码 3 秒超时。5 项定位 Jest 测试通过。
+- 今日天气细节从 6 项扩为 10 项，新增露点、阵风、紫外线和降水强度；辅助源缺项不再覆盖主源有效值。真实香港响应验证彩云、Open-Meteo、CAMS 均为 used，48 小时、7 日、6 项污染物与 5 项生活指数完整，源温差 0.3°C。
+- 主温度至气温面板间距由上一版的紧凑间距改为紧凑 30pt、常规 46pt，摘要改为次级文字；底栏使用暖色选中底、描边与连续标签动画，并启用 Android 选择触觉。
+- `npm run ci` 60 项、移动端 TypeScript、定位 Jest 5 项通过；亮暗原型效果图已重出。
+- Android 16 模拟器实测 `0.2.3 build 5`：系统粗略定位为 granted，注入网络测试位置后进入今日屏并显示“当前位置”及真实 13°C 天气，无高精度弹窗。本地 BFF 返回 48 小时、7 日和三个来源；三标签切换、长页面与 10 项天气细节已截图核对。证据为 `mockups/device/v023-today.png`、`v023-details.png`、`v023-hourly-selected.png`。真实设备仍待复测。
 
 **已验证（可信任）**
 
@@ -257,3 +268,5 @@ day24-v0.1.0/
 - 截图/图标脚本需要 `playwright`（`python3 -m playwright install chromium`，**不要加 `--with-deps`**，非 root 会失败）。
 - 中文截图需要系统字体：`mkdir -p ~/.fonts && cp NotoSansSC.ttf ~/.fonts/ && fc-cache -f`。
 - 沙箱里的 Node 20 跑不了 Expo SDK 58；本机 `npm run ci` 用的是 `tsx`（已在 devDependencies）。
+
+- 2026-12-22 P1 产品走查整改：✅ 设置、城市、日出日落、法律及诊断页滚动视口纳入顶部安全区；✅ 底栏滑块同向拖动并按最近标签吸附，Android 双向实测及原型点击/拖动通过；🚧 氛围层 Android 半尺寸位图和玻璃目标切换释放，15 分钟 PSS 均值 362.3 MiB（原 407.0 MiB），260 MiB 预算未达成。60 项 CI、5 项移动端测试及移动端类型检查通过。

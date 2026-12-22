@@ -5,7 +5,7 @@
  * warm    日出日落：dusk 顶色 + 更大的暖光，位置更低
  */
 import { memo } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useAtmosphere, useTheme } from '@/design/theme';
@@ -20,6 +20,9 @@ export const Atmosphere = memo(function Atmosphere({ variant = 'quiet', conditio
   const a = useAtmosphere();
   const { width } = useWindowDimensions();
 
+  // Android SVG caches an ARGB bitmap at its measured size. The soft
+  // atmosphere can use half the dimensions while retaining its full layout.
+  const rasterScale = Platform.OS === 'android' ? 2 : 1;
   const topHeight = variant === 'quiet' ? 330 : 580;
   const weatherAlpha = condition ? weatherGlow(condition) : 1;
   const scenicWeather = variant === 'scenic' && condition !== undefined && condition !== 'unknown';
@@ -46,7 +49,7 @@ export const Atmosphere = memo(function Atmosphere({ variant = 'quiet', conditio
         style={{ height: topHeight }}
       />
 
-      <Svg width={width} height={topHeight} style={StyleSheet.absoluteFill}>
+      <Svg width={width / rasterScale} height={topHeight / rasterScale} viewBox={`0 0 ${width} ${topHeight}`} style={{ position: 'absolute', top: 0, left: 0, transformOrigin: 'top left', transform: [{ scale: rasterScale }] }}>
         <Defs>
           <RadialGradient id="glow" cx={glow.x} cy={glow.y} r={glow.r} gradientUnits="userSpaceOnUse">
             <Stop offset="0" stopColor={c.glow} stopOpacity={glow.alpha * weatherAlpha} />
@@ -62,7 +65,7 @@ export const Atmosphere = memo(function Atmosphere({ variant = 'quiet', conditio
         {variant !== 'quiet' && !scenicWeather ? <Circle cx={glow.x} cy={glow.y} r={19} fill="url(#disc)" /> : null}
       </Svg>
       {variant === 'scenic' ? (
-        <Svg width={width} height={200} viewBox="0 0 393 200" preserveAspectRatio="none" style={{ position: 'absolute', top: 250 }}>
+        <Svg width={width / rasterScale} height={200 / rasterScale} viewBox="0 0 393 200" preserveAspectRatio="none" style={{ position: 'absolute', top: 250, left: 0, transformOrigin: 'top left', transform: [{ scale: rasterScale }] }}>
           <Defs>
             <SvgGradient id="ridgefade" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor={c.ridge} stopOpacity={0.55 * a.ridge} />

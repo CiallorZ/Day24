@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layout } from '@/design/tokens';
@@ -8,6 +7,7 @@ import { Atmosphere } from '@/components/Atmosphere';
 import { PrimaryButton, Toolbar } from '@/components/chrome';
 import { Panel, T } from '@/components/primitives';
 import { useSettings } from '@/data/store';
+import { locateCurrentPlace } from '@/data/location';
 
 export default function PermissionPage() {
   const insets = useSafeAreaInsets();
@@ -21,24 +21,15 @@ export default function PermissionPage() {
     setBusy(true);
     setMessage('');
     try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== 'granted') {
-        setMessage('没定位也能用，手动选个城市。');
-        return;
-      }
-      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      const lat = Math.round(position.coords.latitude * 100) / 100;
-      const lon = Math.round(position.coords.longitude * 100) / 100;
-      const [address] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lon }).catch(() => []);
-      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (!addPlace({ id: `${lat.toFixed(2)},${lon.toFixed(2)}`, name: address?.city ?? address?.district ?? '当前位置', admin: address?.region ?? undefined, lat, lon, tz: zone })) {
+      const place = await locateCurrentPlace(true);
+      if (!addPlace(place)) {
         setMessage('最多 12 个城市，先删一个。');
         return;
       }
       setLocationOptIn(true);
       router.replace('/');
-    } catch {
-      setMessage('暂时没拿到位置，你可以手动选择城市。');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '暂时没拿到位置，你可以手动选择城市。');
     } finally {
       setBusy(false);
     }

@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-22",
+  "device": "Android 36 emulator, x86_64 ARM translation, 1080x2400, 4.8 GiB RAM",
+  "build": "0.2.3 build 5",
+  "method": "Two identical ADB rounds. Baseline is static-marker. Candidate mounts WeatherDetails through FlashList, disables the recycle pool for heterogeneous cards, and adds foreground checks for high-tier marker animation.",
+  "baseline": {
+    "idle": { "frames": 565, "jank": 160, "jankPercent": 28.32, "p95Ms": 48 },
+    "navigation": { "frames": 364, "jank": 133, "jankPercent": 36.54, "p95Ms": 75 },
+    "drag": { "frames": 319, "jank": 88, "jankPercent": 27.59, "p95Ms": 69 },
+    "scroll": { "frames": 455, "jank": 152, "jankPercent": 33.41, "p95Ms": 57 },
+    "pssMiB": 387.0
+  },
+  "candidate": {
+    "idle": { "frames": 562, "jank": 163, "jankPercent": 29.0, "p95Ms": 48 },
+    "navigation": { "frames": 376, "jank": 125, "jankPercent": 33.24, "p95Ms": 75 },
+    "drag": { "frames": 317, "jank": 88, "jankPercent": 27.76, "p95Ms": 73 },
+    "scroll": { "frames": 454, "jank": 151, "jankPercent": 33.26, "p95Ms": 59 },
+    "initialPssKiB": 325645,
+    "initialPssMiB": 318.01,
+    "pssMiB": 426.48
+  },
+  "notes": [
+    "Initial PSS is measured after cold start before the long-details cards are visited.",
+    "Final PSS follows navigation and scrolling through the cards, so it is not directly comparable with initial PSS.",
+    "Navigation jank ratio improves from the static-marker baseline. Drag P95 increases by 4ms.",
+    "Long-running memory samples are recorded separately in 2026-12-22-emulator-memory-soak.json.",
+    "Raw output is stored in D:/Codex/day24-glass-benchmark/v023-flash-release*."
+  ]
+}

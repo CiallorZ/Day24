@@ -610,7 +610,7 @@ body.view-gallery{padding:40px}
 .d[data-theme="dark"] .segmented button[aria-selected="true"]{background:color-mix(in srgb,var(--ref-ink3) 55%,var(--ref-well))}
 
 /* ---------- hero block ---------- */
-.hero{padding:0 var(--layout-page-margin-hero);margin-top:8px}
+.hero{padding:0 var(--layout-page-margin-hero);margin-top:22px}
 .hero-row{display:flex;gap:8px;align-items:center}
 .weather-alert{margin:12px var(--layout-page-margin-list) 0;padding:8px 12px;min-height:36px;display:flex;gap:8px;align-items:center;background:color-mix(in srgb,var(--ref-error) 12%,transparent);color:var(--ref-error);border-radius:var(--radius-ribbon);font-size:var(--type-caption-size)}
 .weather-alert span{flex:1}
@@ -746,21 +746,24 @@ body.view-gallery{padding:40px}
 }
 .tabwrap.is-hidden{opacity:0;transform:translateY(14px);pointer-events:none}
 .tabbar{
-  position:relative;display:flex;align-items:center;height:var(--layout-tab-bar-height);width:216px;pointer-events:auto;
+  position:relative;display:flex;align-items:center;height:var(--layout-tab-bar-height);width:216px;pointer-events:auto;touch-action:pan-y;
   border-radius:9999px;background:linear-gradient(135deg,var(--ref-rim-low),transparent 42%,color-mix(in srgb,var(--ref-ink) 3%,transparent)),var(--ref-glass-clear);backdrop-filter:blur(12px) saturate(1.1);
   box-shadow:var(--elev-glass-css),inset .8px 1px 0 var(--ref-rim),inset -1px -1px 2px var(--ref-rim-low);
   padding:4px;
 }
 .tab-pill{
   position:absolute;top:4px;bottom:4px;left:4px;width:calc((216px - 8px) / 3);
-  border-radius:9999px;background:var(--ref-well);
+  border-radius:9999px;background:color-mix(in srgb,var(--ref-glow) 24%,transparent);border:.5px solid color-mix(in srgb,var(--ref-tint) 26%,transparent);
   transition:transform var(--motion-duration-fast) var(--motion-easing-out);
 }
 .tabbar button{
   all:unset;position:relative;z-index:1;flex:1;height:100%;border-radius:9999px;cursor:pointer;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  color:var(--sys-text-primary);
+  color:var(--sys-text-secondary);opacity:.85;transform:translateY(1px) scale(.94);
+  transition:color var(--motion-duration-fast) var(--motion-easing-out),opacity var(--motion-duration-fast) var(--motion-easing-out),transform var(--motion-duration-fast) var(--motion-easing-out);
 }
+.tabbar button:active{transform:scale(.96)}
+.tabbar button[aria-selected="true"]{opacity:1;transform:none}
 .tabbar button .tl{font-size:var(--type-tab-label-size);font-weight:600;letter-spacing:0}
 .tabbar button[aria-selected="true"],.tabbar button[aria-selected="true"] .tl{color:var(--ref-tint)}
 .tab-detached{
@@ -2679,8 +2682,11 @@ function weatherDetails() {
   const pollutants = sample.air.pollutants.map((item) => '<div class="detail-cell"><span class="l">' + item.key.replace('pm2_5', 'PM2.5').toUpperCase() + '</span><span class="v">' + item.value + ' <span class="u">' + item.unit + '</span></span></div>').join('');
   const facts = [
     ['体感温度', Math.round(sample.current.feelsLike) + '°'], ['相对湿度', Math.round(sample.current.humidity * 100) + '%'],
-    ['风速', sample.current.wind.compass + ' ' + sample.current.wind.speed + ' km/h'], ['气压', Math.round(sample.current.pressure) + ' hPa'],
-    ['能见度', Number(sample.current.visibility).toFixed(1) + '\u00a0km'], ['云量', Math.round(sample.current.cloudCover * 100) + '%']
+    ['风速', sample.current.wind.compass + ' ' + sample.current.wind.speed + ' km/h'], ['阵风', sample.current.wind.gust + ' km/h'],
+    ['气压', Math.round(sample.current.pressure) + ' hPa'], ['能见度', Number(sample.current.visibility).toFixed(1) + '\u00a0km'],
+    ['云量', Math.round(sample.current.cloudCover * 100) + '%'], ['露点', Math.round(sample.current.dewPoint) + '°'],
+    ['紫外线', Math.round(sample.current.uvIndex) + ' · ' + (sample.current.uvIndex <= 2 ? '弱' : sample.current.uvIndex <= 5 ? '中等' : '较强，注意防晒')],
+    ['降水强度', Number(sample.current.precip.mmPerHour).toFixed(1) + ' mm/h']
   ].map(([label, value]) => '<div class="detail-cell"><span class="l">' + label + '</span><span class="v">' + value + '</span></div>').join('');
   return '<div class="p"><div class="p-head"><span class="p-title">空气质量</span><span class="p-sub">' + sample.air.aqi + ' ' + sample.air.category + ' · 国标</span></div>' +
     tempChart(trend, 0, { h: 76 }) + '<div class="axis"><span>现在</span><span>12 小时后</span><span>23 小时后</span></div><div class="pollutants">' + pollutants + '</div></div>' +
@@ -2707,10 +2713,10 @@ function screenToday(weather = 'partlyCloudy') {
         '<div class="hero'+(weather==='thunder'?' is-dense':'')+'"><div class="hero-row"><div class="hero-readings">' +
           '<div class="eyebrow">' + icon(WEATHER_SCENES[weather][1], 18) + ' 现在 · ' + WEATHER_SCENES[weather][0] + '</div>' +
           figure([[String(nowTemp), '°']], weather==='thunder'?'panel':'hero') + '</div>' + weatherScene(weather) + '</div>' +
-          '<div class="statement">' + (isSample ? sample.insights.summary : WEATHER_SCENES[weather][0]+' · 本地天气动效预览') + '</div>' +
+          '<div class="note" style="margin-top:8px">' + (isSample ? sample.insights.summary : WEATHER_SCENES[weather][0]+' · 本地天气动效预览') + '</div>' +
           '<div class="note">体感 ' + (N.feels+offset) + '° · 湿度 ' + N.humidity + '% · ' + N.windDir + '风 ' + N.windKmh + ' km/h · 日落 ' + N.sunset + '</div>' +
         '</div>' +
-        '<div class="stack" style="margin-top:10px;gap:10px">' +
+        '<div class="stack" style="margin-top:var(--layout-hero-to-panel-tight)">' +
           '<div class="p p--hero">' +
             '<div class="p-head"><span class="p-title">今日气温</span><span class="p-sub">'+(today.min+offset)+'° – '+(today.max+offset)+'°</span></div>' +
             tempChart(temps, APP.nowIndex, { h:82 }) +
@@ -2955,7 +2961,7 @@ function wire(d) {
     const smartDot = e.target.closest('[data-smart]');
     if (smartDot) { smartIndex=Number(smartDot.dataset.smart); renderSmart(); return; }
     const tab = e.target.closest('[data-tab]');
-    if (tab) { setTab(tab.dataset.tab); return; }
+    if (tab) { if (!tabDragged) setTab(tab.dataset.tab); return; }
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
     const act = btn.dataset.act;
@@ -2980,14 +2986,35 @@ function wire(d) {
   });
 
   let tabSwipeX = null;
+  let tabDragged = false;
   const tabbar = d.querySelector('.tabbar');
-  tabbar.addEventListener('pointerdown', (event)=>{ tabSwipeX=event.clientX; });
-  tabbar.addEventListener('pointerup', (event)=>{
-    if (tabSwipeX===null || Math.abs(event.clientX-tabSwipeX)<44) return;
-    const current=TABS.indexOf(stage.querySelector('.scr.is-active').dataset.screen);
-    const next=Math.max(0,Math.min(TABS.length-1,current+(event.clientX<tabSwipeX?1:-1)));
-    tabSwipeX=null;
-    if (next!==current) setTab(TABS[next]);
+  const tabWidth = (216 - 8) / 3;
+  const clampTab = (position) => Math.max(0, Math.min(TABS.length - 1, position));
+  tabbar.addEventListener('pointerdown', (event) => {
+    tabSwipeX = event.clientX;
+    tabDragged = false;
+  });
+  tabbar.addEventListener('pointermove', (event) => {
+    if (tabSwipeX === null || Math.abs(event.clientX - tabSwipeX) < 16) return;
+    tabDragged = true;
+    const current = TABS.indexOf(stage.querySelector('.scr.is-active').dataset.screen);
+    if (!reduced) {
+      pill.style.transition = 'none';
+      pill.style.transform = `translateX(${clampTab(current + (event.clientX - tabSwipeX) / tabWidth) * tabWidth}px)`;
+    }
+  });
+  tabbar.addEventListener('pointerup', (event) => {
+    if (tabSwipeX === null) return;
+    const current = TABS.indexOf(stage.querySelector('.scr.is-active').dataset.screen);
+    const next = Math.round(clampTab(current + (event.clientX - tabSwipeX) / tabWidth));
+    tabSwipeX = null;
+    pill.style.transition = '';
+    if (tabDragged) setTab(TABS[next]);
+  });
+  tabbar.addEventListener('pointercancel', () => {
+    tabSwipeX = null;
+    pill.style.transition = '';
+    setTab(stage.querySelector('.scr.is-active').dataset.screen);
   });
 
   setTab(d.querySelector('.scr.is-active').dataset.screen);

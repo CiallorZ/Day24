@@ -63,7 +63,7 @@ export function LegalScreen({ page }: { page: LegalPage }) {
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" />
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}>
+      <ScrollView style={{ marginTop: insets.top }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
         <Toolbar back={() => router.back()} actions={[]} />
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="largeTitle">{content.title}</T>

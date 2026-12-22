@@ -64,6 +64,19 @@ test('温差超过 3°C 时保留实况主源并标记复核，不平均异常�
   assert.equal(fused.insights?.fusion?.temperatureSpreadC, 8);
 });
 
+test('辅助源缺少紫外线或阵风时保留主源有效值', async () => {
+  const primary = await mockProvider.getScreen({ place: { id: 'fs', name: '佛山', lat: 23.02, lon: 113.12, tz: 'Asia/Shanghai' }, hours: 48, days: 7, units: 'metric', aqiScale: 'us' });
+  primary.hours[0]!.uvIndex = 5;
+  primary.days[0]!.windGust = 27;
+  const missingData = structuredClone(data);
+  missingData.air!.hourly!.uv_index = [null];
+  missingData.forecast.daily.wind_gusts_10m_max = [null];
+  const secondary = buildOpenMeteoBundle(missingData, query, '佛山');
+  const fused = fuseBundles(primary, secondary, missingData);
+  assert.equal(fused.hours[0]!.uvIndex, 5);
+  assert.equal(fused.days[0]!.windGust, 27);
+});
+
 test('彩云不可用时 Open-Meteo 接管整屏并保留来源诊断', async () => {
   const original = globalThis.fetch;
   globalThis.fetch = async (input) => {

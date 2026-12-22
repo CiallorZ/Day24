@@ -44,6 +44,7 @@ class GlassDockView(context: Context, appContext: AppContext) : ExpoView(context
   fun setTargetTag(tag: Int?) {
     if (targetTag == tag) return
     targetTag = tag
+    if (Build.VERSION.SDK_INT >= 33) renderer?.release()
     if (isAttachedToWindow) connect()
     scheduleCapture()
   }
@@ -190,6 +191,7 @@ private class DockRenderer {
 
   fun release() {
     node.discardDisplayList()
+    node.setRenderEffect(null)
     effectKey = null
   }
 }

@@ -3,8 +3,9 @@
  * 首屏突出当前气温、天气场景和紧急通知，后续空气与生活信息向下展开。
  * 正文拥有独立滚动区域，顶部安全区与底部导航不覆盖内容。
  */
-import { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, RefreshControl, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layout, radius } from '@/design/tokens';
@@ -25,7 +26,8 @@ import { CloudySkeleton } from './Skeleton';
 import { WeatherDataState } from '@/components/WeatherDataState';
 import { WeatherMotion } from '@/components/WeatherMotion';
 import { TabHeading } from '@/components/TabHeading';
-import { WeatherDetails } from './WeatherDetails';
+import { WeatherDetailCard } from './WeatherDetails';
+import { weatherDetailItems } from './weatherDetailItems';
 import { InsightCarousel } from '@/components/InsightCarousel';
 import { buildSmartInsights } from '@/lib/insights';
 import { tapLight } from '@/lib/haptics';
@@ -39,7 +41,8 @@ export function TodayScreen() {
   const width = Math.min(windowWidth - insets.left - insets.right, layout.contentMaxWidthTablet);
   const compact = width < 365;
   const tightFold = windowHeight - insets.top - insets.bottom < 865;
-  const sectionGap = tightFold ? 10 : layout.panelGap;
+  const sectionGap = layout.panelGap;
+  const heroToPanel = tightFold ? layout.heroToPanelTight : layout.heroToPanel;
   const { c } = useTheme();
   const hour12 = useSettings((state) => state.hour12);
   const now = useNow();
@@ -47,6 +50,7 @@ export function TodayScreen() {
   const [airOpen, setAirOpen] = useState(false);
   const [weatherReplay, setWeatherReplay] = useState(0);
   const reducedMotion = useReducedMotion();
+  const openAir = useCallback(() => setAirOpen(true), []);
 
   const todayHours = data?.todayHours ?? data?.hours ?? [];
   const temperatures = useMemo(() => todayHours.map((hour) => hour.temperature), [todayHours]);
@@ -96,17 +100,23 @@ export function TodayScreen() {
     nextDayPop: nextDay?.pop ?? peak?.pop ?? 0, nextDayMin: nextDay?.min, nextDayMax: nextDay?.max, nextDayText: nextDay?.text,
     peakPop: peak?.pop ?? 0, peakLabel: peakTime || undefined, aqi: data.air?.aqi, uvIndex: data.current.uvIndex, alertTitle: alert?.title,
   });
+  const detailItems = weatherDetailItems(data);
 
 
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="scenic" condition={data.current.condition} />
-      <ScrollView
+      <FlashList
+        data={detailItems}
+        maxItemsInRecyclePool={0}
+        keyExtractor={(item) => item}
+        getItemType={(item) => item}
+        renderItem={({ item }) => <WeatherDetailCard kind={item} data={data} width={width} onAir={openAir} />}
         style={{ marginTop: insets.top }}
         contentContainerStyle={{ width, alignSelf: 'center', paddingBottom: layout.scrollBottomInset + insets.bottom }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={isFetching} onRefresh={() => void refetch()} tintColor={c.ink3} />}
-      >
+        ListHeaderComponent={<>
         <Toolbar
           city={data.place.name}
           onCityPress={() => router.push('/cities')}
@@ -128,7 +138,7 @@ export function TodayScreen() {
         ) : null}
 
         {/* hero：城市已在工具栏，这里只留「现在」与现象 */}
-        <View style={[styles.hero, tightFold && { marginTop: 8 }]} accessible accessibilityLabel={`现在 ${Math.round(data.current.temperature)} 度，${data.current.text}，体感 ${Math.round(data.current.feelsLike)} 度。${statement}`}>
+        <View style={[styles.hero, tightFold && { marginTop: 14 }]} accessible accessibilityLabel={`现在 ${Math.round(data.current.temperature)} 度，${data.current.text}，体感 ${Math.round(data.current.feelsLike)} 度。${statement}`}>
           <View style={styles.heroRow}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <TabHeading style={{ flex: 1, minWidth: 0 }}>
@@ -143,12 +153,12 @@ export function TodayScreen() {
               <WeatherMotion key={`${data.current.condition}-${weatherReplay}`} condition={data.current.condition} width={artWidth} active={!airOpen} />
             </Pressable>
           </View>
-          <T role="statement" style={{ marginTop: 6 }}>{statement}</T>
+          <T role="note" style={{ marginTop: 8 }}>{statement}</T>
           <T role="note" style={{ marginTop: 3 }}>体感 {Math.round(data.current.feelsLike)}° · 湿度 {formatPercent(data.current.humidity)} · {data.current.wind.compass}风 {formatWind(data.current.wind.speed, data.units).replace(/ /g, '\u00a0')} · 日落 {data.sun.sunset}</T>
         </View>
 
         {/* 温度面板：96–104pt 高的曲线 + 三枚 stamp，无坐标轴 */}
-        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: sectionGap }}>
+        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: heroToPanel }}>
           <Panel variant="hero">
             <PanelHead title="今日气温" summary={today ? `${Math.round(today.min)}° – ${Math.round(today.max)}°` : undefined} />
             {todayHours.length > 0 ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={tightFold ? 82 : 96} accessibilityLabel={`今日温度曲线，最低 ${Math.round(Math.min(...todayHours.map((hour) => hour.temperature)))} 度，最高 ${Math.round(maxTemp)} 度，现在 ${Math.round(data.current.temperature)} 度。`} /> : <T role="note">暂无逐时温度</T>}
@@ -165,7 +175,7 @@ export function TodayScreen() {
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: sectionGap }}>
           <QuickActions
             items={[
-              { key: 'air', icon: 'air', label: data.air ? `空气 ${data.air.aqi}` : '空气质量', accent: true, onPress: () => setAirOpen(true) },
+              { key: 'air', icon: 'air', label: data.air ? `空气 ${data.air.aqi}` : '空气质量', accent: true, onPress: openAir },
               { key: 'rain', icon: 'umbrella', label: '降水提醒', onPress: () => router.push('/hourly') },
               { key: 'sun', icon: 'sunrise', label: '日出日落', onPress: () => router.push('/sun') },
               { key: 'share', icon: 'share', label: '分享', onPress: shareWeather },
@@ -181,12 +191,13 @@ export function TodayScreen() {
           }} />
         </View>
 
-        <WeatherDetails data={data} width={width} onAir={() => setAirOpen(true)} />
-
+        </>}
+        ListFooterComponent={
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 6 }}>
           <SourceAttribution data={data} prefix={`${formatClock(data.updatedAt, data.place.tz, hour12)} 更新`} />
         </View>
-      </ScrollView>
+        }
+      />
 
       {/* 空气质量详情 */}
       <Sheet
@@ -223,7 +234,7 @@ export function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
-  hero: { paddingHorizontal: layout.pageMarginHero, marginTop: 14 },
+  hero: { paddingHorizontal: layout.pageMarginHero, marginTop: 22 },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   ribbon: {
     marginHorizontal: layout.pageMarginList,

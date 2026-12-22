@@ -37,7 +37,7 @@ curl "localhost:8787/v1/screen?lat=39.9042&lon=116.4074&tz=Asia/Shanghai&hours=4
 
 生产环境使用 `wrangler secret put CAIYUN_APP_KEY`、`CAIYUN_APP_SECRET` 和可选的 `CLIENT_KEY`，不要把凭据写入 `wrangler.toml` 或 `EXPO_PUBLIC_` 变量。
 
-Android 预览工程允许局域网 HTTP，便于真机连接 `EXPO_PUBLIC_BFF_URL=http://<内网IP>:8787`。生产 Worker 应改用 HTTPS 公网地址，并关闭该预览网络配置。
+App 禁止明文 HTTP。真机和模拟器应连接 `EXPO_PUBLIC_BFF_URL=https://<Worker 域名>`。局域网 HTTP 仅限临时测试构建，在仓库外的构建副本单独开启，不把该网络配置带回主工程。
 
 ## 工程结构
 

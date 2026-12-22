@@ -22,7 +22,7 @@ export default function DebugPage() {
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" />
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}>
+      <ScrollView style={{ marginTop: insets.top }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
         <Toolbar back={() => router.back()} actions={[]} />
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}><T role="largeTitle">数据诊断</T><T role="note" style={{ marginTop: 4 }}>内测信息，不显示精确位置历史。</T></View>
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18, gap: layout.panelGap }}>

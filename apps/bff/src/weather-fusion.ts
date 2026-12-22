@@ -49,15 +49,20 @@ export function fuseBundles(primary: Bundle, secondary: Bundle, secondaryData?: 
   if ((secondaryData?.air?.current?.uv_index ?? 0) > 0 || primary.current.uvIndex === 0) current.uvIndex = secondary.current.uvIndex;
 
   const secondaryHours = new Map(secondary.hours.map((hour) => [hour.at, hour]));
+  const secondaryUv = new Map((secondaryData?.air?.hourly?.time ?? []).map((time, index) => [time, secondaryData?.air?.hourly?.uv_index?.[index]]));
   const hours = primary.hours.map((hour) => {
     const supplement = secondaryHours.get(hour.at);
-    return supplement ? { ...hour, uvIndex: supplement.uvIndex } : hour;
+    const uvIndex = secondaryUv.get(Date.parse(hour.at) / 1000);
+    return supplement && uvIndex != null && Number.isFinite(uvIndex) ? { ...hour, uvIndex } : hour;
   });
   const primaryDates = new Set(primary.days.map((day) => day.date));
   const secondaryDays = new Map(secondary.days.map((day) => [day.date, day]));
+  const secondaryDayIndices = new Map(secondary.days.map((day, index) => [day.date, index]));
   const days = primary.days.map((day) => {
     const supplement = secondaryDays.get(day.date);
-    return supplement ? { ...day, uvIndexMax: supplement.uvIndexMax, windGust: supplement.windGust } : day;
+    const dailyIndex = secondaryDayIndices.get(day.date);
+    const hasGust = dailyIndex !== undefined && secondaryData?.forecast.daily.wind_gusts_10m_max[dailyIndex] != null;
+    return supplement ? { ...day, uvIndexMax: supplement.uvIndexMax, windGust: hasGust ? supplement.windGust : day.windGust } : day;
   });
   days.push(...secondary.days.filter((day) => !primaryDates.has(day.date)));
   days.sort((a, b) => a.date.localeCompare(b.date));

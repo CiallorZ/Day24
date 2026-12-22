@@ -22,6 +22,9 @@ docs/perf/*.json
 # 交付包与临时真机截图（产品画廊除外）
 *.zip
 mockups/device/*
+!mockups/device/v023-today.png
+!mockups/device/v023-details.png
+!mockups/device/v023-hourly-selected.png
 !mockups/device/weather/
 mockups/device/weather/*
 !mockups/device/weather/Day24-weather-gallery.png

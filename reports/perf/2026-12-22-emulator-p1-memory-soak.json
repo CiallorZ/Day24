@@ -1,0 +1,115 @@
+{
+  "device": "Android 36 emulator, ARM64 translation",
+  "build": "0.2.3 build 5 P1 review (local mock)",
+  "summary": {
+    "coldPssMiB": 284.83,
+    "finalPssMiB": 367.08,
+    "finalNativeHeapPssMiB": 84.72,
+    "minutes10To15MeanPssMiB": 362.35,
+    "minutes10To15MinPssMiB": 357.91,
+    "minutes10To15MaxPssMiB": 367.08,
+    "baselineMeanPssMiB": 407.01,
+    "reductionMiB": 44.66,
+    "budgetMiB": 260,
+    "budgetMet": false,
+    "method": "Same 15 one-minute cycles, 90 tab taps and 60 scrolls. Mock Singapore, light theme. Comparison against historical build 5 run; weather time and process state vary."
+  },
+  "samples": [
+    {
+      "minute": 0,
+      "elapsedSeconds": 0.2,
+      "pssKiB": 291662,
+      "nativeHeapPssKiB": 43808
+    },
+    {
+      "minute": 1,
+      "elapsedSeconds": 60.4,
+      "pssKiB": 331816,
+      "nativeHeapPssKiB": 68100
+    },
+    {
+      "minute": 2,
+      "elapsedSeconds": 120.6,
+      "pssKiB": 339582,
+      "nativeHeapPssKiB": 72048
+    },
+    {
+      "minute": 3,
+      "elapsedSeconds": 180.7,
+      "pssKiB": 347255,
+      "nativeHeapPssKiB": 74936
+    },
+    {
+      "minute": 4,
+      "elapsedSeconds": 240.9,
+      "pssKiB": 355807,
+      "nativeHeapPssKiB": 78648
+    },
+    {
+      "minute": 5,
+      "elapsedSeconds": 301.1,
+      "pssKiB": 360759,
+      "nativeHeapPssKiB": 80904
+    },
+    {
+      "minute": 6,
+      "elapsedSeconds": 361.3,
+      "pssKiB": 360314,
+      "nativeHeapPssKiB": 80388
+    },
+    {
+      "minute": 7,
+      "elapsedSeconds": 421.5,
+      "pssKiB": 366177,
+      "nativeHeapPssKiB": 82696
+    },
+    {
+      "minute": 8,
+      "elapsedSeconds": 481.7,
+      "pssKiB": 367629,
+      "nativeHeapPssKiB": 82896
+    },
+    {
+      "minute": 9,
+      "elapsedSeconds": 541.9,
+      "pssKiB": 367985,
+      "nativeHeapPssKiB": 83416
+    },
+    {
+      "minute": 10,
+      "elapsedSeconds": 602.0,
+      "pssKiB": 366496,
+      "nativeHeapPssKiB": 84464
+    },
+    {
+      "minute": 11,
+      "elapsedSeconds": 662.2,
+      "pssKiB": 373405,
+      "nativeHeapPssKiB": 86568
+    },
+    {
+      "minute": 12,
+      "elapsedSeconds": 722.4,
+      "pssKiB": 369230,
+      "nativeHeapPssKiB": 83952
+    },
+    {
+      "minute": 13,
+      "elapsedSeconds": 782.6,
+      "pssKiB": 370458,
+      "nativeHeapPssKiB": 84888
+    },
+    {
+      "minute": 14,
+      "elapsedSeconds": 842.7,
+      "pssKiB": 370777,
+      "nativeHeapPssKiB": 85336
+    },
+    {
+      "minute": 15,
+      "elapsedSeconds": 902.9,
+      "pssKiB": 375885,
+      "nativeHeapPssKiB": 86752
+    }
+  ]
+}

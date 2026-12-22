@@ -10,7 +10,7 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { Easing, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, Extrapolation, interpolate, interpolateColor, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { layout, motion, radius, stroke, sys } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { font } from '@/design/typography';
@@ -18,7 +18,7 @@ import { Icon, type IconName } from '@/design/icons';
 import { glassShadow } from '@/design/elevation';
 import { withAlpha } from '@/lib/color';
 import { canBlurChrome, chromeBlurRadius } from '@/lib/deviceTier';
-import { tapLight } from '@/lib/haptics';
+import { select } from '@/lib/haptics';
 
 /* ---------------- 玻璃底：chrome 专用 ---------------- */
 
@@ -133,6 +133,43 @@ const TABS: Array<{ key: TabKey; label: string; icon: IconName }> = [
   { key: 'week', label: '预报', icon: 'calendar' },
 ];
 
+function TabButton({ item, itemIndex, position, selected, onPress, reducedMotion }: {
+  item: (typeof TABS)[number];
+  itemIndex: number;
+  position: SharedValue<number>;
+  selected: boolean;
+  onPress: () => void;
+  reducedMotion: boolean;
+}) {
+  const { c } = useTheme();
+  const pressed = useSharedValue(0);
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [0.85, 1, 0.85], Extrapolation.CLAMP),
+    transform: [
+      { translateY: reducedMotion ? 0 : interpolate(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [1, 0, 1], Extrapolation.CLAMP) },
+      { scale: reducedMotion ? 1 : interpolate(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [0.94, 1, 0.94], Extrapolation.CLAMP) * (1 - pressed.value * 0.04) },
+    ],
+  }));
+  const labelStyle = useAnimatedStyle(() => ({
+    color: interpolateColor(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [c.ink2, c.tint, c.ink2]),
+  }));
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      onPressIn={() => { pressed.value = withTiming(1, { duration: motion.duration.instant }); }}
+      onPressOut={() => { pressed.value = withTiming(0, { duration: motion.duration.fast }); }}
+      style={styles.tabItem}
+    >
+      <Animated.View style={[styles.tabContent, animatedStyle]}>
+        <Icon name={item.icon} size={layout.tabGlyph} color={selected ? c.tint : c.ink2} />
+        <Animated.Text style={[font('tabLabel'), { marginTop: 3 }, labelStyle]}>{item.label}</Animated.Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 export function TabBar({
   value,
   onChange,
@@ -167,17 +204,17 @@ export function TabBar({
   }, []);
   const selectTab = (next: number) => {
     if (next === index) return;
-    void tapLight();
+    void select();
     onChange(TABS[next]!.key);
   };
   const swipe = Gesture.Pan()
     .activeOffsetX([-16, 16])
     .failOffsetY([-12, 12])
     .onUpdate((event) => {
-      if (!reducedMotion) x.value = Math.max(0, Math.min(TABS.length - 1, index - event.translationX / tabWidth));
+      if (!reducedMotion) x.value = Math.max(0, Math.min(TABS.length - 1, index + event.translationX / tabWidth));
     })
     .onEnd((event) => {
-      const next = Math.abs(event.translationX) < 44 ? index : Math.max(0, Math.min(TABS.length - 1, index + (event.translationX < 0 ? 1 : -1)));
+      const next = Math.max(0, Math.min(TABS.length - 1, Math.round(index + event.translationX / tabWidth)));
       x.value = reducedMotion ? next : withTiming(next, { duration: motion.duration.fast, easing: Easing.out(Easing.cubic) });
       if (next !== index) runOnJS(selectTab)(next);
     })
@@ -196,29 +233,28 @@ export function TabBar({
     <View pointerEvents="box-none" style={[styles.tabWrap, { paddingBottom: Math.max(bottom, layout.tabBarInsetBottom / 2), paddingLeft: left, paddingRight: right }]}>
       <View pointerEvents="box-none" style={styles.dockRow}>
       {sharedGlass && NativeGlassDock ? <NativeGlassDock pointerEvents="none" style={StyleSheet.absoluteFill} targetTag={targetTag!} panelWidth={barWidth} dark={isDark} tintColor={isDark ? c.well : c.markerRing} /> : null}
-      <GestureDetector gesture={swipe}><View>
+      <GestureDetector gesture={swipe}><View collapsable={false}>
       <GlassSurface style={[styles.tabBar, { width: barWidth }]} blurTarget={legacyBlurTarget} externalGlass={sharedGlass}>
         <Animated.View
-          pointerEvents="none" style={[styles.tabPill, { width: tabWidth, backgroundColor: isDark ? withAlpha(c.markerRing, 0.13) : withAlpha(c.well, 0.82), borderRadius: radius.capsule }, pillStyle]}
+          pointerEvents="none" style={[styles.tabPill, { width: tabWidth, backgroundColor: withAlpha(c.glow, isDark ? 0.18 : 0.24), borderColor: withAlpha(c.tint, 0.26), borderRadius: radius.capsule }, pillStyle]}
         />
         {TABS.map((t) => {
-          const selected = t.key === value;
+          const itemIndex = TABS.indexOf(t);
           return (
-            <Pressable
+            <TabButton
               key={t.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
+              item={t}
+              itemIndex={itemIndex}
+              position={x}
+              selected={t.key === value}
+              reducedMotion={reducedMotion}
               onPress={() => {
-                if (selected) return;
-                x.value = reducedMotion ? TABS.indexOf(t) : withTiming(TABS.indexOf(t), { duration: motion.duration.fast, easing: Easing.out(Easing.cubic) });
-                void tapLight();
+                if (t.key === value) return;
+                x.value = reducedMotion ? itemIndex : withTiming(itemIndex, { duration: motion.duration.fast, easing: Easing.out(Easing.cubic) });
+                void select();
                 onChange(t.key);
               }}
-              style={({ pressed }) => [styles.tabItem, { opacity: pressed ? motion.pressOpacity : 1, transform: [{ scale: pressed && !reducedMotion ? motion.pressScale : 1 }] }]}
-            >
-              <Icon name={t.icon} size={layout.tabGlyph} color={selected ? c.tint : c.ink} />
-              <Text style={[font('tabLabel'), { color: selected ? c.tint : c.ink, marginTop: 3 }]}>{t.label}</Text>
-            </Pressable>
+            />
           );
         })}
       </GlassSurface>
@@ -364,8 +400,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 4,
   },
-  tabPill: { position: 'absolute', top: 4, bottom: 4, left: 4 },
+  tabPill: { position: 'absolute', top: 4, bottom: 4, left: 4, borderWidth: stroke.hairline },
   tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', height: '100%' },
+  tabContent: { alignItems: 'center', justifyContent: 'center' },
   detached: { borderRadius: radius.circle },
   detachedCircle: {
     width: layout.tabDetachedCircle,

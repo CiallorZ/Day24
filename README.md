@@ -80,7 +80,7 @@ App 默认设置 `EXPO_PUBLIC_PROVIDER=mock`。真实数据通过 Cloudflare Wor
 cp .env.example .env.local
 # 配置 BFF 后设置以下客户端变量
 EXPO_PUBLIC_PROVIDER=bff
-EXPO_PUBLIC_BFF_URL=http://<内网IP>:8787
+EXPO_PUBLIC_BFF_URL=https://<Worker 域名>
 ```
 
 完整配置见 [`apps/bff/README.md`](apps/bff/README.md) 和 [`docs/05-data-layer.md`](docs/05-data-layer.md)。生产 BFF 必须使用 HTTPS，不要把私钥放入 `EXPO_PUBLIC_` 变量。本轮代码审查、隐私与 SDK 验证见 [`docs/11-code-review-v2.md`](docs/11-code-review-v2.md)。

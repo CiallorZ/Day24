@@ -43,7 +43,7 @@ export function SunScreen() {
     <View style={{ flex: 1 }}>
       <Atmosphere variant="warm" />
       <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top, paddingBottom: 140 }}
+        style={{ marginTop: insets.top }} contentContainerStyle={{ paddingBottom: 140 }}
         showsVerticalScrollIndicator={false}
       >
         <Toolbar back={() => router.back()} actions={[{ icon: 'share', label: '分享', onPress: () => void Share.share({ message: `${data.place.name} · 日出 ${data.sun.sunrise} · 日落 ${data.sun.sunset}` }) }]} />

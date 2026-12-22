@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-22",
+  "device": "Android 36 emulator, x86_64 ARM translation, 1080x2400, 4.8 GiB RAM",
+  "build": "0.2.3 build 5",
+  "method": "Two identical ADB rounds before and after disabling NowMarker breathing on mid-tier devices. Each round records 6s idle, six tab taps, four mixed drags and four scrolls. gfxinfo is reset per scenario.",
+  "baseline": {
+    "idle": { "frames": 520, "jank": 203, "jankPercent": 39.04, "p95Ms": 73 },
+    "navigation": { "frames": 514, "jank": 175, "jankPercent": 34.05, "p95Ms": 79 },
+    "drag": { "frames": 401, "jank": 122, "jankPercent": 30.42, "p95Ms": 77 },
+    "scroll": { "frames": 415, "jank": 181, "jankPercent": 43.61, "p95Ms": 77 },
+    "pssKiB": 419579,
+    "pssMiB": 409.74
+  },
+  "candidate": {
+    "idle": { "frames": 565, "jank": 160, "jankPercent": 28.32, "p95Ms": 48 },
+    "navigation": { "frames": 364, "jank": 133, "jankPercent": 36.54, "p95Ms": 75 },
+    "drag": { "frames": 319, "jank": 88, "jankPercent": 27.59, "p95Ms": 69 },
+    "scroll": { "frames": 455, "jank": 152, "jankPercent": 33.41, "p95Ms": 57 },
+    "pssKiB": 396284,
+    "pssMiB": 387.0
+  },
+  "rejectedExperiment": {
+    "change": "Throttle native glass capture to 30Hz on mid-tier devices",
+    "navigationJankPercent": 40.17,
+    "dragJankPercent": 42.34,
+    "pssMiB": 424.63,
+    "decision": "Reverted because navigation and drag regressed and memory increased."
+  },
+  "limitations": [
+    "Emulator results do not establish physical-device fps, power savings, or HyperOS behavior.",
+    "PSS is a final sample after the scripted run, not a long-running median.",
+    "Navigation jank ratio increased while P95 decreased; both results are retained.",
+    "Raw output is stored in D:/Codex/day24-glass-benchmark/v023-before* and v023-static-marker*."
+  ]
+}

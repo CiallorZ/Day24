@@ -1,0 +1,110 @@
+{
+  "device": "Android 36 emulator",
+  "build": "0.2.3 build 5",
+  "summary": {
+    "finalPssMiB": 402.14,
+    "finalNativeHeapPssMiB": 100.29,
+    "minutes10To15MeanPssMiB": 407.01,
+    "minutes10To15MinPssMiB": 402.14,
+    "minutes10To15MaxPssMiB": 413.57,
+    "method": "15 one-minute cycles, each with six tab taps and four scrolls. The workload warms all detail cards during the first minutes. PSS then fluctuates with native allocation and collection rather than increasing monotonically."
+  },
+  "samples": [
+    {
+      "minute": 0,
+      "elapsedSeconds": 0.2,
+      "pssKiB": 325645,
+      "nativeHeapPssKiB": 53012
+    },
+    {
+      "minute": 1,
+      "elapsedSeconds": 60.4,
+      "pssKiB": 372307,
+      "nativeHeapPssKiB": 83824
+    },
+    {
+      "minute": 2,
+      "elapsedSeconds": 120.6,
+      "pssKiB": 381761,
+      "nativeHeapPssKiB": 89364
+    },
+    {
+      "minute": 3,
+      "elapsedSeconds": 180.7,
+      "pssKiB": 393711,
+      "nativeHeapPssKiB": 93028
+    },
+    {
+      "minute": 4,
+      "elapsedSeconds": 240.9,
+      "pssKiB": 399015,
+      "nativeHeapPssKiB": 95896
+    },
+    {
+      "minute": 5,
+      "elapsedSeconds": 301.1,
+      "pssKiB": 405566,
+      "nativeHeapPssKiB": 99132
+    },
+    {
+      "minute": 6,
+      "elapsedSeconds": 361.3,
+      "pssKiB": 406272,
+      "nativeHeapPssKiB": 97632
+    },
+    {
+      "minute": 7,
+      "elapsedSeconds": 421.5,
+      "pssKiB": 407862,
+      "nativeHeapPssKiB": 100044
+    },
+    {
+      "minute": 8,
+      "elapsedSeconds": 481.7,
+      "pssKiB": 408687,
+      "nativeHeapPssKiB": 101364
+    },
+    {
+      "minute": 9,
+      "elapsedSeconds": 541.9,
+      "pssKiB": 414247,
+      "nativeHeapPssKiB": 102204
+    },
+    {
+      "minute": 10,
+      "elapsedSeconds": 602.1,
+      "pssKiB": 416599,
+      "nativeHeapPssKiB": 103940
+    },
+    {
+      "minute": 11,
+      "elapsedSeconds": 662.3,
+      "pssKiB": 415387,
+      "nativeHeapPssKiB": 101560
+    },
+    {
+      "minute": 12,
+      "elapsedSeconds": 722.5,
+      "pssKiB": 416967,
+      "nativeHeapPssKiB": 102224
+    },
+    {
+      "minute": 13,
+      "elapsedSeconds": 782.7,
+      "pssKiB": 416435,
+      "nativeHeapPssKiB": 103712
+    },
+    {
+      "minute": 14,
+      "elapsedSeconds": 842.9,
+      "pssKiB": 423495,
+      "nativeHeapPssKiB": 104868
+    },
+    {
+      "minute": 15,
+      "elapsedSeconds": 903.1,
+      "pssKiB": 411794,
+      "nativeHeapPssKiB": 102692
+    }
+  ]
+}

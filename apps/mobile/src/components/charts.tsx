@@ -3,8 +3,8 @@
  * 路径字符串由 @day24/core 的纯函数算好（有单测），Skia 只负责画 ——
  * 因此滚动时没有逐帧对象分配，也没有每帧 React 重渲染。
  */
-import { memo, useEffect, useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { memo, useEffect, useMemo, useState } from 'react';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 import { Canvas, Circle, DashPathEffect, Group, LinearGradient, Path, RadialGradient, RoundedRect, vec } from '@shopify/react-native-skia';
 import { cancelAnimation, useDerivedValue, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useIsFocused } from 'expo-router';
@@ -13,6 +13,7 @@ import { motion, stroke } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { font } from '@/design/typography';
 import { withAlpha } from '@/lib/color';
+import { deviceTier } from '@/lib/deviceTier';
 
 /* ---------------- 温度曲线 ---------------- */
 
@@ -93,19 +94,27 @@ export const Curve = memo(function Curve({
 export function NowMarker({ x, y, radius = 30, active = false }: { x: number; y: number; radius?: number; active?: boolean }) {
   const { c } = useTheme();
   const reduced = useReducedMotion();
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const breath = useSharedValue(1);
   const haloRadius = useDerivedValue(() => radius * breath.value);
 
   useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => setForeground(state === 'active'));
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
     breath.value = 1;
-    const timer = active && !reduced ? setTimeout(() => {
+    // Mid-tier devices keep the marker and halo, but avoid continuously
+    // redrawing every mounted Skia chart, including charts below the fold.
+    const timer = active && foreground && !reduced && deviceTier() === 'high' ? setTimeout(() => {
       breath.value = withRepeat(withTiming(motion.markerBreathScale, { duration: motion.duration.breathe }), -1, true);
     }, motion.duration.base) : undefined;
     return () => {
       if (timer !== undefined) clearTimeout(timer);
       cancelAnimation(breath);
     };
-  }, [breath, active, reduced]);
+  }, [breath, active, foreground, reduced]);
 
   return (
     <Group>
