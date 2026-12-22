@@ -1,0 +1,222 @@
+{
+  "device": "Android 36 x86_64 emulator, ARM64 translation",
+  "experiment": "SVG static precipitation bars and wind dial, retain Skia curves",
+  "retained": false,
+  "method": "Identical six one-minute cycles to historical P1 baseline; stopped after no sustained reduction. Singapore mock and light theme. No long-term or true-device conclusion.",
+  "comparison": [
+    {
+      "minute": 0,
+      "baselinePssKiB": 291662,
+      "candidatePssKiB": 291684
+    },
+    {
+      "minute": 1,
+      "baselinePssKiB": 331816,
+      "candidatePssKiB": 334121
+    },
+    {
+      "minute": 2,
+      "baselinePssKiB": 339582,
+      "candidatePssKiB": 341597
+    },
+    {
+      "minute": 3,
+      "baselinePssKiB": 347255,
+      "candidatePssKiB": 345150
+    },
+    {
+      "minute": 4,
+      "baselinePssKiB": 355807,
+      "candidatePssKiB": 353578
+    },
+    {
+      "minute": 5,
+      "baselinePssKiB": 360759,
+      "candidatePssKiB": 354918
+    },
+    {
+      "minute": 6,
+      "baselinePssKiB": 360314,
+      "candidatePssKiB": 361604
+    }
+  ],
+  "samples": [
+    {
+      "minute": 0,
+      "elapsedSeconds": 0.2,
+      "pssKiB": 291684,
+      "nativeHeapPssKiB": 43966,
+      "otherMmapPssKiB": 108642,
+      "unknownPssKiB": 34277,
+      "bitmapAllocatedKiB": 2935,
+      "viewCount": 219
+    },
+    {
+      "minute": 1,
+      "elapsedSeconds": 60.4,
+      "pssKiB": 334121,
+      "nativeHeapPssKiB": 68466,
+      "otherMmapPssKiB": 113474,
+      "unknownPssKiB": 42649,
+      "bitmapAllocatedKiB": 5809,
+      "viewCount": 475
+    },
+    {
+      "minute": 2,
+      "elapsedSeconds": 120.6,
+      "pssKiB": 341597,
+      "nativeHeapPssKiB": 72190,
+      "otherMmapPssKiB": 113812,
+      "unknownPssKiB": 45865,
+      "bitmapAllocatedKiB": 5796,
+      "viewCount": 475
+    },
+    {
+      "minute": 3,
+      "elapsedSeconds": 180.8,
+      "pssKiB": 345150,
+      "nativeHeapPssKiB": 74926,
+      "otherMmapPssKiB": 114072,
+      "unknownPssKiB": 48897,
+      "bitmapAllocatedKiB": 5796,
+      "viewCount": 475
+    },
+    {
+      "minute": 4,
+      "elapsedSeconds": 241.0,
+      "pssKiB": 353578,
+      "nativeHeapPssKiB": 78026,
+      "otherMmapPssKiB": 114194,
+      "unknownPssKiB": 51529,
+      "bitmapAllocatedKiB": 5835,
+      "viewCount": 475
+    },
+    {
+      "minute": 5,
+      "elapsedSeconds": 301.2,
+      "pssKiB": 354918,
+      "nativeHeapPssKiB": 80598,
+      "otherMmapPssKiB": 114256,
+      "unknownPssKiB": 53417,
+      "bitmapAllocatedKiB": 5809,
+      "viewCount": 475
+    },
+    {
+      "minute": 6,
+      "elapsedSeconds": 361.4,
+      "pssKiB": 361604,
+      "nativeHeapPssKiB": 83042,
+      "otherMmapPssKiB": 114550,
+      "unknownPssKiB": 56349,
+      "bitmapAllocatedKiB": 5809,
+      "viewCount": 475
+    }
+  ],
+  "mappingSample": {
+    "device": "Android 36 x86_64 emulator, ARM64 translation",
+    "package": "app.day24.mobile",
+    "totalPssKiB": 364741,
+    "topMappings": [
+      {
+        "mapping": "[anon:scudo:primary]",
+        "pssKiB": 65829
+      },
+      {
+        "mapping": "memfd:exec (deleted)",
+        "pssKiB": 57716
+      },
+      {
+        "mapping": "memfd:child (deleted)",
+        "pssKiB": 47891
+      },
+      {
+        "mapping": "(anonymous)",
+        "pssKiB": 39044
+      },
+      {
+        "mapping": "[anon:hades-segment]",
+        "pssKiB": 35912
+      },
+      {
+        "mapping": "base.vdex",
+        "pssKiB": 19108
+      },
+      {
+        "mapping": "[anon:scudo:secondary]",
+        "pssKiB": 16240
+      },
+      {
+        "mapping": "[anon:dalvik-main space]",
+        "pssKiB": 9636
+      },
+      {
+        "mapping": "librnskia.so",
+        "pssKiB": 9248
+      },
+      {
+        "mapping": "libreactnative.so",
+        "pssKiB": 5932
+      },
+      {
+        "mapping": "NotoSansCJK-Regular.ttc",
+        "pssKiB": 5587
+      },
+      {
+        "mapping": "base.apk",
+        "pssKiB": 4608
+      },
+      {
+        "mapping": "base.art]",
+        "pssKiB": 4492
+      },
+      {
+        "mapping": "libhermesvm.so",
+        "pssKiB": 2328
+      },
+      {
+        "mapping": "libndk_translation.so",
+        "pssKiB": 1691
+      },
+      {
+        "mapping": "NotoSerifCJK-Regular.ttc",
+        "pssKiB": 1512
+      },
+      {
+        "mapping": "libexpo-sqlite.so",
+        "pssKiB": 1492
+      },
+      {
+        "mapping": "libappmodules.so",
+        "pssKiB": 1464
+      },
+      {
+        "mapping": "libreanimated.so",
+        "pssKiB": 1444
+      },
+      {
+        "mapping": "libexpo-modules-core.so",
+        "pssKiB": 1432
+      },
+      {
+        "mapping": "libworklets.so",
+        "pssKiB": 1164
+      },
+      {
+        "mapping": "libc++_shared.so",
+        "pssKiB": 1088
+      },
+      {
+        "mapping": "libreact_codegen_rnscreens.so",
+        "pssKiB": 1028
+      },
+      {
+        "mapping": "framework.jar",
+        "pssKiB": 885
+      },
+      {
+        "mapping": "[anon:dalvik-non moving space]",
+        "pssKiB": 748
+      }
+    ]
+  }
+}

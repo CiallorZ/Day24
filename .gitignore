@@ -5,6 +5,7 @@ build/
 .expo-shared/
 expo-env.d.ts
 *.tsbuildinfo
+__pycache__/
 .env
 .env.local
 .dev.vars

@@ -1,0 +1,232 @@
+{
+  "device": "Android 36 x86_64 emulator",
+  "build": "0.2.3 build 5, native x86_64 diagnostic vs historical ARM64 P1 baseline",
+  "method": "Same emulator, light theme, Singapore mock; six one-minute cycles (36 tab clicks, 24 scrolls). Native binary uses same Skia implementation and city compatibility fix. Historical weather time and process state vary. ARM64 smaps from static-chart experiment, for supplementary diagnosis. No physical-device or 15-minute native conclusion.",
+  "summary": {
+    "nativeColdMiB": 149.46,
+    "translatedColdMiB": 284.83,
+    "nativeMinute6MiB": 204.44,
+    "translatedMinute6MiB": 351.87,
+    "minute6DifferenceMiB": 147.43,
+    "translatedExperimentMemfdMiB": 103.13,
+    "nativeMemfdMiB": 0.0,
+    "nativeSixMinuteBudgetMet": true
+  },
+  "comparison": [
+    {
+      "minute": 0,
+      "arm64PssKiB": 291662,
+      "x86_64PssKiB": 153042
+    },
+    {
+      "minute": 1,
+      "arm64PssKiB": 331816,
+      "x86_64PssKiB": 182588
+    },
+    {
+      "minute": 2,
+      "arm64PssKiB": 339582,
+      "x86_64PssKiB": 193641
+    },
+    {
+      "minute": 3,
+      "arm64PssKiB": 347255,
+      "x86_64PssKiB": 197086
+    },
+    {
+      "minute": 4,
+      "arm64PssKiB": 355807,
+      "x86_64PssKiB": 204333
+    },
+    {
+      "minute": 5,
+      "arm64PssKiB": 360759,
+      "x86_64PssKiB": 208673
+    },
+    {
+      "minute": 6,
+      "arm64PssKiB": 360314,
+      "x86_64PssKiB": 209344
+    }
+  ],
+  "samples": [
+    {
+      "minute": 0,
+      "elapsedSeconds": 0.2,
+      "pssKiB": 153042,
+      "nativeHeapPssKiB": 43853,
+      "otherMmapPssKiB": 8418,
+      "unknownPssKiB": 16124,
+      "bitmapAllocatedKiB": 2922,
+      "viewCount": 219
+    },
+    {
+      "minute": 1,
+      "elapsedSeconds": 60.4,
+      "pssKiB": 182588,
+      "nativeHeapPssKiB": 66433,
+      "otherMmapPssKiB": 8914,
+      "unknownPssKiB": 22116,
+      "bitmapAllocatedKiB": 4872,
+      "viewCount": 455
+    },
+    {
+      "minute": 2,
+      "elapsedSeconds": 120.6,
+      "pssKiB": 193641,
+      "nativeHeapPssKiB": 70082,
+      "otherMmapPssKiB": 8938,
+      "unknownPssKiB": 25264,
+      "bitmapAllocatedKiB": 4911,
+      "viewCount": 455
+    },
+    {
+      "minute": 3,
+      "elapsedSeconds": 180.8,
+      "pssKiB": 197086,
+      "nativeHeapPssKiB": 72378,
+      "otherMmapPssKiB": 8954,
+      "unknownPssKiB": 27944,
+      "bitmapAllocatedKiB": 4898,
+      "viewCount": 455
+    },
+    {
+      "minute": 4,
+      "elapsedSeconds": 241.0,
+      "pssKiB": 204333,
+      "nativeHeapPssKiB": 75158,
+      "otherMmapPssKiB": 8964,
+      "unknownPssKiB": 30708,
+      "bitmapAllocatedKiB": 4924,
+      "viewCount": 455
+    },
+    {
+      "minute": 5,
+      "elapsedSeconds": 301.2,
+      "pssKiB": 208673,
+      "nativeHeapPssKiB": 76962,
+      "otherMmapPssKiB": 8978,
+      "unknownPssKiB": 33312,
+      "bitmapAllocatedKiB": 4924,
+      "viewCount": 455
+    },
+    {
+      "minute": 6,
+      "elapsedSeconds": 361.3,
+      "pssKiB": 209344,
+      "nativeHeapPssKiB": 77286,
+      "otherMmapPssKiB": 8994,
+      "unknownPssKiB": 35852,
+      "bitmapAllocatedKiB": 4885,
+      "viewCount": 455
+    }
+  ],
+  "nativeMappingSample": {
+    "device": "Android 36 x86_64 emulator, native x86_64 APK",
+    "package": "app.day24.mobile",
+    "totalPssKiB": 211637,
+    "topMappings": [
+      {
+        "mapping": "[anon:scudo:primary]",
+        "pssKiB": 62394
+      },
+      {
+        "mapping": "[anon:hades-segment]",
+        "pssKiB": 34980
+      },
+      {
+        "mapping": "base.vdex",
+        "pssKiB": 19236
+      },
+      {
+        "mapping": "[anon:scudo:secondary]",
+        "pssKiB": 15052
+      },
+      {
+        "mapping": "librnskia.so",
+        "pssKiB": 9680
+      },
+      {
+        "mapping": "[anon:dalvik-main space]",
+        "pssKiB": 8912
+      },
+      {
+        "mapping": "libreactnative.so",
+        "pssKiB": 6520
+      },
+      {
+        "mapping": "NotoSansCJK-Regular.ttc",
+        "pssKiB": 5587
+      },
+      {
+        "mapping": "base.apk",
+        "pssKiB": 4666
+      },
+      {
+        "mapping": "base.art]",
+        "pssKiB": 4504
+      },
+      {
+        "mapping": "libhermesvm.so",
+        "pssKiB": 2452
+      },
+      {
+        "mapping": "NotoSerifCJK-Regular.ttc",
+        "pssKiB": 1512
+      },
+      {
+        "mapping": "libappmodules.so",
+        "pssKiB": 1512
+      },
+      {
+        "mapping": "libreanimated.so",
+        "pssKiB": 1496
+      },
+      {
+        "mapping": "libexpo-sqlite.so",
+        "pssKiB": 1476
+      },
+      {
+        "mapping": "libexpo-modules-core.so",
+        "pssKiB": 1452
+      },
+      {
+        "mapping": "libworklets.so",
+        "pssKiB": 1180
+      },
+      {
+        "mapping": "libc++_shared.so",
+        "pssKiB": 1100
+      },
+      {
+        "mapping": "libreact_codegen_rnscreens.so",
+        "pssKiB": 980
+      },
+      {
+        "mapping": "framework.jar",
+        "pssKiB": 894
+      },
+      {
+        "mapping": "libreact_codegen_rnsvg.so",
+        "pssKiB": 788
+      },
+      {
+        "mapping": "[anon:dalvik-non moving space]",
+        "pssKiB": 748
+      },
+      {
+        "mapping": "[anon:dalvik-zygote space]",
+        "pssKiB": 669
+      },
+      {
+        "mapping": "libhwui.so",
+        "pssKiB": 628
+      },
+      {
+        "mapping": "[anon:dalvik-Pre-zygote-LinearAlloc]",
+        "pssKiB": 523
+      }
+    ],
+    "memfdExecAndChildPssKiB": 0
+  }
+}

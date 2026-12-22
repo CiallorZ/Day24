@@ -66,3 +66,15 @@ Rust 在自定义 GLES 渲染、密集图像计算和需要精确控制原生内
 ## P1 产品走查后修复复测
 
 Android SVG 原生视图缓存按测量尺寸分配 ARGB 位图，氛围层的半尺寸采样减少软渐变位图面积约 75%，保持布局与场景尺寸。玻璃 RenderNode 在更换采样目标时释放旧 display list 和 RenderEffect。新版使用同一 Android 36 ARM 转译模拟器、同一 15 分钟脚本、90 次切换与 60 次滚动。冷启动 PSS 284.8 MiB（历史 318.0 MiB），第 10–15 分钟均值 362.3 MiB（历史 407.0 MiB），末次 367.1 MiB。仍超过 260 MiB 预算；未获得真机内存结论。原始报告：`reports/perf/2026-12-22-emulator-p1-memory-soak.json`。
+
+## 后续图表 Surface 对照实验
+
+逐时的静态降水柱与风向盘尝试改用 SVG，以减少两张 Skia Surface；动态曲线仍使用 Skia。模拟器浅色截图确认柱形、高亮、刻度与光晕显示正常。相同 ARM 转译模拟器运行 6 个一分钟周期，PSS 第 0 分钟 284.85 MiB（基线 284.83），第 5 分钟 346.60 MiB（基线 352.30），第 6 分钟 353.13 MiB（基线 351.87）。未观察到持续、明确的收益，提前结束实验并恢复 Skia 实现。报告：`reports/perf/2026-12-22-emulator-static-charts-experiment.json`。
+
+采样脚本新增 Other mmap、Unknown、Bitmap 分配及 View 数，修正 Native Heap 采集为第一列 PSS（历史报告的该字段取的是 Private Dirty，TOTAL PSS 对照不受影响），进程缺失时直接报错。候选第 6 分钟 Other mmap 111.6 MiB、Unknown 55.0 MiB、Native Heap PSS 81.1 MiB，尚不能将映射内存归因于某一个框架。模拟器使用 `libndk_translation.so` 执行 ARM64 APK，物理设备的 260 MiB 预算仍待验证。
+
+### 原生 x86_64 架构对照
+
+同一 Android 36 x86_64 模拟器成功构建并安装原生 x86_64 诊断 APK，保留 Skia 图表和液态玻璃。冷启动 PSS 149.5 MiB（历史 ARM 转译 284.8 MiB），6 分钟后 204.4 MiB（历史 ARM 转译 351.9 MiB），差值 147.4 MiB。36 次标签切换、24 次滚动，7 个样本均低于 260 MiB。ARM 转译图表实验的两类 memfd 映射合计 103.1 MiB，原生 x86_64 的同名映射为 0 MiB，支持架构转译为此前 PSS 偏高的重要因素。两次测试时间及 ARM 图表实验实现有差异，不能据此声称真机内存达标。报告 `reports/perf/2026-12-22-emulator-native-x86-memory.json`。
+
+后续模拟器构建优先使用 `-PreactNativeArchitectures=x86_64`，实体设备继续使用 arm64-v8a。Windows 原生 x86 构建沿用 D 盘短 staging 路径及已有 Release 参数。真机 15 分钟预算留待连接后复测。

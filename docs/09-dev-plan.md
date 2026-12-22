@@ -23,7 +23,7 @@
 | 7 | 核心算法 `@day24/core` | ✅ | 20 个单测：日出日落对天文台 ±6 min、极昼/极夜、曲线切分 |
 | 8 | BFF `apps/bff`（聚合 / 缓存 / 降级 / 换算） | ✅ 彩云真实上游已联调 | 6 个彩云专项测试；`/healthz`、`/v1/screen`、`/v1/place/search` 已验证 |
 | 9 | App `apps/mobile`（9 路由 / 6 屏 / 11 组件 / 数据层） | 🚧 Android 独立 APK 已在模拟器与实体机运行；帧时间基线已归档 | `mockups/device/weather/`，`reports/perf/2026-12-21-2509FPN0BC.json` |
-| 10 | 门禁：令牌 / 类型 / 单测 / 设计约束 / 性能 | ✅ | `npm run ci` 全绿（60 tests），样本约 3.03 KB gzip |
+| 10 | 门禁：令牌 / 类型 / 单测 / 设计约束 / 性能 | ✅ | `npm run ci` 全绿（62 tests），样本约 3.03 KB gzip |
 | 11 | App 图标与启动图 | ✅ 占位版 | `python3 design/make-app-icons.py` 可复现，建议发布前由设计替换 |
 | 12 | E2E 冒烟（Maestro） | 🚧 ADB UI 冒烟已通过，Maestro 待运行 | 三主屏、降水切换、日出日落、空气、城市、深色；`apps/mobile/e2e/smoke.yaml` 已更新 |
 | 13 | Sentry / EAS Update / 商店素材 | ⏳ | 需账号，见 P6 |
@@ -32,7 +32,7 @@
 
 ```
 ✓ tokens up to date
-# tests 60  # pass 60  # fail 0
+# tests 62  # pass 62  # fail 0
 ✓ 设计门禁通过（0 条警告）
 ✓ 一屏响应：16.9 KB 原始 / 3.03 KB gzip（预算 6 KB）
 ✓ 路由数 3，首屏请求数 = 1
@@ -270,3 +270,7 @@ day24-v0.1.0/
 - 沙箱里的 Node 20 跑不了 Expo SDK 58；本机 `npm run ci` 用的是 `tsx`（已在 devDependencies）。
 
 - 2026-12-22 P1 产品走查整改：✅ 设置、城市、日出日落、法律及诊断页滚动视口纳入顶部安全区；✅ 底栏滑块同向拖动并按最近标签吸附，Android 双向实测及原型点击/拖动通过；🚧 氛围层 Android 半尺寸位图和玻璃目标切换释放，15 分钟 PSS 均值 362.3 MiB（原 407.0 MiB），260 MiB 预算未达成。60 项 CI、5 项移动端测试及移动端类型检查通过。
+
+- 2026-12-22 后续：✅ 修复旧默认香港与海口的城市 ID 冲突，兼容已保存城市及旧离线快照；Android 覆盖安装后确认香港、海口同时收藏并重启恢复香港天气。新增 2 项回归测试；🚧 静态图表替换试验的内存收益不稳定，恢复 Skia，扩充内存分类采样。
+
+- ✅ 原生 x86_64 模拟器 Release 构建和 6 分钟内存对照完成，末次 PSS 204.4 MiB（历史 ARM 转译 351.9 MiB）；模拟器 260 MiB 短时负载通过，物理 ARM 真机长时预算继续待测。
