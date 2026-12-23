@@ -410,7 +410,8 @@ export const motion = {
     "weatherWind": 3400,
     "weatherFog": 18000,
     "weatherNight": 9000,
-    "tabVelocityMaxAge": 80
+    "tabVelocityMaxAge": 80,
+    "tabSceneShift": 250
   },
   "easing": {
     "standard": "cubic-bezier(0.32, 0.72, 0, 1)",
@@ -424,6 +425,7 @@ export const motion = {
   "markerBreathScale": 1.08,
   "figureCountUp": 400,
   "tabPillSlide": 250,
+  "tabSceneShiftX": 28,
   "tabPillDampingRatio": 0.86,
   "tabPillVelocityScale": 0.12,
   "tabGestureActivation": 8,

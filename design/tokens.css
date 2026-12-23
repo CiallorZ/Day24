@@ -279,6 +279,7 @@
   --motion-duration-weather-fog: 18000ms;
   --motion-duration-weather-night: 9000ms;
   --motion-duration-tab-velocity-max-age: 80ms;
+  --motion-duration-tab-scene-shift: 250ms;
   --motion-easing-standard: cubic-bezier(0.32, 0.72, 0, 1);
   --motion-easing-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
   --motion-easing-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -289,6 +290,7 @@
   --motion-marker-breath-scale: 1.08;
   --motion-figure-count-up: 400;
   --motion-tab-pill-slide: 250ms;
+  --motion-tab-scene-shift-x: 28px;
   --motion-tab-pill-damping-ratio: 0.86;
   --motion-tab-pill-velocity-scale: 0.12;
   --motion-tab-gesture-activation: 8px;

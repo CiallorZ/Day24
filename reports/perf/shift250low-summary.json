@@ -1,0 +1,141 @@
+{
+  "label": "shift250low",
+  "serial": "emulator-5554",
+  "device": "sdk_gphone64_x86_64",
+  "tabs": [
+    {
+      "name": "tab-01",
+      "sampleFrames": 13,
+      "completionOver20ms": 12,
+      "completionOver34ms": 12,
+      "maxCompletionMs": 760.54
+    },
+    {
+      "name": "tab-02",
+      "sampleFrames": 12,
+      "completionOver20ms": 11,
+      "completionOver34ms": 11,
+      "maxCompletionMs": 199.0
+    },
+    {
+      "name": "tab-03",
+      "sampleFrames": 24,
+      "completionOver20ms": 23,
+      "completionOver34ms": 22,
+      "maxCompletionMs": 312.18
+    },
+    {
+      "name": "tab-04",
+      "sampleFrames": 21,
+      "completionOver20ms": 20,
+      "completionOver34ms": 20,
+      "maxCompletionMs": 160.93
+    },
+    {
+      "name": "tab-05",
+      "sampleFrames": 12,
+      "completionOver20ms": 11,
+      "completionOver34ms": 11,
+      "maxCompletionMs": 146.43
+    },
+    {
+      "name": "tab-06",
+      "sampleFrames": 31,
+      "completionOver20ms": 30,
+      "completionOver34ms": 30,
+      "maxCompletionMs": 148.19
+    },
+    {
+      "name": "tab-07",
+      "sampleFrames": 21,
+      "completionOver20ms": 21,
+      "completionOver34ms": 20,
+      "maxCompletionMs": 160.2
+    },
+    {
+      "name": "tab-08",
+      "sampleFrames": 14,
+      "completionOver20ms": 14,
+      "completionOver34ms": 12,
+      "maxCompletionMs": 138.79
+    },
+    {
+      "name": "tab-09",
+      "sampleFrames": 32,
+      "completionOver20ms": 31,
+      "completionOver34ms": 30,
+      "maxCompletionMs": 145.54
+    }
+  ],
+  "scroll": [
+    {
+      "name": "scroll-01",
+      "sampleFrames": 46,
+      "completionOver20ms": 44,
+      "completionOver34ms": 44,
+      "maxCompletionMs": 112.34
+    },
+    {
+      "name": "scroll-02",
+      "sampleFrames": 49,
+      "completionOver20ms": 48,
+      "completionOver34ms": 48,
+      "maxCompletionMs": 92.87
+    },
+    {
+      "name": "scroll-03",
+      "sampleFrames": 43,
+      "completionOver20ms": 42,
+      "completionOver34ms": 42,
+      "maxCompletionMs": 135.22
+    },
+    {
+      "name": "scroll-04",
+      "sampleFrames": 45,
+      "completionOver20ms": 44,
+      "completionOver34ms": 44,
+      "maxCompletionMs": 113.57
+    },
+    {
+      "name": "scroll-05",
+      "sampleFrames": 50,
+      "completionOver20ms": 49,
+      "completionOver34ms": 49,
+      "maxCompletionMs": 109.64
+    },
+    {
+      "name": "scroll-06",
+      "sampleFrames": 50,
+      "completionOver20ms": 49,
+      "completionOver34ms": 49,
+      "maxCompletionMs": 110.95
+    },
+    {
+      "name": "scroll-07",
+      "sampleFrames": 48,
+      "completionOver20ms": 47,
+      "completionOver34ms": 47,
+      "maxCompletionMs": 108.35
+    },
+    {
+      "name": "scroll-08",
+      "sampleFrames": 48,
+      "completionOver20ms": 46,
+      "completionOver34ms": 46,
+      "maxCompletionMs": 105.33
+    }
+  ],
+  "appRemainedForeground": true,
+  "totalPssKb": 213650,
+  "tabTotals": {
+    "sampleFrames": 180,
+    "completionOver20ms": 173,
+    "completionOver34ms": 168,
+    "maxCompletionMs": 760.54
+  },
+  "scrollTotals": {
+    "sampleFrames": 379,
+    "completionOver20ms": 369,
+    "maxCompletionMs": 135.22
+  }
+}

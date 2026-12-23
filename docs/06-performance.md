@@ -280,3 +280,25 @@ Sentry 里配置三个 issue 类型：`stall > 200ms`、`frozen frame`、`slow s
 今日长页面 8 次滚动共 960 条有效帧记录，完成耗时与显示间隔均未超过 20ms，最大完成耗时 18.38ms，上一轮为 16.37ms。三主屏 9 次切换共 647 条有效记录，22 条超过 20ms、4 条超过 34ms，最大 68.05ms。上一轮为 18 条超过 20ms、10 条超过 34ms、最大 68.36ms。长帧数量有所减少，但转场峰值基本不变，仍需优化。
 
 测试结束 PSS 296952KB（290.0MiB），上一轮为 487244KB（475.8MiB）。两轮应用状态与系统环境不同，该差值不能全部归因于本轮代码；本轮仍超过 260MiB 预算。原始数据见 [`2026-12-23-2509FPN0BC-multisource.json`](../reports/perf/2026-12-23-2509FPN0BC-multisource.json)。
+
+## 17. 转场慢帧与内存预算专项（2026-12-23）
+
+### 改动
+
+三主屏场景转场从 expo-router 内置 `shift` 预设（150ms `Easing.inOut(ease)`、50pt 位移）改为与 Dock 滑块同节奏的自定义转场：250ms 减速曲线（`Easing.out(cubic)`）、28pt 同向位移，时长与距离进入 `motion.duration.tabSceneShift` / `motion.tabSceneShiftX` 令牌；低档设备不再一刀切关闭转场，仅减少动态效果时关闭。原型 `setTab` 同步加入相同参数的场景淡入位移，效果图已重出。
+
+### 模拟器对照（Android 36 x86_64，skiagl 软件 GPU）
+
+同一模拟器、同一生产数据链路（经本机代理）、同一 ADB 手势脚本 `scripts/perf-tabs.py`：9 次三主屏切换 + 8 次今日长页面滚动，逐场景重置 `gfxinfo`。每个版本跑两轮。
+
+| 版本 | 标签中位完成 | 标签 P95 | 标签 >100ms 帧 | 滚动 P95 | 末次 PSS |
+|---|---:|---:|---:|---:|---:|
+| v0.2.4 基线（150ms inOut）两轮 | 69.7 / 69.7ms | 154 / 153ms | 40 / 32 | 91 / 97ms | 209.7 / 205.7MiB |
+| 250ms out 转场两轮 | 73.9 / 81.0ms | 166 / 174ms | 55 / 53 | 104 / 96ms | 207.1 / 205.7MiB |
+| 250ms out + 低档同转场两轮 | 80.2 / 83.8ms | 193 / 202ms | 62 / 54 | 103 / 105ms | 208.6 / 205.3MiB |
+
+模拟器所有版本的 GPU 直方图都堆在 4950ms 桶（`Pipeline=Skia (OpenGL)`、`ro.hardware.egl=emulation`），约一半帧被软件 GPU 卡住，转场帧完成耗时中位数约 70ms。该环境下动画参数差异被 GPU 噪声淹没，两轮基线之间 P95 波动即达 40ms 量级，不能据此判定转场改动优劣，也不能据此宣称真机退化或改善。改动的直接依据是节奏一致性（场景与 Dock 同为 250ms 减速曲线）与设计令牌收敛；帧率结论必须由 ARM 真机复测给出。
+
+### 内存
+
+同环境六个样本末次 PSS 205.3–209.7MiB，全部低于 260MiB 预算，与 §15 原生 x86_64 结论一致。本轮改动不涉及视图挂载数量与位图尺寸，真机 290MiB 的差距仍指向 ARM 真机的 Skia/Vulkan 图形内存与 Atmosphere 位图，需设备恢复后按 §15 的 15 分钟脚本复测。原始数据：`reports/perf/baseline*-summary.json`、`shift250*-summary.json` 与 `2026-12-23-emulator-tab-transition-analysis.json`。

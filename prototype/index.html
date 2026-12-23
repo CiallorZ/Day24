@@ -287,6 +287,7 @@
   --motion-duration-weather-fog: 18000ms;
   --motion-duration-weather-night: 9000ms;
   --motion-duration-tab-velocity-max-age: 80ms;
+  --motion-duration-tab-scene-shift: 250ms;
   --motion-easing-standard: cubic-bezier(0.32, 0.72, 0, 1);
   --motion-easing-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
   --motion-easing-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -297,6 +298,7 @@
   --motion-marker-breath-scale: 1.08;
   --motion-figure-count-up: 400;
   --motion-tab-pill-slide: 250ms;
+  --motion-tab-scene-shift-x: 28px;
   --motion-tab-pill-damping-ratio: 0.86;
   --motion-tab-pill-velocity-scale: 0.12;
   --motion-tab-gesture-activation: 8px;
@@ -2941,6 +2943,9 @@ function wire(d) {
   const pill = d.querySelector('.tab-pill');
   const tabwrap = d.querySelector('.tabwrap');
   const smart = d.querySelector('.smart-insight');
+  let previousScreen = stage.querySelector('.scr.is-active')?.dataset.screen ?? 'today';
+  const sceneShiftMs = parseFloat(getComputedStyle(d).getPropertyValue('--motion-duration-tab-scene-shift')) || 250;
+  const sceneShiftX = parseFloat(getComputedStyle(d).getPropertyValue('--motion-tab-scene-shift-x')) || 28;
   const smartItems = [
     { eyebrow:'今日气温', title:(APP.week[0]?.min ?? 0)+'° – '+(APP.week[0]?.max ?? 0)+'°', detail:'点击查看逐小时温度变化', icon:'thermometer', action:'hourly', score:35 },
     { eyebrow:(APP.sample?.days[1]?.pop ?? Math.max(...APP.hourlyPop)/100)>=.5?'明日有雨':(APP.sample?.days[1]?.pop ?? Math.max(...APP.hourlyPop)/100)>0?'明日可能降水':'明日暂无降水', title:'明日降水与出行安排', detail:'查看未来 48 小时降水概率', icon:'umbrella', action:'hourly', score:APP.hourlyPop.some((value)=>value>=50)?76:28 },
@@ -2976,7 +2981,14 @@ function wire(d) {
     if (active && !reduced) {
       const heading = active.querySelector('.eyebrow, .title-wrap, .large-title');
       if (heading) heading.animate([{opacity:.88}, {opacity:1}], {duration:120,easing:'cubic-bezier(.16,1,.3,1)'});
+      // 与 App 一致的场景转场：淡入 + 同向位移，时长与距离取自令牌。
+      const from = TABS.indexOf(name) >= TABS.indexOf(previousScreen) ? 1 : -1;
+      active.animate(
+        [{opacity:0, transform:'translateX(' + (from * sceneShiftX) + 'px)'}, {opacity:1, transform:'translateX(0)'}],
+        {duration:sceneShiftMs, easing:'cubic-bezier(.16,1,.3,1)'}
+      );
     }
+    previousScreen = name;
   }
 
   d.addEventListener('click', (e) => {

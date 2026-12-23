@@ -98,7 +98,7 @@ function cssValue(path, value) {
   const leaf = path.split('.').pop();
   const parent = path.split('.').slice(-2)[0];
   if (typeof value === 'number') {
-    if (parent === 'duration' || leaf === 'duration' || leaf === 'tabPillSlide') return `${value}ms`;
+    if (parent === 'duration' || leaf === 'duration' || leaf === 'tabPillSlide' || leaf === 'tabSceneShift') return `${value}ms`;
     const unitless = /weight|lineheight|alpha|opacity|scale|dampingRatio|^z$|count|percent|offset/i.test(leaf) ||
       /alpha/i.test(parent);
     if (leaf === 'duration') return `${value}ms`;
