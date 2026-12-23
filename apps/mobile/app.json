@@ -9,7 +9,7 @@
     "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "app.day24.mobile",
-      "buildNumber": "5",
+      "buildNumber": "6",
       "supportsTablet": true,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "用于获取附近天气。仅在使用期间访问，坐标取整后查询。",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "app.day24.mobile",
-      "versionCode": 5,
+      "versionCode": 6,
       "permissions": ["ACCESS_COARSE_LOCATION"]
     },
     "plugins": [

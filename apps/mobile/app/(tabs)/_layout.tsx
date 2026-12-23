@@ -25,7 +25,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       detachInactiveScreens
-      screenOptions={{ headerShown: false, animation: reduced || deviceTier() === 'low' ? 'none' : 'fade', sceneStyle: { backgroundColor: c.canvas } }}
+      screenOptions={{ headerShown: false, animation: reduced || deviceTier() === 'low' ? 'none' : 'shift', sceneStyle: { backgroundColor: c.canvas } }}
       screenLayout={({ route, children }) => <TabScene name={route.name} register={register}>{children}</TabScene>}
       // 自绘标签栏：浮空胶囊 + 分离圆钮，系统的 tabBar 无法做出这个形状
       tabBar={({ state, navigateToTab }) => (

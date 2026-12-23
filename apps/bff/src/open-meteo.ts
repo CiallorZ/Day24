@@ -17,7 +17,7 @@ export type OpenMeteoAir = {
     ozone?: number;
     uv_index?: number;
   };
-  hourly?: { time: number[]; uv_index?: Values };
+  hourly?: { time: number[]; uv_index?: Values; us_aqi?: Values };
 };
 
 export type OpenMeteoForecast = {
@@ -91,7 +91,7 @@ export async function fetchOpenMeteo(query: ScreenQuery): Promise<OpenMeteoData>
   forecastQuery.set('forecast_days', String(Math.max(1, query.days)));
   const airQuery = new URLSearchParams(shared);
   airQuery.set('current', 'us_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,uv_index');
-  airQuery.set('hourly', 'uv_index');
+  airQuery.set('hourly', 'uv_index,us_aqi');
   airQuery.set('forecast_hours', String(query.hours));
   airQuery.set('domains', 'cams_global');
   const [forecast, air] = await Promise.allSettled([
@@ -105,6 +105,8 @@ export async function fetchOpenMeteo(query: ScreenQuery): Promise<OpenMeteoData>
 const round = (value: number) => Math.round(value * 10) / 10;
 const at = (seconds: number) => new Date(seconds * 1000).toISOString();
 const number = (values: Values | undefined, index: number, fallback = 0) => values?.[index] ?? fallback;
+const optionalNumber = (values: Values | undefined, index: number) => values?.[index] ?? undefined;
+const ratio = (value: number | undefined) => value === undefined ? undefined : Math.max(0, Math.min(1, value / 100));
 const temperature = (value: number, units: ScreenQuery['units']) => round(units === 'metric' ? value : value * 1.8 + 32);
 const speed = (value: number, units: ScreenQuery['units']) => round(units === 'metric' ? value : value * 0.621371);
 const amount = (value: number, units: ScreenQuery['units']) => round(units === 'metric' ? value : value / 25.4);
@@ -134,21 +136,26 @@ function mapHours(data: OpenMeteoData, query: ScreenQuery): HourPoint[] {
   const { forecast } = data;
   const hourly = forecast.hourly;
   const uvTimes = new Map(data.air?.hourly?.time.map((time, index) => [time, data.air?.hourly?.uv_index?.[index]]) ?? []);
-  return hourly.time.map((time, index) => ({
-    at: at(time),
-    condition: openMeteoWeatherCode(number(hourly.weather_code, index), number(hourly.is_day, index, 1) === 1),
-    temperature: temperature(number(hourly.temperature_2m, index), query.units),
-    feelsLike: temperature(number(hourly.apparent_temperature, index), query.units),
-    pop: Math.max(0, Math.min(1, number(hourly.precipitation_probability, index) / 100)),
-    precipMm: amount(number(hourly.precipitation, index), query.units),
-    windSpeed: speed(number(hourly.wind_speed_10m, index), query.units),
-    windDirection: direction(number(hourly.wind_direction_10m, index)),
-    uvIndex: Math.max(0, Math.min(15, uvTimes.get(time) ?? 0)),
-    humidity: Math.max(0, Math.min(1, number(hourly.relative_humidity_2m, index) / 100)),
-    cloudCover: Math.max(0, Math.min(1, number(hourly.cloud_cover, index) / 100)),
-    visibility: distance(number(hourly.visibility, index), query.units),
-    pressure: round(number(hourly.surface_pressure, index)),
-  }));
+  return hourly.time.map((time, index) => {
+    const precipitation = optionalNumber(hourly.precipitation, index);
+    const visibility = optionalNumber(hourly.visibility, index);
+    const uvIndex = uvTimes.get(time);
+    return {
+      at: at(time),
+      condition: openMeteoWeatherCode(number(hourly.weather_code, index), number(hourly.is_day, index, 1) === 1),
+      temperature: temperature(number(hourly.temperature_2m, index), query.units),
+      feelsLike: temperature(number(hourly.apparent_temperature, index), query.units),
+      pop: ratio(optionalNumber(hourly.precipitation_probability, index)),
+      precipMm: precipitation === undefined ? undefined : amount(precipitation, query.units),
+      windSpeed: speed(number(hourly.wind_speed_10m, index), query.units),
+      windDirection: direction(number(hourly.wind_direction_10m, index)),
+      uvIndex: uvIndex == null ? undefined : Math.max(0, Math.min(15, uvIndex)),
+      humidity: ratio(optionalNumber(hourly.relative_humidity_2m, index)),
+      cloudCover: ratio(optionalNumber(hourly.cloud_cover, index)),
+      visibility: visibility === undefined ? undefined : distance(visibility, query.units),
+      pressure: optionalNumber(hourly.surface_pressure, index),
+    };
+  });
 }
 
 function mapDays(data: OpenMeteoData, query: ScreenQuery): DayPoint[] {
@@ -160,9 +167,9 @@ function mapDays(data: OpenMeteoData, query: ScreenQuery): DayPoint[] {
       text: WeatherText[condition],
       min: temperature(number(daily.temperature_2m_min, index), query.units),
       max: temperature(number(daily.temperature_2m_max, index), query.units),
-      pop: Math.max(0, Math.min(1, number(daily.precipitation_probability_max, index) / 100)),
-      precipMm: amount(number(daily.precipitation_sum, index) / 24, query.units),
-      uvIndexMax: Math.max(0, Math.min(15, number(daily.uv_index_max, index))),
+      pop: ratio(optionalNumber(daily.precipitation_probability_max, index)),
+      precipMm: optionalNumber(daily.precipitation_sum, index) === undefined ? undefined : amount(daily.precipitation_sum[index]! / 24, query.units),
+      uvIndexMax: optionalNumber(daily.uv_index_max, index) === undefined ? undefined : Math.max(0, Math.min(15, daily.uv_index_max[index]!)),
       sunrise: localTime(daily.sunrise[index] ?? time, data.forecast.timezone),
       sunset: localTime(daily.sunset[index] ?? time, data.forecast.timezone),
       windSpeed: speed(number(daily.wind_speed_10m_max, index), query.units),
@@ -181,9 +188,9 @@ function usAqiCategory(aqi: number): string {
   return '危险';
 }
 
-function mapAir(data: OpenMeteoData, query: ScreenQuery): AirQuality | null {
+function mapAir(data: OpenMeteoData): AirQuality | null {
   const current = data.air?.current;
-  if (!current || query.aqiScale !== 'us' || current.us_aqi === undefined) return null;
+  if (!current || current.us_aqi === undefined) return null;
   const aqi = Math.round(current.us_aqi);
   const pollutants = [
     { key: 'pm2_5' as const, value: current.pm2_5, unit: 'µg/m³' },
@@ -215,18 +222,23 @@ export function buildOpenMeteoBundle(data: OpenMeteoData, query: ScreenQuery, na
       observedAt, condition, text: WeatherText[condition],
       temperature: temperature(current.temperature_2m, query.units), feelsLike: temperature(current.apparent_temperature, query.units),
       humidity: Math.max(0, Math.min(1, current.relative_humidity_2m / 100)), dewPoint: temperature(current.dew_point_2m, query.units),
-      pressure: round(current.surface_pressure), visibility: hours[0]?.visibility ?? 0,
-      uvIndex: Math.max(0, Math.min(15, data.air?.current?.uv_index ?? 0)), cloudCover: Math.max(0, Math.min(1, current.cloud_cover / 100)),
+      pressure: round(current.surface_pressure), visibility: hours[0]?.visibility,
+      uvIndex: data.air?.current?.uv_index == null ? undefined : Math.max(0, Math.min(15, data.air.current.uv_index)), cloudCover: Math.max(0, Math.min(1, current.cloud_cover / 100)),
       wind: { speed: speed(current.wind_speed_10m, query.units), gust: speed(current.wind_gusts_10m, query.units), scale: windScale(current.wind_speed_10m), degree: direction(current.wind_direction_10m), compass: compassZh(current.wind_direction_10m) },
       precip: { mmPerHour: amount(current.precipitation, query.units), type: ['snow', 'heavySnow'].includes(condition) ? 'snow' : condition === 'sleet' ? 'mixed' : ['rain', 'heavyRain', 'drizzle', 'thunder'].includes(condition) ? 'rain' : 'none' },
     },
     hours, todayHours: hours.filter((hour) => localDate(Date.parse(hour.at) / 1000, forecast.timezone) === localDate(current.time, forecast.timezone)),
-    days, air: mapAir(data, query), alerts: [],
+    days, air: mapAir(data), alerts: [],
     sun: today ? { ...sun, sunrise: today.sunrise, sunset: today.sunset } : sun,
     updatedAt: observedAt,
     attribution: { text: hasCams ? 'Open-Meteo · CAMS' : 'Open-Meteo', url: 'https://open-meteo.com/' },
     insights: {
-      lifeIndices: [], airTrend: [], coverage: { hourlyCount: hours.length, dailyCount: days.length, minutelyAvailable: false, alertsAvailable: false },
+      lifeIndices: [],
+      airTrend: (data.air?.hourly?.time ?? []).flatMap((time, index) => {
+        const aqi = data.air?.hourly?.us_aqi?.[index];
+        return aqi == null ? [] : [{ at: at(time), aqi: Math.round(aqi) }];
+      }),
+      coverage: { hourlyCount: hours.length, dailyCount: days.length, minutelyAvailable: false, alertsAvailable: false },
       sources: [
         { id: 'open-meteo', name: 'Open-Meteo', url: 'https://open-meteo.com/', status: 'fallback' },
         { id: 'cams', name: 'Copernicus CAMS', url: 'https://atmosphere.copernicus.eu/', status: hasCams ? 'used' : 'unavailable' },

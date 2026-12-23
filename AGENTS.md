@@ -31,8 +31,8 @@ npx expo install --fix                  # 仓库里写的是 2026-12 基线版�
 npx expo run:ios                        # 或 npx expo run:android
 ```
 
-数据源默认是本地 mock（`EXPO_PUBLIC_PROVIDER=mock`），**不需要任何密钥就能跑通全流程**。
-要真数据就先起 BFF（见 `apps/bff/README.md`），再 `EXPO_PUBLIC_PROVIDER=bff EXPO_PUBLIC_BFF_URL=http://<内网IP>:8787`。
+数据源默认是真实 BFF（`EXPO_PUBLIC_PROVIDER=bff`）。先起 BFF（见 `apps/bff/README.md`），再配置 `EXPO_PUBLIC_BFF_URL=http://<内网IP>:8787`。
+本地 mock 只允许开发环境显式设置 `EXPO_PUBLIC_PROVIDER=mock` 预览天气动效，生产构建禁止用 mock 替代真实请求。
 
 ---
 

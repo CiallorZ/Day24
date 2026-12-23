@@ -5,10 +5,10 @@
 import { ScreenBundle, ROUTES, type Place } from '@day24/contract';
 import type { ScreenRequest, WeatherProvider } from './types';
 
-const BASE = process.env.EXPO_PUBLIC_BFF_URL ?? '';
+const BASE = process.env.EXPO_PUBLIC_BFF_URL ?? 'https://day24-bff.io2oul.workers.dev';
 const CLIENT_KEY = process.env.EXPO_PUBLIC_CLIENT_KEY ?? '';
 
-const TIMEOUT_MS = 4000;
+const TIMEOUT_MS = 15_000;
 
 async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {
   if (!BASE) throw new Error('missing EXPO_PUBLIC_BFF_URL');

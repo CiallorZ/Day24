@@ -76,6 +76,16 @@ test('air 可以为 null（无监测站）', () => {
   assert.equal(parsed.air, null);
 });
 
+test('上游缺测字段保持可选，不要求用零值填满契约', () => {
+  const missing = ScreenBundle.parse(structuredClone(bundle));
+  delete missing.current.pressure;
+  delete missing.current.visibility;
+  delete missing.current.uvIndex;
+  delete missing.hours[0]!.pop;
+  delete missing.days[0]!.uvIndexMax;
+  assert.equal(ScreenBundle.safeParse(missing).success, true);
+});
+
 test('今日曲线可选且与未来逐时数据独立', () => {
   assert.equal(ScreenBundle.parse(bundle).todayHours, undefined);
   const todayHours = Array.from({ length: 24 }, () => bundle.hours[0]);

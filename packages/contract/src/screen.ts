@@ -41,21 +41,21 @@ export const CurrentWeather = z.object({
   text: z.string(),
   temperature: Temperature,
   feelsLike: Temperature,
-  humidity: z.number().min(0).max(1),
-  dewPoint: Temperature,
-  pressure: z.number(),                  // hPa
-  visibility: z.number(),                 // km（imperial 时为 mi）
-  uvIndex: z.number().min(0).max(15),
-  cloudCover: z.number().min(0).max(1),
+  humidity: z.number().min(0).max(1).optional(),
+  dewPoint: Temperature.optional(),
+  pressure: z.number().optional(),       // hPa；缺测时不以 0 代替
+  visibility: z.number().optional(),      // km（imperial 时为 mi）
+  uvIndex: z.number().min(0).max(15).optional(),
+  cloudCover: z.number().min(0).max(1).optional(),
   wind: z.object({
     speed: z.number(),                   // 单位随 bundle.units：km/h | mph
-    gust: z.number(),
+    gust: z.number().optional(),
     scale: z.number(),                   // 蒲福风级
     degree: z.number().min(0).max(359),
     compass: z.string(),                 // 中文八方位：北/东北/东…
   }),
   precip: z.object({
-    mmPerHour: z.number(),
+    mmPerHour: z.number().optional(),
     type: PrecipType,
   }),
 });
@@ -66,11 +66,11 @@ export const HourPoint = z.object({
   condition: WeatherCode,
   temperature: Temperature,
   feelsLike: Temperature,
-  pop: z.number().min(0).max(1),         // 降水概率
-  precipMm: z.number(),
+  pop: z.number().min(0).max(1).optional(), // 确定性预报不提供概率时保留缺测
+  precipMm: z.number().optional(),
   windSpeed: z.number(),
   windDirection: z.number().min(0).max(359).optional(),
-  uvIndex: z.number().min(0).max(15),
+  uvIndex: z.number().min(0).max(15).optional(),
   humidity: z.number().min(0).max(1).optional(),
   cloudCover: z.number().min(0).max(1).optional(),
   visibility: z.number().optional(),
@@ -85,9 +85,9 @@ export const DayPoint = z.object({
   text: z.string(),
   min: Temperature,
   max: Temperature,
-  pop: z.number().min(0).max(1),
-  precipMm: z.number(),
-  uvIndexMax: z.number().min(0).max(15),
+  pop: z.number().min(0).max(1).optional(),
+  precipMm: z.number().optional(),
+  uvIndexMax: z.number().min(0).max(15).optional(),
   sunrise: z.string(),
   sunset: z.string(),
   humidity: z.number().min(0).max(1).optional(),
@@ -176,14 +176,19 @@ export const WeatherInsights = z.object({
     alertsAvailable: z.boolean(),
   }),
   sources: z.array(z.object({
-    id: z.enum(['caiyun', 'open-meteo', 'cams', 'qweather']),
+    id: z.enum(['caiyun', 'open-meteo', 'cams', 'qweather', 'met-norway', 'nws']),
     name: z.string(),
     url: z.string().url(),
     status: z.enum(['used', 'fallback', 'unavailable']),
-  })).max(4).optional(),
+    detail: z.string().optional(),
+    reason: z.enum(['out-of-coverage', 'not-configured', 'request-failed', 'partial']).optional(),
+  })).max(6).optional(),
   fusion: z.object({
     confidence: z.enum(['high', 'medium', 'review', 'single-source', 'fallback']),
     temperatureSpreadC: z.number().min(0).nullable(),
+    sourceCount: z.number().int().min(0).optional(),
+    rejectedCount: z.number().int().min(0).optional(),
+    agreement: z.enum(['consistent', 'mixed', 'divergent']).optional(),
   }).optional(),
 });
 export type WeatherInsights = z.infer<typeof WeatherInsights>;

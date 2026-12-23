@@ -16,7 +16,7 @@ const pages: Record<LegalPage, { title: string; subtitle: string; sections: Arra
     subtitle: '天气预报，不必热闹。',
     sections: [
       { title: '四个问题', body: '今天、逐时预报、多日预报、日出日落。廿四时用大数字、柔和光影与简短判断，帮助你快速做出决定。' },
-      { title: '数据来源', body: '彩云天气提供本地实况与预警，Open-Meteo 提供多模型预报补充及基于 GeoNames 的全球城市搜索，Copernicus CAMS 提供紫外线与空气能力。聚合层会标注来源与融合置信状态。预警正文保持原样。' },
+      { title: '数据来源', body: '彩云天气提供本地实况与预警，Open-Meteo 提供多模型预报补充及基于 GeoNames 的全球城市搜索，Copernicus CAMS 提供紫外线与空气能力，MET Norway 提供全球预报，NOAA NWS 在美国覆盖地区提供观测、预报与官方预警。聚合层会标注来源、缺测与融合置信状态。预警正文保持原样。' },
       { title: '精度说明', body: '天气呈现可能经过网格、地形与地表修正，属于估算，不构成官方预报。请以气象主管部门发布的信息为准。' },
       { title: '地形与地表数据', body: 'Copernicus GLO-30、GHSL、ESA WorldCover 与 Natural Earth。相关能力接入后会保留数据来源署名。' },
     ],
@@ -29,7 +29,7 @@ const pages: Record<LegalPage, { title: string; subtitle: string; sections: Arra
       { title: '保存在设备上的数据', body: '城市列表、阅读设置和最近的天气快照保存在系统应用沙箱。定位坐标取整到约 1 公里后保存，原始坐标不写入本地。清除应用数据或卸载应用即可删除。' },
       { title: '本地日出提醒', body: '只有你主动开启日出提醒时才申请通知权限。城市、未来日出时间和开关状态仅用于系统本地通知，不经过远程推送服务器。撤回权限或关闭提醒后不再发送。' },
       { title: '不采集的信息', body: '不读取通讯录、剪贴板、相册列表，不申请后台定位，不接入广告或社交 SDK，不出售个人信息。' },
-      { title: '网络与第三方', body: '真实天气模式下，取整后的城市坐标会经 HTTPS 发送到自建聚合层，再查询彩云、Open-Meteo 与 CAMS。定位期间系统地理编码服务也会处理取整坐标。本地示例模式不需要上传位置。' },
+      { title: '网络与第三方', body: '真实天气模式下，取整后的城市坐标会经 HTTPS 发送到自建聚合层，再查询彩云、Open-Meteo、CAMS、MET Norway，以及美国覆盖地区的 NOAA NWS。定位期间系统地理编码服务也会处理取整坐标。开发预览的本地示例模式不需要上传位置，生产版本不会用示例数据替代真实请求。' },
       { title: '你的选择', body: '你可以拒绝定位并手动选择城市。权限可在系统设置中随时撤回，拒绝权限不影响手动城市查询。' },
     ],
   },
@@ -39,7 +39,7 @@ const pages: Record<LegalPage, { title: string; subtitle: string; sections: Arra
     sections: [
       { title: '应用框架', body: 'Expo、React、React Native、Expo Router、React Native Safe Area Context 与 Gesture Handler。各自遵循仓库中的开源许可证。' },
       { title: '图形与状态', body: 'React Native Skia、React Native SVG、Reanimated、Worklets、TanStack Query、Zustand 与 Zod。' },
-      { title: '数据与地理资料', body: '彩云天气遵循其服务条款。Open-Meteo 数据按 CC BY 4.0 署名并经聚合层加权、去重与单位转换。CAMS 数据由 Copernicus 提供。商业发布前需确认 Open-Meteo 商业许可。' },
+      { title: '数据与地理资料', body: '彩云天气遵循其服务条款。Open-Meteo 与 MET Norway 数据按 CC BY 4.0 署名并经聚合层加权、去重与单位转换。CAMS 数据由 Copernicus 提供。NOAA NWS 数据为美国政府开放数据。商业发布前需确认 Open-Meteo 商业许可。' },
       { title: '完整许可证', body: '发布构建应随包提供完整第三方许可证清单。当前版本可在项目源码与各依赖包中查阅对应 LICENSE 文件。' },
     ],
   },

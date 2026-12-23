@@ -409,7 +409,8 @@ export const motion = {
     "weatherSnow": 5200,
     "weatherWind": 3400,
     "weatherFog": 18000,
-    "weatherNight": 9000
+    "weatherNight": 9000,
+    "tabVelocityMaxAge": 80
   },
   "easing": {
     "standard": "cubic-bezier(0.32, 0.72, 0, 1)",
@@ -422,7 +423,11 @@ export const motion = {
   "pressOpacity": 0.7,
   "markerBreathScale": 1.08,
   "figureCountUp": 400,
-  "tabPillSlide": 250
+  "tabPillSlide": 250,
+  "tabPillDampingRatio": 0.86,
+  "tabPillVelocityScale": 0.12,
+  "tabGestureActivation": 8,
+  "tabGestureVerticalTolerance": 12
 } as const;
 
 export const atmos = {

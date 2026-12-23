@@ -1,0 +1,63 @@
+{
+  "verifiedAt": "2026-12-22T17:24:36Z",
+  "runtime": "Wrangler 4.176.0 local Worker",
+  "cacheKey": "screen:v5:multi-source",
+  "fullResponses": [
+    {
+      "place": "北京",
+      "coordinates": [39.9042, 116.4074],
+      "units": "metric",
+      "httpStatus": 200,
+      "temperatureC": -5,
+      "hours": 48,
+      "days": 7,
+      "airScale": "cn",
+      "airTrendPoints": 48,
+      "activeSources": ["caiyun", "open-meteo", "met-norway", "cams"],
+      "outOfCoverageSources": ["nws"],
+      "temperatureSampleCount": 3,
+      "temperatureSpreadC": 1,
+      "rawBytes": 24750,
+      "gzipBytes": 3624,
+      "coldRequestMs": 2360,
+      "cacheHitRequestMs": 4
+    },
+    {
+      "place": "纽约",
+      "coordinates": [40.7128, -74.006],
+      "units": "imperial",
+      "httpStatus": 200,
+      "temperatureF": 42.9,
+      "hours": 48,
+      "days": 7,
+      "activeSources": ["caiyun", "open-meteo", "met-norway", "nws", "cams"],
+      "temperatureSampleCount": 4,
+      "temperatureSpreadC": 1.4,
+      "nwsAlerts": 1,
+      "alertsCoverage": true,
+      "rawBytes": 24482,
+      "gzipBytes": 4796,
+      "coldRequestMs": 2142,
+      "cacheHitRequestMs": 4
+    }
+  ],
+  "withoutCaiyunCredentials": {
+    "place": "北京",
+    "temperatureC": -5.3,
+    "hours": 3,
+    "days": 2,
+    "activeSources": ["open-meteo", "met-norway", "cams"],
+    "caiyunStatus": "not-configured",
+    "nwsStatus": "out-of-coverage",
+    "temperatureSampleCount": 2,
+    "temperatureSpreadC": 0.4,
+    "airScale": "us",
+    "airTrendPoints": 3,
+    "mockUsed": false
+  },
+  "notes": [
+    "所有完整响应均通过 ScreenBundle 契约，天数与覆盖计数一致。",
+    "数值是本次实时请求结果，不作为固定测试数据或未来天气使用。",
+    "本地 Worker 通过开发代理访问上游，Cloudflare 生产网络与正式 Worker 部署仍需单独验收。"
+  ]
+}

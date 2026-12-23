@@ -10,7 +10,7 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { Easing, Extrapolation, interpolate, interpolateColor, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, Extrapolation, interpolate, interpolateColor, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { layout, motion, radius, stroke, sys } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { font } from '@/design/typography';
@@ -19,6 +19,7 @@ import { glassShadow } from '@/design/elevation';
 import { withAlpha } from '@/lib/color';
 import { canBlurChrome, chromeBlurRadius } from '@/lib/deviceTier';
 import { select } from '@/lib/haptics';
+import { tabIndexAfterGesture, tabPositionDuringGesture } from '@/lib/tabMotion';
 
 /* ---------------- 玻璃底：chrome 专用 ---------------- */
 
@@ -146,11 +147,17 @@ function TabButton({ item, itemIndex, position, selected, onPress, reducedMotion
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [
       { translateY: reducedMotion ? 0 : interpolate(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [1, 0, 1], Extrapolation.CLAMP) },
-      { scale: reducedMotion ? 1 : interpolate(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [0.94, 1, 0.94], Extrapolation.CLAMP) * (1 - pressed.value * 0.04) },
+      { scale: reducedMotion ? 1 : interpolate(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [0.94, 1, 0.94], Extrapolation.CLAMP) * interpolate(pressed.value, [0, 1], [1, motion.pressScale], Extrapolation.CLAMP) },
     ],
   }));
   const labelStyle = useAnimatedStyle(() => ({
     color: interpolateColor(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [c.ink2, c.tint, c.ink2]),
+  }));
+  const iconStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [1, 0, 1], Extrapolation.CLAMP),
+  }));
+  const selectedIconStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [0, 1, 0], Extrapolation.CLAMP),
   }));
   return (
     <Pressable
@@ -163,7 +170,10 @@ function TabButton({ item, itemIndex, position, selected, onPress, reducedMotion
       style={styles.tabItem}
     >
       <Animated.View style={[styles.tabContent, animatedStyle]}>
-        <Icon name={item.icon} size={layout.tabGlyph} color={selected ? c.tint : c.ink2} />
+        <View style={styles.tabIcon}>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabIconLayer, iconStyle]}><Icon name={item.icon} size={layout.tabGlyph} color={c.ink2} /></Animated.View>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabIconLayer, selectedIconStyle]}><Icon name={item.icon} size={layout.tabGlyph} color={c.tint} /></Animated.View>
+        </View>
         <Animated.Text style={[font('tabLabel'), { marginTop: 3 }, labelStyle]}>{item.label}</Animated.Text>
       </Animated.View>
     </Pressable>
@@ -188,6 +198,9 @@ export function TabBar({
   const tabWidth = (barWidth - 8) / TABS.length;
   const index = Math.max(0, TABS.findIndex((t) => t.key === value));
   const x = useSharedValue(index);
+  const dragStart = useSharedValue(index);
+  const settledIndex = useSharedValue(index);
+  const searchPressed = useSharedValue(0);
   const reducedMotion = useReducedMotion();
   const reduceTransparency = useReduceTransparency();
   const [targetTag, setTargetTag] = useState<number | null>(null);
@@ -207,26 +220,44 @@ export function TabBar({
     void select();
     onChange(TABS[next]!.key);
   };
+  const moveTo = (next: number, velocity = 0) => {
+    'worklet';
+    settledIndex.value = next;
+    x.value = reducedMotion ? next : withSpring(next, {
+      duration: motion.tabPillSlide,
+      dampingRatio: motion.tabPillDampingRatio,
+      velocity,
+    });
+  };
   const swipe = Gesture.Pan()
-    .activeOffsetX([-16, 16])
-    .failOffsetY([-12, 12])
+    .activeOffsetX([-motion.tabGestureActivation, motion.tabGestureActivation])
+    .failOffsetY([-motion.tabGestureVerticalTolerance, motion.tabGestureVerticalTolerance])
+    .onBegin(() => {
+      cancelAnimation(x);
+      dragStart.value = x.value;
+    })
     .onUpdate((event) => {
-      if (!reducedMotion) x.value = Math.max(0, Math.min(TABS.length - 1, index + event.translationX / tabWidth));
+      if (!reducedMotion) x.value = tabPositionDuringGesture(dragStart.value, event.translationX, tabWidth, TABS.length);
     })
     .onEnd((event) => {
-      const next = Math.max(0, Math.min(TABS.length - 1, Math.round(index + event.translationX / tabWidth)));
-      x.value = reducedMotion ? next : withTiming(next, { duration: motion.duration.fast, easing: Easing.out(Easing.cubic) });
+      const position = reducedMotion ? tabPositionDuringGesture(dragStart.value, event.translationX, tabWidth, TABS.length) : x.value;
+      const next = tabIndexAfterGesture(position, reducedMotion ? 0 : event.velocityX, tabWidth, TABS.length);
+      moveTo(next, event.velocityX / tabWidth);
       if (next !== index) runOnJS(selectTab)(next);
     })
     .onFinalize((_event, success) => {
-      if (!success) x.value = reducedMotion ? index : withTiming(index, { duration: motion.duration.fast });
+      if (!success) moveTo(index);
     });
 
   useEffect(() => {
-    x.value = reducedMotion ? index : withTiming(index, { duration: motion.duration.fast, easing: Easing.out(Easing.cubic) });
-  }, [index, x, reducedMotion]);
+    if (settledIndex.value !== index || reducedMotion) moveTo(index);
+  }, [index, reducedMotion]);
 
   const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * tabWidth }] }));
+  const searchStyle = useAnimatedStyle(() => ({
+    opacity: reducedMotion ? 1 : interpolate(searchPressed.value, [0, 1], [1, motion.pressOpacity], Extrapolation.CLAMP),
+    transform: [{ scale: reducedMotion ? 1 : interpolate(searchPressed.value, [0, 1], [1, motion.pressScale], Extrapolation.CLAMP) }],
+  }));
 
   if (keyboardVisible) return null;
   return (
@@ -250,7 +281,7 @@ export function TabBar({
               reducedMotion={reducedMotion}
               onPress={() => {
                 if (t.key === value) return;
-                x.value = reducedMotion ? itemIndex : withTiming(itemIndex, { duration: motion.duration.fast, easing: Easing.out(Easing.cubic) });
+                moveTo(itemIndex);
                 void select();
                 onChange(t.key);
               }}
@@ -263,12 +294,16 @@ export function TabBar({
       {onSearch ? (
         <Pressable
           onPress={onSearch}
+          onPressIn={() => { searchPressed.value = withTiming(1, { duration: motion.duration.instant, easing: Easing.out(Easing.cubic) }); }}
+          onPressOut={() => { searchPressed.value = withTiming(0, { duration: motion.duration.fast, easing: Easing.out(Easing.cubic) }); }}
           accessibilityLabel="城市"
-          style={({ pressed }) => [styles.detached, pressed && { opacity: motion.pressOpacity }]}
+          style={styles.detached}
         >
-          <GlassSurface style={styles.detachedCircle} blurTarget={legacyBlurTarget} externalGlass={sharedGlass}>
-            <Icon name="search" size={24} color={c.ink} />
-          </GlassSurface>
+          <Animated.View style={searchStyle}>
+            <GlassSurface style={styles.detachedCircle} blurTarget={legacyBlurTarget} externalGlass={sharedGlass}>
+              <Icon name="search" size={24} color={c.ink} />
+            </GlassSurface>
+          </Animated.View>
         </Pressable>
       ) : null}
       </View>
@@ -413,6 +448,8 @@ const styles = StyleSheet.create({
   tabPill: { position: 'absolute', top: 4, bottom: 4, left: 4, borderWidth: stroke.hairline },
   tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', height: '100%' },
   tabContent: { alignItems: 'center', justifyContent: 'center' },
+  tabIcon: { width: layout.tabGlyph, height: layout.tabGlyph },
+  tabIconLayer: { alignItems: 'center', justifyContent: 'center' },
   detached: { borderRadius: radius.circle },
   detachedCircle: {
     width: layout.tabDetachedCircle,

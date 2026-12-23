@@ -22,7 +22,7 @@ v0.2.2（build 4）加入 Android 13+ 局部 RenderNode / AGSL 液态玻璃、�
 - **16 种天气动效**。晴、晴夜、云、雾、雨、雪、雷阵雨、大风，以及带悬浮层的霾、带风切颗粒的沙尘和分级强降水拥有各自的动态场景。
 - **48 小时与多日预报**。逐时温度曲线、降水概率、风向盘和实际返回天数的温度区间。
 - **彩云真实数据**。实况、六种污染物、空气趋势、五项生活指数、天文、分钟级降水与预警结构统一聚合。
-- **多源融合与兜底**。Open-Meteo 补充多模型预报、露点、阵风与 7 日数据，CAMS 补充紫外线与美标空气能力；异常温差保留本地实况并标记复核。
+- **四源融合与官方预警**。彩云、Open-Meteo、MET Norway 全球交叉校验，美国覆盖地区增加 NOAA NWS 观测与预警，CAMS 补充紫外线、美标空气和趋势；离群样本自动剔除，缺测明确显示“暂缺”。
 - **开屏即取天气**。开屏过渡期间预取已选城市，授权位置使用系统缓存与粗略坐标，弱网自动回到本地快照。
 - **连续交互**。关注卡片按时间与天气语境轮换，底栏支持横滑，天气图形可点击重播，iOS 26+ 使用原生 Liquid Glass。
 - **日出日落**。日照时长、太阳路径、黄金时刻，以及可选的每日日出本地提醒。
@@ -57,8 +57,10 @@ Skia 与 Reanimated 需要 dev build，不能使用 Expo Go。
 corepack enable
 pnpm install --frozen-lockfile
 
-# 默认使用本地 mock 数据
 cd apps/mobile
+# 开发环境显式使用本地 mock 预览天气动效
+EXPO_PUBLIC_PROVIDER=mock npx expo run:android
+# 生产或真实数据构建请先配置下方 BFF 地址
 npx expo run:android
 # 或 npx expo run:ios
 ```
@@ -70,20 +72,20 @@ npm run ci
 cd apps/mobile && npx tsc -p tsconfig.json --noEmit
 ```
 
-当前基线包含 57 项单元测试，以及设计令牌、类型、设计约束和性能预算检查。
+当前基线包含 97 项仓库测试和 10 项移动端 Jest 测试，以及设计令牌、类型、设计约束和性能预算检查。
 
 ### 接入真实天气
 
-App 默认设置 `EXPO_PUBLIC_PROVIDER=mock`。真实数据通过 Cloudflare Worker BFF 聚合彩云天气 v2.6 综合接口，凭据只保存在 Worker 环境。当前账号实测返回 48 小时、3 日、实况空气和生活指数，分钟级降水与预警能力按套餐实际覆盖展示。
+App 默认设置 `EXPO_PUBLIC_PROVIDER=bff`，生产构建不能使用 mock。真实数据通过 Cloudflare Worker BFF 聚合彩云、Open-Meteo、MET Norway、NOAA NWS 与 CAMS，凭据只保存在 Worker 环境。分钟级降水、空气与预警能力按实际上游覆盖展示，单源失败会标明来源状态，不会用硬编码天气补齐。
 
 ```bash
 cp .env.example .env.local
 # 配置 BFF 后设置以下客户端变量
 EXPO_PUBLIC_PROVIDER=bff
-EXPO_PUBLIC_BFF_URL=https://<Worker 域名>
+EXPO_PUBLIC_BFF_URL=https://day24-bff.io2oul.workers.dev
 ```
 
-完整配置见 [`apps/bff/README.md`](apps/bff/README.md) 和 [`docs/05-data-layer.md`](docs/05-data-layer.md)。生产 BFF 必须使用 HTTPS，不要把私钥放入 `EXPO_PUBLIC_` 变量。本轮代码审查、隐私与 SDK 验证见 [`docs/11-code-review-v2.md`](docs/11-code-review-v2.md)。
+完整配置见 [`apps/bff/README.md`](apps/bff/README.md)，来源覆盖、额度、字段和融合算法见 [`docs/18-weather-sources-fusion.md`](docs/18-weather-sources-fusion.md)。生产 BFF 必须使用 HTTPS，不要把私钥放入 `EXPO_PUBLIC_` 变量。本轮代码审查、隐私与 SDK 验证见 [`docs/11-code-review-v2.md`](docs/11-code-review-v2.md)。
 
 ## 工程质量
 
@@ -95,7 +97,7 @@ EXPO_PUBLIC_BFF_URL=https://<Worker 域名>
 | 标签切换 | 仍有转场慢帧，彩云版最大帧完成耗时 68.36ms，继续优化 |
 | 响应体积 | 示例聚合响应约 2.83 KB gzip，预算 6 KB |
 | 真实上游 | 北京、香港、佛山、新加坡彩云响应通过共享契约，48 小时与当前套餐 3 日数据完整 |
-| 自动化检查 | 57 项测试及 CI 门禁通过 |
+| 自动化检查 | 97 项仓库测试、10 项移动端 Jest 测试及 CI 门禁通过 |
 
 测量口径和限制见 [`docs/06-performance.md`](docs/06-performance.md)，原始摘要见 [`reports/perf/2026-12-22-2509FPN0BC-caiyun.json`](reports/perf/2026-12-22-2509FPN0BC-caiyun.json) 与 [`reports/perf/2026-12-22-2509FPN0BC-weather-v2.json`](reports/perf/2026-12-22-2509FPN0BC-weather-v2.json)。彩云版实测 PSS 487244KB，内存尚未达标。当前数据不替代 Hermes JS 采样，也不代表低端 Android 或 iOS 的表现。
 
@@ -115,7 +117,8 @@ scripts/              设计约束和性能门禁
 
 ## 发布状态与边界
 
-- v0.2.2 预览 APK 使用本地示例数据与 debug 签名。主分支彩云联调版本需要连接 BFF，生产 Worker 与生产签名尚未部署。
+- 生产 BFF 已部署至 `https://day24-bff.io2oul.workers.dev`，使用 KV 缓存和 Worker secrets。`0.2.3 (6)` arm64 候选包已连接生产 HTTPS 域名，关闭明文流量与 localhost 测试例外。
+- v0.2.2 预览 APK 使用本地示例数据与 debug 签名；当前多源候选包仍使用 debug 签名，正式商店签名尚未配置。
 - iOS 工程代码已具备，但尚未进行真机构建与验收。
 - 像素级视觉回归、Maestro、Hermes JS 采样和更多设备覆盖仍在任务队列中。
 - 生产发布需要配置降雨与预警推送、隐私清单、商店素材与正式签名。

@@ -118,6 +118,6 @@ npm run test            # 40 个单测
 npm run lint            # 设计约束门禁
 npm run perf:gate       # 一屏体积 + 请求数 + 真机基准报告（若有）
 python3 design/shoot.py # 重出 7 张效果图（需 playwright chromium）
-cd apps/bff && npx wrangler dev     # 起 BFF（需要 .env 里的和风密钥）
-cd apps/mobile && EXPO_PUBLIC_PROVIDER=bff npx expo run:ios   # 走真数据
+cd apps/bff && npx wrangler dev     # 本地 BFF（凭据放 .dev.vars）
+cd apps/mobile && EXPO_PUBLIC_PROVIDER=bff EXPO_PUBLIC_BFF_URL=https://day24-bff.io2oul.workers.dev npx expo run:ios
 ```

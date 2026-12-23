@@ -286,6 +286,7 @@
   --motion-duration-weather-wind: 3400ms;
   --motion-duration-weather-fog: 18000ms;
   --motion-duration-weather-night: 9000ms;
+  --motion-duration-tab-velocity-max-age: 80ms;
   --motion-easing-standard: cubic-bezier(0.32, 0.72, 0, 1);
   --motion-easing-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
   --motion-easing-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -295,7 +296,11 @@
   --motion-press-opacity: 0.7;
   --motion-marker-breath-scale: 1.08;
   --motion-figure-count-up: 400;
-  --motion-tab-pill-slide: 250px;
+  --motion-tab-pill-slide: 250ms;
+  --motion-tab-pill-damping-ratio: 0.86;
+  --motion-tab-pill-velocity-scale: 0.12;
+  --motion-tab-gesture-activation: 8px;
+  --motion-tab-gesture-vertical-tolerance: 12px;
   --atmos-quiet-top-height: 330px;
   --atmos-quiet-mist-alpha: 0.9;
   --atmos-quiet-glow-alpha: 0.34;
@@ -754,7 +759,7 @@ body.view-gallery{padding:40px}
 .tab-pill{
   position:absolute;top:4px;bottom:4px;left:4px;width:calc((216px - 8px) / 3);
   border-radius:9999px;background:color-mix(in srgb,var(--ref-glow) 24%,transparent);border:.5px solid color-mix(in srgb,var(--ref-tint) 26%,transparent);
-  transition:transform var(--motion-duration-fast) var(--motion-easing-out);
+  transition:transform var(--motion-tab-pill-slide) var(--motion-easing-spring);
 }
 .tabbar button{
   all:unset;position:relative;z-index:1;flex:1;height:100%;border-radius:9999px;cursor:pointer;
@@ -2404,7 +2409,15 @@ const CAIYUN_SAMPLE = {
       "dailyCount": 3,
       "minutelyAvailable": false,
       "alertsAvailable": false
-    }
+    },
+    "sources": [
+      { "id": "caiyun", "name": "彩云天气", "status": "used" },
+      { "id": "open-meteo", "name": "Open-Meteo", "status": "fallback" },
+      { "id": "met-norway", "name": "MET Norway", "status": "fallback" },
+      { "id": "nws", "name": "NOAA NWS", "status": "unavailable", "reason": "out-of-coverage" },
+      { "id": "cams", "name": "Copernicus CAMS", "status": "fallback" }
+    ],
+    "fusion": { "confidence": "high", "temperatureSpreadC": 1, "sourceCount": 3, "rejectedCount": 0, "agreement": "consistent" }
   },
   "updatedAt": "2026-12-21T16:13:30Z",
   "attribution": {
@@ -2681,6 +2694,7 @@ function dataStatePreview() {
 function weatherDetails() {
   const sample = APP.sample;
   if (!sample) return '';
+  const sources = (sample.insights.sources || []).filter((source) => source.status !== 'unavailable').map((source) => source.name).join(' · ') || sample.attribution.text;
   const trend = sample.insights.airTrend.slice(0, 24).map((point) => point.aqi);
   const pollutants = sample.air.pollutants.map((item) => '<div class="detail-cell"><span class="l">' + item.key.replace('pm2_5', 'PM2.5').toUpperCase() + '</span><span class="v">' + item.value + ' <span class="u">' + item.unit + '</span></span></div>').join('');
   const facts = [
@@ -2695,7 +2709,7 @@ function weatherDetails() {
     tempChart(trend, 0, { h: 76 }) + '<div class="axis"><span>现在</span><span>12 小时后</span><span>23 小时后</span></div><div class="pollutants">' + pollutants + '</div></div>' +
     '<div class="p p--list"><div class="p-head"><span class="p-title">生活建议</span></div>' + sample.insights.lifeIndices.map((item) => row({ ic: 'layers', title: item.title, value: item.description })).join('') + '</div>' +
     '<div class="p"><div class="p-head"><span class="p-title">此刻的天气细节</span></div><div class="weather-facts">' + facts + '</div></div>' +
-    '<div class="data-coverage">实况 · ' + sample.insights.coverage.hourlyCount + ' 小时预报 · ' + sample.insights.coverage.dailyCount + ' 天预报<br>分钟级降水与预警能力按当前套餐实际覆盖显示。<br>' + sample.attribution.text + '</div>';
+    '<div class="data-coverage">实况 · ' + sample.insights.coverage.hourlyCount + ' 小时预报 · ' + sample.insights.coverage.dailyCount + ' 天预报<br>分钟级降水与预警能力按当前套餐实际覆盖显示。<br>' + sources + '</div>';
 }
 
 function screenToday(weather = 'partlyCloudy') {
@@ -2929,7 +2943,7 @@ function wire(d) {
   const smart = d.querySelector('.smart-insight');
   const smartItems = [
     { eyebrow:'今日气温', title:(APP.week[0]?.min ?? 0)+'° – '+(APP.week[0]?.max ?? 0)+'°', detail:'点击查看逐小时温度变化', icon:'thermometer', action:'hourly', score:35 },
-    { eyebrow:'明日有雨', title:'明日降水与出行安排', detail:'查看未来 48 小时降水概率', icon:'umbrella', action:'hourly', score:APP.hourlyPop.some((value)=>value>=50)?76:28 },
+    { eyebrow:(APP.sample?.days[1]?.pop ?? Math.max(...APP.hourlyPop)/100)>=.5?'明日有雨':(APP.sample?.days[1]?.pop ?? Math.max(...APP.hourlyPop)/100)>0?'明日可能降水':'明日暂无降水', title:'明日降水与出行安排', detail:'查看未来 48 小时降水概率', icon:'umbrella', action:'hourly', score:APP.hourlyPop.some((value)=>value>=50)?76:28 },
     { eyebrow:'天气提醒', title:d.querySelector('.weather-alert')?'雷阵雨黄色预警示例':'当前没有需要立即处理的提醒', detail:d.querySelector('.weather-alert')?'查看预警详情与发布来源':'预警、空气和紫外线变化会优先显示', icon:d.querySelector('.weather-alert')?'bell':'air', action:d.querySelector('.weather-alert')?'alert':'air', score:d.querySelector('.weather-alert')?100:24 }
   ].sort((a,b)=>b.score-a.score);
   let smartIndex = 0;
@@ -3002,26 +3016,45 @@ function wire(d) {
 
   let tabSwipeX = null;
   let tabDragged = false;
+  let tabDragStart = 0;
+  let tabLastX = 0;
+  let tabLastTime = 0;
+  let tabVelocityX = 0;
   const tabbar = d.querySelector('.tabbar');
   const tabWidth = (216 - 8) / 3;
   const clampTab = (position) => Math.max(0, Math.min(TABS.length - 1, position));
+  const rootStyle = getComputedStyle(document.documentElement);
+  const activation = parseFloat(rootStyle.getPropertyValue('--motion-tab-gesture-activation'));
+  const velocityScale = parseFloat(rootStyle.getPropertyValue('--motion-tab-pill-velocity-scale'));
+  const velocityMaxAge = parseFloat(rootStyle.getPropertyValue('--motion-duration-tab-velocity-max-age'));
   tabbar.addEventListener('pointerdown', (event) => {
+    const current = TABS.indexOf(stage.querySelector('.scr.is-active').dataset.screen);
+    const transform = new DOMMatrixReadOnly(getComputedStyle(pill).transform);
+    tabDragStart = clampTab(Number.isFinite(transform.m41) ? transform.m41 / tabWidth : current);
     tabSwipeX = event.clientX;
+    tabLastX = event.clientX;
+    tabLastTime = event.timeStamp;
+    tabVelocityX = 0;
     tabDragged = false;
+    pill.style.transition = 'none';
   });
   tabbar.addEventListener('pointermove', (event) => {
-    if (tabSwipeX === null || Math.abs(event.clientX - tabSwipeX) < 16) return;
+    if (tabSwipeX === null || (!tabDragged && Math.abs(event.clientX - tabSwipeX) < activation)) return;
+    if (!tabDragged) tabbar.setPointerCapture(event.pointerId);
     tabDragged = true;
-    const current = TABS.indexOf(stage.querySelector('.scr.is-active').dataset.screen);
+    const elapsed = Math.max(1, event.timeStamp - tabLastTime);
+    tabVelocityX = (event.clientX - tabLastX) * 1000 / elapsed;
+    tabLastX = event.clientX;
+    tabLastTime = event.timeStamp;
     if (!reduced) {
-      pill.style.transition = 'none';
-      pill.style.transform = `translateX(${clampTab(current + (event.clientX - tabSwipeX) / tabWidth) * tabWidth}px)`;
+      pill.style.transform = `translateX(${clampTab(tabDragStart + (event.clientX - tabSwipeX) / tabWidth) * tabWidth}px)`;
     }
   });
   tabbar.addEventListener('pointerup', (event) => {
     if (tabSwipeX === null) return;
-    const current = TABS.indexOf(stage.querySelector('.scr.is-active').dataset.screen);
-    const next = Math.round(clampTab(current + (event.clientX - tabSwipeX) / tabWidth));
+    const position = tabDragStart + (event.clientX - tabSwipeX) / tabWidth;
+    const velocity = event.timeStamp - tabLastTime <= velocityMaxAge ? tabVelocityX : 0;
+    const next = Math.round(clampTab(position + (reduced ? 0 : velocity / tabWidth * velocityScale)));
     tabSwipeX = null;
     pill.style.transition = '';
     if (tabDragged) setTab(TABS[next]);

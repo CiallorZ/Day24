@@ -76,7 +76,7 @@ test('逐时：降水概率 0..1 被夹住，不会传出 78 这种值', () => {
   assert.equal(h.precipMm, 4.2);
 
   const pct = mapHour({ ...hour, precipitation: { ...hour.precipitation, probability: 78 } }, 'metric', false);
-  assert.ok(pct.pop <= 1 && pct.pop >= 0, `probability=78 应被归一，得到 ${pct.pop}`);
+  assert.ok(pct.pop !== undefined && pct.pop <= 1 && pct.pop >= 0, `probability=78 应被归一，得到 ${pct.pop}`);
 });
 
 test('空气质量：优先取所选标准的指数', () => {

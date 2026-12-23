@@ -31,8 +31,8 @@ export function mapCaiyunCurrent(dto: CaiyunResponse['result']['realtime'], unit
     temperature: temperature(dto.temperature, units), feelsLike: temperature(dto.apparent_temperature, units),
     humidity: clamp(dto.humidity), dewPoint: temperature(dto.temperature - (100 - dto.humidity * 100) / 5, units),
     pressure: round(dto.pressure / 100), visibility: distance(dto.visibility, units),
-    uvIndex: clamp(Math.round(dto.life_index?.ultraviolet?.index ?? 0), 15), cloudCover: clamp(dto.cloudrate),
-    wind: { speed: speed(dto.wind.speed, units), gust: speed(dto.wind.speed, units), scale: windScale(dto.wind.speed), degree: direction(dto.wind.direction), compass: compassZh(dto.wind.direction) },
+    uvIndex: dto.life_index?.ultraviolet?.index === undefined ? undefined : clamp(Math.round(dto.life_index.ultraviolet.index), 15), cloudCover: clamp(dto.cloudrate),
+    wind: { speed: speed(dto.wind.speed, units), scale: windScale(dto.wind.speed), degree: direction(dto.wind.direction), compass: compassZh(dto.wind.direction) },
     precip: { mmPerHour: amount(dto.precipitation.local.intensity, units), type: ['snow', 'heavySnow'].includes(condition) ? 'snow' : wet ? 'rain' : 'none' },
   };
 }
@@ -40,8 +40,11 @@ export function mapCaiyunCurrent(dto: CaiyunResponse['result']['realtime'], unit
 export function mapCaiyunAir(dto: CaiyunResponse['result']['realtime']['air_quality'], scale: 'cn' | 'us', at: string): AirQuality | null {
   if (!dto) return null;
   const standard = scale === 'cn' ? 'chn' : 'usa';
+  const category = dto.description[standard];
+  const pollutantValues = [dto.pm25, dto.pm10, dto.o3, dto.no2, dto.so2, dto.co];
+  if (category.includes('缺数据') || (!category && dto.aqi[standard] === 0 && pollutantValues.every((value) => value === 0))) return null;
   return {
-    at, aqi: Math.round(dto.aqi[standard]), scale, category: dto.description[standard], primary: null,
+    at, aqi: Math.round(dto.aqi[standard]), scale, category, primary: null,
     pollutants: [
       { key: 'pm2_5' as const, value: dto.pm25 }, { key: 'pm10' as const, value: dto.pm10 },
       { key: 'o3' as const, value: dto.o3 }, { key: 'no2' as const, value: dto.no2 },
@@ -60,10 +63,10 @@ export function mapCaiyunHours(dto: CaiyunResponse['result']['hourly'], units: U
     return {
       at: at(value), condition, temperature: temperature(value.value, units),
       feelsLike: temperature(dto.apparent_temperature[index]?.value ?? value.value, units),
-      pop: clamp((rain?.probability ?? 0) / 100), precipMm: amount(rain?.value ?? 0, units),
+      pop: rain?.probability === undefined ? undefined : clamp(rain.probability / 100), precipMm: rain?.value === undefined ? undefined : amount(rain.value, units),
       windSpeed: speed(dto.wind[index]?.speed ?? 0, units), windDirection: dto.wind[index] ? direction(dto.wind[index].direction) : undefined,
-      uvIndex: clamp((dto.dswrf?.[index]?.value ?? 0) / 25, 15), humidity: dto.humidity[index]?.value, cloudCover: dto.cloudrate[index]?.value,
-      visibility: distance(dto.visibility[index]?.value ?? 0, units), pressure: round((dto.pressure[index]?.value ?? 0) / 100),
+      uvIndex: dto.dswrf?.[index]?.value === undefined ? undefined : clamp(dto.dswrf[index]!.value / 25, 15), humidity: dto.humidity[index]?.value, cloudCover: dto.cloudrate[index]?.value,
+      visibility: dto.visibility[index]?.value === undefined ? undefined : distance(dto.visibility[index]!.value, units), pressure: dto.pressure[index]?.value === undefined ? undefined : round(dto.pressure[index]!.value / 100),
       aqi: aqi[index]?.value[scale === 'cn' ? 'chn' : 'usa'],
     };
   });
@@ -78,10 +81,10 @@ export function mapCaiyunDays(dto: CaiyunResponse['result']['daily'], units: Uni
     return {
       date: value.date.slice(0, 10), condition, text: WeatherText[condition],
       min: temperature(value.min, units), max: temperature(value.max, units),
-      pop: clamp((dto.precipitation[index]?.probability ?? 0) / 100), precipMm: amount(dto.precipitation[index]?.avg ?? 0, units),
-      uvIndexMax: clamp(Number(dto.life_index?.ultraviolet?.[index]?.index ?? 0), 15),
+      pop: dto.precipitation[index]?.probability === undefined ? undefined : clamp(dto.precipitation[index]!.probability! / 100), precipMm: dto.precipitation[index]?.avg === undefined ? undefined : amount(dto.precipitation[index]!.avg, units),
+      uvIndexMax: dto.life_index?.ultraviolet?.[index]?.index === undefined ? undefined : clamp(Number(dto.life_index.ultraviolet[index]!.index), 15),
       sunrise: astro?.sunrise.time ?? '--:--', sunset: astro?.sunset.time ?? '--:--',
-      humidity: dto.humidity[index]?.avg, cloudCover: dto.cloudrate[index]?.avg, visibility: distance(dto.visibility[index]?.avg ?? 0, units),
+      humidity: dto.humidity[index]?.avg, cloudCover: dto.cloudrate[index]?.avg, visibility: dto.visibility[index]?.avg === undefined ? undefined : distance(dto.visibility[index]!.avg, units),
       windSpeed: speed(dto.wind[index]?.avg.speed ?? 0, units), windGust: speed(dto.wind[index]?.max.speed ?? 0, units),
       windDirection: dto.wind[index] ? direction(dto.wind[index].avg.direction) : undefined,
       aqi: dto.air_quality?.aqi[index]?.avg[standard], aqiMax: dto.air_quality?.aqi[index]?.max[standard],
@@ -98,7 +101,7 @@ export function caiyunInsights(dto: CaiyunResponse['result'], scale: 'cn' | 'us'
   const minutely = dto.minutely;
   return {
     summary: dto.forecast_keypoint, hourlySummary: dto.hourly.description, lifeIndices,
-    airTrend: (dto.hourly.air_quality?.aqi ?? []).map((item) => ({ at: item.datetime, aqi: item.value[scale === 'cn' ? 'chn' : 'usa'] })),
+    airTrend: mapCaiyunAir(dto.realtime.air_quality, scale, '') ? (dto.hourly.air_quality?.aqi ?? []).map((item) => ({ at: item.datetime, aqi: item.value[scale === 'cn' ? 'chn' : 'usa'] })) : [],
     minutely: minutely ? { description: minutely.description, precipitation: minutely.precipitation_2h.slice(0, 120), probability: minutely.probability?.slice(0, 4) ?? [], accumulation: minutely.accumulation?.slice(0, 2) ?? [] } : undefined,
     coverage: { hourlyCount: dto.hourly.temperature.length, dailyCount: dto.daily.temperature.length, minutelyAvailable: Boolean(minutely), alertsAvailable: Boolean(dto.alert) },
   };

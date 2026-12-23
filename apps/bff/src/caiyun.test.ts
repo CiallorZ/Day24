@@ -40,6 +40,15 @@ test('metric:v2 实况与空气质量：气压 Pa 转 hPa、风速已为 km/h、
   assert.equal(air?.pollutants.find((item) => item.key === 'co')?.unit, 'mg/m³');
 });
 
+test('彩云明确返回缺数据时不把全零占位当成清洁空气', () => {
+  const missing: CaiyunResponse['result']['realtime']['air_quality'] = {
+    pm25: 0, pm10: 0, o3: 0, so2: 0, no2: 0, co: 0,
+    aqi: { chn: 0, usa: 0 }, description: { chn: '缺数据', usa: '' },
+  };
+  assert.equal(mapCaiyunAir(missing, 'cn', '2026-12-22T00:00:00Z'), null);
+  assert.equal(mapCaiyunAir(missing, 'us', '2026-12-22T00:00:00Z'), null);
+});
+
 test('彩云风向 360 度与负角度都归一化到共享契约范围', () => {
   const hour = { datetime: '2026-12-22T08:00+08:00', value: 20 };
   const hours = mapCaiyunHours({

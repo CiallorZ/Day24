@@ -4,13 +4,15 @@
 
 ## 当前数据源
 
-主源为彩云天气 v2.6 综合天气接口，Open-Meteo 提供多模型补充与独立兜底，CAMS 补充紫外线和美标空气能力。和风天气 v1 代码保留为备用源。
+主源为彩云天气 v2.6 综合天气接口，Open-Meteo、MET Norway 提供全球补充与独立兜底，NOAA NWS 在美国覆盖地区补充官方观测和预警，CAMS 补充紫外线、美标空气和趋势。和风天气 v1 代码保留，但没有凭据时不会进入生产请求路径。
+
+来源覆盖、额度、字段、许可和算法详见 [`docs/18-weather-sources-fusion.md`](../../docs/18-weather-sources-fusion.md)。
 
 | 数据 | 当前映射 |
 |---|---|
 | 实况 | 温度、体感、湿度、气压、能见度、云量、风、降水强度 |
 | 预报 | 48 小时逐时与套餐允许的逐日数据，当前账号实测返回 3 日 |
-| 空气 | 国标/美标 AQI、48 小时趋势、PM2.5、PM10、O₃、NO₂、SO₂、CO |
+| 空气 | 彩云国标/美标 AQI；CAMS 美标 AQI 兜底、48 小时趋势、PM2.5、PM10、O₃、NO₂、SO₂、CO |
 | 生活指数 | 紫外线、舒适度、穿衣、洗车、感冒风险 |
 | 天文 | 日出、日落，并结合本地算法计算正午、黄金时刻和日照长度 |
 | 增强能力 | 分钟级降水与预警按套餐实际返回映射，未返回时明确标注覆盖状态 |
@@ -37,7 +39,13 @@ curl "localhost:8787/v1/screen?lat=39.9042&lon=116.4074&tz=Asia/Shanghai&hours=4
 
 生产环境使用 `wrangler secret put CAIYUN_APP_KEY`、`CAIYUN_APP_SECRET` 和可选的 `CLIENT_KEY`，不要把凭据写入 `wrangler.toml` 或 `EXPO_PUBLIC_` 变量。
 
-App 禁止明文 HTTP。真机和模拟器应连接 `EXPO_PUBLIC_BFF_URL=https://<Worker 域名>`。局域网 HTTP 仅限临时测试构建，在仓库外的构建副本单独开启，不把该网络配置带回主工程。
+## 已部署环境
+
+生产地址为 `https://day24-bff.io2oul.workers.dev`。`DAY24_CACHE` 使用正式 KV，缓存键为 `screen:v6:multi-source:*`。彩云凭据和认证模式保存在 Worker secrets，客户端只接收聚合后的天气数据。
+
+2026-12-23 生产验收：健康检查 200；北京与纽约均返回 48 小时、7 日并通过契约；北京复测彩云、Open-Meteo、MET 与 CAMS 可用，第二次请求命中缓存；纽约返回 CAMS 美标空气与 3 条 NWS 预警；新加坡城市搜索返回真实坐标与时区。上游短时失败时保留来源状态并由其他真实来源接管。
+
+App 禁止明文 HTTP。生产默认连接 `https://day24-bff.io2oul.workers.dev`，也可用 `EXPO_PUBLIC_BFF_URL` 覆盖。局域网 HTTP 仅限临时测试构建，在仓库外的构建副本单独开启，不把该网络配置带回主工程。
 
 城市搜索使用本地目录优先，随后查询 Open-Meteo Geocoding（GeoNames），远端失败时回退本地目录。返回结果包含稳定 ID、坐标和 IANA 时区。公共接口用于非商业预览，商业发布前需改用 Open-Meteo 商业地理编码端点并配置凭据。
 
@@ -48,9 +56,15 @@ index.ts             路由、缓存、并发合并、错误出口
 caiyun.ts            彩云签名、取数与上游类型
 caiyun-bundle.ts     彩云整屏聚合
 caiyun-mappers.ts    天气码、单位、预警与生活指数映射
+met-norway.ts        MET Norway 全球预报适配
+nws.ts               NOAA NWS 美国观测、预报与预警适配
+weather-estimator.ts 加权中位数、MAD 离群剔除与稳健估计
+weather-fusion.ts    多源对齐、融合、状态与降级
+public-api.ts        公共源 UA、超时与 HTTP 缓存
+source-catalog.ts    来源署名与可信度权重
 catalog.ts           本地城市目录与搜索
 qweather.ts          备用源取数与重试
-mappers.ts           备用源单位换算
+mappers.ts           共享单位换算与备用源映射
 ```
 
 `ScreenBundle.parse` 在 Worker 出口和客户端入口各执行一次。风向会归一化到 `0…359`，降水概率统一为 `0…1`，日降水的 `avg` 保留为平均降水强度，不作为累计降水量展示。
@@ -60,13 +74,14 @@ mappers.ts           备用源单位换算
 - `screen:*` 缓存 300 秒，响应头 `x-cache: hit|miss` 可用于检查命中。
 - 同一网格的并发请求由 `inflight` 合并，避免重复消耗上游配额。
 - 彩云分钟级降水或预警缺失不会阻塞整屏，覆盖信息通过 `insights.coverage` 传给 UI。
-- 备用和风源的实况失败会返回上游错误，空气和预警可独立降级，客户端使用本地快照兜底。
+- 四个天气源独立降级，NWS 非覆盖地区不请求；全部失败才返回错误，客户端使用此前的真实快照兜底。
+- 公共源按 `max-age`/`Expires` 缓存并支持 `If-Modified-Since`，避免重复消耗配额。
 
 ## 多源融合
 
-- 两源温差 ≤3°C 时才加权，温度与体感按彩云 75%、Open-Meteo 25%，其他实况按 80%/20%。温差过大保留彩云并标记 `review`。
-- 风向用单位矢量平均，Open-Meteo 补充露点、阵风与逐日，CAMS 补充紫外线和美标空气数据。
-- Open-Meteo 失败返回彩云单源，彩云失败使用 Open-Meteo 独立兜底，两者均失败由客户端快照接续。
-- `insights.sources` 记录来源，`insights.fusion` 记录置信状态与摄氏度源温差，旧客户端可忽略这些可选字段。
+- 三个及以上样本使用加权中位数与 MAD 剔除离群值，双源严重分歧保留高可信源。接受样本按可靠性权重平均。
+- 风向用单位矢量平均，MET/NWS 补充官方预报与观测，CAMS 补充紫外线、美标空气与趋势。预警按 ID 合并，正文保持原样。
+- 缺测字段保持缺测，不填 0；MET 确定性降水不参与概率平均，6 小时降水先换算小时强度。
+- `insights.sources` 记录 used/fallback/unavailable、覆盖与失败原因，`insights.fusion` 记录样本数、剔除数、一致性和摄氏温差。
 
-完整算法与许可边界见 [`docs/11-code-review-v2.md`](../../docs/11-code-review-v2.md)。Open-Meteo 免费接口仅用于非商业原型，商业使用需要相应许可，来源链接必须随数据展示。
+完整算法与许可边界见 [`docs/18-weather-sources-fusion.md`](../../docs/18-weather-sources-fusion.md)。Open-Meteo 免费接口仅用于非商业原型，商业使用需要相应许可，来源链接必须随数据展示。

@@ -10,6 +10,7 @@ __pycache__/
 .env.local
 .dev.vars
 .wrangler/
+worker-configuration.d.ts
 coverage/
 mockups/archive/
 docs/perf/*.json

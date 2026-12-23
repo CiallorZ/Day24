@@ -93,6 +93,15 @@ const dist = (v: QwValue, u: Units) => {
   return round1(u === 'metric' ? km : km2mi(km));
 };
 
+/** 公共气象源也统一复用这里的单位换算，客户端始终只读 bundle.units。 */
+export const mapTemperature = temp;
+export const mapSpeed = speed;
+export const mapDistance = dist;
+export const mapPrecipitation = (v: QwValue, u: Units) => round1(u === 'metric' ? toMm(v) : toMm(v) / 25.4);
+export const mapPressure = (pascal: number) => round1(pascal / 100);
+export const mapWindScale = (kmh: number) => [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118].findIndex((limit) => kmh < limit) + 1 || 12;
+export const mapWindScaleValue = (value: number, u: Units) => mapWindScale(u === 'metric' ? value : value / 0.621371);
+
 /* ---------------- 天气现象：100+ 上游码 → 12 个内部码 ---------------- */
 
 export function toWeatherCode(raw: string | undefined, isNight = false): WeatherCode {

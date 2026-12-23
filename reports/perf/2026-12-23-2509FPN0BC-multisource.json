@@ -1,0 +1,326 @@
+{
+  "device": "2509FPN0BC",
+  "serial": "adb-caf060a1-D5UIHm._adb-tls-connect._tcp",
+  "provider": "multi-source-bff",
+  "mode": "all",
+  "steady": {
+    "name": "steady-current-weather",
+    "sampleFrames": 120,
+    "completionOver20ms": 0,
+    "completionOver34ms": 0,
+    "maxCompletionMs": 18.32,
+    "displayFps": 60.11,
+    "displayIntervalsOver20ms": 0,
+    "counters": {
+      "Total frames rendered": "2054",
+      "Janky frames": "0 (0.00%)",
+      "Janky frames (legacy)": "1082 (52.68%)",
+      "95th percentile": "13ms",
+      "Number Missed Vsync": "0",
+      "Number Frame deadline missed": "0"
+    }
+  },
+  "scroll": [
+    {
+      "name": "today-scroll-01",
+      "sampleFrames": 120,
+      "completionOver20ms": 0,
+      "completionOver34ms": 0,
+      "maxCompletionMs": 12.73,
+      "displayFps": 121.16,
+      "displayIntervalsOver20ms": 0,
+      "counters": {
+        "Total frames rendered": "294",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "26 (8.84%)",
+        "95th percentile": "11ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      }
+    },
+    {
+      "name": "today-scroll-02",
+      "sampleFrames": 120,
+      "completionOver20ms": 0,
+      "completionOver34ms": 0,
+      "maxCompletionMs": 12.45,
+      "displayFps": 120.12,
+      "displayIntervalsOver20ms": 0,
+      "counters": {
+        "Total frames rendered": "308",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "18 (5.84%)",
+        "95th percentile": "11ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      }
+    },
+    {
+      "name": "today-scroll-03",
+      "sampleFrames": 120,
+      "completionOver20ms": 0,
+      "completionOver34ms": 0,
+      "maxCompletionMs": 12.99,
+      "displayFps": 120.07,
+      "displayIntervalsOver20ms": 0,
+      "counters": {
+        "Total frames rendered": "354",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "28 (7.91%)",
+        "95th percentile": "11ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      }
+    },
+    {
+      "name": "today-scroll-04",
+      "sampleFrames": 120,
+      "completionOver20ms": 0,
+      "completionOver34ms": 0,
+      "maxCompletionMs": 18.38,
+      "displayFps": 120.1,
+      "displayIntervalsOver20ms": 0,
+      "counters": {
+        "Total frames rendered": "306",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "106 (34.64%)",
+        "95th percentile": "16ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      }
+    },
+    {
+      "name": "today-scroll-05",
+      "sampleFrames": 120,
+      "completionOver20ms": 0,
+      "completionOver34ms": 0,
+      "maxCompletionMs": 13.26,
+      "displayFps": 120.1,
+      "displayIntervalsOver20ms": 0,
+      "counters": {
+        "Total frames rendered": "304",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "26 (8.55%)",
+        "95th percentile": "11ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      }
+    },
+    {
+      "name": "today-scroll-06",
+      "sampleFrames": 120,
+      "completionOver20ms": 0,
+      "completionOver34ms": 0,
+      "maxCompletionMs": 14.37,
+      "displayFps": 120.1,
+      "displayIntervalsOver20ms": 0,
+      "counters": {
+        "Total frames rendered": "302",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "26 (8.61%)",
+        "95th percentile": "12ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      }
+    },
+    {
+      "name": "today-scroll-07",
+      "sampleFrames": 120,
+      "completionOver20ms": 0,
+      "completionOver34ms": 0,
+      "maxCompletionMs": 12.36,
+      "displayFps": 120.11,
+      "displayIntervalsOver20ms": 0,
+      "counters": {
+        "Total frames rendered": "308",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "26 (8.44%)",
+        "95th percentile": "11ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      }
+    },
+    {
+      "name": "today-scroll-08",
+      "sampleFrames": 120,
+      "completionOver20ms": 0,
+      "completionOver34ms": 0,
+      "maxCompletionMs": 13.65,
+      "displayFps": 120.14,
+      "displayIntervalsOver20ms": 0,
+      "counters": {
+        "Total frames rendered": "304",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "26 (8.55%)",
+        "95th percentile": "12ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      }
+    }
+  ],
+  "tabs": [
+    {
+      "name": "tab-01",
+      "sampleFrames": 72,
+      "completionOver20ms": 4,
+      "completionOver34ms": 0,
+      "maxCompletionMs": 33.3,
+      "displayFps": 76.14,
+      "displayIntervalsOver20ms": 3,
+      "counters": {
+        "Total frames rendered": "160",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "28 (17.50%)",
+        "95th percentile": "21ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      }
+    },
+    {
+      "name": "tab-02",
+      "sampleFrames": 41,
+      "completionOver20ms": 4,
+      "completionOver34ms": 0,
+      "maxCompletionMs": 29.58,
+      "displayFps": 81.45,
+      "displayIntervalsOver20ms": 1,
+      "counters": {
+        "Total frames rendered": "90",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "26 (28.89%)",
+        "95th percentile": "22ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      }
+    },
+    {
+      "name": "tab-03",
+      "sampleFrames": 95,
+      "completionOver20ms": 2,
+      "completionOver34ms": 2,
+      "maxCompletionMs": 68.05,
+      "displayFps": 111.98,
+      "displayIntervalsOver20ms": 1,
+      "counters": {
+        "Total frames rendered": "188",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "12 (6.38%)",
+        "95th percentile": "13ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      }
+    },
+    {
+      "name": "tab-04",
+      "sampleFrames": 79,
+      "completionOver20ms": 2,
+      "completionOver34ms": 0,
+      "maxCompletionMs": 31.21,
+      "displayFps": 81.5,
+      "displayIntervalsOver20ms": 2,
+      "counters": {
+        "Total frames rendered": "174",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "20 (11.49%)",
+        "95th percentile": "14ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      }
+    },
+    {
+      "name": "tab-05",
+      "sampleFrames": 44,
+      "completionOver20ms": 2,
+      "completionOver34ms": 0,
+      "maxCompletionMs": 23.29,
+      "displayFps": 105.47,
+      "displayIntervalsOver20ms": 0,
+      "counters": {
+        "Total frames rendered": "98",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "16 (16.33%)",
+        "95th percentile": "16ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      }
+    },
+    {
+      "name": "tab-06",
+      "sampleFrames": 98,
+      "completionOver20ms": 2,
+      "completionOver34ms": 0,
+      "maxCompletionMs": 32.7,
+      "displayFps": 114.33,
+      "displayIntervalsOver20ms": 1,
+      "counters": {
+        "Total frames rendered": "192",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "18 (9.38%)",
+        "95th percentile": "15ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      }
+    },
+    {
+      "name": "tab-07",
+      "sampleFrames": 77,
+      "completionOver20ms": 2,
+      "completionOver34ms": 0,
+      "maxCompletionMs": 25.32,
+      "displayFps": 82.25,
+      "displayIntervalsOver20ms": 0,
+      "counters": {
+        "Total frames rendered": "170",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "14 (8.24%)",
+        "95th percentile": "13ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      }
+    },
+    {
+      "name": "tab-08",
+      "sampleFrames": 45,
+      "completionOver20ms": 2,
+      "completionOver34ms": 0,
+      "maxCompletionMs": 23.27,
+      "displayFps": 75.54,
+      "displayIntervalsOver20ms": 1,
+      "counters": {
+        "Total frames rendered": "98",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "20 (20.41%)",
+        "95th percentile": "15ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      }
+    },
+    {
+      "name": "tab-09",
+      "sampleFrames": 96,
+      "completionOver20ms": 2,
+      "completionOver34ms": 2,
+      "maxCompletionMs": 37.44,
+      "displayFps": 113.17,
+      "displayIntervalsOver20ms": 1,
+      "counters": {
+        "Total frames rendered": "190",
+        "Janky frames": "0 (0.00%)",
+        "Janky frames (legacy)": "16 (8.42%)",
+        "95th percentile": "14ms",
+        "Number Missed Vsync": "0",
+        "Number Frame deadline missed": "0"
+      }
+    }
+  ],
+  "appRemainedForeground": true,
+  "totalPssKb": 296952,
+  "appVersion": "0.2.3",
+  "versionCode": 5,
+  "buildType": "release-optimized-debug-signed",
+  "weather": "北京真实多源数据",
+  "notes": [
+    "真机双屏导致 Maestro 驱动无法取得 idle，本报告使用 ADB 输入与 gfxinfo。",
+    "稳定天气动画按系统 LTPO 调度约 60fps；交互采样约 120fps。"
+  ]
+}

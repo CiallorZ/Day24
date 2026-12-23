@@ -17,14 +17,11 @@ import {
   type ScreenBundle as Bundle,
   type ScreenQuery as Query,
 } from '@day24/contract';
-import { sunTimes } from '@day24/core';
-import { createUpstream, PATHS, UpstreamError } from './qweather.js';
-import { mapAir, mapCurrent, mapDay, mapHour, mapWarning, isNightAt, type QwAir, type QwCurrent, type QwDay, type QwHour, type QwWarning } from './mappers.js';
+import { UpstreamError } from './qweather.js';
 import type { Env } from './types.js';
 import { buildFusedBundle } from './weather-fusion.js';
 import { searchGlobalPlaces } from './geocoding.js';
 
-const ATTRIBUTION = { text: '数据 和风天气', url: 'https://www.qweather.com' };
 const TTL_SCREEN = 300; // 实况 5 分钟；其余数据在 bundle 里被它兜住
 
 /* ---------------- 小工具 ---------------- */
@@ -50,56 +47,6 @@ function fail(code: ApiError['code'], status: number, message: string): Response
 /** 同一网格的并发请求合并成一次上游调用（弱网下显著省配额） */
 const inflight = new Map<string, Promise<Bundle>>();
 
-/* ---------------- 组装 ---------------- */
-
-async function buildBundle(env: Env, q: Query, placeName: string): Promise<Bundle> {
-  if (env.CAIYUN_APP_KEY) return buildFusedBundle(env, q, placeName);
-  const up = createUpstream(env);
-  const now = new Date();
-  const sun = sunTimes(now, q.lat, q.lon, q.tz);
-
-  // air / warning 独立降级：任何一个挂了都不能拖垮整屏
-  const [curR, hourlyR, dailyR, airR, warnR] = await Promise.allSettled([
-    up.getJson<QwCurrent>(PATHS.current(q.lat, q.lon)),
-    up.getJson<{ hours: QwHour[] }>(PATHS.hourly(q.lat, q.lon, q.hours)),
-    up.getJson<{ days: QwDay[] }>(PATHS.daily(q.lat, q.lon, q.days)),
-    up.getJson<QwAir>(PATHS.air(q.lat, q.lon)),
-    up.getJson<{ warnings?: QwWarning[] }>(PATHS.warning(q.lat, q.lon)),
-  ]);
-
-  if (curR.status === 'rejected') throw curR.reason;
-
-  const isNight = isNightAt(now, sun.sunrise, sun.sunset, q.tz);
-  const hours = hourlyR.status === 'fulfilled' ? hourlyR.value.hours : [];
-  const days = dailyR.status === 'fulfilled' ? dailyR.value.days : [];
-
-  const bundle: Bundle = {
-    place: { name: placeName, tz: q.tz, lat: q.lat, lon: q.lon },
-    units: q.units,
-    current: mapCurrent(curR.value, q.units, isNight),
-    hours: hours.map((h) => mapHour(h, q.units, isNight)),
-    days: days.map((d) => mapDay(d, q.units)),
-    air: airR.status === 'fulfilled' ? mapAir(airR.value, q.aqiScale) : null,
-    alerts:
-      warnR.status === 'fulfilled'
-        ? (warnR.value.warnings ?? []).filter((w) => w.status !== 'cancel').map(mapWarning)
-        : [],
-    sun: {
-      sunrise: sun.sunrise,
-      solarNoon: sun.solarNoon,
-      sunset: sun.sunset,
-      goldenHour: sun.goldenHour,
-      blueHour: sun.blueHour,
-      dayLengthMinutes: sun.dayLengthMinutes,
-      polar: sun.polar,
-    },
-    updatedAt: curR.value.validTime,
-    attribution: ATTRIBUTION,
-  };
-
-  return ScreenBundle.parse(bundle); // 出厂自检：不合格的响应绝不发给客户端
-}
-
 /* ---------------- 路由 ---------------- */
 
 export default {
@@ -108,7 +55,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 
     if (url.pathname === ROUTES.health) {
-      return json({ ok: true, ts: new Date().toISOString(), provider: env.CAIYUN_APP_KEY ? 'caiyun' : env.QWEATHER_API_HOST ? 'qweather' : 'missing' });
+      return json({ ok: true, ts: new Date().toISOString(), provider: 'multi-source' });
     }
 
     // 极轻的客户端鉴权：只用来挡掉扫描器，不承担安全职责（真正的安全是私钥不在客户端）
@@ -119,14 +66,14 @@ export default {
     try {
       if (url.pathname === ROUTES.screen) {
         const q = ScreenQuery.parse(Object.fromEntries(url.searchParams));
-        const key = `screen:v3:${env.CAIYUN_APP_KEY ? 'caiyun' : 'qweather'}:${gridKey(q.lat, q.lon)}:${q.hours}:${q.days}:${q.units}:${q.aqiScale}:${q.tz}`;
+        const key = `screen:v6:multi-source:${gridKey(q.lat, q.lon)}:${q.hours}:${q.days}:${q.units}:${q.aqiScale}:${q.tz}`;
 
         const cached = await env.DAY24_CACHE.get(key, 'json') as Bundle | null;
         if (cached) return json(cached, { headers: { 'x-cache': 'hit', 'cache-control': 'public, max-age=60' } });
 
         let flight = inflight.get(key);
         if (!flight) {
-          flight = buildBundle(env, q, url.searchParams.get('name') ?? '当前位置').finally(() => inflight.delete(key));
+          flight = buildFusedBundle(env, q, url.searchParams.get('name') ?? '当前位置').finally(() => inflight.delete(key));
           inflight.set(key, flight);
         }
         const bundle = ScreenBundle.parse(await flight);

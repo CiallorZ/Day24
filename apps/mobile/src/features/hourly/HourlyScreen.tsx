@@ -45,8 +45,10 @@ export function HourlyScreen() {
   const chartW = width - layout.pageMarginList * 2 - layout.panelPadX * 2;
   const labels = [0, 12, 24, 36, hours.length - 1].map((i) => (hours[i] ? formatClock(hours[i]!.at, data.place.tz, hour12) : ''));
   const temperaturePeak = hours.reduce<(typeof hours)[number] | undefined>((best, hour) => !best || hour.temperature > best.temperature ? hour : best, undefined);
-  const peakPop = Math.max(...hours.map((h) => h.pop));
-  const peakAt = hours.find((h) => h.pop === peakPop);
+  const probabilities = hours.flatMap((hour) => hour.pop === undefined ? [] : [hour.pop]);
+  const peakPop = probabilities.length ? Math.max(...probabilities) : undefined;
+  const peakAt = peakPop === undefined ? undefined : hours.find((h) => h.pop === peakPop);
+  const hasCompleteProbabilities = hours.length > 0 && probabilities.length === hours.length;
   const wind = data.current.wind;
 
   return (
@@ -94,8 +96,8 @@ export function HourlyScreen() {
         </View>
         <View onLayout={(e) => { offsets.current.pop = e.nativeEvent.layout.y; }} style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <Panel>
-            <PanelHead title="降水概率" summary={peakAt ? `${formatClock(peakAt.at, data.place.tz, hour12)} 前后 ${formatPercent(peakPop)}` : undefined} />
-            {hours.length ? <Bars values={hours.filter((_, i) => i % 4 === 0).map((h) => Math.round(h.pop * 100))} width={chartW} height={74} nowIndex={nowIndex / 4} labels={labels} nowLabel={0} /> : <T role="note">暂无降水数据</T>}
+            <PanelHead title="降水概率" summary={peakAt && peakPop !== undefined ? `${formatClock(peakAt.at, data.place.tz, hour12)} 前后 ${formatPercent(peakPop)}` : undefined} />
+            {hasCompleteProbabilities ? <Bars values={hours.filter((_, i) => i % 4 === 0).map((h) => Math.round(h.pop! * 100))} width={chartW} height={74} nowIndex={nowIndex / 4} labels={labels} nowLabel={0} /> : <T role="note">{hours.length ? '部分时段降水概率暂缺' : '暂无降水数据'}</T>}
           </Panel>
         </View>
         <View onLayout={(e) => { offsets.current.wind = e.nativeEvent.layout.y; }} style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
@@ -116,7 +118,7 @@ export function HourlyScreen() {
           <Panel variant="list" padded={false}>
             <View style={{ paddingHorizontal: layout.panelPadX, paddingTop: layout.panelPadY }}><T role="panelTitle">未来天气变化</T></View>
             {hours.filter((_, index) => index % 6 === 0).slice(0, 8).map((hour, index) => (
-              <Row key={hour.at} first={index === 0} title={formatClock(hour.at, data.place.tz, hour12)} sub={`降水 ${formatPercent(hour.pop)} · 湿度 ${hour.humidity !== undefined ? formatPercent(hour.humidity) : '暂无'} · 紫外线 ${Math.round(hour.uvIndex)}`} value={`${Math.round(hour.temperature)}°`} />
+              <Row key={hour.at} first={index === 0} title={formatClock(hour.at, data.place.tz, hour12)} sub={`降水 ${hour.pop === undefined ? '暂缺' : formatPercent(hour.pop)} · 湿度 ${hour.humidity !== undefined ? formatPercent(hour.humidity) : '暂无'} · 紫外线 ${hour.uvIndex === undefined ? '暂缺' : Math.round(hour.uvIndex)}`} value={`${Math.round(hour.temperature)}°`} />
             ))}
           </Panel>
         </View>

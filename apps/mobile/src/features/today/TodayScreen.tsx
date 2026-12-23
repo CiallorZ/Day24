@@ -87,8 +87,8 @@ export function TodayScreen() {
   const maxTemp = Math.max(data.current.temperature, ...todayHours.map((h) => h.temperature));
   const hottestHour = todayHours.find((h) => h.temperature === maxTemp);
   const today = data.days[0];
-  const peak = data.hours.reduce<(typeof data.hours)[number] | undefined>((best, hour) => !best || hour.pop > best.pop ? hour : best, undefined);
-  const umbrella = peak !== undefined && peak.pop > 0.5;
+  const peak = data.hours.reduce<(typeof data.hours)[number] | undefined>((best, hour) => hour.pop !== undefined && (!best || hour.pop > (best.pop ?? -1)) ? hour : best, undefined);
+  const umbrella = (peak?.pop ?? 0) > 0.5;
   const alert = data.alerts[0];
   const openAlert = (id: string) => {
     setAlertsOpen(false);
@@ -108,8 +108,8 @@ export function TodayScreen() {
   const nextDay = data.days[1];
   const smartInsights = buildSmartInsights({
     now, timezone: data.place.tz, minTemp: today?.min ?? data.current.temperature, maxTemp: today?.max ?? data.current.temperature,
-    nextDayPop: nextDay?.pop ?? peak?.pop ?? 0, nextDayMin: nextDay?.min, nextDayMax: nextDay?.max, nextDayText: nextDay?.text,
-    peakPop: peak?.pop ?? 0, peakLabel: peakTime || undefined, aqi: data.air?.aqi, uvIndex: data.current.uvIndex, alertTitle: alert?.title,
+    nextDayPop: nextDay?.pop ?? peak?.pop, nextDayMin: nextDay?.min, nextDayMax: nextDay?.max, nextDayText: nextDay?.text,
+    peakPop: peak?.pop, peakLabel: peakTime || undefined, aqi: data.air?.aqi, uvIndex: data.current.uvIndex, alertTitle: alert?.title,
   });
   const detailItems = weatherDetailItems(data);
 
@@ -165,7 +165,7 @@ export function TodayScreen() {
             </Pressable>
           </View>
           <T role="note" style={{ marginTop: 8 }}>{statement}</T>
-          <T role="note" style={{ marginTop: 3 }}>体感 {Math.round(data.current.feelsLike)}° · 湿度 {formatPercent(data.current.humidity)} · {data.current.wind.compass}风 {formatWind(data.current.wind.speed, data.units).replace(/ /g, '\u00a0')} · 日落 {data.sun.sunset}</T>
+          <T role="note" style={{ marginTop: 3 }}>体感 {Math.round(data.current.feelsLike)}° · 湿度 {data.current.humidity === undefined ? '暂缺' : formatPercent(data.current.humidity)} · {data.current.wind.compass}风 {formatWind(data.current.wind.speed, data.units).replace(/ /g, '\u00a0')} · 日落 {data.sun.sunset}</T>
         </View>
 
         {/* 温度面板：96–104pt 高的曲线 + 三枚 stamp，无坐标轴 */}

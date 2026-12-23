@@ -1,4 +1,5 @@
-export function averageDailyPrecipitation(days: readonly { precipMm: number }[]): number | null {
-  if (!days.length) return null;
-  return days.reduce((total, day) => total + day.precipMm, 0) / days.length;
+export function averageDailyPrecipitation(days: readonly { precipMm?: number }[]): number | null {
+  const values = days.flatMap((day) => day.precipMm === undefined ? [] : [day.precipMm]);
+  if (!values.length) return null;
+  return values.reduce((total, value) => total + value, 0) / values.length;
 }

@@ -41,7 +41,7 @@ export function WeekScreen() {
   const minTemp = Math.min(...data.days.map((d) => d.min));
   const maxTemp = Math.max(...data.days.map((d) => d.max));
   const span = maxTemp - minTemp || 1;
-  const rainDays = data.days.filter((d) => d.pop >= 0.5).length;
+  const rainDays = data.days.filter((d) => (d.pop ?? 0) >= 0.5).length;
   const textColumnScale = Math.min(1.5, Math.max(1, fontScale));
 
   return (
@@ -70,15 +70,16 @@ export function WeekScreen() {
             {data.days.map((d, i) => {
               const label = dayLabel(d.date, data.updatedAt, data.place.tz);
               const left = metric === 'temp' ? (d.min - minTemp) / span * 100 : 0;
-              const length = metric === 'temp' ? Math.max(6, (d.max - d.min) / span * 100) : d.pop * 100;
+              const length = metric === 'temp' ? Math.max(6, (d.max - d.min) / span * 100) : (d.pop ?? 0) * 100;
+              const popLabel = d.pop === undefined ? '暂缺' : formatPercent(d.pop);
               return (
-                <View key={d.date} accessibilityLabel={`${label} ${d.text} 最低 ${Math.round(d.min)}度 最高 ${Math.round(d.max)}度 降水概率 ${formatPercent(d.pop)}`} style={{ marginHorizontal: layout.panelPadX, minHeight: 44, paddingVertical: 6, borderTopWidth: i ? stroke.hairline : 0, borderTopColor: c.hairline, flexDirection: 'row', alignItems: 'center', gap: width < 365 ? 6 : 10 }}>
+                <View key={d.date} accessibilityLabel={`${label} ${d.text} 最低 ${Math.round(d.min)}度 最高 ${Math.round(d.max)}度 降水概率 ${popLabel}`} style={{ marginHorizontal: layout.panelPadX, minHeight: 44, paddingVertical: 6, borderTopWidth: i ? stroke.hairline : 0, borderTopColor: c.hairline, flexDirection: 'row', alignItems: 'center', gap: width < 365 ? 6 : 10 }}>
                   <T role={i === 0 ? 'rowTitleCurrent' : 'rowTitle'} style={{ width: 46 * textColumnScale }}>{label}</T>
                   <Icon name={weatherIcon[d.condition]} size={19} color={c.ink2} />
                   <View style={{ flex: 1, height: 6, backgroundColor: c.well, borderRadius: radius.progress, overflow: 'hidden' }}>
                     {i === 0 ? <LinearGradient colors={[c.glow, c.tint]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: `${left}%`, width: `${Math.min(length, 100 - left)}%`, height: '100%', borderRadius: radius.progress }} /> : <View style={{ position: 'absolute', left: `${left}%`, width: `${Math.min(length, 100 - left)}%`, height: '100%', opacity: 0.55, borderRadius: radius.progress, backgroundColor: c.ink3 }} />}
                   </View>
-                  {metric === 'temp' ? <><T role="rowValue" tabularNums style={{ width: 34 * textColumnScale, textAlign: 'right' }}>{Math.round(d.min)}°</T><T role="rowTitle" tabularNums style={{ width: 34 * textColumnScale, textAlign: 'right' }}>{Math.round(d.max)}°</T></> : <T role="rowValue" tabularNums style={{ width: 78 * textColumnScale, textAlign: 'right' }}>{formatPercent(d.pop)}</T>}
+                  {metric === 'temp' ? <><T role="rowValue" tabularNums numberOfLines={1} style={{ width: 44 * textColumnScale, textAlign: 'right' }}>{Math.round(d.min)}°</T><T role="rowTitle" tabularNums numberOfLines={1} style={{ width: 44 * textColumnScale, textAlign: 'right' }}>{Math.round(d.max)}°</T></> : <T role="rowValue" tabularNums style={{ width: 78 * textColumnScale, textAlign: 'right' }}>{popLabel}</T>}
                 </View>
               );
             })}

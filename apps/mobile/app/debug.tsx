@@ -43,8 +43,19 @@ export default function DebugPage() {
           <Panel variant="list" padded={false}>
             <Row first title="融合状态" value={data?.insights?.fusion?.confidence ?? '单源或未提供'} />
             <Row title="源温差" value={data?.insights?.fusion?.temperatureSpreadC != null ? `${data.insights.fusion.temperatureSpreadC.toFixed(1)}℃` : '未提供'} />
+            <Row title="有效温度样本" value={String(data?.insights?.fusion?.sourceCount ?? 0)} />
+            <Row title="剔除异常样本" value={String(data?.insights?.fusion?.rejectedCount ?? 0)} />
             <Row title="数据来源" value={data?.insights?.sources?.filter((item) => item.status !== 'unavailable').map((item) => item.name).join(' · ') ?? data?.attribution.text ?? '未提供'} />
           </Panel>
+          {data?.insights?.sources?.length ? <Panel variant="list" padded={false}>
+            {data.insights.sources.map((source, index) => <Row
+              key={source.id}
+              first={index === 0}
+              title={source.name}
+              sub={source.detail ?? (source.status === 'unavailable' ? '不可用' : source.status === 'used' ? '主来源或独立兜底' : '参与补充与交叉校验')}
+              value={source.status === 'unavailable' ? '不可用' : source.status === 'used' ? '主来源' : '已接入'}
+            />)}
+          </Panel> : null}
           <T role="note">上游耗时与缓存命中需要 BFF 诊断字段接入后显示。当前不会用推测值填充。</T>
         </View>
       </ScrollView>

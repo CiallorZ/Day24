@@ -14,4 +14,5 @@ export interface Env {
   CAIYUN_APP_KEY?: string;
   CAIYUN_APP_SECRET?: string;
   CAIYUN_AUTH_MODE?: 'token' | 'signed';
+  PUBLIC_API_CONTACT?: string;
 }

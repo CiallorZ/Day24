@@ -37,14 +37,27 @@ export function WeatherDataState({ data, fromSnapshot, refreshFailed = false, ho
   const { c } = useTheme();
   const now = useNow();
   const freshness = dataFreshness(data.updatedAt, now, data.place.tz, hour12);
-  const unavailable = fromSnapshot || refreshFailed;
+  const staleData = fromSnapshot || refreshFailed;
   const clock = Number.isFinite(Date.parse(data.updatedAt)) ? formatClock(data.updatedAt, data.place.tz, hour12) : '时间未知';
-  if (!unavailable && !freshness.stale) return null;
+  const sources = data.insights?.sources ?? [];
+  const active = sources.filter((source) => source.status !== 'unavailable' && source.id !== 'cams');
+  const failed = sources.filter((source) => source.status === 'unavailable' && (source.reason === 'request-failed' || source.reason === 'not-configured'));
+  const review = data.insights?.fusion?.confidence === 'review';
+  const singleSource = sources.length > 0 && active.length === 1;
+  if (!staleData && !freshness.stale && !failed.length && !review && !singleSource) return null;
+
+  const sourceMessage = failed.length
+    ? `部分来源暂不可用 · 当前使用 ${active.length} 个天气来源`
+    : review ? '来源差异较大 · 已剔除异常值并保留可信数据'
+      : singleSource ? `当前仅${active[0]?.name ?? '单一来源'}可用 · 未进行多源交叉校验` : '';
+  const message = staleData
+    ? `更新暂不可用 · 显示 ${clock} 的数据${freshness.stale ? ' · 可能已过期' : ''}`
+    : freshness.stale ? freshness.label : sourceMessage;
 
   return (
     <View style={{ marginHorizontal: layout.pageMarginList, marginTop: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.ribbon, backgroundColor: c.well }} accessibilityLiveRegion="polite">
-      <T role="caption" color={freshness.severe ? c.tint : c.ink2}>
-        {unavailable ? `更新暂不可用 · 显示 ${clock} 的数据${freshness.stale ? ' · 可能已过期' : ''}` : freshness.label}
+      <T role="caption" color={freshness.severe || failed.length || review ? c.tint : c.ink2}>
+        {message}
       </T>
     </View>
   );

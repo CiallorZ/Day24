@@ -6,8 +6,10 @@ export type { ScreenRequest, WeatherProvider } from './types';
 export { mockProvider, bffProvider };
 
 /**
- * 数据源选择只在这一个地方发生。
- * EXPO_PUBLIC_PROVIDER=bff 时走真数据；默认 mock，保证 clone 下来就能跑。
+ * 生产版本只走真实 BFF。Mock 仅供开发环境显式预览天气动效。
  */
-export const provider: WeatherProvider =
-  (process.env.EXPO_PUBLIC_PROVIDER ?? 'mock') === 'bff' ? bffProvider : mockProvider;
+const providerName = process.env.EXPO_PUBLIC_PROVIDER ?? 'bff';
+if (providerName !== 'bff' && providerName !== 'mock') throw new Error(`unknown weather provider: ${providerName}`);
+if (providerName === 'mock' && !__DEV__) throw new Error('mock weather is only available in development builds');
+
+export const provider: WeatherProvider = providerName === 'mock' ? mockProvider : bffProvider;

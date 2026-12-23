@@ -70,15 +70,15 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
     <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
       {[
         ['体感温度', `${Math.round(data.current.feelsLike)}°`],
-        ['相对湿度', formatPercent(data.current.humidity)],
+        ['相对湿度', data.current.humidity === undefined ? '暂缺' : formatPercent(data.current.humidity)],
         ['风速', `${data.current.wind.compass} ${formatWind(data.current.wind.speed, data.units)}`],
-        ['阵风', formatWind(data.current.wind.gust, data.units)],
-        ['气压', `${Math.round(data.current.pressure)} hPa`],
-        ['能见度', formatVisibility(data.current.visibility, data.units)],
-        ['云量', formatPercent(data.current.cloudCover)],
-        ['露点', `${Math.round(data.current.dewPoint)}°`],
-        ['紫外线', `${Math.round(data.current.uvIndex)} · ${uvAdvice(data.current.uvIndex)}`],
-        ['降水强度', `${data.current.precip.mmPerHour.toFixed(1)} ${data.units === 'metric' ? 'mm/h' : 'in/h'}`],
+        ['阵风', data.current.wind.gust === undefined ? '暂缺' : formatWind(data.current.wind.gust, data.units)],
+        ['气压', data.current.pressure === undefined ? '暂缺' : `${Math.round(data.current.pressure)} hPa`],
+        ['能见度', data.current.visibility === undefined ? '暂缺' : formatVisibility(data.current.visibility, data.units)],
+        ['云量', data.current.cloudCover === undefined ? '暂缺' : formatPercent(data.current.cloudCover)],
+        ['露点', data.current.dewPoint === undefined ? '暂缺' : `${Math.round(data.current.dewPoint)}°`],
+        ['紫外线', data.current.uvIndex === undefined ? '暂缺' : `${Math.round(data.current.uvIndex)} · ${uvAdvice(data.current.uvIndex)}`],
+        ['降水强度', data.current.precip.mmPerHour === undefined ? '暂缺' : `${data.current.precip.mmPerHour.toFixed(1)} ${data.units === 'metric' ? 'mm/h' : 'in/h'}`],
       ].map(([label, value]) => <View key={label} style={{ width: '50%', paddingVertical: 10 }}>
         <T role="caption" color={c.ink2}>{label}</T>
         <T role="rowValue" style={{ marginTop: 3 }}>{value}</T>
