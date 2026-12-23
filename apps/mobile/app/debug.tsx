@@ -24,7 +24,7 @@ export default function DebugPage() {
       <Atmosphere variant="quiet" />
       <ScrollView style={{ marginTop: insets.top }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
         <Toolbar back={() => router.back()} actions={[]} />
-        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}><T role="largeTitle">数据诊断</T><T role="note" style={{ marginTop: 4 }}>内测信息，不显示精确位置历史。</T></View>
+        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}><T role="largeTitle">数据状态</T><T role="note" style={{ marginTop: 4 }}>天气来源、更新时间和融合结果，方便你反馈问题时对照。</T></View>
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18, gap: layout.panelGap }}>
           <Panel variant="list" padded={false}>
             <Row first title="数据源" value={provider.id === 'mock' ? '本地示例' : 'BFF'} />
@@ -45,7 +45,6 @@ export default function DebugPage() {
             <Row title="源温差" value={data?.insights?.fusion?.temperatureSpreadC != null ? `${data.insights.fusion.temperatureSpreadC.toFixed(1)}℃` : '未提供'} />
             <Row title="有效温度样本" value={String(data?.insights?.fusion?.sourceCount ?? 0)} />
             <Row title="剔除异常样本" value={String(data?.insights?.fusion?.rejectedCount ?? 0)} />
-            <Row title="数据来源" value={data?.insights?.sources?.filter((item) => item.status !== 'unavailable').map((item) => item.name).join(' · ') ?? data?.attribution.text ?? '未提供'} />
           </Panel>
           {data?.insights?.sources?.length ? <Panel variant="list" padded={false}>
             {data.insights.sources.map((source, index) => <Row
@@ -56,7 +55,7 @@ export default function DebugPage() {
               value={source.status === 'unavailable' ? '不可用' : source.status === 'used' ? '主来源' : '已接入'}
             />)}
           </Panel> : null}
-          <T role="note">上游耗时与缓存命中需要 BFF 诊断字段接入后显示。当前不会用推测值填充。</T>
+          <T role="note">这里只展示已经确认的数据；更多上游耗时信息还在接入中，不会用推测值填充。</T>
         </View>
       </ScrollView>
     </View>

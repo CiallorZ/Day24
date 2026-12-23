@@ -22,6 +22,9 @@ export function SettingsScreen() {
   const router = useRouter();
   const { c } = useTheme();
   const s = useSettings();
+  const version = Constants.expoConfig?.version ?? '—';
+  const build = Constants.expoConfig?.android?.versionCode ?? Constants.expoConfig?.ios?.buildNumber;
+  const versionLabel = build === undefined ? version : `${version} (${build})`;
 
   return (
     <View style={{ flex: 1 }}>
@@ -32,7 +35,7 @@ export function SettingsScreen() {
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="largeTitle">设置</T>
           <T role="note" style={{ marginTop: 4 }}>
-            读数与观感
+            按你的习惯，把读数调舒服
           </T>
         </View>
 
@@ -110,14 +113,11 @@ export function SettingsScreen() {
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <SectionLabel>读数</SectionLabel>
           <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
-            <Row
-              first
-              icon="clock"
-              title="12 小时制"
-              sub="关闭则用 24 小时制"
-              value={s.hour12 ? '开' : '关'}
-            />
             <View style={styles.switchRow}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <T role="rowTitle">12 小时制</T>
+                <T role="note" style={{ marginTop: 2 }}>关闭则用 24 小时制</T>
+              </View>
               <Switch
                 value={s.hour12}
                 onValueChange={s.setHour12}
@@ -129,16 +129,37 @@ export function SettingsScreen() {
         </View>
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
+          <SectionLabel>提醒</SectionLabel>
+          <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
+            <Row
+              first
+              icon="bell"
+              title="日出提醒"
+              sub="每天日出时，轻轻提醒你"
+              value={s.sunriseReminderEnabled ? '已开启' : '未开启'}
+              chevron
+              onPress={() => router.push('/sun')}
+            />
+          </Panel>
+        </View>
+
+        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
+          <SectionLabel>位置与隐私</SectionLabel>
+          <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
+            <Row first icon="pin" title="使用我的位置" sub="需要时才会询问，拒绝也能手动选城市" chevron onPress={() => router.push('/permission')} />
+            <Row icon="settings" title="隐私政策" chevron onPress={() => router.push('/privacy')} />
+          </Panel>
+        </View>
+
+        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <SectionLabel>关于</SectionLabel>
           <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
             <Row first icon="layers" title="关于与数据来源" chevron onPress={() => router.push('/about')} />
-            <Row icon="pin" title="使用我的位置" sub="只在主动选择时申请，拒绝也能用" chevron onPress={() => router.push('/permission')} />
-            <Row icon="settings" title="隐私政策" chevron onPress={() => router.push('/privacy')} />
             <Row icon="layers" title="开源许可" chevron onPress={() => router.push('/licenses')} />
             <Row icon="layers" title="服务条款" chevron onPress={() => router.push('/terms')} />
-            <Row icon="settings" title="数据诊断" sub="内测信息与数据状态" chevron onPress={() => router.push('/debug')} />
+            <Row icon="settings" title="数据状态" sub="更新时间、来源与融合结果" chevron onPress={() => router.push('/debug')} />
           </Panel>
-          <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>版本 {Constants.expoConfig?.version ?? '—'}</T>
+          <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>版本 {versionLabel}</T>
           <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>
             廿四时 Day24 · 每一次都只问一次天气
           </T>
@@ -149,5 +170,11 @@ export function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  switchRow: { position: 'absolute', right: 18, top: 0, height: layout.rowSingle, justifyContent: 'center' },
+  switchRow: {
+    minHeight: layout.rowDouble,
+    paddingHorizontal: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
 });

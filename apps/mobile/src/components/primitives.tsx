@@ -289,7 +289,7 @@ export function Row({ icon, title, sub, value, current, past, chevron, onPress, 
 
 /* ============================ Stamps ============================ */
 
-type StampItem = { label: string; value: string; accent?: boolean; onPress?: () => void };
+type StampItem = { label: string; value: string; accent?: boolean; onPress?: () => void; accessibilityHint?: string };
 
 /** 印章：首列左、末列右、中间列居中；两列时左一右一。带 onPress 的项可点按。 */
 export function Stamps({ items }: { items: StampItem[] }) {
@@ -312,7 +312,8 @@ export function Stamps({ items }: { items: StampItem[] }) {
             {it.onPress ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`${it.label} ${it.value}，查看防晒建议`}
+                accessibilityLabel={`${it.label} ${it.value}`}
+                accessibilityHint={it.accessibilityHint}
                 hitSlop={10}
                 onPress={it.onPress}
                 style={({ pressed }) => [{ alignItems: trailing ? 'flex-end' : 'flex-start' }, pressed && { opacity: motion.pressOpacity }]}
@@ -387,7 +388,7 @@ export function Segmented<T extends string>({
 export function QuickActions({
   items,
 }: {
-  items: Array<{ key: string; icon: IconName; label: string; accent?: boolean; onPress?: () => void }>;
+  items: Array<{ key: string; icon: IconName; label: string; accessibilityLabel?: string; accent?: boolean; onPress?: () => void }>;
 }) {
   const { c, isDark } = useTheme();
   const { width, fontScale } = useWindowDimensions();
@@ -398,7 +399,7 @@ export function QuickActions({
         <Pressable
           key={it.key}
           accessibilityRole="button"
-          accessibilityLabel={it.label}
+          accessibilityLabel={it.accessibilityLabel ?? it.label}
           onPress={it.onPress}
           style={({ pressed }) => [
             styles.qaTile,

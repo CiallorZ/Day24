@@ -1,10 +1,11 @@
 export type SmartInsight = {
-  id: 'temperature' | 'rain' | 'commute' | 'reminder';
-  eyebrow: '今日气温' | '明日有雨' | '明日可能降水' | '明日暂无降水' | '降水趋势' | '上班前' | '下班前' | '天气提醒';
+  id: 'commute' | 'rain' | 'temperature';
+  eyebrow: '上班前' | '下班前' | '带伞提醒' | '明日有雨' | '温差提醒';
   title: string;
   detail: string;
   score: number;
-  action: 'hourly' | 'air' | 'alert' | 'uv';
+  action: 'hourly';
+  topics?: Array<'rain' | 'coat' | 'uv' | 'hydrate'>;
 };
 
 type UpcomingHour = { at: string; pop?: number; temperature: number; uvIndex?: number };
@@ -23,73 +24,207 @@ export type InsightInput = {
   nextDayMax?: number;
   nextDayText?: string;
   peakPop?: number;
-  peakLabel?: string;
-  aqi?: number;
   uvIndex?: number;
-  alertTitle?: string;
 };
 
 const localHour = (now: Date, timezone: string) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', hour12: false }).format(now));
 
 const SIX_HOURS = 6 * 60 * 60_000;
 
-/** 去掉要点里与首页重复的信息和冗余措辞，超长时截断，保证一行放得下。 */
-function tidySummary(text: string | undefined, placeName?: string, conditionText?: string) {
+const TIME_WORD = /(清晨|早上|上午|中午|下午|午后|傍晚|晚间|晚上|夜里|夜间|凌晨|\d{1,2}\s*点)/;
+const CHANGE_WORD = /(转|起|止|停|减弱|增强|结束|开始|持续)/;
+
+/**
+ * 把上游的长段天气要点压成一句“接下来会发生什么”。
+ * 优先保留带时间的变化，去掉与当前现象重复的开头，超长时截断。
+ */
+export function tidyNarrative(text: string | undefined, placeName?: string, conditionText?: string) {
   if (!text) return undefined;
   const stripPrefix = (value: string, prefix?: string) => prefix && value.startsWith(prefix)
     ? value.slice(prefix.length).replace(/^[，,]\s*/, '')
     : value;
-  const withoutPlace = stripPrefix(text.trim().replace(/[。．.]\s*$/, ''), placeName);
-  const trimmed = stripPrefix(withoutPlace, conditionText)
-    .replace(/^今天/, '')
-    .replace(/^(清晨|早上|上午|中午|下午|傍晚|晚间|晚上|夜间)(?=\d{1,2}点)/, '')
-    .replace(/(\d{1,2})点钟后/g, '$1点后')
-    .replace(/[，,]其后.*$/, '')
+  let value = text.trim().replace(/[。．.]+$/, '');
+  value = stripPrefix(value, placeName);
+  const clauses = value.split(/[，,]/).map((clause) => clause.trim()).filter((clause) => clause && !clause.startsWith('其后'));
+  if (!clauses.length) return undefined;
+
+  let picked = '';
+  const timedIndex = clauses.findIndex((clause) => TIME_WORD.test(clause));
+  if (timedIndex >= 0) {
+    let start = timedIndex;
+    while (start > 0) {
+      const previous = clauses[start - 1]!;
+      if (CHANGE_WORD.test(previous) && previous.length <= 10 && previous !== conditionText) start -= 1;
+      else break;
+    }
+    for (let index = start; index < clauses.length; index += 1) {
+      const next = picked ? `${picked}，${clauses[index]}` : clauses[index]!;
+      if (picked && next.length > 18) break;
+      picked = next;
+      if (picked.length >= 12) break;
+    }
+  } else {
+    picked = clauses.filter((clause) => clause !== conditionText).join('，');
+  }
+
+  picked = stripPrefix(picked, conditionText)
+    .replace(/^(今天|今日)/, '')
+    .replace(/^(清晨|早上|上午|中午|下午|傍晚|晚间|晚上|夜间|凌晨)(?=\d{1,2}点)/, '')
+    .replace(/(\d{1,2})点钟/g, '$1点')
+    .replace(/转至/g, '转')
     .trim();
-  if (!trimmed) return undefined;
-  return trimmed.length > 18 ? `${trimmed.slice(0, 17)}…` : trimmed;
+  if (!picked) return undefined;
+  if (conditionText && (picked === conditionText || picked === `转${conditionText}`)) return undefined;
+  return picked.length > 18 ? `${picked.slice(0, 17)}…` : picked;
 }
 
 /**
- * 温度下方的一句话：只讲此刻最值得知道的一件事。
- * 降水 → 气温起伏 → 数据源要点，缺测时不说“暂缺”，退回体感描述。
+ * 温度下方的一句话只讲此刻。
+ * 未来是否需要带伞、添衣，交给下方关注卡，避免同一屏重复提醒。
  */
 export function buildHeroLine(input: {
-  now: Date; timezone: string; feelsLike: number; temperature: number;
-  minTemp: number; maxTemp: number; summary?: string;
+  feelsLike: number; temperature: number; summary?: string;
   placeName?: string; conditionText?: string;
-  upcoming?: ReadonlyArray<{ at: string; pop?: number }>;
 }): { text: string; detail?: string } {
-  const window = (input.upcoming ?? []).filter((hour) => {
-    const delta = new Date(hour.at).getTime() - input.now.getTime();
-    return delta >= -30 * 60_000 && delta <= SIX_HOURS;
-  });
-  const clock = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: input.timezone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
-
-  if (window.length && window.every((hour) => hour.pop !== undefined)) {
-    const peak = window.reduce((highest, hour) => (hour.pop ?? 0) > (highest.pop ?? 0) ? hour : highest);
-    const pop = peak.pop ?? 0;
-    if (pop >= 0.5) return { text: `未来 6 小时有降水`, detail: `${clock(peak.at)} 前后概率 ${Math.round(pop * 100)}%` };
-  }
-
-  const spread = input.maxTemp - input.minTemp;
-  if (spread >= 8) return { text: '今天昼夜温差大' };
-
-  const summary = tidySummary(input.summary, input.placeName, input.conditionText);
-  if (summary) return { text: summary };
-
   const feelsDelta = input.feelsLike - input.temperature;
-  if (Math.abs(feelsDelta) >= 3) return { text: feelsDelta < 0 ? '体感比实际更冷' : '体感比实际更热', detail: `体感 ${Math.round(input.feelsLike)}°` };
-  return { text: '天气平稳' };
+  const detail = Math.abs(feelsDelta) >= 2 ? `体感 ${Math.round(input.feelsLike)}°` : undefined;
+
+  const summary = tidyNarrative(input.summary, input.placeName, input.conditionText);
+  if (summary) return { text: summary, ...(detail ? { detail } : {}) };
+  if (Math.abs(feelsDelta) >= 2) return {
+    text: feelsDelta < 0 ? '体感比温度低一些，出门多穿一点' : '体感比温度高一点，穿轻薄些更舒服',
+    detail,
+  };
+  return { text: '天气平稳，按自己的节奏出门就好' };
 }
 
 /** 紫外线分档沿用世界卫生组织的五档，指数缺测时不按 0 处理。 */
 export function uvGuidance(uv: number) {
-  if (uv < 3) return { level: '低', advice: '紫外线较弱，日常外出一般无需特别防护。' };
-  if (uv < 6) return { level: '中等', advice: '外出建议涂抹 SPF 15+ 防晒霜，长时间在户外时戴帽子或用遮阳伞。' };
-  if (uv < 8) return { level: '高', advice: '出门前 15 分钟涂抹 SPF 30+ 防晒霜，戴帽子或用遮阳伞，尽量避开正午前后的强光。' };
-  if (uv < 11) return { level: '很强', advice: '尽量避免 10–16 点长时间户外活动，使用 SPF 30+ 防晒霜、遮阳帽和太阳镜。' };
-  return { level: '极高', advice: '避免午间外出，必须外出时做好全套防护，并每两小时补涂一次防晒霜。' };
+  if (uv < 3) return { level: '低', advice: '紫外线很弱，可以放心出门；长时间在户外的话，薄薄涂一层防晒就好。' };
+  if (uv < 6) return { level: '中等', advice: '紫外线中等，出门前涂 SPF 15+ 防晒，帽子或遮阳伞会更舒服。' };
+  if (uv < 8) return { level: '高', advice: '紫外线偏高，出门前 15 分钟涂好 SPF 30+，正午尽量走阴凉处。' };
+  if (uv < 11) return { level: '很强', advice: '紫外线很强，10–16 点尽量少在户外久留，防晒霜、帽子和太阳镜都带上。' };
+  return { level: '极高', advice: '紫外线极强，能不出门就先别出门；必须外出时做好全套防护，每两小时补涂一次。' };
+}
+
+export type UvSource = 'now' | 'todayMax' | 'tomorrowMax';
+export type SunPhase = 'beforeSunrise' | 'daylight' | 'afterSunset';
+
+export type UvPlan = {
+  value?: number;
+  source?: UvSource;
+  label: '现在' | '今日最高' | '明日最高';
+  stampLabel: '紫外线' | '今日紫外线' | '明日紫外线';
+  phase: SunPhase;
+  fallback: boolean;
+  note?: string;
+};
+
+const localMinutes = (now: Date, timezone: string) => {
+  const [hour = 0, minute = 0] = new Intl.DateTimeFormat('en-GB', {
+    timeZone: timezone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(now).split(':').map(Number);
+  return hour * 60 + minute;
+};
+
+const clockMinutes = (clock?: string) => {
+  if (!clock) return undefined;
+  const [hour, minute] = clock.split(':').map(Number);
+  if (hour === undefined || minute === undefined || !Number.isFinite(hour) || !Number.isFinite(minute)) return undefined;
+  return hour * 60 + minute;
+};
+
+const uvValue = (value?: number) => value !== undefined && Number.isFinite(value) && value >= 0 ? value : undefined;
+
+/**
+ * 紫外线主值与弹层共用同一份规划：
+ * 日落后看明日最高；日出前与白天看今日最高。明日缺测时明确回退，不把缺测当 0。
+ */
+export function buildUvPlan(input: {
+  now: Date;
+  timezone: string;
+  sunrise?: string;
+  sunset?: string;
+  current?: number;
+  todayMax?: number;
+  tomorrowMax?: number;
+}): UvPlan {
+  const nowMinutes = localMinutes(input.now, input.timezone);
+  const sunrise = clockMinutes(input.sunrise);
+  const sunset = clockMinutes(input.sunset);
+  const phase: SunPhase = sunset !== undefined && nowMinutes >= sunset
+    ? 'afterSunset'
+    : sunrise !== undefined && nowMinutes < sunrise
+      ? 'beforeSunrise'
+      : 'daylight';
+  const current = uvValue(input.current);
+  const todayMax = uvValue(input.todayMax);
+  const tomorrowMax = uvValue(input.tomorrowMax);
+
+  if (phase === 'afterSunset') {
+    if (tomorrowMax !== undefined) {
+      return {
+        value: tomorrowMax,
+        source: 'tomorrowMax',
+        label: '明日最高',
+        stampLabel: '明日紫外线',
+        phase,
+        fallback: false,
+        note: '太阳已经落山，先按明天的最高值准备。',
+      };
+    }
+    if (todayMax !== undefined) {
+      return {
+        value: todayMax,
+        source: 'todayMax',
+        label: '今日最高',
+        stampLabel: '今日紫外线',
+        phase,
+        fallback: true,
+        note: '明天的紫外线还没拿到，先按今天的最高值安排。',
+      };
+    }
+    if (current !== undefined) {
+      return {
+        value: current,
+        source: 'now',
+        label: '现在',
+        stampLabel: '紫外线',
+        phase,
+        fallback: true,
+        note: '明天的紫外线还没拿到，先参考此刻的读数。',
+      };
+    }
+  } else if (todayMax !== undefined) {
+    return {
+      value: todayMax,
+      source: 'todayMax',
+      label: '今日最高',
+      stampLabel: '今日紫外线',
+      phase,
+      fallback: false,
+      note: phase === 'beforeSunrise' ? '天还没亮，先看今天白天会达到的最高值。' : undefined,
+    };
+  } else if (current !== undefined) {
+    return {
+      value: current,
+      source: 'now',
+      label: '现在',
+      stampLabel: '紫外线',
+      phase,
+      fallback: false,
+    };
+  }
+
+  return {
+    label: '今日最高',
+    stampLabel: '紫外线',
+    phase,
+    fallback: false,
+  };
 }
 
 /** 上班时段的防晒依据是白天会达到的紫外线，取未来 6 小时内的最高值。 */
@@ -154,6 +289,11 @@ function buildCommuteInsight(input: InsightInput, hour: number): SmartInsight | 
   }
 
   if (!items.length) return null;
+  const topics: NonNullable<SmartInsight['topics']> = [];
+  if (rainPop !== undefined && rainPop >= 0.3) topics.push('rain');
+  if (items.includes('外套')) topics.push('coat');
+  if (items.includes('防晒')) topics.push('uv');
+  if (items.includes('保湿')) topics.push('hydrate');
   return {
     id: 'commute',
     eyebrow: morning ? '上班前' : '下班前',
@@ -161,41 +301,60 @@ function buildCommuteInsight(input: InsightInput, hour: number): SmartInsight | 
     detail: reasons.join(' · '),
     score: rainPop !== undefined && rainPop >= 0.3 ? 70 + rainPop * 20 : 44,
     action: 'hourly',
+    topics,
   };
 }
 
 export function buildSmartInsights(input: InsightInput): SmartInsight[] {
   const hour = localHour(input.now, input.timezone);
-  const temperature: SmartInsight = {
-    id: 'temperature', eyebrow: '今日气温',
-    title: `${Math.round(input.minTemp)}° – ${Math.round(input.maxTemp)}°`,
-    detail: input.maxTemp - input.minTemp >= 8 ? '昼夜温差较大，适时增减衣物' : '点击查看逐小时温度变化',
-    score: 35 + Math.min(12, Math.abs(input.maxTemp - input.minTemp)), action: 'hourly',
-  };
-  const peakPop = input.peakPop ?? 0;
-  const hasProbability = input.nextDayPop !== undefined || input.peakPop !== undefined;
-  const rainTitle = peakPop >= 0.5 && input.peakLabel ? `${input.peakLabel} 降水概率较高` : hasProbability ? `明日${input.nextDayText ?? '天气'} ${Math.round((input.nextDayPop ?? 0) * 100)}% 降水概率` : '降水概率暂缺';
-  const rainEyebrow = !hasProbability ? '降水趋势'
-    : input.nextDayPop !== undefined
-      ? input.nextDayPop >= 0.5 ? '明日有雨' : input.nextDayPop > 0 ? '明日可能降水' : '明日暂无降水'
-      : peakPop >= 0.5 ? '明日有雨' : peakPop > 0 ? '明日可能降水' : '明日暂无降水';
-  const rain: SmartInsight = {
-    id: 'rain', eyebrow: rainEyebrow, title: rainTitle,
-    detail: input.nextDayMin !== undefined && input.nextDayMax !== undefined ? `${Math.round(input.nextDayMin)}° – ${Math.round(input.nextDayMax)}° · 提前安排出行` : '查看逐时降水，合理安排出行',
-    score: Math.max(input.nextDayPop ?? 0, peakPop) >= 0.5 ? 68 + Math.max(input.nextDayPop ?? 0, peakPop) * 15 + (hour >= 18 || hour < 8 ? 8 : 0) : hasProbability ? 28 : 20,
-    action: 'hourly',
-  };
   const commute = buildCommuteInsight(input, hour);
-  const reminder: SmartInsight = input.alertTitle ? {
-    id: 'reminder', eyebrow: '天气提醒', title: input.alertTitle, detail: '查看预警详情与发布来源', score: 100, action: 'alert',
-  } : (input.aqi ?? 0) >= 100 ? {
-    id: 'reminder', eyebrow: '天气提醒', title: `空气指数 ${input.aqi}，减少长时间户外剧烈运动`, detail: '查看空气质量与污染物详情', score: 82, action: 'air',
-  } : (input.uvIndex ?? 0) >= 5 && hour >= 9 && hour <= 16 ? {
-    id: 'reminder', eyebrow: '天气提醒', title: `紫外线指数 ${Math.round(input.uvIndex ?? 0)}，外出注意防护`, detail: '查看防晒与遮阳建议', score: 62 + (input.uvIndex ?? 0) * 2, action: 'uv',
-  } : {
-    id: 'reminder', eyebrow: '天气提醒', title: '当前没有需要立即处理的提醒', detail: '预警、空气和紫外线变化会优先显示', score: 24, action: 'air',
-  };
-  return [temperature, rain, commute, reminder]
-    .filter((item): item is SmartInsight => item !== null)
-    .sort((a, b) => b.score - a.score);
+  const topics = new Set(commute?.topics ?? []);
+  const items: SmartInsight[] = [];
+  if (commute) items.push(commute);
+
+  const window = (input.upcoming ?? []).filter((hour) => {
+    const delta = new Date(hour.at).getTime() - input.now.getTime();
+    return delta >= -30 * 60_000 && delta <= SIX_HOURS;
+  });
+  const nextRain = upcomingRain(window);
+  const nextRainPop = nextRain?.pop;
+  const tomorrowPop = input.nextDayPop;
+  const peakPop = input.peakPop;
+  const rainSoon = nextRainPop !== undefined && nextRainPop >= 0.3;
+  const rainTomorrow = tomorrowPop !== undefined && tomorrowPop >= 0.5;
+  const fallbackRainPop = peakPop !== undefined && peakPop >= 0.5;
+
+  if ((rainSoon || rainTomorrow || fallbackRainPop) && !topics.has('rain')) {
+    const clock = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: input.timezone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
+    if (rainSoon && nextRain) {
+      items.push({
+        id: 'rain', eyebrow: '带伞提醒',
+        title: '一会儿有雨，伞放在手边',
+        detail: `${clock(nextRain.at)} 前后概率 ${Math.round((nextRainPop ?? 0) * 100)}% · 路上慢一点`,
+        score: 80 + (nextRainPop ?? 0) * 10, action: 'hourly',
+      });
+    } else {
+      const pop = rainTomorrow ? tomorrowPop : peakPop;
+      const range = input.nextDayMin !== undefined && input.nextDayMax !== undefined
+        ? `${Math.round(input.nextDayMin)}°–${Math.round(input.nextDayMax)}°`
+        : undefined;
+      items.push({
+        id: 'rain', eyebrow: '明日有雨',
+        title: '明天有雨，今晚把伞放到门口',
+        detail: [pop === undefined ? undefined : `降水概率 ${Math.round(pop * 100)}%`, range, input.nextDayText].filter(Boolean).join(' · '),
+        score: 58, action: 'hourly',
+      });
+    }
+  }
+
+  if (input.maxTemp - input.minTemp >= 8 && !topics.has('coat')) {
+    items.push({
+      id: 'temperature', eyebrow: '温差提醒',
+      title: '早晚温差大，出门多带一件',
+      detail: '午后暖、早晚凉，薄外套刚好',
+      score: 44, action: 'hourly',
+    });
+  }
+
+  return items.sort((a, b) => b.score - a.score);
 }

@@ -1,0 +1,31 @@
+# 生产真实数据走查 · 不依赖 mock 示例预警
+# 跑法：安装连接生产 BFF 的包后
+#   maestro test e2e/production.yaml
+appId: app.day24.mobile
+---
+- launchApp:
+    clearState: true
+
+- tapOn: "开始使用"
+- assertVisible: "现在.*"
+- assertVisible: "今日气温"
+- assertVisible: "空气质量"
+- takeScreenshot: e2e/screens/prod-01-today
+
+- tapOn: "逐时"
+- assertVisible: "未来 48 小时气温"
+- assertVisible: "降水概率"
+- assertVisible: "接下来的风"
+- assertVisible: "每 6 小时细节"
+- takeScreenshot: e2e/screens/prod-02-hourly
+
+- tapOn: "预报"
+- assertVisible: ".*日预报"
+- assertVisible: "这一周"
+- takeScreenshot: e2e/screens/prod-03-week
+
+- tapOn: "今日"
+- tapOn: "日出日落"
+- assertVisible: "太阳路径"
+- assertVisible: "每天日出提醒我"
+- takeScreenshot: e2e/screens/prod-04-sun

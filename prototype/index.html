@@ -604,18 +604,6 @@ body.view-gallery{padding:40px}
 /* ---------- large title ---------- */
 .title-wrap{padding:0 var(--layout-page-margin-list);margin-top:14px}
 .large-title{font-size:var(--type-large-title-size);font-weight:var(--type-large-title-weight);letter-spacing:0;line-height:1.15;color:var(--sys-text-primary);margin:0}
-.segmented{
-  display:flex;height:var(--layout-segmented-height);border-radius:9999px;background:var(--ref-well);
-  padding:var(--layout-segmented-inset);margin:14px 0 0;position:relative;
-}
-.segmented button{
-  all:unset;flex:1;text-align:center;border-radius:9999px;font-size:13px;font-weight:500;
-  color:var(--sys-text-primary);cursor:pointer;display:flex;align-items:center;justify-content:center;
-  transition:background .2s,font-weight .2s;
-}
-.segmented button[aria-selected="true"]{background:#fff;font-weight:600;box-shadow:var(--elev-raised-chip-css)}
-.d[data-theme="dark"] .segmented button[aria-selected="true"]{background:color-mix(in srgb,var(--ref-ink3) 55%,var(--ref-well))}
-
 /* ---------- hero block ---------- */
 .hero{padding:0 var(--layout-page-margin-hero);margin-top:22px}
 .hero-row{display:flex;gap:8px;align-items:center}
@@ -734,15 +722,20 @@ body.view-gallery{padding:40px}
 .axis .now{font-weight:700;color:var(--sys-text-primary)}
 
 /* ---------- week ribbons ---------- */
-.wrow{display:flex;align-items:center;gap:10px;height:44px;padding:0 18px;position:relative}
+.wrow{display:flex;align-items:center;gap:10px;min-height:52px;padding:4px 18px;position:relative}
 .wrow + .wrow::before{content:"";position:absolute;left:18px;right:18px;top:0;height:.5px;background:var(--border-hairline)}
-.wrow .d-name{width:46px;font-size:16px;font-weight:400;color:var(--sys-text-primary);flex:0 0 auto}
-.wrow.is-today .d-name{font-weight:500}
+.wrow .d-name{width:56px;flex:0 0 auto;display:flex;flex-direction:column;gap:1px}
+.wrow .d-label{font-size:16px;font-weight:400;color:var(--sys-text-primary);line-height:1.2}
+.wrow.is-today .d-label{font-weight:500}
+.wrow .d-cond{font-size:12px;line-height:1.25;color:var(--sys-text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wrow .w-ic{width:20px;display:flex;color:var(--sys-text-secondary);flex:0 0 auto}
 .wrow .ribbon{position:relative;flex:1;height:6px;border-radius:9999px;background:var(--ref-well);overflow:hidden}
 .wrow .ribbon i{position:absolute;top:0;bottom:0;border-radius:9999px;background:var(--sys-text-tertiary);opacity:.55}
 .wrow.is-today .ribbon i{background:linear-gradient(90deg,var(--ref-glow),var(--ref-tint));opacity:1}
-.wrow .t-min,.wrow .t-max{font-size:16px;font-variant-numeric:tabular-nums;width:34px;text-align:right;flex:0 0 auto}
+.wrow .t-min,.wrow .t-max{font-size:16px;font-variant-numeric:tabular-nums;text-align:right;flex:0 0 auto}
+.wrow .t-min{width:34px}
+.wrow .t-max-wrap{width:58px;flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end}
+.wrow .t-pop{font-size:11px;line-height:1.2;color:var(--sys-text-secondary);font-variant-numeric:tabular-nums;margin-top:1px;white-space:nowrap}
 .wrow .t-min{color:var(--sys-text-secondary)}
 .wrow .t-max{color:var(--sys-text-primary)}
 
@@ -750,12 +743,18 @@ body.view-gallery{padding:40px}
 .tabwrap{
   position:absolute;left:0;right:0;bottom:0;height:90px;z-index:30;background:transparent;pointer-events:none;padding:8px 0 20px;
   display:flex;justify-content:center;align-items:center;gap:10px;
+  isolation:isolate;
   transition:opacity .25s var(--motion-easing-standard),transform .25s var(--motion-easing-standard);
 }
+.tabwrap::before{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:118px;z-index:0;pointer-events:none;
+  background:linear-gradient(180deg,transparent 0%,color-mix(in srgb,var(--ref-canvas) 90%,transparent) 10%,var(--ref-canvas) 22%,var(--ref-canvas) 100%);
+}
+.tabwrap > *{position:relative;z-index:1}
 .tabwrap.is-hidden{opacity:0;transform:translateY(14px);pointer-events:none}
 .tabbar{
   position:relative;display:flex;align-items:center;height:var(--layout-tab-bar-height);width:216px;pointer-events:auto;touch-action:pan-y;
-  border-radius:9999px;background:linear-gradient(135deg,var(--ref-rim-low),transparent 42%,color-mix(in srgb,var(--ref-ink) 3%,transparent)),var(--ref-glass-clear);backdrop-filter:blur(12px) saturate(1.1);
+  border-radius:9999px;background:linear-gradient(135deg,var(--ref-rim-low),transparent 42%,color-mix(in srgb,var(--ref-ink) 3%,transparent)),color-mix(in srgb,var(--ref-canvas) 26%,var(--ref-glass-clear));backdrop-filter:blur(20px) saturate(1.2);
   box-shadow:var(--elev-glass-css),inset .8px 1px 0 var(--ref-rim),inset -1px -1px 2px var(--ref-rim-low);
   padding:4px;
 }
@@ -776,7 +775,7 @@ body.view-gallery{padding:40px}
 .tabbar button[aria-selected="true"],.tabbar button[aria-selected="true"] .tl{color:var(--ref-tint)}
 .tab-detached{
   width:var(--layout-tab-detached-circle);height:var(--layout-tab-detached-circle);border-radius:9999px;pointer-events:auto;
-  background:linear-gradient(135deg,var(--ref-rim-low),transparent 45%,color-mix(in srgb,var(--ref-ink) 3%,transparent)),var(--ref-glass-clear);backdrop-filter:blur(12px) saturate(1.1);
+  background:linear-gradient(135deg,var(--ref-rim-low),transparent 45%,color-mix(in srgb,var(--ref-ink) 3%,transparent)),color-mix(in srgb,var(--ref-canvas) 18%,var(--ref-glass-clear));backdrop-filter:blur(20px) saturate(1.2);
   box-shadow:var(--elev-glass-css),inset 0 .5px 0 var(--ref-rim),inset 0 -.5px 0 var(--ref-rim-low);
   display:flex;align-items:center;justify-content:center;color:var(--sys-text-primary);border:0;cursor:pointer;
   transition:transform .18s var(--motion-easing-spring);
@@ -864,13 +863,13 @@ const APP = {
   hourlyIcon: ['moon','moon','moon','moon','moon','cloud-sun','cloud-sun','cloud-sun','cloud-sun','cloud-sun','sun','sun','cloud-sun','cloud-sun','cloud','thunder','thunder','rain','rain','cloud','cloud','cloud-sun','moon','moon'],
   nowIndex: 9.68,           /* 09:41 */
   week: [
-    { d: '今天', ic: 'thunder', min: 26, max: 32 },
-    { d: '周日', ic: 'rain',    min: 25, max: 30 },
-    { d: '周一', ic: 'cloud',   min: 26, max: 31 },
-    { d: '周二', ic: 'sun',     min: 27, max: 33 },
-    { d: '周三', ic: 'sun',     min: 27, max: 33 },
-    { d: '周四', ic: 'cloud-sun', min: 26, max: 32 },
-    { d: '周五', ic: 'rain',    min: 25, max: 29 }
+    { d: '今天', text: '雷阵雨', ic: 'thunder', min: 26, max: 32 },
+    { d: '周日', text: '雨',      ic: 'rain',    min: 25, max: 30 },
+    { d: '周一', text: '多云',    ic: 'cloud',   min: 26, max: 31 },
+    { d: '周二', text: '晴',      ic: 'sun',     min: 27, max: 33 },
+    { d: '周三', text: '晴',      ic: 'sun',     min: 27, max: 33 },
+    { d: '周四', text: '少云',    ic: 'cloud-sun', min: 26, max: 32 },
+    { d: '周五', text: '雨',      ic: 'rain',    min: 25, max: 29 }
   ],
   cities: [
     { name: '新加坡', temp: 30, cond: '少云', ic: 'cloud-sun', current: true },
@@ -2456,6 +2455,7 @@ const ICONS = {
   humidity: '<path d="M12 3.4c2.3 2.7 4.6 5.5 4.6 8.2A4.6 4.6 0 0 1 12 16.2a4.6 4.6 0 0 1-4.6-4.6c0-2.7 2.3-5.5 4.6-8.2z"/><path d="M4 20.4h16"/>',
   uv: '<circle cx="12" cy="12" r="3.6"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>',
   air: '<path d="M4 8.4h8.6a2.2 2.2 0 1 0-2.2-2.2M4 12h12.4a2.2 2.2 0 1 1-2.2 2.2M4 15.6h5.6"/>',
+  settings: '<circle cx="12" cy="12" r="3.1"/><path d="M12 3.4v2.2M12 18.4v2.2M3.4 12h2.2M18.4 12h2.2M5.9 5.9l1.6 1.6M16.5 16.5l1.6 1.6M18.1 5.9l-1.6 1.6M7.5 16.5l-1.6 1.6"/>',
   umbrella: '<path d="M3.4 12a8.6 8.6 0 0 1 17.2 0z"/><path d="M12 12v6.2a2.2 2.2 0 0 0 4.4 0"/>',
   layers: '<path d="M12 3.4l8 4-8 4-8-4 8-4z"/><path d="M4 12l8 4 8-4M4 16.6l8 4 8-4"/>',
   thermometer: '<path d="M10 13.6V5.4a2.2 2.2 0 1 1 4.4 0v8.2a4.4 4.4 0 1 1-4.4 0z"/><path d="M12.2 9v6"/>'
@@ -2568,8 +2568,8 @@ function sunArc(nowFrac, w, h) {
 }
 
 /* 风向盘：细刻度按等级着色 + 琥珀弧 + now 标记 */
-function compass(size) {
-  const c = size / 2, r = c - 8, dir = 135; /* 东南 */
+function compass(size, direction = 135, label = N.windDir, speed = N.windKmh) {
+  const c = size / 2, r = c - 8, dir = direction;
   let ticks = '';
   for (let i = 0; i < 72; i++) {
     const a = (i * 5 - 90) * Math.PI / 180;
@@ -2591,8 +2591,8 @@ function compass(size) {
     '<circle cx="' + mx.toFixed(2) + '" cy="' + my.toFixed(2) + '" r="16" fill="url(#cglow)"/>' +
     '<circle cx="' + mx.toFixed(2) + '" cy="' + my.toFixed(2) + '" r="8" fill="#fff"/>' +
     '<circle cx="' + mx.toFixed(2) + '" cy="' + my.toFixed(2) + '" r="4.6" fill="var(--ref-tint)"/>' +
-    '<text x="' + c + '" y="' + (c + 4) + '" text-anchor="middle" font-size="17" font-weight="600" fill="var(--sys-text-primary)" style="font-family:var(--type-sans)">' + N.windDir + '</text>' +
-    '<text x="' + c + '" y="' + (c + 22) + '" text-anchor="middle" font-size="12" fill="var(--sys-text-secondary)" style="font-family:var(--type-sans)">' + N.windKmh + ' km/h</text>' +
+    '<text x="' + c + '" y="' + (c + 4) + '" text-anchor="middle" font-size="17" font-weight="600" fill="var(--sys-text-primary)" style="font-family:var(--type-sans)">' + label + '</text>' +
+    '<text x="' + c + '" y="' + (c + 22) + '" text-anchor="middle" font-size="12" fill="var(--sys-text-secondary)" style="font-family:var(--type-sans)">' + speed + ' km/h</text>' +
   '</svg>';
 }
 
@@ -2646,6 +2646,115 @@ function uvGuidance(uv) {
   if (uv < 11) return { level: '很强', advice: '尽量避免 10–16 点长时间户外活动，使用 SPF 30+ 防晒霜、遮阳帽和太阳镜。' };
   return { level: '极高', advice: '避免午间外出，必须外出时做好全套防护，并每两小时补涂一次防晒霜。' };
 }
+
+function currentUvPlan() {
+  const sample = APP.sample;
+  const current = sample?.current?.uvIndex ?? N.uv;
+  const today = sample?.days?.[0]?.uvIndexMax;
+  const tomorrow = sample?.days?.[1]?.uvIndexMax;
+  const clock = new Intl.DateTimeFormat('en-GB', {
+    timeZone: sample?.place?.tz ?? 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false
+  }).format(new Date());
+  const nowMinutes = Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3));
+  const parse = (value) => {
+    if (!value || !value.includes(':')) return undefined;
+    const [hour, minute] = value.split(':').map(Number);
+    return Number.isFinite(hour) && Number.isFinite(minute) ? hour * 60 + minute : undefined;
+  };
+  const sunrise = parse(sample?.sun?.sunrise ?? N.sunrise);
+  const sunset = parse(sample?.sun?.sunset ?? N.sunset);
+  const phase = sunset !== undefined && nowMinutes >= sunset ? 'afterSunset' : sunrise !== undefined && nowMinutes < sunrise ? 'beforeSunrise' : 'daylight';
+  if (phase === 'afterSunset' && tomorrow !== undefined) {
+    return { value: tomorrow, source: 'tomorrowMax', label: '明日最高', stampLabel: '明日紫外线', phase, note: '太阳已经落山，先按明天的最高值准备。' };
+  }
+  if (phase === 'afterSunset' && today !== undefined) {
+    return { value: today, source: 'todayMax', label: '今日最高', stampLabel: '今日紫外线', phase, note: '明天的紫外线还没拿到，先按今天的最高值安排。' };
+  }
+  if (today !== undefined) {
+    return { value: today, source: 'todayMax', label: '今日最高', stampLabel: today === current ? '紫外线' : '今日紫外线', phase, note: phase === 'beforeSunrise' ? '天还没亮，先看今天白天会达到的最高值。' : '' };
+  }
+  if (current !== undefined) {
+    return { value: current, source: 'now', label: '现在', stampLabel: '紫外线', phase, note: '' };
+  }
+  return { value: undefined, source: undefined, label: '今日最高', stampLabel: '紫外线', phase, note: '' };
+}
+
+function tidyNarrative(text, placeName, conditionText) {
+  if (!text) return undefined;
+  let value = String(text).trim().replace(/[。．.]+$/, '');
+  if (placeName && value.startsWith(placeName)) value = value.slice(placeName.length).replace(/^[，,]\s*/, '');
+  const clauses = value.split(/[，,]/).map((clause) => clause.trim()).filter((clause) => clause && !clause.startsWith('其后'));
+  if (!clauses.length) return undefined;
+  const timeWord = /(清晨|早上|上午|中午|下午|午后|傍晚|晚间|晚上|夜里|夜间|凌晨|\d{1,2}\s*点)/;
+  const timed = clauses.findIndex((clause) => timeWord.test(clause));
+  let picked = timed >= 0 ? clauses.slice(timed, timed + 2).join('，') : clauses.filter((clause) => clause !== conditionText).join('，');
+  if (conditionText && picked.startsWith(conditionText)) picked = picked.slice(conditionText.length).replace(/^[，,]\s*/, '');
+  picked = picked.replace(/^(今天|今日)/, '').replace(/(\d{1,2})点钟/g, '$1点').replace(/转至/g, '转').trim();
+  if (!picked || picked === conditionText) return undefined;
+  return picked.length > 18 ? picked.slice(0, 17) + '…' : picked;
+}
+
+function lifeAdvice(item) {
+  const description = `${item.index || ''} ${item.description || ''}`.trim();
+  const includes = (words) => words.some((word) => description.includes(word));
+  if (item.key === 'comfort') {
+    if (includes(['寒冷', '冷'])) return '体感偏冷，出门记得多穿一层，别让风钻进领口。';
+    if (includes(['炎热', '热'])) return '体感偏热，穿透气的衣服，记得随时补水。';
+    if (includes(['舒适', '适宜'])) return '体感舒服，适合慢慢走一段路，晒晒太阳。';
+    return '留意体感变化，热了减一件，凉了加一件。';
+  }
+  if (item.key === 'dressing') {
+    if (includes(['极冷', '寒冷', '严寒'])) return '今天偏冷，厚外套或羽绒服更稳妥，围巾也可以带上。';
+    if (includes(['较冷', '偏凉', '凉'])) return '早晚有点凉，薄外套放在手边，别等冷了才找。';
+    if (includes(['炎热', '较热', '热'])) return '穿轻便透气的衣服就好，室内空调房备一件薄外套。';
+    return '按平常穿着出门，早晚多带一件薄外套。';
+  }
+  if (item.key === 'carWashing') {
+    if (includes(['不宜'])) return '今天不太适合洗车，降水或风沙可能会很快弄脏车身。';
+    if (includes(['适宜'])) return '想洗车可以安排，今天条件还不错；洗完记得擦干水痕。';
+    return '如果最近有雨，洗车前再看一眼逐时预报。';
+  }
+  if (item.key === 'coldRisk') {
+    if (includes(['极易发', '易发'])) return '感冒风险偏高，早晚注意保暖，回家先喝口热水。';
+    if (includes(['较易发'])) return '天气变化有点大，别让汗湿的衣服贴身太久。';
+    if (includes(['不易发', '少发'])) return '感冒风险不高，正常作息就好，早晚还是别着凉。';
+    return '留意早晚温差，及时增减衣物。';
+  }
+  return '天气有变化时，慢一点出门，给自己留点余量。';
+}
+
+function weekOutlook() {
+  const days = APP.sample?.days ?? [];
+  if (days.length < 2) return null;
+  const wet = days.map((day, index) => day.pop >= 0.5 ? index : -1).filter((index) => index >= 0);
+  if (wet.length >= 3) {
+    return {
+      title: (APP.week[wet[0]]?.d ?? '这几天') + '前后雨水最明显，出门常备一把伞。',
+      detail: '这周雨水偏多，路面湿滑时把脚步放慢一点。'
+    };
+  }
+  if (wet.length) {
+    return {
+      title: (APP.week[wet[0]]?.d ?? '这几天') + '可能有雨，伞放在门口更安心。',
+      detail: '其余时间适合安排户外活动，出门前再看一眼逐时预报。'
+    };
+  }
+  let coldest = null;
+  for (let index = 1; index < days.length; index += 1) {
+    const drop = days[index].max - days[index - 1].max;
+    if (!coldest || drop < coldest.drop) coldest = { index, drop };
+  }
+  if (coldest && coldest.drop <= -4) {
+    return {
+      title: (APP.week[coldest.index]?.d ?? '过两天') + '会明显转凉，早晚多带一件。',
+      detail: '白天和夜里的体感差得多，薄外套比短袖更稳妥。'
+    };
+  }
+  return {
+    title: '这一周天气起伏不大，按平常的节奏出门就好。',
+    detail: '没有明显降水时，记得把水杯带在身边。'
+  };
+}
 const N = APP.now;
 const WEATHER_SCENES = {
   clear:['晴','sun',100,'sun'],clearNight:['晴夜','moon',20,'moon'],partlyCloudy:['少云','cloud-sun',88,'sunCloud'],cloudy:['多云','cloud',32,'cloud'],overcast:['阴','cloud',16,'cloud'],fog:['雾','fog',24,'fog'],drizzle:['小雨','drizzle',24,'cloud','drizzle'],rain:['雨','rain',19,'cloud','rain'],thunder:['雷阵雨','thunder',13,'storm','rain'],snow:['雪','snow',34,'cloud','snow'],sleet:['雨夹雪','snow',23,'cloud','sleet'],windy:['大风','wind',50,'wind'],haze:['霾','fog',16,'haze'],dust:['沙尘','wind',25,'dust'],heavyRain:['强降雨','rain',13,'storm','rain'],heavySnow:['强降雪','snow',24,'cloud','snow']
@@ -2665,7 +2774,7 @@ if (CAIYUN_SAMPLE) {
   APP.hourlyPop = sample.hours.map((hour) => Math.round(hour.pop * 100));
   APP.hourlyIcon = sample.hours.map((hour) => WEATHER_SCENES[hour.condition][1]);
   APP.nowIndex = 0;
-  APP.week = sample.days.map((day, index) => ({ d: ['今天', '明天', '后天'][index] || day.date.slice(5), ic: WEATHER_SCENES[day.condition][1], min: Math.round(day.min), max: Math.round(day.max) }));
+  APP.week = sample.days.map((day, index) => ({ d: ['今天', '明天', '后天'][index] || day.date.slice(5), text: day.text, ic: WEATHER_SCENES[day.condition][1], min: Math.round(day.min), max: Math.round(day.max), pop: day.pop }));
   APP.cities[0] = { name: sample.place.name, temp: Math.round(sample.current.temperature), cond: sample.current.text, ic: WEATHER_SCENES[sample.current.condition][1], current: true };
   APP.sample = sample;
 }
@@ -2697,7 +2806,9 @@ function weatherScene(code) {
 function dataStatePreview() {
   const state = new URLSearchParams(location.search).get('data') || 'fresh';
   if (state === 'fresh') return '';
-  const label = state === 'snapshot' ? '更新暂不可用 · 显示 08:20 的数据' : '数据 08:20 · 可能已过期';
+  const label = state === 'snapshot'
+    ? '更新暂时没成功，先把上次的天气留在这里。网络恢复后会自动再试。'
+    : '这份天气是上次更新的，可能已经有变化。下拉可以再试一次。';
   return '<div role="status" style="margin:8px var(--layout-page-margin-list);padding:8px 12px;border-radius:var(--radius-ribbon);background:var(--ref-well);color:var(--ref-'+(state==='severe'?'tint':'ink2')+');font-size:13px">'+label+'</div>';
 }
 
@@ -2708,18 +2819,23 @@ function weatherDetails() {
   const trend = sample.insights.airTrend.slice(0, 24).map((point) => point.aqi);
   const pollutants = sample.air.pollutants.map((item) => '<div class="detail-cell"><span class="l">' + item.key.replace('pm2_5', 'PM2.5').toUpperCase() + '</span><span class="v">' + item.value + ' <span class="u">' + item.unit + '</span></span></div>').join('');
   const facts = [
-    ['体感温度', Math.round(sample.current.feelsLike) + '°'], ['相对湿度', Math.round(sample.current.humidity * 100) + '%'],
-    ['风速', sample.current.wind.compass + ' ' + sample.current.wind.speed + ' km/h'], ['阵风', sample.current.wind.gust + ' km/h'],
+    ['相对湿度', Math.round(sample.current.humidity * 100) + '%'],
+    ['风', sample.current.wind.compass + ' ' + sample.current.wind.scale + ' 级 · ' + sample.current.wind.speed + ' km/h'],
+    ['阵风', sample.current.wind.gust + ' km/h'],
     ['气压', Math.round(sample.current.pressure) + ' hPa'], ['能见度', Number(sample.current.visibility).toFixed(1) + '\u00a0km'],
     ['云量', Math.round(sample.current.cloudCover * 100) + '%'], ['露点', Math.round(sample.current.dewPoint) + '°'],
-    ['紫外线', Math.round(sample.current.uvIndex) + ' · ' + (sample.current.uvIndex <= 2 ? '弱' : sample.current.uvIndex <= 5 ? '中等' : '较强，注意防晒')],
-    ['降水强度', Number(sample.current.precip.mmPerHour).toFixed(1) + ' mm/h']
+    ...(Number(sample.current.precip.mmPerHour) > 0 ? [['降水强度', Number(sample.current.precip.mmPerHour).toFixed(1) + ' mm/h']] : [])
   ].map(([label, value]) => '<div class="detail-cell"><span class="l">' + label + '</span><span class="v">' + value + '</span></div>').join('');
+  const life = sample.insights.lifeIndices
+    .filter((item) => item.key !== 'ultraviolet')
+    .map((item) => row({ ic: 'layers', title: item.title, sub: lifeAdvice(item), value: item.index }))
+    .join('');
+  const alerts = sample.insights.coverage.alertsAvailable ? '' : '这一地区的官方预警暂未接入，请同时留意当地气象台。<br>';
   return '<div class="p"><div class="p-head"><span class="p-title">空气质量</span><span class="p-sub">' + sample.air.aqi + ' ' + sample.air.category + ' · 国标</span></div>' +
     tempChart(trend, 0, { h: 76 }) + '<div class="axis"><span>现在</span><span>12 小时后</span><span>23 小时后</span></div><div class="pollutants">' + pollutants + '</div></div>' +
-    '<div class="p p--list"><div class="p-head"><span class="p-title">生活建议</span></div>' + sample.insights.lifeIndices.map((item) => row({ ic: 'layers', title: item.title, value: item.description })).join('') + '</div>' +
+    (life ? '<div class="p p--list"><div class="p-head"><span class="p-title">今天的生活建议</span></div>' + life + '</div>' : '') +
     '<div class="p"><div class="p-head"><span class="p-title">此刻的天气细节</span></div><div class="weather-facts">' + facts + '</div></div>' +
-    '<div class="data-coverage">实况 · ' + sample.insights.coverage.hourlyCount + ' 小时预报 · ' + sample.insights.coverage.dailyCount + ' 天预报<br>分钟级降水与预警能力按当前套餐实际覆盖显示。<br>' + sources + '</div>';
+    '<div class="data-coverage">实况 · ' + sample.insights.coverage.hourlyCount + ' 小时预报 · ' + sample.insights.coverage.dailyCount + ' 天预报<br>' + (sample.insights.coverage.minutelyAvailable ? '' : '分钟级降水暂未覆盖，短时雨情以逐小时预报为准。<br>') + alerts + sources + '</div>';
 }
 
 function screenToday(weather = 'partlyCloudy') {
@@ -2729,30 +2845,34 @@ function screenToday(weather = 'partlyCloudy') {
   const temps = (isSample ? sample.todayHours.map((hour) => hour.temperature) : APP.hourlyTemps.slice(0, 24)).map(t=>t+offset);
   const nowTemp = Math.round(nowPoint(temps, APP.nowIndex, 1, 1, 0, 0).value);
   const today = APP.week[0];
-  const peak = sample ? sample.hours.reduce((best, hour) => hour.pop > best.pop ? hour : best, sample.hours[0]) : null;
   const hottest = temps.reduce((best, value, index) => value > best.value ? { value, index } : best, { value: -Infinity, index: 0 });
+  const uvPlan = currentUvPlan();
+  const heroLine = isSample
+    ? tidyNarrative(sample.insights?.summary, sample.place.name, sample.current.text) ?? '天气平稳，按自己的节奏出门就好'
+    : WEATHER_SCENES[weather][0];
+  const hasAlert = weather === 'thunder';
   return (
     '<section class="scr" data-screen="today">' +
       '<div style="position:relative">' +
-        toolbar({ pill: APP.city.name, right: [{ ic: 'bell', act: 'alert', label: '预警与提醒' }] }) +
+        toolbar({ pill: APP.city.name, right: [{ ic: 'settings', act: 'settings', label: '设置' }, ...(hasAlert ? [{ ic: 'bell', act: 'alert', label: '天气预警' }] : [])] }) +
         dataStatePreview() +
-        (weather==='thunder'?'<div class="weather-alert" role="status">'+icon('bell',16)+'<span>雷阵雨黄色预警示例</span>'+icon('chevron',15)+'</div>':'') +
+        (hasAlert?'<div class="weather-alert" role="status">'+icon('bell',16)+'<span>雷阵雨黄色预警示例</span>'+icon('chevron',15)+'</div>':'') +
         '<div class="hero'+(weather==='thunder'?' is-dense':'')+'"><div class="hero-row"><div class="hero-readings">' +
           '<div class="eyebrow">' + icon(WEATHER_SCENES[weather][1], 18) + ' 现在 · ' + WEATHER_SCENES[weather][0] + '</div>' +
           figure([[String(nowTemp), '°']], weather==='thunder'?'panel':'hero') + '</div>' + weatherScene(weather) + '</div>' +
-          '<div class="hero-line" style="margin-top:6px">' + (isSample ? '今天昼夜温差大' : WEATHER_SCENES[weather][0]) + '</div>' +
+          '<div class="hero-line" style="margin-top:6px">' + heroLine + '</div>' +
           '<div class="note">体感 ' + (N.feels+offset) + '°</div>' +
         '</div>' +
         '<div class="stack" style="margin-top:var(--layout-hero-to-panel-tight)">' +
           '<div class="p p--hero">' +
             '<div class="p-head"><span class="p-title">今日气温</span><span class="p-sub">'+(today.min+offset)+'° – '+(today.max+offset)+'°</span></div>' +
             tempChart(temps, APP.nowIndex, { h:82 }) +
-            stamps([['紫外线', String(APP.sample?.days[0]?.uvIndexMax ?? N.uv), 'uv'], ['最高 ' + hh(hottest.index), Math.round(hottest.value)+'°']]) +
+            stamps([[uvPlan.stampLabel, uvPlan.value === undefined ? '暂缺' : String(Math.round(uvPlan.value)), 'uv'], ['最高 ' + hh(hottest.index), Math.round(hottest.value)+'°']]) +
           '</div>' +
           '<div class="qa">' +
-            '<button class="tile" data-act="air"><span class="glow-glyph">' + icon('air', 22) + '</span><span>空气 ' + N.aqi + '</span></button>' +
-            '<button class="tile" data-act="radar">' + icon('umbrella', 22) + '<span>降水提醒</span></button>' +
-            '<button class="tile" data-act="uv">' + icon('uv', 22) + '<span>紫外线 ' + (isSample ? sample.current.uvIndex : N.uv) + '</span></button>' +
+            '<button class="tile" data-act="scroll-air"><span class="glow-glyph">' + icon('air', 22) + '</span><span>空气质量</span></button>' +
+            '<button class="tile" data-act="radar">' + icon('umbrella', 22) + '<span>降水详情</span></button>' +
+            '<button class="tile" data-act="sun">' + icon('sunrise', 22) + '<span>日出日落</span></button>' +
             '<button class="tile" data-act="share">' + icon('share', 22) + '<span>分享</span></button>' +
           '</div>' +
           '<div class="smart-region"><div class="p p--single smart-insight" data-act="hourly">' +
@@ -2768,22 +2888,26 @@ function screenToday(weather = 'partlyCloudy') {
 }
 
 function screenHourly() {
+  const sample = APP.sample;
   const temps = APP.hourlyTemps;
   const peakPop = Math.max(...APP.hourlyPop);
   const popPairs = APP.hourlyTemps.map((_, index) => index).filter((index) => index % 4 === 0);
   const pops = popPairs.map((i) => APP.hourlyPop[i]);
+  const clock = (iso) => new Intl.DateTimeFormat('en-GB', {
+    timeZone: sample?.place?.tz ?? 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false
+  }).format(new Date(iso));
+  const compassZh = (degree) => ['北', '东北', '东', '东南', '南', '西南', '西', '西北'][Math.round(degree / 45) % 8];
+  const windWindow = (sample?.hours ?? []).slice(0, 12).filter((hour) => hour.windDirection !== undefined);
+  const windPeak = windWindow.reduce((best, hour) => !best || hour.windSpeed > best.windSpeed ? hour : best, null);
+  const windDirection = windPeak?.windDirection ?? 135;
+  const windSpeed = windPeak?.windSpeed ?? N.windKmh;
+  const detailHours = (sample?.hours ?? []).filter((_, index) => index % 6 === 0).slice(0, 8);
   return (
     '<section class="scr" data-screen="hourly">' +
       '<div style="position:relative">' +
         toolbar({ pill: APP.city.name, right: [{ ic: 'search', act: 'cities', label: '搜索城市' }] }) +
         dataStatePreview() +
-        '<div class="title-wrap"><h1 class="large-title">逐时</h1>' +
-          '<div class="segmented" role="tablist">' +
-            '<button role="tab" aria-selected="true">气温</button>' +
-            '<button role="tab" aria-selected="false">降水</button>' +
-            '<button role="tab" aria-selected="false">风</button>' +
-          '</div>' +
-        '</div>' +
+        '<div class="title-wrap"><h1 class="large-title">逐时</h1></div>' +
         '<div class="stack stack--list" style="margin-top:14px">' +
           '<div class="p" style="border-radius:var(--radius-hero-panel);padding-top:16px">' +
             '<div class="p-head"><span class="p-title">未来 ' + temps.length + ' 小时气温</span><span class="p-sub">' + Math.round(Math.max(...temps)) + '° 最高</span></div>' +
@@ -2795,9 +2919,20 @@ function screenHourly() {
             popBars(pops, 5, ['00', '06', '12', '18', '24'], 2, 74) +
           '</div>' +
           '<div class="p">' +
-            '<div class="p-head"><span class="p-title">风</span><span class="p-sub">' + N.windDir + ' ' + N.windScale + ' 级 · ' + N.windKmh + ' km/h</span></div>' +
-            compass(94) +
+            '<div class="p-head"><span class="p-title">' + (windPeak ? '接下来的风' : '当前的风') + '</span><span class="p-sub">' + (windPeak ? clock(windPeak.at) + ' 前后最强' : '当前 ' + Math.round(windSpeed) + ' km/h') + '</span></div>' +
+            compass(94, windDirection, compassZh(windDirection), Math.round(windSpeed)) +
           '</div>' +
+          (detailHours.length ? '<div class="p p--list"><div class="p-head"><span class="p-title">每 6 小时细节</span></div>' + detailHours.map((hour) => {
+            const precip = hour.precipMm === undefined ? '暂缺' : Number(hour.precipMm).toFixed(1) + ' mm';
+            const humidity = hour.humidity === undefined ? '暂缺' : Math.round(hour.humidity * 100) + '%';
+            const uv = hour.uvIndex === undefined ? '暂缺' : Math.round(hour.uvIndex);
+            return row({
+              ic: WEATHER_SCENES[hour.condition][1],
+              title: clock(hour.at),
+              sub: WEATHER_SCENES[hour.condition][0] + ' · 降水 ' + precip + ' · 湿度 ' + humidity + ' · 紫外线 ' + uv,
+              value: Math.round(hour.temperature) + '°'
+            });
+          }).join('') + '</div>' : '') +
         '</div>' +
       '</div>' +
     '</section>'
@@ -2808,39 +2943,30 @@ function screenWeek() {
   const weekMin = Math.min(...APP.week.map((d) => d.min));
   const weekMax = Math.max(...APP.week.map((d) => d.max));
   const span = weekMax - weekMin || 1;
+  const outlook = weekOutlook();
   return (
     '<section class="scr" data-screen="week">' +
       '<div style="position:relative">' +
         toolbar({ pill: APP.city.name, right: [{ ic: 'search', act: 'cities', label: '搜索城市' }] }) +
         dataStatePreview() +
-        '<div class="title-wrap"><h1 class="large-title">' + APP.week.length + ' 日预报</h1>' +
-          '<div class="segmented" role="tablist">' +
-            '<button role="tab" aria-selected="true">气温</button>' +
-            '<button role="tab" aria-selected="false">降水</button>' +
-          '</div>' +
-        '</div>' +
+        '<div class="title-wrap"><h1 class="large-title">' + APP.week.length + ' 日预报</h1></div>' +
         '<div class="stack stack--list" style="margin-top:14px">' +
           '<div class="p p--list" style="padding:6px 0 8px">' +
             APP.week.map((d, i) => {
               const left = ((d.min - weekMin) / span) * 100;
               const width = ((d.max - d.min) / span) * 100;
+              const showPop = d.pop !== undefined && d.pop >= .3;
+              const popLabel = d.pop === undefined ? '暂缺' : Math.round(d.pop * 100) + '%';
               return '<div class="wrow ' + (i === 0 ? 'is-today' : '') + '">' +
-                '<span class="d-name">' + d.d + '</span>' +
+                '<span class="d-name"><span class="d-label">' + d.d + '</span><span class="d-cond">' + (d.text || '') + '</span></span>' +
                 '<span class="w-ic">' + icon(d.ic, 19) + '</span>' +
                 '<span class="ribbon"><i style="left:' + left.toFixed(1) + '%;width:' + Math.max(width, 6).toFixed(1) + '%"></i></span>' +
-                '<span class="t-min">' + d.min + '°</span><span class="t-max">' + d.max + '°</span>' +
+                '<span class="t-min">' + d.min + '°</span>' +
+                '<span class="t-max-wrap"><span class="t-max">' + d.max + '°</span>' + (showPop ? '<span class="t-pop">降水 ' + popLabel + '</span>' : '') + '</span>' +
               '</div>';
             }).join('') +
           '</div>' +
-          '<div class="tiles2">' +
-            '<div class="p p--tile tile-fig"><div class="label">预报期最热</div>' + figure([[String(weekMax), '°']], 'tile') + '<div class="note2">' + APP.week.find((day) => day.max === weekMax).d + '</div></div>' +
-            '<div class="p p--tile tile-fig"><div class="label">可能有雨</div>' + figure([[String(APP.sample.days.filter((day) => day.pop >= .5).length), '天']], 'tile') + '<div class="note2">日均降水量 ' + (APP.sample.days.reduce((sum,day)=>sum+day.precipMm,0)/APP.sample.days.length).toFixed(1) + ' mm</div></div>' +
-          '</div>' +
-          '<div class="p p--single" data-act="air">' +
-            '<span class="single-glyph">' + icon('air', 22) + '</span>' +
-            '<span class="txt"><span class="t">空气质量 ' + N.aqi + ' · ' + N.aqiCat + '</span><span class="s">六种污染物浓度 · 24 小时趋势</span></span>' +
-            '<span class="chev">' + icon('chevron', 15) + '</span>' +
-          '</div>' +
+          (outlook ? '<div class="p"><div class="p-head"><span class="p-title">这一周</span></div><div class="statement">' + outlook.title + '</div><div class="note" style="margin-top:6px">' + outlook.detail + '</div></div>' : '') +
         '</div>' +
       '</div>' +
     '</section>'
@@ -2851,29 +2977,28 @@ function screenSun() {
   const frac = 0.42;
   const daylight = N.daylight.match(/(\d+)h (\d+)m/);
   const goldenHour = APP.sample ? APP.sample.sun.goldenHour : '18:14';
+  const blueHour = APP.sample ? APP.sample.sun.blueHour : '18:42';
   return (
     '<section class="scr" data-screen="sun">' +
       '<div style="position:relative">' +
         toolbar({ back: true, right: [{ ic: 'share', act: 'share', label: '分享' }] }) +
         '<div class="hero">' +
-          '<div class="eyebrow">今日日照</div>' +
+          '<div class="eyebrow">今天 · 昼长</div>' +
           figure([[daylight[1], 'h', Number(daylight[1])], [daylight[2], 'm']], 'hero') +
           '<div class="statement">' + N.sunset + ' 日落</div>' +
-          '<div class="note">正午 ' + N.solarNoon + ' · 黄金时刻 ' + goldenHour + '</div>' +
         '</div>' +
         '<div class="stack" style="margin-top:var(--layout-hero-to-panel)">' +
           '<div class="p p--hero">' +
-            '<div class="p-head"><span class="p-title">太阳路径</span><span class="p-sub">日出 ' + N.sunrise + ' · 日落 ' + N.sunset + '</span></div>' +
+            '<div class="p-head"><span class="p-title">太阳路径</span></div>' +
             sunArc(frac, 317, 132) +
             stamps([['日出', N.sunrise], ['正午', N.solarNoon], ['日落', N.sunset]]) +
           '</div>' +
-          '<div class="p p--single" data-act="noop">' +
-            '<span class="single-glyph">' + icon('sun', 22) + '</span>' +
-            '<span class="txt"><span class="t">黄金时刻 ' + goldenHour + '</span><span class="s">日落前的低角度暖光</span></span>' +
-            '<span class="chev">' + icon('chevron', 15) + '</span>' +
+          '<div class="p p--list">' +
+            row({ ic: 'sun', title: '黄金时刻 ' + goldenHour, sub: '日落前的低角度暖光' }) +
+            row({ ic: 'sunset', title: '蓝调时刻', sub: '日落后的暮光', value: blueHour }) +
           '</div>' +
-          '<button class="btn-primary btn-primary--pinned hit" data-act="remind">' + icon('bell', 17) + '每天日出提醒我</button>' +
           '<div class="note2" id="sun-reminder-note" style="text-align:center;margin-top:8px">按当前城市日出时间提醒，可随时关闭</div>' +
+          '<button class="btn-primary btn-primary--pinned hit" data-act="remind">' + icon('bell', 17) + '每天日出提醒我</button>' +
         '</div>' +
       '</div>' +
     '</section>'
@@ -2897,37 +3022,29 @@ function sheetCities() {
 
 function sheetUv() {
   const days = APP.sample?.days ?? [];
-  const today = days[0]?.uvIndexMax ?? APP.sample?.current.uvIndex ?? N.uv;
+  const current = APP.sample?.current?.uvIndex ?? N.uv;
+  const today = days[0]?.uvIndexMax;
   const tomorrow = days[1]?.uvIndexMax;
-  const guide = uvGuidance(tomorrow ?? today);
+  const plan = currentUvPlan();
+  const guide = plan.value === undefined ? null : uvGuidance(plan.value);
+  const others = [
+    { source: 'now', label: '现在', value: current },
+    { source: 'todayMax', label: '今日最高', value: today },
+    { source: 'tomorrowMax', label: '明日最高', value: tomorrow }
+  ].filter((item) => item.value !== undefined && item.source !== plan.source);
   return '<div class="sheet-layer" id="sheet-uv">' +
     '<div class="scrim" data-act="close"></div>' +
     '<div class="sheet">' +
       '<div class="grabber"></div>' +
-      '<div class="sheet-head"><span class="sheet-title">紫外线</span><span class="p-sub">明日最高 · ' + guide.level + '</span></div>' +
-      '<div class="sheet-figure">' + figure([[String(Math.round(tomorrow ?? today)), 'UVI']], 'panel') + '</div>' +
+      '<div class="sheet-head"><span class="sheet-title">紫外线</span><span class="p-sub">' + (guide ? plan.label + ' ' + Math.round(plan.value) + ' · ' + guide.level : '暂缺') + '</span></div>' +
+      (guide ? '<div class="sheet-figure">' + figure([[String(Math.round(plan.value)), 'UVI']], 'panel') + '</div>' +
       '<div class="statement" style="margin:6px 20px 0;max-width:none">' + guide.advice + '</div>' +
+      (plan.note ? '<div class="note" style="margin:8px 20px 0">' + plan.note + '</div>' : '') :
+      '<div class="statement" style="margin:6px 20px 0;max-width:none">这一带暂时没有紫外线数据，先按天气现象安排出行。</div>') +
       '<div class="p p--list" style="margin:14px 20px 0;padding:0">' +
-        row({ ic: 'sun', title: '今日最高', value: today === undefined ? '暂缺' : String(Math.round(today)) + ' · ' + uvGuidance(today).level }) +
-        row({ ic: 'sun', title: '明日最高', value: tomorrow === undefined ? '暂缺' : String(Math.round(tomorrow)) + ' · ' + uvGuidance(tomorrow).level }) +
-        row({ ic: 'sunrise', title: '查看日出日落', act: 'sun', chev: true }) +
+        others.map((item) => row({ ic: 'sun', title: item.label, value: String(Math.round(item.value)) + ' · ' + uvGuidance(item.value).level })).join('') +
       '</div>' +
       '<div style="padding:18px 20px 0"><button class="btn-primary" data-act="close">好</button></div>' +
-    '</div>' +
-  '</div>';
-}
-
-function sheetAir() {
-  return '<div class="sheet-layer" id="sheet-air">' +
-    '<div class="scrim" data-act="close"></div>' +
-    '<div class="sheet">' +
-      '<div class="grabber"></div>' +
-      '<div class="sheet-head"><span class="sheet-title">空气质量</span><span class="p-sub">国标 AQI</span></div>' +
-      '<div class="sheet-figure"><div class="eyebrow" style="margin-bottom:2px">AQI · ' + N.aqiCat + '</div>' + figure([[String(N.aqi), '']], 'panel') + '</div>' +
-      '<div class="p p--list" style="padding:0 0 6px">' +
-        APP.sample.air.pollutants.map((item) => row({ ic: 'air', title: item.key.replace('pm2_5', 'PM2.5').toUpperCase(), value: item.value + ' ' + item.unit })).join('') +
-      '</div>' +
-      '<div style="padding:14px 20px 0"><button class="btn-primary hit" data-act="close">好</button></div>' +
     '</div>' +
   '</div>';
 }
@@ -2960,7 +3077,7 @@ function device(opts) {
       '</div>' +
       '<button class="tab-detached" data-act="cities" aria-label="城市">' + icon('search', 24) + '</button>' +
     '</div>' +
-    sheetCities() + sheetUv() + sheetAir();
+    sheetCities() + sheetUv();
   return el;
 }
 
@@ -2976,15 +3093,24 @@ function wire(d) {
   let previousScreen = stage.querySelector('.scr.is-active')?.dataset.screen ?? 'today';
   const sceneShiftMs = parseFloat(getComputedStyle(d).getPropertyValue('--motion-duration-tab-scene-shift')) || 250;
   const sceneShiftX = parseFloat(getComputedStyle(d).getPropertyValue('--motion-tab-scene-shift-x')) || 28;
+  const alert = d.querySelector('.weather-alert');
+  const rainPop = APP.sample?.days?.[1]?.pop ?? Math.max(...APP.hourlyPop) / 100;
+  const localHour = Number(new Intl.DateTimeFormat('en-GB', {
+    timeZone: APP.sample?.place?.tz ?? 'Asia/Shanghai', hour: '2-digit', hour12: false
+  }).format(new Date()));
+  const commuteTime = (localHour >= 7 && localHour < 10) || (localHour >= 16 && localHour < 20);
   const smartItems = [
-    { eyebrow:'今日气温', title:(APP.week[0]?.min ?? 0)+'° – '+(APP.week[0]?.max ?? 0)+'°', detail:'点击查看逐小时温度变化', icon:'thermometer', action:'hourly', score:35 },
-    { eyebrow:(APP.sample?.days[1]?.pop ?? Math.max(...APP.hourlyPop)/100)>=.5?'明日有雨':(APP.sample?.days[1]?.pop ?? Math.max(...APP.hourlyPop)/100)>0?'明日可能降水':'明日暂无降水', title:'明日降水与出行安排', detail:'查看未来 48 小时降水概率', icon:'umbrella', action:'hourly', score:APP.hourlyPop.some((value)=>value>=50)?76:28 },
-    { eyebrow:'上班前', title:'出门带上：雨伞、外套', detail:'未来 6 小时降水概率 60% · 现在体感 3°，午后 12°', icon:'umbrella', action:'hourly', score:70 },
-    { eyebrow:'天气提醒', title:d.querySelector('.weather-alert')?'雷阵雨黄色预警示例':'当前没有需要立即处理的提醒', detail:d.querySelector('.weather-alert')?'查看预警详情与发布来源':'预警、空气和紫外线变化会优先显示', icon:d.querySelector('.weather-alert')?'bell':'air', action:d.querySelector('.weather-alert')?'alert':'air', score:d.querySelector('.weather-alert')?100:24 }
+    ...(rainPop >= .5 ? [{ eyebrow:'明日有雨', title:'明天有雨，今晚把伞放到门口', detail:'降水概率 ' + Math.round(rainPop * 100) + '% · 出门前再看一眼逐时', icon:'umbrella', action:'hourly', score:86 }] : []),
+    ...(commuteTime ? [{ eyebrow: localHour < 12 ? '上班前' : '下班前', title:'出门带上：雨伞、外套', detail:'未来 6 小时降水概率 60% · 晚间体感更低', icon:'layers', action:'hourly', score:70 }] : []),
+    ...(alert ? [{ eyebrow:'天气预警', title:'雷阵雨黄色预警示例', detail:'查看预警详情与发布来源', icon:'bell', action:'alert', score:100 }] : [])
   ].sort((a,b)=>b.score-a.score);
   let smartIndex = 0;
   function renderSmart() {
     if (!smart) return;
+    if (!smartItems.length) {
+      smart.closest('.smart-region')?.remove();
+      return;
+    }
     const item = smartItems[smartIndex];
     smart.dataset.act = item.action;
     smart.querySelector('.single-glyph').innerHTML = icon(item.icon,22);
@@ -2994,7 +3120,7 @@ function wire(d) {
     if (!reduced) smart.animate([{opacity:0,transform:'translateX(12px)'},{opacity:1,transform:'translateX(0)'}],{duration:240,easing:'cubic-bezier(.16,1,.3,1)'});
   }
   renderSmart();
-  if (smart && !reduced) setInterval(()=>{ smartIndex=(smartIndex+1)%smartItems.length; renderSmart(); },6500);
+  if (smart && !reduced && smartItems.length > 1) setInterval(()=>{ smartIndex=(smartIndex+1)%smartItems.length; renderSmart(); },6500);
 
   function setTab(name) {
     stage.querySelectorAll('.scr').forEach((s) => s.classList.toggle('is-active', s.dataset.screen === name));
@@ -3035,8 +3161,13 @@ function wire(d) {
       return;
     }
     if (act === 'cities' || act === 'search') return openSheet(d, 'sheet-cities');
-    if (act === 'air') return openSheet(d, 'sheet-air');
     if (act === 'uv') return openSheet(d, 'sheet-uv');
+    if (act === 'scroll-air') {
+      const title = Array.from(stage.querySelectorAll('.scr.is-active .p-title')).find((node) => node.textContent === '空气质量');
+      const panel = title?.closest('.p');
+      if (panel) panel.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+      return;
+    }
     if (act === 'sun') return setTab('sun');
     if (act === 'back' || act === 'hourly') return setTab(act === 'hourly' ? 'hourly' : 'today');
     if (act === 'close') return closeSheets(d);

@@ -9,7 +9,9 @@ type PermissionResult = Pick<Location.LocationPermissionResponse, 'granted' | 's
 
 export function locationPermissionError(permission: PermissionResult): string | null {
   if (permission.granted || permission.status === Location.PermissionStatus.GRANTED) return null;
-  return permission.canAskAgain ? '尚未允许位置权限，也可以手动选择城市。' : '位置权限已关闭，请在系统设置中允许后重试。';
+  return permission.canAskAgain
+    ? '位置权限还没打开。你可以再允许一次，或者手动选择城市，天气一样能看。'
+    : '位置权限已经在系统里关掉了。去设置里打开，或者手动选择城市都可以。';
 }
 
 export async function getAndroidCoarsePosition(): Promise<{ latitude: number; longitude: number }> {
@@ -17,7 +19,7 @@ export async function getAndroidCoarsePosition(): Promise<{ latitude: number; lo
   // Location Accuracy dialog for a coarse-weather request.
   NextLocation.setLocationProvider(LocationProvider.Android());
   const position = await NextLocation.getPosition({ profile: LocationProfile.LOW_POWER, maxCachedAge: 600, timeout: 12 });
-  if (!position) throw new Error('暂时没拿到位置，请确认系统定位可用后重试。');
+  if (!position) throw new Error('这次没拿到位置。确认手机定位开着，再试一次就好。');
   return position.coordinates;
 }
 
@@ -30,7 +32,7 @@ export async function locateCurrentPlace(requestPermission: boolean): Promise<Pl
   if (deniedMessage) throw new Error(deniedMessage);
 
   if (!await Location.hasServicesEnabledAsync()) {
-    throw new Error('系统定位服务未开启，请开启后重试。');
+    throw new Error('手机的定位服务好像关着，打开后再试一次吧。');
   }
 
   const coordinates = Platform.OS === 'android' ? await getAndroidCoarsePosition() : await (async () => {

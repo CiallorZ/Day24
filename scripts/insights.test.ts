@@ -1,43 +1,40 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildHeroLine, buildSmartInsights, uvGuidance, type InsightInput } from '../apps/mobile/src/lib/insights.js';
+import { buildHeroLine, buildSmartInsights, buildUvPlan, tidyNarrative, uvGuidance, type InsightInput } from '../apps/mobile/src/lib/insights.js';
 
 const base: InsightInput = {
   now: new Date('2026-12-22T02:00:00Z'), timezone: 'Asia/Shanghai', minTemp: 10, maxTemp: 17,
-  nextDayPop: 0.6, nextDayMin: 12, nextDayMax: 18, nextDayText: '小雨', peakPop: 0.6, peakLabel: '明日 08:00', aqi: 36, uvIndex: 1,
+  nextDayPop: 0.6, nextDayMin: 12, nextDayMax: 18, nextDayText: '小雨', peakPop: 0.6, uvIndex: 1,
 };
 
 const hoursFrom = (start: string, values: number[]) => values.map((pop, index) => ({
   at: new Date(new Date(start).getTime() + index * 3_600_000).toISOString(), pop, temperature: 14,
 }));
 
-test('临近高概率降水优先于普通温度信息，通勤时段之外保持三类卡片', () => {
+test('明日高概率降水只生成一张带伞卡，不再复制气温与天气提醒', () => {
   const items = buildSmartInsights(base);
-  assert.equal(items.length, 3);
+  assert.equal(items.length, 1);
   assert.equal(items[0]?.id, 'rain');
-  assert.deepEqual(new Set(items.map((item) => item.eyebrow)), new Set(['今日气温', '明日有雨', '天气提醒']));
+  assert.equal(items[0]?.eyebrow, '明日有雨');
+  assert.match(items[0]?.title ?? '', /伞/);
+  assert.match(items[0]?.detail ?? '', /60%/);
 });
 
-test('正式预警拥有最高优先级，白天强紫外线优先于普通提醒', () => {
-  assert.equal(buildSmartInsights({ ...base, alertTitle: '暴雨黄色预警' })[0]?.action, 'alert');
-  const uv = buildSmartInsights({ ...base, nextDayPop: 0, peakPop: 0, uvIndex: 8 });
-  assert.equal(uv[0]?.id, 'reminder');
-  assert.match(uv[0]?.title ?? '', /紫外线/);
+test('紫外线与空气质量由各自模块承担，不再进入轮播', () => {
+  const items = buildSmartInsights({ ...base, nextDayPop: 0, peakPop: 0, uvIndex: 9 });
+  assert.equal(items.length, 0);
 });
 
-test('缺测降水与紫外线保持缺测，不生成零概率或强紫外线提醒', () => {
+test('缺测降水不生成零概率或明日无雨卡', () => {
   const items = buildSmartInsights({ ...base, nextDayPop: undefined, peakPop: undefined, uvIndex: undefined });
-  assert.equal(items.find((item) => item.id === 'rain')?.title, '降水概率暂缺');
-  assert.equal(items.find((item) => item.id === 'rain')?.eyebrow, '降水趋势');
-  assert.equal(items.find((item) => item.id === 'reminder')?.title, '当前没有需要立即处理的提醒');
+  assert.equal(items.length, 0);
 });
 
-test('明日降水标签跟随真实概率，零概率不显示明日有雨', () => {
-  const rainLabel = (nextDayPop: number, peakPop = 0) => buildSmartInsights({ ...base, nextDayPop, peakPop, nextDayText: '阴' }).find((item) => item.id === 'rain')?.eyebrow;
-  assert.equal(rainLabel(0), '明日暂无降水');
-  assert.equal(rainLabel(0.2), '明日可能降水');
-  assert.equal(rainLabel(0.6), '明日有雨');
-  assert.equal(buildSmartInsights({ ...base, nextDayPop: undefined, peakPop: 0 }).find((item) => item.id === 'rain')?.eyebrow, '明日暂无降水');
+test('只有真正需要带伞时才出现降水卡', () => {
+  const has = (nextDayPop: number, peakPop = 0) => buildSmartInsights({ ...base, nextDayPop, peakPop }).some((item) => item.id === 'rain');
+  assert.equal(has(0.6), true);
+  assert.equal(has(0.2), false);
+  assert.equal(has(0), false);
 });
 
 test('上班前按未来 6 小时降水给出带伞建议，标题只列物品、原因放在副行', () => {
@@ -49,7 +46,8 @@ test('上班前按未来 6 小时降水给出带伞建议，标题只列物品�
   assert.equal(commute?.eyebrow, '上班前');
   assert.equal(commute?.title, '出门带上：雨伞');
   assert.match(commute?.detail ?? '', /未来 6 小时降水概率 80%/);
-  assert.ok(items.indexOf(commute!) < items.indexOf(items.find((item) => item.id === 'temperature')!));
+  assert.equal(items.indexOf(commute!), 0);
+  assert.equal(items.some((item) => item.id === 'rain'), false);
 });
 
 test('下班前按晚间降温给出添衣建议，白天没有紫外线时不再提示防晒', () => {
@@ -76,7 +74,7 @@ test('干燥时补充保湿建议，强紫外线使用防晒提示', () => {
   assert.match(sunny?.detail ?? '', /紫外线很强/);
 });
 
-test('紫外线分档给出对应防护建议', () => {
+test('紫外线分档给出有温度、能照做的防护建议', () => {
   assert.equal(uvGuidance(0).level, '低');
   assert.equal(uvGuidance(2.9).level, '低');
   assert.equal(uvGuidance(3).level, '中等');
@@ -87,21 +85,21 @@ test('紫外线分档给出对应防护建议', () => {
   assert.equal(uvGuidance(10.9).level, '很强');
   assert.equal(uvGuidance(11).level, '极高');
   assert.match(uvGuidance(7).advice, /SPF 30\+/);
-  assert.match(uvGuidance(1).advice, /无需特别防护/);
+  assert.match(uvGuidance(1).advice, /放心出门/);
 });
 
-const heroBase = {
-  now: new Date('2026-12-22T02:00:00Z'), timezone: 'Asia/Shanghai',
-  feelsLike: 11, temperature: 12, minTemp: 9, maxTemp: 16,
-};
+const heroBase = { feelsLike: 11, temperature: 12 };
 
-test('温度下方一句话优先讲降水，其次讲温差，不再堆叠体感、湿度和日落', () => {
-  const rain = buildHeroLine({ ...heroBase, summary: '北京，晴，今天傍晚18点钟后转多云', upcoming: hoursFrom('2026-12-22T02:00:00Z', [0.2, 0.6, 0.7, 0.1, 0, 0]) });
-  assert.equal(rain.text, '未来 6 小时有降水');
-  assert.match(rain.detail ?? '', /12:00 前后概率 70%/);
-  const spread = buildHeroLine({ ...heroBase, minTemp: 2, maxTemp: 17 });
-  assert.equal(spread.text, '今天昼夜温差大');
-  assert.equal(spread.detail, undefined);
+test('温度下方只讲此刻，未来准备交给关注卡，同一屏不重复提醒', () => {
+  const narrative = buildHeroLine({
+    ...heroBase,
+    summary: '北京，晴，今天傍晚18点钟后转多云',
+    placeName: '北京',
+    conditionText: '晴',
+  });
+  assert.equal(narrative.text, '18点后转多云');
+  assert.doesNotMatch(narrative.text, /伞|外套|带伞/);
+  assert.equal(buildHeroLine(heroBase).text, '天气平稳，按自己的节奏出门就好');
 });
 
 test('数据源要点去掉重复信息和冗余措辞并限制在一行内', () => {
@@ -115,10 +113,86 @@ test('数据源要点去掉重复信息和冗余措辞并限制在一行内', ()
   assert.equal(withoutPlace.text, '午后转雷阵雨，17点前后最强');
 });
 
+test('真实长句只保留带时间的变化，当前现象不与摘要重复', () => {
+  assert.equal(tidyNarrative('多云，云渐少，今天晚上23点后转至晴', undefined, '少云'), '23点后转晴');
+  assert.equal(tidyNarrative('多云', undefined, '多云'), undefined);
+});
+
 test('没有数据源要点时按体感与实际温度的差异描述，不显示暂缺', () => {
-  assert.deepEqual(buildHeroLine({ ...heroBase, feelsLike: 7 }), { text: '体感比实际更冷', detail: '体感 7°' });
-  assert.deepEqual(buildHeroLine({ ...heroBase, feelsLike: 16 }), { text: '体感比实际更热', detail: '体感 16°' });
-  assert.deepEqual(buildHeroLine(heroBase), { text: '天气平稳' });
-  const missing = buildHeroLine({ ...heroBase, upcoming: [{ at: heroBase.now.toISOString(), pop: undefined }] });
-  assert.equal(missing.text, '天气平稳');
+  assert.deepEqual(buildHeroLine({ ...heroBase, feelsLike: 7 }), { text: '体感比温度低一些，出门多穿一点', detail: '体感 7°' });
+  assert.deepEqual(buildHeroLine({ ...heroBase, feelsLike: 16 }), { text: '体感比温度高一点，穿轻薄些更舒服', detail: '体感 16°' });
+  assert.deepEqual(buildHeroLine(heroBase), { text: '天气平稳，按自己的节奏出门就好' });
+});
+
+test('日落后规划明日紫外线，明日缺测时明确回退今日最高', () => {
+  const evening = buildUvPlan({
+    now: new Date('2026-12-22T12:30:00Z'),
+    timezone: 'Asia/Shanghai',
+    sunrise: '06:30',
+    sunset: '17:30',
+    current: 0,
+    todayMax: 7,
+    tomorrowMax: 9,
+  });
+  assert.equal(evening.phase, 'afterSunset');
+  assert.equal(evening.source, 'tomorrowMax');
+  assert.equal(evening.value, 9);
+  assert.equal(evening.label, '明日最高');
+  assert.equal(evening.stampLabel, '明日紫外线');
+  assert.equal(evening.fallback, false);
+
+  const fallback = buildUvPlan({
+    now: new Date('2026-12-22T12:30:00Z'),
+    timezone: 'Asia/Shanghai',
+    sunrise: '06:30',
+    sunset: '17:30',
+    current: 0,
+    todayMax: 7,
+  });
+  assert.equal(fallback.source, 'todayMax');
+  assert.equal(fallback.value, 7);
+  assert.equal(fallback.fallback, true);
+  assert.match(fallback.note ?? '', /先按今天的最高值/);
+});
+
+test('日出前仍看今日最高，不把今天误标成明日', () => {
+  const dawn = buildUvPlan({
+    now: new Date('2026-12-21T21:30:00Z'),
+    timezone: 'Asia/Shanghai',
+    sunrise: '06:30',
+    sunset: '17:30',
+    current: 0,
+    todayMax: 6,
+    tomorrowMax: 9,
+  });
+  assert.equal(dawn.phase, 'beforeSunrise');
+  assert.equal(dawn.source, 'todayMax');
+  assert.equal(dawn.value, 6);
+  assert.equal(dawn.label, '今日最高');
+  assert.equal(dawn.stampLabel, '今日紫外线');
+  assert.match(dawn.note ?? '', /天还没亮/);
+});
+
+test('紫外线主值与弹层共用来源，全部缺测时不伪造数值', () => {
+  const daylight = buildUvPlan({
+    now: new Date('2026-12-22T04:00:00Z'),
+    timezone: 'Asia/Shanghai',
+    sunrise: '06:30',
+    sunset: '17:30',
+    current: 3,
+    todayMax: 8,
+  });
+  assert.equal(daylight.source, 'todayMax');
+  assert.equal(daylight.value, 8);
+  assert.equal(daylight.stampLabel, '今日紫外线');
+
+  const missing = buildUvPlan({
+    now: new Date('2026-12-22T04:00:00Z'),
+    timezone: 'Asia/Shanghai',
+    sunrise: '06:30',
+    sunset: '17:30',
+  });
+  assert.equal(missing.value, undefined);
+  assert.equal(missing.source, undefined);
+  assert.equal(missing.fallback, false);
 });

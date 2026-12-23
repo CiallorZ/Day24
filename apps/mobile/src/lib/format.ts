@@ -87,12 +87,12 @@ export const formatWindFull = (compass: string, scale: number) => `${compass}风
 
 /** 空气质量等级 → 一句人话（不引入颜色，规范要求用文字表达轻重） */
 export function aqiAdvice(aqi: number): string {
-  if (aqi <= 50) return '空气很好，适合开窗';
-  if (aqi <= 100) return '可以正常活动';
-  if (aqi <= 150) return '敏感人群减少户外运动';
-  if (aqi <= 200) return '建议戴口罩出门';
-  if (aqi <= 300) return '尽量留在室内';
-  return '避免外出，关闭门窗';
+  if (aqi <= 50) return '空气很干净，适合开窗透透气，也可以放心安排户外活动。';
+  if (aqi <= 100) return '空气还不错，正常出门没问题，敏感人群长时间运动时留意一下。';
+  if (aqi <= 150) return '空气有点浑，敏感人群少在户外久留，出门戴好口罩更稳妥。';
+  if (aqi <= 200) return '空气比较差，出门把口罩戴好，回家记得洗手洗脸。';
+  if (aqi <= 300) return '空气很差，尽量留在室内，关好门窗，别做剧烈运动。';
+  return '空气非常差，避免外出，关好门窗，必要时打开空气净化器。';
 }
 
 export const uvAdvice = (uv: number) =>

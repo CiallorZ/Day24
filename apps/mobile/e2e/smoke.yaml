@@ -15,8 +15,8 @@ appId: app.day24.mobile
 - assertVisible: "今日气温"
 - takeScreenshot: e2e/screens/01-today
 
-# 空气详情：六项污染物、监测时间、关闭按钮
-- tapOn: "空气 [0-9]+"
+# 空气详情：快捷入口只负责滚到下方数据卡，不复制一份 AQI 弹层
+- tapOn: "空气质量，查看详情"
 - assertVisible: "监测数据.*"
 - assertVisible: "SO2"
 - assertVisible: "CO"
@@ -27,26 +27,25 @@ appId: app.day24.mobile
 - tapOn: "逐时"
 - assertVisible: "未来 48 小时气温"
 - assertVisible: "逐时，已选中"
-- tapOn: "降水"
+- assertVisible: "降水概率"
+- assertVisible: "每 6 小时细节"
 - takeScreenshot: e2e/screens/02-hourly-pop
 
-# 多日：列表 + 两个统计卡
+# 多日：列表 + 这一周结论
 - tapOn: "预报"
-- assertVisible: "预报期最热"
 - assertVisible: "预报，已选中"
-- assertVisible: "日均降水量.*"
+- assertVisible: "这一周"
 - takeScreenshot: e2e/screens/03-week
 
-# 详情页：日出日落 → sticky 主按钮 → 返回
+# 紫外线只由气温面板进入；详情页另走快捷入口
 - tapOn: "今日"
-# 紫外线弹层：防晒建议 + 保留日出日落入口
-- tapOn: "^紫外线 [0-9]+$"
+- tapOn: ".*紫外线 [0-9]+$"
 - assertVisible: "紫外线"
-- assertVisible: "查看日出日落"
-- tapOn: "查看日出日落"
+- assertVisible: ".*防晒.*"
+- tapOn: "好"
+- tapOn: "日出日落"
 - assertVisible: "太阳路径"
 - assertVisible: "每天日出提醒我"
-- tapOn: "黄金时刻.*"
 - assertVisible: "蓝调时刻"
 - tapOn: "每天日出提醒我"
 - tapOn:

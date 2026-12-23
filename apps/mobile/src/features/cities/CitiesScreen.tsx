@@ -38,8 +38,8 @@ export function CitiesScreen() {
     const id = setTimeout(() => {
       provider
         .search(query.trim(), ctrl.signal)
-        .then(items => { if (!ctrl.signal.aborted) { setResults(items); setMessage(items.length ? '' : '没有找到这个城市'); } })
-        .catch(() => { if (!ctrl.signal.aborted) setMessage('暂时无法搜索，请再试一次。'); });
+        .then(items => { if (!ctrl.signal.aborted) { setResults(items); setMessage(items.length ? '' : '暂时没找到这个地方。换一种写法，或试试附近的城市名。'); } })
+        .catch(() => { if (!ctrl.signal.aborted) setMessage('搜索这会儿有点慢，网络恢复后再试一次；已收藏的城市不会受影响。'); });
     }, 250);
     return () => {
       clearTimeout(id);
@@ -59,7 +59,7 @@ export function CitiesScreen() {
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="largeTitle">城市</T>
           <T role="note" style={{ marginTop: 4 }}>
-            最多 12 个城市
+            把常看的城市留在这里，最多 12 个；想看别处，随时搜索。
           </T>
         </View>
 
@@ -69,7 +69,7 @@ export function CitiesScreen() {
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder="搜索城市"
+              placeholder="搜索城市或地区"
               placeholderTextColor={c.ink3}
               style={[font('rowTitle'), { color: c.ink, flex: 1, marginLeft: 10, paddingVertical: 0 }]}
               returnKeyType="search"
@@ -84,7 +84,7 @@ export function CitiesScreen() {
         </View>
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 20 }}>
-          <SectionLabel>{searching ? '搜索结果' : '已添加'}</SectionLabel>
+          <SectionLabel>{searching ? '搜索结果' : '常看的城市'}</SectionLabel>
           {message ? <T role="note" style={{ marginTop: 8 }}>{message}</T> : null}
           <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
             {(searching ? results : places).map((p, i) => (
@@ -98,7 +98,7 @@ export function CitiesScreen() {
                 value={p.id === place.id ? '当前' : undefined}
                 chevron={p.id !== place.id}
                 onPress={() => {
-                  if (searching) { if (!addPlace(p)) { setMessage('最多 12 个城市，先删一个。'); return; } }
+                  if (searching) { if (!addPlace(p)) { setMessage('常用城市已经有 12 个了。先移除一个不常看的，再添加这里吧。'); return; } }
                   else setPlace(p);
                   router.back();
                 }}
@@ -112,10 +112,16 @@ export function CitiesScreen() {
                 onPress={() => removePlace(place.id)}
                 accessibilityRole="button"
               >
-                从列表移除「{place.name}」
+                从常用城市中移除「{place.name}」
               </Text>
             </View>
           ) : null}
+        </View>
+
+        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
+          <Panel variant="list" padded={false}>
+            <Row first icon="settings" title="设置与提醒" sub="外观、单位和日出提醒" chevron onPress={() => router.push('/settings')} />
+          </Panel>
         </View>
       </ScrollView>
     </View>

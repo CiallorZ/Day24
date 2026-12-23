@@ -3,9 +3,9 @@
  * 首屏突出当前气温、天气场景和紧急通知，后续空气与生活信息向下展开。
  * 正文拥有独立滚动区域，顶部安全区与底部导航不覆盖内容。
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layout, radius } from '@/design/tokens';
@@ -20,16 +20,16 @@ import { Sheet } from '@/components/chrome';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
 import { useNow, nowIndexAt } from '@/lib/now';
-import { aqiAdvice, formatClock, formatDateTime } from '@/lib/format';
+import { formatClock, formatDateTime } from '@/lib/format';
 import { withAlpha } from '@/lib/color';
 import { CloudySkeleton } from './Skeleton';
-import { WeatherDataState } from '@/components/WeatherDataState';
+import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataState';
 import { WeatherMotion } from '@/components/WeatherMotion';
 import { TabHeading } from '@/components/TabHeading';
 import { WeatherDetailCard } from './WeatherDetails';
-import { weatherDetailItems } from './weatherDetailItems';
+import { weatherDetailItems, type WeatherDetailKind } from './weatherDetailItems';
 import { InsightCarousel } from '@/components/InsightCarousel';
-import { buildHeroLine, buildSmartInsights, uvGuidance } from '@/lib/insights';
+import { buildHeroLine, buildSmartInsights, buildUvPlan, uvGuidance, type UvSource } from '@/lib/insights';
 import { tapLight } from '@/lib/haptics';
 import { SourceAttribution } from '@/components/SourceAttribution';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -49,35 +49,18 @@ export function TodayScreen() {
   const placeName = useSettings((state) => state.place.name);
   const now = useNow();
   const { data, isLoading, isError, refetch, isFetching, fromSnapshot } = useScreen();
-  const [airOpen, setAirOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [uvOpen, setUvOpen] = useState(false);
   const [weatherReplay, setWeatherReplay] = useState(0);
   const reducedMotion = useReducedMotion();
-  const openAir = useCallback(() => setAirOpen(true), []);
+  const listRef = useRef<FlashListRef<WeatherDetailKind>>(null);
 
   const todayHours = data?.todayHours ?? data?.hours ?? [];
   const temperatures = useMemo(() => todayHours.map((hour) => hour.temperature), [todayHours]);
   const nowIndex = useMemo(() => nowIndexAt(todayHours, now), [todayHours, now]);
 
   if (isError && !data) {
-    return (
-      <View style={{ flex: 1 }}>
-        <Atmosphere variant="scenic" />
-        <View style={{ flex: 1, paddingTop: insets.top, paddingHorizontal: layout.pageMarginHero }}>
-          <Toolbar city={placeName} onCityPress={() => router.push('/cities')} actions={[]} />
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-            <T role="statement">没拿到天气</T>
-            <T role="note" style={{ marginTop: 8 }}>检查网络后再试一次，或手动换个城市。</T>
-          </View>
-          <View style={{ paddingBottom: layout.scrollBottomInset + insets.bottom }}>
-            <Pressable accessibilityRole="button" onPress={() => void refetch()} style={{ minHeight: layout.primaryButtonHeight, alignItems: 'center', justifyContent: 'center', backgroundColor: c.glow, borderRadius: radius.capsule }}>
-              <T role="button">重试</T>
-            </Pressable>
-          </View>
-        </View>
-      </View>
-    );
+    return <WeatherErrorState city={placeName} onCityPress={() => router.push('/cities')} onRetry={() => void refetch()} />;
   }
 
   if (isLoading || !data) {
@@ -98,12 +81,9 @@ export function TodayScreen() {
     if (data.alerts.length > 1) setAlertsOpen(true);
     else if (alert) openAlert(alert.id);
   };
-  const dateFormat = new Intl.DateTimeFormat('en-CA', { timeZone: data.place.tz });
-  const peakTime = peak ? `${dateFormat.format(new Date(peak.at)) === dateFormat.format(now) ? '' : '明日 '}${formatClock(peak.at, data.place.tz, hour12)}` : '';
   const heroLine = buildHeroLine({
-    now, timezone: data.place.tz, feelsLike: data.current.feelsLike, temperature: data.current.temperature,
-    minTemp: today?.min ?? data.current.temperature, maxTemp: today?.max ?? data.current.temperature,
-    summary: data.insights?.summary, placeName: data.place.name, conditionText: data.current.text, upcoming: data.hours,
+    feelsLike: data.current.feelsLike, temperature: data.current.temperature,
+    summary: data.insights?.summary, placeName: data.place.name, conditionText: data.current.text,
   });
   const statement = heroLine.text;
   const shareWeather = () => void Share.share({ message: `${data.place.name} ${Math.round(data.current.temperature)}° ${data.current.text} · ${statement}` });
@@ -111,34 +91,53 @@ export function TodayScreen() {
   const artWidth = Math.min(156, Math.max(90, (width - layout.pageMarginHero * 2) * 0.43));
   const figureSize = compact || fontScale > 1.35 ? 'panel' : 'hero';
   const nextDay = data.days[1];
-  const uv = data.current.uvIndex;
-  const uvPeak = data.days[0]?.uvIndexMax;
-  const localClock = new Intl.DateTimeFormat('en-GB', { timeZone: data.place.tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(now);
-  // 日落后当前紫外线必然接近 0，这时用户要规划的是明天，改用明日最高值给出建议
-  const afterSunset = localClock >= data.sun.sunset || localClock < data.sun.sunrise;
+  const uvNow = data.current.uvIndex;
+  const todayUvPeak = data.days[0]?.uvIndexMax;
   const tomorrowUv = data.days[1]?.uvIndexMax;
-  const planningTomorrow = afterSunset && tomorrowUv !== undefined;
-  const planUv = planningTomorrow ? tomorrowUv : uv;
-  const planLabel = planningTomorrow ? '明日最高' : '现在';
+  const uvPlan = buildUvPlan({
+    now,
+    timezone: data.place.tz,
+    sunrise: data.sun.sunrise,
+    sunset: data.sun.sunset,
+    current: uvNow,
+    todayMax: todayUvPeak,
+    tomorrowMax: tomorrowUv,
+  });
+  const planUv = uvPlan.value;
   const planGuidance = planUv === undefined ? undefined : uvGuidance(planUv);
   const smartInsights = buildSmartInsights({
     now, timezone: data.place.tz, minTemp: today?.min ?? data.current.temperature, maxTemp: today?.max ?? data.current.temperature,
     feelsLike: data.current.feelsLike, upcoming: data.hours, humidity: data.current.humidity,
     nextDayPop: nextDay?.pop ?? peak?.pop, nextDayMin: nextDay?.min, nextDayMax: nextDay?.max, nextDayText: nextDay?.text,
-    peakPop: peak?.pop, peakLabel: peakTime || undefined, aqi: data.air?.aqi, uvIndex: data.current.uvIndex, alertTitle: alert?.title,
+    peakPop: peak?.pop, uvIndex: data.current.uvIndex,
   });
   const detailItems = weatherDetailItems(data);
+  const scrollToAir = () => {
+    const index = detailItems.indexOf('air');
+    if (index >= 0) void listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0 });
+  };
+  const quickActions = [
+    ...(data.air ? [{ key: 'air', icon: 'air' as const, label: '空气质量', accessibilityLabel: '空气质量，查看详情', accent: data.air.aqi >= 100, onPress: scrollToAir }] : []),
+    { key: 'rain', icon: 'umbrella' as const, label: '降水详情', onPress: () => router.push('/hourly') },
+    { key: 'sun', icon: 'sunrise' as const, label: '日出日落', onPress: () => router.push('/sun') },
+    { key: 'share', icon: 'share' as const, label: '分享', onPress: shareWeather },
+  ];
+  const toolbarActions = [
+    { icon: 'settings' as const, label: '设置', onPress: () => router.push('/settings') },
+    ...(data.alerts.length ? [{ icon: 'bell' as const, label: '天气预警', onPress: openAlerts }] : []),
+  ];
 
 
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="scenic" condition={data.current.condition} />
       <FlashList
+        ref={listRef}
         data={detailItems}
         maxItemsInRecyclePool={0}
         keyExtractor={(item) => item}
         getItemType={(item) => item}
-        renderItem={({ item }) => <WeatherDetailCard kind={item} data={data} width={width} onAir={openAir} />}
+        renderItem={({ item }) => <WeatherDetailCard kind={item} data={data} width={width} hour12={hour12} />}
         style={{ marginTop: insets.top }}
         contentContainerStyle={{ width, alignSelf: 'center', paddingBottom: layout.scrollBottomInset + insets.bottom }}
         showsVerticalScrollIndicator={false}
@@ -147,9 +146,7 @@ export function TodayScreen() {
         <Toolbar
           city={placeName}
           onCityPress={() => router.push('/cities')}
-          actions={[
-            { icon: 'bell', label: '天气提醒', onPress: () => router.push('/settings') },
-          ]}
+          actions={toolbarActions}
         />
 
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
@@ -177,23 +174,21 @@ export function TodayScreen() {
               <Figure size={figureSize} pairs={[{ n: temperature, u: '°' }]} />
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel={`重播${data.current.text}动效`} onPress={() => { if (!reducedMotion) setWeatherReplay((value) => value + 1); void tapLight(); }} style={({ pressed }) => ({ opacity: pressed ? 0.82 : 1, transform: [{ scale: pressed && !reducedMotion ? 0.97 : 1 }] })}>
-              <WeatherMotion key={`${data.current.condition}-${weatherReplay}`} condition={data.current.condition} width={artWidth} active={!airOpen && !uvOpen && !alertsOpen} />
+              <WeatherMotion key={`${data.current.condition}-${weatherReplay}`} condition={data.current.condition} width={artWidth} active={!uvOpen && !alertsOpen} />
             </Pressable>
           </View>
           <T role="statement" numberOfLines={1} style={{ marginTop: 6 }}>{statement}</T>
-          <T role="note" numberOfLines={1} style={{ marginTop: 3 }}>
-            {heroLine.detail ?? `体感 ${Math.round(data.current.feelsLike)}°`}
-          </T>
+          {heroLine.detail ? <T role="note" numberOfLines={1} style={{ marginTop: 3 }}>{heroLine.detail}</T> : null}
         </View>
 
         {/* 温度面板：96–104pt 高的曲线 + 两枚 stamp，无坐标轴 */}
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: heroToPanel }}>
           <Panel variant="hero">
             <PanelHead title="今日气温" summary={today ? `${Math.round(today.min)}° – ${Math.round(today.max)}°` : undefined} />
-            {todayHours.length > 0 ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={tightFold ? 82 : 96} accessibilityLabel={`今日温度曲线，最低 ${Math.round(Math.min(...todayHours.map((hour) => hour.temperature)))} 度，最高 ${Math.round(maxTemp)} 度，现在 ${Math.round(data.current.temperature)} 度。`} /> : <T role="note">暂无逐时温度</T>}
+            {todayHours.length > 0 ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={tightFold ? 82 : 96} accessibilityLabel={`今日温度曲线，最低 ${Math.round(Math.min(...todayHours.map((hour) => hour.temperature)))} 度，最高 ${Math.round(maxTemp)} 度，现在 ${Math.round(data.current.temperature)} 度。`} /> : <T role="note">今天的逐时气温还没回来，先看下面的天气细节。</T>}
             <Stamps
               items={[
-                { label: planningTomorrow ? '明日紫外线' : '紫外线', value: planUv === undefined ? '暂缺' : String(Math.round(planUv)), accent: planUv !== undefined && planUv >= 6, onPress: () => setUvOpen(true) },
+                { label: uvPlan.stampLabel, value: uvPlan.value === undefined ? '暂缺' : String(Math.round(uvPlan.value)), accent: uvPlan.value !== undefined && uvPlan.value >= 6, onPress: () => setUvOpen(true), accessibilityHint: '查看防晒建议' },
                 { label: hottestHour ? `最高 ${formatClock(hottestHour.at, data.place.tz, hour12)}` : '最高', value: `${Math.round(maxTemp)}°` },
               ]}
             />
@@ -202,28 +197,18 @@ export function TodayScreen() {
 
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: sectionGap }}>
           <QuickActions
-            items={[
-              { key: 'air', icon: 'air', label: data.air ? `空气 ${data.air.aqi}` : '空气质量', accent: true, onPress: openAir },
-              { key: 'rain', icon: 'umbrella', label: '降水提醒', onPress: () => router.push('/hourly') },
-              { key: 'uv', icon: 'uv', label: planUv === undefined ? '紫外线' : `紫外线 ${Math.round(planUv)}`, accent: planUv !== undefined && planUv >= 6, onPress: () => setUvOpen(true) },
-              { key: 'share', icon: 'share', label: '分享', onPress: shareWeather },
-            ]}
+            items={quickActions}
           />
         </View>
 
-        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: sectionGap }}>
-          <InsightCarousel items={smartInsights} onAction={(insight) => {
-            if (insight.action === 'hourly') router.push('/hourly');
-            else if (insight.action === 'alert' && alert) openAlerts();
-            else if (insight.action === 'uv') setUvOpen(true);
-            else setAirOpen(true);
-          }} />
-        </View>
+        {smartInsights.length ? <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: sectionGap }}>
+          <InsightCarousel items={smartInsights} onAction={() => router.push('/hourly')} />
+        </View> : null}
 
         </>}
         ListFooterComponent={
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 6 }}>
-          <SourceAttribution data={data} prefix={`${formatClock(data.updatedAt, data.place.tz, hour12)} 更新`} />
+          <SourceAttribution data={data} coverage={data.insights?.coverage} prefix={`${formatClock(data.updatedAt, data.place.tz, hour12)} 更新`} />
         </View>
         }
       />
@@ -233,60 +218,30 @@ export function TodayScreen() {
         visible={uvOpen}
         onClose={() => setUvOpen(false)}
         title="紫外线"
-        summary={planGuidance && planUv !== undefined ? `${planLabel} ${Math.round(planUv)} · ${planGuidance.level}` : undefined}
+        summary={planGuidance && planUv !== undefined ? `${uvPlan.label} ${Math.round(planUv)} · ${planGuidance.level}` : undefined}
       >
         <View style={{ paddingHorizontal: 20 }}>
           {planGuidance && planUv !== undefined ? (
             <>
               <Figure size="panel" pairs={[{ n: Math.round(planUv), u: 'UVI', animate: true }]} />
               <T role="statement" style={{ marginTop: 4 }}>{planGuidance.advice}</T>
+              {uvPlan.note ? <T role="note" style={{ marginTop: 6 }}>{uvPlan.note}</T> : null}
             </>
           ) : (
-            <T role="rowTitle">这一带暂未提供紫外线数据</T>
+            <T role="rowTitle">这一带暂时没有紫外线数据，先按天气现象安排出行。</T>
           )}
-          {uvPeak !== undefined || tomorrowUv !== undefined ? <View style={{ marginTop: 14 }}>
-            {uvPeak !== undefined ? <Row first title="今日最高" value={`${Math.round(uvPeak)} · ${uvGuidance(uvPeak).level}`} /> : null}
-            {tomorrowUv !== undefined ? <Row first={uvPeak === undefined} title="明日最高" value={`${Math.round(tomorrowUv)} · ${uvGuidance(tomorrowUv).level}`} /> : null}
-          </View> : null}
-          <Panel variant="list" padded={false} style={{ marginTop: 14 }}>
-            <Row icon="sunrise" title="查看日出日落" chevron onPress={() => { setUvOpen(false); router.push('/sun'); }} />
-          </Panel>
+          <View style={{ marginTop: 14 }}>
+            {[
+              { source: 'now' as UvSource, label: '现在', value: uvNow },
+              { source: 'todayMax' as UvSource, label: '今日最高', value: todayUvPeak },
+              { source: 'tomorrowMax' as UvSource, label: '明日最高', value: tomorrowUv },
+            ].filter((item): item is { source: UvSource; label: string; value: number } => item.value !== undefined && item.source !== uvPlan.source).map((item, index) => (
+              <Row key={item.label} first={index === 0} title={item.label} value={`${Math.round(item.value)} · ${uvGuidance(item.value).level}`} />
+            ))}
+          </View>
           <View style={{ marginTop: 18 }}>
             <PrimaryButton label="好" onPress={() => setUvOpen(false)} />
           </View>
-        </View>
-      </Sheet>
-
-      {/* 空气质量详情 */}
-      <Sheet
-        visible={airOpen}
-        onClose={() => setAirOpen(false)}
-        title="空气质量"
-        summary={data.air ? `${data.air.category} · ${data.air.scale === 'cn' ? '国标' : '美标'}` : '暂无'}
-      >
-        <View style={{ paddingHorizontal: 20 }}>
-          {data.air ? (
-            <>
-              <Figure size="panel" pairs={[{ n: data.air.aqi, u: 'AQI', animate: true }]} />
-              <T role="note" style={{ marginTop: 4 }}>
-                {aqiAdvice(data.air.aqi)}
-              </T>
-              <T role="caption" style={{ marginTop: 4 }}>监测数据 {formatDateTime(data.air.at, data.place.tz, hour12)}</T>
-              <View style={{ marginTop: 14 }}>
-                {data.air.pollutants.map((p, i) => (
-                  <Row
-                    key={p.key}
-                    first={i === 0}
-                    title={p.key.replace('pm2_5', 'PM2.5').toUpperCase()}
-                    value={`${p.value} ${p.unit}`}
-                  />
-                ))}
-              </View>
-            </>
-          ) : (
-            <T role="rowTitle">这一带暂未覆盖监测站</T>
-          )}
-          {data.air ? <View style={{ marginTop: 18 }}><PrimaryButton label="好" onPress={() => setAirOpen(false)} /></View> : null}
         </View>
       </Sheet>
 
@@ -305,6 +260,7 @@ export function TodayScreen() {
           </Panel>
         </View>
       </Sheet>
+
     </View>
   );
 }

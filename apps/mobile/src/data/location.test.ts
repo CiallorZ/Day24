@@ -11,8 +11,8 @@ describe('locationPermissionError', () => {
     expect(locationPermissionError({ granted: true, status: PermissionStatus.GRANTED, canAskAgain: true })).toBeNull();
   });
 
-  it('区分可再次申请和只能去系统设置', () => {
-    expect(locationPermissionError({ granted: false, status: PermissionStatus.DENIED, canAskAgain: true })).toContain('尚未允许');
-    expect(locationPermissionError({ granted: false, status: PermissionStatus.DENIED, canAskAgain: false })).toContain('系统设置');
+  it('区分可再次申请和只能在设置中重新开启', () => {
+    expect(locationPermissionError({ granted: false, status: PermissionStatus.DENIED, canAskAgain: true })).toContain('再允许一次');
+    expect(locationPermissionError({ granted: false, status: PermissionStatus.DENIED, canAskAgain: false })).toContain('设置里打开');
   });
 });

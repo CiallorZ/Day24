@@ -103,7 +103,13 @@ export function caiyunInsights(dto: CaiyunResponse['result'], scale: 'cn' | 'us'
     summary: dto.forecast_keypoint, hourlySummary: dto.hourly.description, lifeIndices,
     airTrend: mapCaiyunAir(dto.realtime.air_quality, scale, '') ? (dto.hourly.air_quality?.aqi ?? []).map((item) => ({ at: item.datetime, aqi: item.value[scale === 'cn' ? 'chn' : 'usa'] })) : [],
     minutely: minutely ? { description: minutely.description, precipitation: minutely.precipitation_2h.slice(0, 120), probability: minutely.probability?.slice(0, 4) ?? [], accumulation: minutely.accumulation?.slice(0, 2) ?? [] } : undefined,
-    coverage: { hourlyCount: dto.hourly.temperature.length, dailyCount: dto.daily.temperature.length, minutelyAvailable: Boolean(minutely), alertsAvailable: Boolean(dto.alert) },
+    coverage: {
+      hourlyCount: dto.hourly.temperature.length,
+      dailyCount: dto.daily.temperature.length,
+      minutelyAvailable: Boolean(minutely),
+      // 覆盖能力与“当前是否有生效预警”是两件事：没有预警不代表上游不支持预警。
+      alertsAvailable: true,
+    },
   };
 }
 

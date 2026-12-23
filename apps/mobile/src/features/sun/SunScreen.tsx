@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { layout, space as spacing } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
-import { Figure, Panel, PanelHead, Row, SingleRowPanel, Stamps, T } from '@/components/primitives';
+import { Figure, Panel, PanelHead, Row, Stamps, T } from '@/components/primitives';
 import { PrimaryButton, Toolbar } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { SunArc } from '@/components/charts';
@@ -28,7 +28,6 @@ export function SunScreen() {
   const router = useRouter();
   const now = useNow();
   const { data } = useScreen();
-  const [expanded, setExpanded] = useState(false);
   const [reminderBusy, setReminderBusy] = useState(false);
   const place = useSettings((state) => state.place);
   const hour12 = useSettings((state) => state.hour12);
@@ -57,13 +56,13 @@ export function SunScreen() {
       if (result.status === 'enabled') setReminderEnabled(true);
       else if (result.status === 'disabled') setReminderEnabled(false);
       else if (result.status === 'permission-denied') {
-        Alert.alert('通知权限未开启', '请在系统设置中允许廿四时发送通知，再重新开启日出提醒。', [
+        Alert.alert('通知还没打开', '去系统设置里允许廿四时发送通知，明早的日出就能准时来提醒你。', [
           { text: '取消', style: 'cancel' },
           { text: '去设置', onPress: () => void Linking.openSettings() },
         ]);
-      } else Alert.alert('当前无法设置日出提醒', '极昼、极夜或暂缺日出数据时不会创建通知。');
+      } else Alert.alert('这里暂时没有日出可提醒', '极昼、极夜或日出数据还没回来时，先不安排通知；数据恢复后再试就好。');
     } catch {
-      Alert.alert('日出提醒设置失败', '请稍后重试。');
+      Alert.alert('日出提醒这次没设置成功', '看看网络或通知权限是否正常，稍后再试一次就好。');
     } finally {
       setReminderBusy(false);
     }
@@ -106,25 +105,23 @@ export function SunScreen() {
         </View>
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-          <SingleRowPanel icon="sun" title={`黄金时刻 ${data.sun.goldenHour}`} sub="低角度暖光 · 查看天文详情" onPress={() => setExpanded(!expanded)} />
-          {expanded ? <Panel variant="list" padded={false} style={{ marginTop: layout.panelGap }}>
-            <Row first icon="sunset" title="蓝调时刻" sub="日落后的暮光" value={data.sun.blueHour} />
-            <Row icon="clock" title="太阳正午" sub="影子最短的时刻" value={data.sun.solarNoon} />
-            <Row icon="chart" title="昼长" sub="日出到日落" value={formatDuration(data.sun.dayLengthMinutes)} />
-          </Panel> : null}
+          <Panel variant="list" padded={false}>
+            <Row first icon="sun" title={`黄金时刻 ${data.sun.goldenHour}`} sub="日落前的低角度暖光" />
+            <Row icon="sunset" title="蓝调时刻" sub="日落后的暮光" value={data.sun.blueHour} />
+          </Panel>
         </View>
       </ScrollView>
 
       {/* sticky 主按钮：全屏唯一的一处 glow 填充 */}
       <View style={[styles.sticky, { left: horizontalInset, right: horizontalInset, paddingBottom: Math.max(insets.bottom, 16) }]} pointerEvents="box-none">
         <PrimaryButton
-          label={polar ? '当地暂无日出提醒' : reminderBusy ? '正在设置…' : reminderEnabled ? '关闭日出提醒' : '每天日出提醒我'}
+          label={polar ? '这里今天没有日出提醒' : reminderBusy ? '正在设置…' : reminderEnabled ? '关闭日出提醒' : '每天日出提醒我'}
           icon="bell"
           disabled={polar || reminderBusy}
           onPress={() => void toggleReminder()}
         />
         <T role="caption" color={c.ink2} style={{ marginTop: 8, textAlign: 'center' }}>
-          {reminderEnabled && nextSunrise ? `最近 ${formatDateTime(nextSunrise.toISOString(), place.tz, hour12)} · 已安排未来 14 次` : '按当前城市日出时间提醒，可随时关闭'}
+          {reminderEnabled && nextSunrise ? `最近 ${formatDateTime(nextSunrise.toISOString(), place.tz, hour12)} · 已安排未来 14 次` : '按当前城市的日出时间提醒你，随时可以关掉。'}
         </T>
       </View>
     </View>

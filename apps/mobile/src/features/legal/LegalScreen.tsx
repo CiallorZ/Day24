@@ -15,10 +15,9 @@ const pages: Record<LegalPage, { title: string; subtitle: string; sections: Arra
     title: '关于廿四时',
     subtitle: '天气预报，不必热闹。',
     sections: [
-      { title: '四个问题', body: '今天、逐时预报、多日预报、日出日落。廿四时用大数字、柔和光影与简短判断，帮助你快速做出决定。' },
+      { title: '一眼看懂今天', body: '廿四时先回答此刻与今天，再按需展开逐时、多日、日出日落、紫外线、空气与官方预警。大数字负责重点，细节留在向下滑动之后。' },
       { title: '数据来源', body: '彩云天气提供本地实况与预警，Open-Meteo 提供多模型预报补充及基于 GeoNames 的全球城市搜索，Copernicus CAMS 提供紫外线与空气能力，MET Norway 提供全球预报，NOAA NWS 在美国覆盖地区提供观测、预报与官方预警。聚合层会标注来源、缺测与融合置信状态。预警正文保持原样。' },
-      { title: '精度说明', body: '天气呈现可能经过网格、地形与地表修正，属于估算，不构成官方预报。请以气象主管部门发布的信息为准。' },
-      { title: '地形与地表数据', body: 'Copernicus GLO-30、GHSL、ESA WorldCover 与 Natural Earth。相关能力接入后会保留数据来源署名。' },
+      { title: '精度说明', body: '天气数据来自多源预报与观测融合，受时间与空间分辨率影响，属于辅助信息，不构成官方预报。请以气象主管部门发布的信息为准。' },
     ],
   },
   privacy: {
@@ -60,6 +59,9 @@ export function LegalScreen({ page }: { page: LegalPage }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const content = pages[page];
+  const version = Constants.expoConfig?.version ?? '—';
+  const build = Constants.expoConfig?.android?.versionCode ?? Constants.expoConfig?.ios?.buildNumber;
+  const versionLabel = build === undefined ? version : `${version} (${build})`;
 
   return (
     <View style={{ flex: 1 }}>
@@ -73,7 +75,7 @@ export function LegalScreen({ page }: { page: LegalPage }) {
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18, gap: layout.panelGap }}>
           {page === 'about' ? (
             <Panel variant="list" padded={false}>
-              <Row first icon="layers" title="版本" value={Constants.expoConfig?.version ?? '—'} />
+              <Row first icon="layers" title="版本" value={versionLabel} />
               <Row icon="cloud" title="当前数据模式" value={provider.id === 'mock' ? '本地示例' : '天气服务'} />
             </Panel>
           ) : null}

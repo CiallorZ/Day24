@@ -24,9 +24,9 @@ export default function OnboardingPage() {
         <T role="largeTitle" style={{ marginTop: 18 }}>天气预报，{'\n'}不必热闹。</T>
         <T role="note" style={{ marginTop: 10 }}>一眼看见今天的重点。需要时，再看逐时、多日与日出日落。</T>
         <View style={{ marginTop: 30, gap: layout.panelGap }}>
-          <Panel><T role="panelTitle">今天的重点</T><T role="note" style={{ marginTop: 6 }}>温度、判断、曲线和四个常用入口，更多信息向下滑动。</T></Panel>
-          <Panel><T role="panelTitle">安静地变化</T><T role="note" style={{ marginTop: 6 }}>光影随天气变化，尊重系统减少动态效果设置。</T></Panel>
-          <Panel><T role="panelTitle">不定位也能用</T><T role="note" style={{ marginTop: 6 }}>你可以手动选择城市，不需要账号。</T></Panel>
+          <Panel><T role="panelTitle">今天的重点</T><T role="note" style={{ marginTop: 6 }}>温度、天气变化和出行准备，更多信息向下滑动就能看到。</T></Panel>
+          <Panel><T role="panelTitle">安静地变化</T><T role="note" style={{ marginTop: 6 }}>光影随天气变化，也会尊重系统的减少动态效果设置。</T></Panel>
+          <Panel><T role="panelTitle">不定位也能用</T><T role="note" style={{ marginTop: 6 }}>手动选择城市也能看完整天气，不需要账号。</T></Panel>
         </View>
         <View style={{ flex: 1 }} />
         <PrimaryButton label="开始使用" icon="chevron" onPress={enter} />

@@ -17,8 +17,8 @@ export function InsightCarousel({ items, onAction }: { items: SmartInsight[]; on
   const [foreground, setForeground] = useState(true);
   const resumeAt = useRef(0);
   const progress = useSharedValue(1);
-  const activeIndex = index % items.length;
-  const active = items[activeIndex]!;
+  const activeIndex = items.length ? index % items.length : 0;
+  const active = items[activeIndex];
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => setForeground(state === 'active'));
@@ -47,7 +47,8 @@ export function InsightCarousel({ items, onAction }: { items: SmartInsight[]; on
     if (Math.abs(event.translationX) >= 38) select(index + (event.translationX < 0 ? 1 : -1));
   });
   const style = useAnimatedStyle(() => ({ opacity: progress.value, transform: [{ translateX: (1 - progress.value) * 12 }] }));
-  const icon = active.id === 'temperature' ? 'thermometer' : active.id === 'rain' || active.id === 'commute' ? 'umbrella' : active.action === 'air' ? 'air' : active.action === 'uv' ? 'uv' : 'bell';
+  if (!active) return null;
+  const icon = active.id === 'commute' ? 'layers' : active.id === 'rain' ? 'umbrella' : 'thermometer';
 
   return (
     <View>

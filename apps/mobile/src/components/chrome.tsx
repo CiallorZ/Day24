@@ -262,6 +262,12 @@ export function TabBar({
   if (keyboardVisible) return null;
   return (
     <View pointerEvents="box-none" style={[styles.tabWrap, { paddingBottom: Math.max(bottom, layout.tabBarInsetBottom / 2), paddingLeft: left, paddingRight: right }]}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={[withAlpha(c.canvas, 0), withAlpha(c.canvas, 0.9), c.canvas]}
+        locations={[0, 0.1, 0.22]}
+        style={styles.tabScrim}
+      />
       <View pointerEvents="box-none" style={styles.dockRow}>
       {sharedGlass && NativeGlassDock ? <NativeGlassDock pointerEvents="none" style={StyleSheet.absoluteFill} targetTag={targetTag!} panelWidth={barWidth} dark={isDark} tintColor={isDark ? c.well : c.markerRing} /> : null}
       <GestureDetector gesture={swipe}><View collapsable={false}>
@@ -436,6 +442,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
+  },
+  tabScrim: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 118,
   },
   dockRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   tabBar: {

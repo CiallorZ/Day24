@@ -109,7 +109,8 @@ test('彩云完整聚合通过契约，保留套餐实际返回的覆盖范围',
     assert.equal(bundle.insights?.minutely?.description, '未来一小时不会下雨');
     assert.deepEqual(bundle.insights?.minutely?.precipitation, [0, 0.1]);
     assert.deepEqual(bundle.insights?.minutely?.probability, [0, 0.1, 0.2, 0.1]);
-    assert.equal(bundle.insights?.coverage.alertsAvailable, false);
+    // 没有生效预警不等于上游不支持预警；覆盖能力按接口能力标注。
+    assert.equal(bundle.insights?.coverage.alertsAvailable, true);
   } finally {
     globalThis.fetch = original;
   }

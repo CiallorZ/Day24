@@ -51,8 +51,8 @@ async function updateReminder(enabled: boolean, place: Place, requestPermission:
       await Notifications.scheduleNotificationAsync({
         identifier: `${ID_PREFIX}${place.id}.${date.toISOString()}`,
         content: {
-          title: `日出提醒 · ${place.name}`,
-          body: `${place.name}现在日出，点击查看今日日照。`,
+          title: `早安 · ${place.name}`,
+          body: `天亮了，${place.name}的日出到了。点开看看今天的日照。`,
           data: { kind: 'sunrise', url: 'day24://sun' },
           sound: false,
         },

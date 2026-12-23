@@ -40,9 +40,9 @@ test('逐日降水量按天求平均，空数据返回 null', () => {
 
 test('预警等级和三级行动建议保持可辨识且不伪造级别', () => {
   assert.equal(alertLevelText('unknown'), '未分级');
-  assert.match(alertGuidance('暴雨', 'orange')[0], /尽量减少外出/);
-  assert.match(alertGuidance('雷电', 'yellow')[0], /减少户外活动/);
-  assert.match(alertGuidance('高温', 'blue')[0], /留意天气变化/);
+  assert.match(alertGuidance('暴雨', 'orange')[0], /能不出门/);
+  assert.match(alertGuidance('雷电', 'yellow')[0], /雨大时/);
+  assert.match(alertGuidance('高温', 'blue')[0], /留五分钟/);
 });
 
 test('预警发布时间包含城市当地日期和时刻', () => {
