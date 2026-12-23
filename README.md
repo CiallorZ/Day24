@@ -35,9 +35,9 @@ v0.2.2（build 4）加入 Android 13+ 局部 RenderNode / AGSL 液态玻璃、�
 
 ### Android 预览包
 
-在 [v0.2.2 Release](https://github.com/CiallorZ/Day24/releases/tag/v0.2.2) 下载 `Day24-v0.2.2-build4-android-preview.apk`。这是 Release 优化构建，使用 debug 签名，适合内部真机体验。
+在 [v0.2.4 Release](https://github.com/CiallorZ/Day24/releases/tag/v0.2.4) 下载 `Day24-v0.2.4-build7-production-arm64.apk`。这是 Release 优化构建，使用 debug 签名，适合内部真机体验。
 
-预览包适用于 arm64 Android 设备，使用本地示例数据与调试签名。它用于产品体验和开发验收，不是应用商店生产包。进入「今日 → 天气提醒 → 天气动效预览」可以切换天气场景。
+该包适用于 arm64 Android 设备，默认连接生产 BFF `https://day24-bff.io2oul.workers.dev` 获取彩云、Open-Meteo、MET Norway、NOAA NWS 与 CAMS 的真实融合天气，断网时回退最近真实快照。它用于产品体验和开发验收，不是应用商店生产包。历史本地示例包见 [v0.2.2 Release](https://github.com/CiallorZ/Day24/releases/tag/v0.2.2)。
 
 ### 可交互原型
 
@@ -117,7 +117,7 @@ scripts/              设计约束和性能门禁
 
 ## 发布状态与边界
 
-- 生产 BFF 已部署至 `https://day24-bff.io2oul.workers.dev`，使用 KV 缓存和 Worker secrets。`0.2.3 (6)` arm64 候选包已连接生产 HTTPS 域名，关闭明文流量与 localhost 测试例外。
+- 生产 BFF 已部署至 `https://day24-bff.io2oul.workers.dev`，使用 KV 缓存和 Worker secrets。`0.2.4 (7)` arm64 发布包已连接生产 HTTPS 域名，关闭明文流量与 localhost 测试例外。
 - v0.2.2 预览 APK 使用本地示例数据与 debug 签名；当前多源候选包仍使用 debug 签名，正式商店签名尚未配置。
 - iOS 工程代码已具备，但尚未进行真机构建与验收。
 - 像素级视觉回归、Maestro、Hermes JS 采样和更多设备覆盖仍在任务队列中。
