@@ -4,17 +4,19 @@
 
 廿四时是一款克制、安静的天气 App。它用大数字、柔和光影和随天气变化的动效，回答今天、逐时、多日与日出日落这四个问题。
 
-[![Version](https://img.shields.io/badge/version-0.2.2-B4791F)](https://github.com/CiallorZ/Day24/releases/tag/v0.2.2)
+[![Version](https://img.shields.io/badge/version-0.2.5-B4791F)](https://github.com/CiallorZ/Day24/releases/tag/v0.2.5)
 [![CI](https://github.com/CiallorZ/Day24/actions/workflows/ci.yml/badge.svg)](https://github.com/CiallorZ/Day24/actions/workflows/ci.yml)
 [![Expo SDK 58](https://img.shields.io/badge/Expo-SDK_58-1B1B1B)](https://expo.dev/)
 
-[下载 Android 原生玻璃预览包](https://github.com/CiallorZ/Day24/releases/tag/v0.2.2) · [查看开发进度](docs/09-dev-plan.md) · [阅读设计规范](DESIGN.md)
+[下载 Android 体验包](https://github.com/CiallorZ/Day24/releases/tag/v0.2.5) · [查看开发进度](docs/09-dev-plan.md) · [阅读设计规范](DESIGN.md)
 
 产品规格 v2.0 已归档，当前实施对照见 [`docs/10-product-spec-v2.md`](docs/10-product-spec-v2.md)。
 
 ![廿四时产品界面](mockups/gallery-light.png)
 
 ## 0.2 版本
+
+v0.2.5（build 8）新增早晚通勤建议、紫外线与防晒建议，精简首页温度下方文案并降低次要文字字重；原生 Android 与应用配置的版本号已统一。
 
 v0.2.2（build 4）加入 Android 13+ 局部 RenderNode / AGSL 液态玻璃、浅深色高光与独立手势，并修复底栏黑块和关注卡遮挡。手机验证包使用本地示例天气；真实天气模式需连接 HTTPS BFF。模拟器性能对照见 [原生玻璃实验报告](docs/14-glass-native-experiment.md)。
 
@@ -35,7 +37,7 @@ v0.2.2（build 4）加入 Android 13+ 局部 RenderNode / AGSL 液态玻璃、�
 
 ### Android 预览包
 
-在 [v0.2.4 Release](https://github.com/CiallorZ/Day24/releases/tag/v0.2.4) 下载 `Day24-v0.2.4-build7-production-arm64.apk`。这是 Release 优化构建，使用 debug 签名，适合内部真机体验。
+在 [v0.2.5 Release](https://github.com/CiallorZ/Day24/releases/tag/v0.2.5) 下载 `Day24-v0.2.5-build8-production-arm64.apk`。这是 Release 优化构建，使用 debug 签名，适合内部真机体验。
 
 该包适用于 arm64 Android 设备，默认连接生产 BFF `https://day24-bff.io2oul.workers.dev` 获取彩云、Open-Meteo、MET Norway、NOAA NWS 与 CAMS 的真实融合天气，断网时回退最近真实快照。它用于产品体验和开发验收，不是应用商店生产包。历史本地示例包见 [v0.2.2 Release](https://github.com/CiallorZ/Day24/releases/tag/v0.2.2)。
 
@@ -72,7 +74,7 @@ npm run ci
 cd apps/mobile && npx tsc -p tsconfig.json --noEmit
 ```
 
-当前基线包含 97 项仓库测试和 10 项移动端 Jest 测试，以及设计令牌、类型、设计约束和性能预算检查。
+当前基线包含 105 项仓库测试和 10 项移动端 Jest 测试，以及设计令牌、类型、设计约束和性能预算检查。
 
 ### 接入真实天气
 
@@ -97,7 +99,7 @@ EXPO_PUBLIC_BFF_URL=https://day24-bff.io2oul.workers.dev
 | 标签切换 | 仍有转场慢帧，彩云版最大帧完成耗时 68.36ms，继续优化 |
 | 响应体积 | 示例聚合响应约 2.83 KB gzip，预算 6 KB |
 | 真实上游 | 北京、香港、佛山、新加坡彩云响应通过共享契约，48 小时与当前套餐 3 日数据完整 |
-| 自动化检查 | 97 项仓库测试、10 项移动端 Jest 测试及 CI 门禁通过 |
+| 自动化检查 | 105 项仓库测试、10 项移动端 Jest 测试及 CI 门禁通过 |
 
 测量口径和限制见 [`docs/06-performance.md`](docs/06-performance.md)，原始摘要见 [`reports/perf/2026-12-22-2509FPN0BC-caiyun.json`](reports/perf/2026-12-22-2509FPN0BC-caiyun.json) 与 [`reports/perf/2026-12-22-2509FPN0BC-weather-v2.json`](reports/perf/2026-12-22-2509FPN0BC-weather-v2.json)。彩云版实测 PSS 487244KB，内存尚未达标。当前数据不替代 Hermes JS 采样，也不代表低端 Android 或 iOS 的表现。
 
@@ -117,7 +119,7 @@ scripts/              设计约束和性能门禁
 
 ## 发布状态与边界
 
-- 生产 BFF 已部署至 `https://day24-bff.io2oul.workers.dev`，使用 KV 缓存和 Worker secrets。`0.2.4 (7)` arm64 发布包已连接生产 HTTPS 域名，关闭明文流量与 localhost 测试例外。
+- 生产 BFF 已部署至 `https://day24-bff.io2oul.workers.dev`，使用 KV 缓存和 Worker secrets。`0.2.5 (8)` arm64 发布包连接生产 HTTPS 域名，关闭明文流量与 localhost 测试例外。
 - v0.2.2 预览 APK 使用本地示例数据与 debug 签名；当前多源候选包仍使用 debug 签名，正式商店签名尚未配置。
 - iOS 工程代码已具备，但尚未进行真机构建与验收。
 - 像素级视觉回归、Maestro、Hermes JS 采样和更多设备覆盖仍在任务队列中。

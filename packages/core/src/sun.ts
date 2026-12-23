@@ -83,7 +83,7 @@ export function sunTimes(at: Date, lat: number, lon: number, tz: string): SunRes
   const goldenDate = timeAtAltitude(at, lat, lon, 6, false);
   const blueDate = timeAtAltitude(at, lat, lon, -4, false);
 
-  const { dec, eot } = declinationAndEot(at);
+  const { eot } = declinationAndEot(at);
   const solarNoonUtc = new Date(
     Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()) + Math.round((720 - 4 * lon - eot) * MINUTE)
   );
@@ -96,7 +96,7 @@ export function sunTimes(at: Date, lat: number, lon: number, tz: string): SunRes
         ? 'midnightSun'
         : 'polarNight';
 
-  const fallback = (d: Date | null, alt: number) => d ?? solarNoonUtc;
+  const fallback = (d: Date | null) => d ?? solarNoonUtc;
   const dayLength =
     sunriseDate && sunsetDate
       ? Math.round((sunsetDate.getTime() - sunriseDate.getTime()) / MINUTE)
@@ -112,11 +112,11 @@ export function sunTimes(at: Date, lat: number, lon: number, tz: string): SunRes
     : polar === 'midnightSun' ? 0.5 : 0;
 
   return {
-    sunrise: fmt(fallback(sunriseDate, 0), tz),
+    sunrise: fmt(fallback(sunriseDate), tz),
     solarNoon: fmt(solarNoonUtc, tz),
-    sunset: fmt(fallback(sunsetDate, 0), tz),
-    goldenHour: fmt(fallback(goldenDate, 6), tz),
-    blueHour: fmt(fallback(blueDate, -4), tz),
+    sunset: fmt(fallback(sunsetDate), tz),
+    goldenHour: fmt(fallback(goldenDate), tz),
+    blueHour: fmt(fallback(blueDate), tz),
     dayLengthMinutes: dayLength,
     polar,
     altitude: Math.round(pos.altitude * 10) / 10,

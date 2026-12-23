@@ -97,27 +97,27 @@
   --type-large-title-line-height: 1.15;
   --type-large-title-color: var(--ref-ink);
   --type-key-word-size: 26px;
-  --type-key-word-weight: 600;
+  --type-key-word-weight: 500;
   --type-key-word-tracking: -0.4px;
   --type-key-word-line-height: 1.2;
   --type-key-word-color: var(--ref-ink);
   --type-statement-size: 20px;
-  --type-statement-weight: 600;
+  --type-statement-weight: 500;
   --type-statement-tracking: 0px;
   --type-statement-line-height: 1.3;
   --type-statement-color: var(--ref-ink);
   --type-eyebrow-size: 17px;
-  --type-eyebrow-weight: 600;
+  --type-eyebrow-weight: 500;
   --type-eyebrow-tracking: 0px;
   --type-eyebrow-line-height: 1.25;
   --type-eyebrow-color: var(--ref-ink2);
   --type-panel-title-size: 16px;
-  --type-panel-title-weight: 600;
+  --type-panel-title-weight: 500;
   --type-panel-title-tracking: 0px;
   --type-panel-title-line-height: 1.25;
   --type-panel-title-color: var(--ref-ink);
   --type-section-label-size: 15px;
-  --type-section-label-weight: 600;
+  --type-section-label-weight: 500;
   --type-section-label-tracking: 0px;
   --type-section-label-line-height: 1.25;
   --type-section-label-color: var(--ref-ink2);
@@ -127,7 +127,7 @@
   --type-row-title-line-height: 1.25;
   --type-row-title-color: var(--ref-ink);
   --type-row-title-current-size: 17px;
-  --type-row-title-current-weight: 600;
+  --type-row-title-current-weight: 500;
   --type-row-title-current-tracking: 0px;
   --type-row-title-current-line-height: 1.25;
   --type-row-title-current-color: var(--ref-ink);
@@ -137,7 +137,7 @@
   --type-row-value-line-height: 1.25;
   --type-row-value-color: var(--ref-ink2);
   --type-row-value-current-size: 17px;
-  --type-row-value-current-weight: 600;
+  --type-row-value-current-weight: 500;
   --type-row-value-current-tracking: 0px;
   --type-row-value-current-line-height: 1.25;
   --type-row-value-current-color: var(--ref-ink);
@@ -147,7 +147,7 @@
   --type-note-line-height: 1.35;
   --type-note-color: var(--ref-ink2);
   --type-label-size: 15px;
-  --type-label-weight: 600;
+  --type-label-weight: 500;
   --type-label-tracking: 0px;
   --type-label-line-height: 1.25;
   --type-label-color: var(--ref-ink2);
@@ -157,12 +157,12 @@
   --type-stamp-label-line-height: 1.2;
   --type-stamp-label-color: var(--ref-ink2);
   --type-stamp-value-size: 17px;
-  --type-stamp-value-weight: 600;
+  --type-stamp-value-weight: 500;
   --type-stamp-value-tracking: 0px;
   --type-stamp-value-line-height: 1.2;
   --type-stamp-value-color: var(--ref-ink);
   --type-callout-size: 13px;
-  --type-callout-weight: 600;
+  --type-callout-weight: 500;
   --type-callout-tracking: 0px;
   --type-callout-line-height: 1.2;
   --type-callout-color: var(--ref-ink);
@@ -626,8 +626,9 @@ body.view-gallery{padding:40px}
 .hero.is-dense .weather-scene{max-width:128px}
 @media(prefers-reduced-motion:reduce){.tab-pill,.tabwrap{transition:none!important}}
 .eyebrow{font-size:var(--type-eyebrow-size);font-weight:var(--type-eyebrow-weight);color:var(--sys-text-secondary);line-height:1.25}
-.statement{font-size:var(--type-statement-size);font-weight:600;color:var(--sys-text-primary);line-height:1.32;margin:6px 0 0;max-width:300px}
+.statement{font-size:var(--type-statement-size);font-weight:var(--type-statement-weight);color:var(--sys-text-primary);line-height:1.32;margin:6px 0 0;max-width:300px}
 .note{font-size:var(--type-note-size);color:var(--sys-text-secondary);line-height:1.4;margin:3px 0 0}
+.hero-line{font-size:var(--type-statement-size);font-weight:var(--type-statement-weight);color:var(--sys-text-primary);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ---------- figure ---------- */
 .figure{display:flex;align-items:baseline;line-height:1.05;margin-top:2px}
@@ -653,12 +654,12 @@ body.view-gallery{padding:40px}
 .p--list{background:var(--ref-glass);border-radius:var(--radius-panel);padding:4px 0}
 .p--tile{background:var(--ref-glass);border-radius:var(--radius-tile);padding:14px 18px 16px}
 .p-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
-.p-title{font-size:var(--type-panel-title-size);font-weight:600;color:var(--sys-text-primary)}
+.p-title{font-size:var(--type-panel-title-size);font-weight:var(--type-panel-title-weight);color:var(--sys-text-primary)}
 .p-sub{font-size:15px;color:var(--sys-text-secondary);font-variant-numeric:tabular-nums;text-align:right;min-width:0}
 .p--list .p-head{padding:12px 18px 8px;margin:0}
 .stack{padding:0 var(--layout-page-margin-hero);display:flex;flex-direction:column;gap:var(--layout-panel-gap)}
 .stack--list{padding:0 var(--layout-page-margin-list);gap:12px}
-.section-label{font-size:var(--type-section-label-size);font-weight:600;color:var(--sys-text-secondary);padding:0 4px 2px}
+.section-label{font-size:var(--type-section-label-size);font-weight:var(--type-section-label-weight);color:var(--sys-text-secondary);padding:0 4px 2px}
 .pollutants{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;margin-top:16px}
 .weather-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
 .detail-cell{min-width:0}
@@ -679,7 +680,7 @@ body.view-gallery{padding:40px}
 .row .v{font-size:17px;font-weight:400;color:var(--sys-text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
 .row .chev{color:var(--sys-text-tertiary);margin-left:8px;display:flex}
 .row--current .ic,.row--current .s{color:var(--ref-tint)}
-.row--current .t,.row--current .v{font-weight:600;color:var(--sys-text-primary)}
+.row--current .t,.row--current .v{font-weight:500;color:var(--sys-text-primary)}
 .row--past .ic{color:var(--sys-text-tertiary)}
 .row--tap{cursor:pointer;transition:background .18s}
 .row--tap:active{background:var(--ghost)}
@@ -693,7 +694,7 @@ body.view-gallery{padding:40px}
 .p--single:active{transform:scale(.985);opacity:.85}
 .p--single .single-glyph{color:var(--ref-tint);display:flex}
 .p--single .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.p--single .t{font-size:17px;font-weight:600;color:var(--sys-text-primary)}
+.p--single .t{font-size:17px;font-weight:500;color:var(--sys-text-primary)}
 .p--single .s{font-size:15px;color:var(--sys-text-secondary)}
 .p--single .chev{color:var(--sys-text-tertiary);display:flex}
 .smart-insight{animation:smart-enter .24s var(--motion-easing-out)}
@@ -716,16 +717,16 @@ body.view-gallery{padding:40px}
 .qa .tile span{font-size:13px;font-weight:500;color:var(--sys-text-primary)}
 .qa .tile .glow-glyph{color:var(--ref-tint)}
 .tiles2{display:grid;grid-template-columns:1fr 1fr;gap:var(--layout-panel-gap)}
-.tile-fig .label{font-size:15px;font-weight:600;color:var(--sys-text-secondary)}
+.tile-fig .label{font-size:15px;font-weight:500;color:var(--sys-text-secondary)}
 .tile-fig .note2{font-size:15px;color:var(--sys-text-secondary);margin-top:1px}
 
 /* ---------- stamps ---------- */
 .stamps{display:flex;justify-content:space-between;margin-top:10px;padding:0 2px}
 .stamp{display:flex;flex-direction:column;gap:2px}
-.stamp:nth-child(2){align-items:center}
+.stamps .stamp:nth-child(2):not(:last-child){align-items:center}
 .stamp:last-child{align-items:flex-end}
 .stamp .l{font-size:var(--type-stamp-label-size);color:var(--sys-text-secondary)}
-.stamp .v{font-size:var(--type-stamp-value-size);font-weight:600;color:var(--sys-text-primary);font-variant-numeric:tabular-nums}
+.stamp .v{font-size:var(--type-stamp-value-size);font-weight:500;color:var(--sys-text-primary);font-variant-numeric:tabular-nums}
 
 /* ---------- charts ---------- */
 .chart{display:block;width:100%;overflow:visible}
@@ -736,7 +737,7 @@ body.view-gallery{padding:40px}
 .wrow{display:flex;align-items:center;gap:10px;height:44px;padding:0 18px;position:relative}
 .wrow + .wrow::before{content:"";position:absolute;left:18px;right:18px;top:0;height:.5px;background:var(--border-hairline)}
 .wrow .d-name{width:46px;font-size:16px;font-weight:400;color:var(--sys-text-primary);flex:0 0 auto}
-.wrow.is-today .d-name{font-weight:600}
+.wrow.is-today .d-name{font-weight:500}
 .wrow .w-ic{width:20px;display:flex;color:var(--sys-text-secondary);flex:0 0 auto}
 .wrow .ribbon{position:relative;flex:1;height:6px;border-radius:9999px;background:var(--ref-well);overflow:hidden}
 .wrow .ribbon i{position:absolute;top:0;bottom:0;border-radius:9999px;background:var(--sys-text-tertiary);opacity:.55}
@@ -800,7 +801,7 @@ body.view-gallery{padding:40px}
 @media(prefers-reduced-motion:reduce){.sheet,.scrim,.tab-detached,.hit{transition:none!important}.hit:active,.tab-detached:active{transform:none}}
 .grabber{width:36px;height:5px;border-radius:9999px;background:var(--sys-text-tertiary);margin:6px auto 10px}
 .sheet-head{padding:0 20px 10px;display:flex;align-items:baseline;justify-content:space-between}
-.sheet-title{font-size:var(--type-statement-size);font-weight:600;color:var(--sys-text-primary)}
+.sheet-title{font-size:var(--type-statement-size);font-weight:var(--type-statement-weight);color:var(--sys-text-primary)}
 .sheet .p--list{background:transparent;box-shadow:none;backdrop-filter:none;padding:0}
 .sheet-figure{padding:2px 20px 12px}
 
@@ -2601,7 +2602,7 @@ const figure = (pairs, kind = 'hero') =>
     pairs.map(([n, u, count]) => '<span class="pair"><span class="n"' + (count !== undefined ? ' data-count="' + count + '"' : '') + '>' + n + '</span>' + (u ? '<span class="u">' + u + '</span>' : '') + '</span>').join('') +
   '</div>';
 
-const stamps = (items) => '<div class="stamps">' + items.map(([l, v]) => '<div class="stamp"><span class="l">' + l + '</span><span class="v">' + v + '</span></div>').join('') + '</div>';
+const stamps = (items) => '<div class="stamps">' + items.map(([l, v, act]) => '<div class="stamp"' + (act ? ' data-act="' + act + '" style="cursor:pointer"' : '') + '><span class="l">' + l + '</span><span class="v">' + v + '</span></div>').join('') + '</div>';
 
 const row = ({ ic, title, sub, value, state = '', chev, act }) =>
   '<div class="row ' + (state ? 'row--' + state : '') + (act ? ' row--tap' : '') + '"' + (act ? ' data-act="' + act + '"' : '') + '>' +
@@ -2638,6 +2639,13 @@ const ridgeSvg = () =>
   '</svg>';
 
 /* ---------- 5. screens -------------------------------------------------- */
+function uvGuidance(uv) {
+  if (uv < 3) return { level: '低', advice: '紫外线较弱，日常外出一般无需特别防护。' };
+  if (uv < 6) return { level: '中等', advice: '外出建议涂抹 SPF 15+ 防晒霜，长时间在户外时戴帽子或用遮阳伞。' };
+  if (uv < 8) return { level: '高', advice: '出门前 15 分钟涂抹 SPF 30+ 防晒霜，戴帽子或用遮阳伞，尽量避开正午前后的强光。' };
+  if (uv < 11) return { level: '很强', advice: '尽量避免 10–16 点长时间户外活动，使用 SPF 30+ 防晒霜、遮阳帽和太阳镜。' };
+  return { level: '极高', advice: '避免午间外出，必须外出时做好全套防护，并每两小时补涂一次防晒霜。' };
+}
 const N = APP.now;
 const WEATHER_SCENES = {
   clear:['晴','sun',100,'sun'],clearNight:['晴夜','moon',20,'moon'],partlyCloudy:['少云','cloud-sun',88,'sunCloud'],cloudy:['多云','cloud',32,'cloud'],overcast:['阴','cloud',16,'cloud'],fog:['雾','fog',24,'fog'],drizzle:['小雨','drizzle',24,'cloud','drizzle'],rain:['雨','rain',19,'cloud','rain'],thunder:['雷阵雨','thunder',13,'storm','rain'],snow:['雪','snow',34,'cloud','snow'],sleet:['雨夹雪','snow',23,'cloud','sleet'],windy:['大风','wind',50,'wind'],haze:['霾','fog',16,'haze'],dust:['沙尘','wind',25,'dust'],heavyRain:['强降雨','rain',13,'storm','rain'],heavySnow:['强降雪','snow',24,'cloud','snow']
@@ -2732,19 +2740,19 @@ function screenToday(weather = 'partlyCloudy') {
         '<div class="hero'+(weather==='thunder'?' is-dense':'')+'"><div class="hero-row"><div class="hero-readings">' +
           '<div class="eyebrow">' + icon(WEATHER_SCENES[weather][1], 18) + ' 现在 · ' + WEATHER_SCENES[weather][0] + '</div>' +
           figure([[String(nowTemp), '°']], weather==='thunder'?'panel':'hero') + '</div>' + weatherScene(weather) + '</div>' +
-          '<div class="note" style="margin-top:8px">' + (isSample ? sample.insights.summary : WEATHER_SCENES[weather][0]+' · 本地天气动效预览') + '</div>' +
-          '<div class="note">体感 ' + (N.feels+offset) + '° · 湿度 ' + N.humidity + '% · ' + N.windDir + '风 ' + N.windKmh + ' km/h · 日落 ' + N.sunset + '</div>' +
+          '<div class="hero-line" style="margin-top:6px">' + (isSample ? '今天昼夜温差大' : WEATHER_SCENES[weather][0]) + '</div>' +
+          '<div class="note">体感 ' + (N.feels+offset) + '°</div>' +
         '</div>' +
         '<div class="stack" style="margin-top:var(--layout-hero-to-panel-tight)">' +
           '<div class="p p--hero">' +
             '<div class="p-head"><span class="p-title">今日气温</span><span class="p-sub">'+(today.min+offset)+'° – '+(today.max+offset)+'°</span></div>' +
             tempChart(temps, APP.nowIndex, { h:82 }) +
-            stamps([['日出', N.sunrise], ['最高 ' + hh(hottest.index), Math.round(hottest.value)+'°'], ['日落', N.sunset]]) +
+            stamps([['紫外线', String(APP.sample?.days[0]?.uvIndexMax ?? N.uv), 'uv'], ['最高 ' + hh(hottest.index), Math.round(hottest.value)+'°']]) +
           '</div>' +
           '<div class="qa">' +
             '<button class="tile" data-act="air"><span class="glow-glyph">' + icon('air', 22) + '</span><span>空气 ' + N.aqi + '</span></button>' +
             '<button class="tile" data-act="radar">' + icon('umbrella', 22) + '<span>降水提醒</span></button>' +
-            '<button class="tile" data-act="sun">' + icon('sunrise', 22) + '<span>日出日落</span></button>' +
+            '<button class="tile" data-act="uv">' + icon('uv', 22) + '<span>紫外线 ' + (isSample ? sample.current.uvIndex : N.uv) + '</span></button>' +
             '<button class="tile" data-act="share">' + icon('share', 22) + '<span>分享</span></button>' +
           '</div>' +
           '<div class="smart-region"><div class="p p--single smart-insight" data-act="hourly">' +
@@ -2887,6 +2895,28 @@ function sheetCities() {
   '</div>';
 }
 
+function sheetUv() {
+  const days = APP.sample?.days ?? [];
+  const today = days[0]?.uvIndexMax ?? APP.sample?.current.uvIndex ?? N.uv;
+  const tomorrow = days[1]?.uvIndexMax;
+  const guide = uvGuidance(tomorrow ?? today);
+  return '<div class="sheet-layer" id="sheet-uv">' +
+    '<div class="scrim" data-act="close"></div>' +
+    '<div class="sheet">' +
+      '<div class="grabber"></div>' +
+      '<div class="sheet-head"><span class="sheet-title">紫外线</span><span class="p-sub">明日最高 · ' + guide.level + '</span></div>' +
+      '<div class="sheet-figure">' + figure([[String(Math.round(tomorrow ?? today)), 'UVI']], 'panel') + '</div>' +
+      '<div class="statement" style="margin:6px 20px 0;max-width:none">' + guide.advice + '</div>' +
+      '<div class="p p--list" style="margin:14px 20px 0;padding:0">' +
+        row({ ic: 'sun', title: '今日最高', value: today === undefined ? '暂缺' : String(Math.round(today)) + ' · ' + uvGuidance(today).level }) +
+        row({ ic: 'sun', title: '明日最高', value: tomorrow === undefined ? '暂缺' : String(Math.round(tomorrow)) + ' · ' + uvGuidance(tomorrow).level }) +
+        row({ ic: 'sunrise', title: '查看日出日落', act: 'sun', chev: true }) +
+      '</div>' +
+      '<div style="padding:18px 20px 0"><button class="btn-primary" data-act="close">好</button></div>' +
+    '</div>' +
+  '</div>';
+}
+
 function sheetAir() {
   return '<div class="sheet-layer" id="sheet-air">' +
     '<div class="scrim" data-act="close"></div>' +
@@ -2930,7 +2960,7 @@ function device(opts) {
       '</div>' +
       '<button class="tab-detached" data-act="cities" aria-label="城市">' + icon('search', 24) + '</button>' +
     '</div>' +
-    sheetCities() + sheetAir();
+    sheetCities() + sheetUv() + sheetAir();
   return el;
 }
 
@@ -2949,6 +2979,7 @@ function wire(d) {
   const smartItems = [
     { eyebrow:'今日气温', title:(APP.week[0]?.min ?? 0)+'° – '+(APP.week[0]?.max ?? 0)+'°', detail:'点击查看逐小时温度变化', icon:'thermometer', action:'hourly', score:35 },
     { eyebrow:(APP.sample?.days[1]?.pop ?? Math.max(...APP.hourlyPop)/100)>=.5?'明日有雨':(APP.sample?.days[1]?.pop ?? Math.max(...APP.hourlyPop)/100)>0?'明日可能降水':'明日暂无降水', title:'明日降水与出行安排', detail:'查看未来 48 小时降水概率', icon:'umbrella', action:'hourly', score:APP.hourlyPop.some((value)=>value>=50)?76:28 },
+    { eyebrow:'上班前', title:'出门带上：雨伞、外套', detail:'未来 6 小时降水概率 60% · 现在体感 3°，午后 12°', icon:'umbrella', action:'hourly', score:70 },
     { eyebrow:'天气提醒', title:d.querySelector('.weather-alert')?'雷阵雨黄色预警示例':'当前没有需要立即处理的提醒', detail:d.querySelector('.weather-alert')?'查看预警详情与发布来源':'预警、空气和紫外线变化会优先显示', icon:d.querySelector('.weather-alert')?'bell':'air', action:d.querySelector('.weather-alert')?'alert':'air', score:d.querySelector('.weather-alert')?100:24 }
   ].sort((a,b)=>b.score-a.score);
   let smartIndex = 0;
@@ -3005,6 +3036,7 @@ function wire(d) {
     }
     if (act === 'cities' || act === 'search') return openSheet(d, 'sheet-cities');
     if (act === 'air') return openSheet(d, 'sheet-air');
+    if (act === 'uv') return openSheet(d, 'sheet-uv');
     if (act === 'sun') return setTab('sun');
     if (act === 'back' || act === 'hourly') return setTab(act === 'hourly' ? 'hourly' : 'today');
     if (act === 'close') return closeSheets(d);

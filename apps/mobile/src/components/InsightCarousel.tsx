@@ -17,7 +17,8 @@ export function InsightCarousel({ items, onAction }: { items: SmartInsight[]; on
   const [foreground, setForeground] = useState(true);
   const resumeAt = useRef(0);
   const progress = useSharedValue(1);
-  const active = items[index % items.length]!;
+  const activeIndex = index % items.length;
+  const active = items[activeIndex]!;
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => setForeground(state === 'active'));
@@ -46,17 +47,17 @@ export function InsightCarousel({ items, onAction }: { items: SmartInsight[]; on
     if (Math.abs(event.translationX) >= 38) select(index + (event.translationX < 0 ? 1 : -1));
   });
   const style = useAnimatedStyle(() => ({ opacity: progress.value, transform: [{ translateX: (1 - progress.value) * 12 }] }));
-  const icon = active.id === 'temperature' ? 'thermometer' : active.id === 'rain' ? 'umbrella' : active.action === 'air' ? 'air' : 'bell';
+  const icon = active.id === 'temperature' ? 'thermometer' : active.id === 'rain' || active.id === 'commute' ? 'umbrella' : active.action === 'air' ? 'air' : active.action === 'uv' ? 'uv' : 'bell';
 
   return (
     <View>
       <GestureDetector gesture={swipe}><Animated.View style={style}>
         <SingleRowPanel icon={icon} title={active.title} sub={`${active.eyebrow} · ${active.detail}`} onPress={() => { resumeAt.current = Date.now() + 12000; onAction(active); }} />
       </Animated.View></GestureDetector>
-      <View accessibilityLabel={`${active.eyebrow}，第 ${index + 1} 张，共 ${items.length} 张`} style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 8 }}>
+      <View accessibilityLabel={`${active.eyebrow}，第 ${activeIndex + 1} 张，共 ${items.length} 张`} style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 8 }}>
         {items.map((item, itemIndex) => (
           <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`查看${item.eyebrow}`} onPress={() => select(itemIndex)} hitSlop={8}>
-            <View style={{ width: itemIndex === index ? 14 : 5, height: 5, borderRadius: radius.progress, backgroundColor: itemIndex === index ? c.tint : c.hairline }} />
+            <View style={{ width: itemIndex === activeIndex ? 14 : 5, height: 5, borderRadius: radius.progress, backgroundColor: itemIndex === activeIndex ? c.tint : c.hairline }} />
           </Pressable>
         ))}
       </View>

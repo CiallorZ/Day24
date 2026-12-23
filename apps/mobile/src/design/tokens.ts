@@ -159,35 +159,35 @@ export const type = {
     },
     "keyWord": {
       "size": 26,
-      "weight": 600,
+      "weight": 500,
       "tracking": -0.4,
       "lineHeight": 1.2,
       "color": "text.primary"
     },
     "statement": {
       "size": 20,
-      "weight": 600,
+      "weight": 500,
       "tracking": 0,
       "lineHeight": 1.3,
       "color": "text.primary"
     },
     "eyebrow": {
       "size": 17,
-      "weight": 600,
+      "weight": 500,
       "tracking": 0,
       "lineHeight": 1.25,
       "color": "text.secondary"
     },
     "panelTitle": {
       "size": 16,
-      "weight": 600,
+      "weight": 500,
       "tracking": 0,
       "lineHeight": 1.25,
       "color": "text.primary"
     },
     "sectionLabel": {
       "size": 15,
-      "weight": 600,
+      "weight": 500,
       "tracking": 0,
       "lineHeight": 1.25,
       "color": "text.secondary"
@@ -201,7 +201,7 @@ export const type = {
     },
     "rowTitleCurrent": {
       "size": 17,
-      "weight": 600,
+      "weight": 500,
       "tracking": 0,
       "lineHeight": 1.25,
       "color": "text.primary"
@@ -215,7 +215,7 @@ export const type = {
     },
     "rowValueCurrent": {
       "size": 17,
-      "weight": 600,
+      "weight": 500,
       "tracking": 0,
       "lineHeight": 1.25,
       "color": "text.primary"
@@ -229,7 +229,7 @@ export const type = {
     },
     "label": {
       "size": 15,
-      "weight": 600,
+      "weight": 500,
       "tracking": 0,
       "lineHeight": 1.25,
       "color": "text.secondary"
@@ -243,14 +243,14 @@ export const type = {
     },
     "stampValue": {
       "size": 17,
-      "weight": 600,
+      "weight": 500,
       "tracking": 0,
       "lineHeight": 1.2,
       "color": "text.primary"
     },
     "callout": {
       "size": 13,
-      "weight": 600,
+      "weight": 500,
       "tracking": 0,
       "lineHeight": 1.2,
       "color": "text.primary"

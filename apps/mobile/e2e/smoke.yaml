@@ -39,7 +39,11 @@ appId: app.day24.mobile
 
 # 详情页：日出日落 → sticky 主按钮 → 返回
 - tapOn: "今日"
-- tapOn: "日出日落"
+# 紫外线弹层：防晒建议 + 保留日出日落入口
+- tapOn: "^紫外线 [0-9]+$"
+- assertVisible: "紫外线"
+- assertVisible: "查看日出日落"
+- tapOn: "查看日出日落"
 - assertVisible: "太阳路径"
 - assertVisible: "每天日出提醒我"
 - tapOn: "黄金时刻.*"

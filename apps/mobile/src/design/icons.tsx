@@ -2,13 +2,13 @@
  * 图标：裸线稿、2pt 描边、currentColor。
  * 与 prototype/index.html 里的 path 数据同源 —— 原型与 App 视觉必须一致。
  */
-import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import type { WeatherCode } from '@day24/contract';
 
 type Props = { size?: number; color: string; strokeWidth?: number };
 
 const paths = {
-  sun: (p: Props) => (
+  sun: (_p: Props) => (
     <>
       <Circle cx={12} cy={12} r={4.2} />
       <Path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6" />
@@ -119,6 +119,12 @@ const paths = {
     <>
       <Path d="M3.4 12a8.6 8.6 0 0 1 17.2 0z" />
       <Path d="M12 12v6.2a2.2 2.2 0 0 0 4.4 0" />
+    </>
+  ),
+  uv: () => (
+    <>
+      <Circle cx={12} cy={12} r={3.6} />
+      <Path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4" />
     </>
   ),
   layers: () => (

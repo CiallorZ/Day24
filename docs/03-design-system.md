@@ -70,14 +70,14 @@ node design/build-tokens.mjs          # 任何「超出调色板」的颜色都�
 | `panelFigure` / `panelUnit` | 64 / 26 | 500 | -1.6 | 详情/弹层里的大数 |
 | `tileFigure` / `tileUnit` | 36 / 17 | 500 | -0.9 | 双列统计瓦片 |
 | `largeTitle` | 34 | 700 | 0 | 列表/图表屏大标题 |
-| `statement` | 20 | 600 | 0 | 大数字下面那句人话 |
-| `eyebrow` | 17 | 600 | 0 | 大数字上面那行灰字 |
-| `panelTitle` | 16 | 600 | 0 | 面板头 |
-| `sectionLabel` | 15 | 600 | 0 | 列表上方的小标签 |
-| `rowTitle` / `rowTitleCurrent` | 17 | 400 / 600 | 0 | 行标题；当前行加重不加长 |
-| `rowValue` / `rowValueCurrent` | 17 | 400 / 600 | 0 | 行尾值，`tabular-nums` |
-| `note` / `label` | 15 | 400 / 600 | 0 | 注释、标签 |
-| `stampLabel` / `stampValue` | 13 / 17 | 400 / 600 | 0 | 三列印章 |
+| `statement` | 20 | 500 | 0 | 大数字下面那句人话 |
+| `eyebrow` | 17 | 500 | 0 | 大数字上面那行灰字 |
+| `panelTitle` | 16 | 500 | 0 | 面板头 |
+| `sectionLabel` | 15 | 500 | 0 | 列表上方的小标签 |
+| `rowTitle` / `rowTitleCurrent` | 17 | 400 / 500 | 0 | 行标题；当前行加重不加长 |
+| `rowValue` / `rowValueCurrent` | 17 | 400 / 500 | 0 | 行尾值，`tabular-nums` |
+| `note` / `label` | 15 | 400 / 500 | 0 | 注释、标签 |
+| `stampLabel` / `stampValue` | 13 / 17 | 400 / 500 | 0 | 三列印章 |
 | `axis` / `axisCurrent` | 12 | 400 / 700 | 0 | 轴标签，当前期加粗 |
 | `tabLabel` | 10 | 600 | 0 | 标签栏文字 |
 

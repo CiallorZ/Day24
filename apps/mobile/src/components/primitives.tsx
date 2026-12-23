@@ -289,24 +289,40 @@ export function Row({ icon, title, sub, value, current, past, chevron, onPress, 
 
 /* ============================ Stamps ============================ */
 
-export function Stamps({ items }: { items: Array<{ label: string; value: string }> }) {
+type StampItem = { label: string; value: string; accent?: boolean; onPress?: () => void };
+
+/** 印章：首列左、末列右、中间列居中；两列时左一右一。带 onPress 的项可点按。 */
+export function Stamps({ items }: { items: StampItem[] }) {
+  const { c } = useTheme();
+  const last = items.length - 1;
   return (
     <View style={styles.stamps}>
-      {items.map((it, i) => (
-        <View
-          key={it.label}
-          style={[
-            { flex: 1 },
-            i === 1 && { alignItems: 'center' },
-            i === 2 && { alignItems: 'flex-end' },
-          ]}
-        >
-          <T role="stampLabel">{it.label}</T>
-          <T role="stampValue" tabularNums style={{ marginTop: 2 }}>
-            {it.value}
-          </T>
-        </View>
-      ))}
+      {items.map((it, i) => {
+        const trailing = i === last && i > 0;
+        const content = (
+          <>
+            <T role="stampLabel">{it.label}</T>
+            <T role="stampValue" tabularNums color={it.accent ? c.tint : undefined} style={{ marginTop: 2 }}>
+              {it.value}
+            </T>
+          </>
+        );
+        return (
+          <View key={it.label} style={[{ flex: 1 }, items.length > 2 && i > 0 && !trailing && { alignItems: 'center' }, trailing && { alignItems: 'flex-end' }]}>
+            {it.onPress ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${it.label} ${it.value}，查看防晒建议`}
+                hitSlop={10}
+                onPress={it.onPress}
+                style={({ pressed }) => [{ alignItems: trailing ? 'flex-end' : 'flex-start' }, pressed && { opacity: motion.pressOpacity }]}
+              >
+                {content}
+              </Pressable>
+            ) : content}
+          </View>
+        );
+      })}
     </View>
   );
 }

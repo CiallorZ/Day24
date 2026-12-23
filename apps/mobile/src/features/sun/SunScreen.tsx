@@ -7,7 +7,7 @@ import { Alert, Linking, ScrollView, Share, StyleSheet, View, useWindowDimension
 import { compassZh, solarPosition } from '@day24/core';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { layout, radius, space as spacing } from '@/design/tokens';
+import { layout, space as spacing } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { Figure, Panel, PanelHead, Row, SingleRowPanel, Stamps, T } from '@/components/primitives';
 import { PrimaryButton, Toolbar } from '@/components/chrome';

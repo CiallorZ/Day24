@@ -20,7 +20,7 @@ import { Sheet } from '@/components/chrome';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
 import { useNow, nowIndexAt } from '@/lib/now';
-import { aqiAdvice, formatClock, formatDateTime, formatPercent, formatWind } from '@/lib/format';
+import { aqiAdvice, formatClock, formatDateTime } from '@/lib/format';
 import { withAlpha } from '@/lib/color';
 import { CloudySkeleton } from './Skeleton';
 import { WeatherDataState } from '@/components/WeatherDataState';
@@ -29,7 +29,7 @@ import { TabHeading } from '@/components/TabHeading';
 import { WeatherDetailCard } from './WeatherDetails';
 import { weatherDetailItems } from './weatherDetailItems';
 import { InsightCarousel } from '@/components/InsightCarousel';
-import { buildSmartInsights } from '@/lib/insights';
+import { buildHeroLine, buildSmartInsights, uvGuidance } from '@/lib/insights';
 import { tapLight } from '@/lib/haptics';
 import { SourceAttribution } from '@/components/SourceAttribution';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -51,6 +51,7 @@ export function TodayScreen() {
   const { data, isLoading, isError, refetch, isFetching, fromSnapshot } = useScreen();
   const [airOpen, setAirOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [uvOpen, setUvOpen] = useState(false);
   const [weatherReplay, setWeatherReplay] = useState(0);
   const reducedMotion = useReducedMotion();
   const openAir = useCallback(() => setAirOpen(true), []);
@@ -88,7 +89,6 @@ export function TodayScreen() {
   const hottestHour = todayHours.find((h) => h.temperature === maxTemp);
   const today = data.days[0];
   const peak = data.hours.reduce<(typeof data.hours)[number] | undefined>((best, hour) => hour.pop !== undefined && (!best || hour.pop > (best.pop ?? -1)) ? hour : best, undefined);
-  const umbrella = (peak?.pop ?? 0) > 0.5;
   const alert = data.alerts[0];
   const openAlert = (id: string) => {
     setAlertsOpen(false);
@@ -100,14 +100,30 @@ export function TodayScreen() {
   };
   const dateFormat = new Intl.DateTimeFormat('en-CA', { timeZone: data.place.tz });
   const peakTime = peak ? `${dateFormat.format(new Date(peak.at)) === dateFormat.format(now) ? '' : '明日 '}${formatClock(peak.at, data.place.tz, hour12)}` : '';
-  const statement = data.insights?.summary ?? (umbrella ? `${peakTime} 降水概率最高` : peak ? '接下来降水概率较低' : '逐时天气数据暂缺');
+  const heroLine = buildHeroLine({
+    now, timezone: data.place.tz, feelsLike: data.current.feelsLike, temperature: data.current.temperature,
+    minTemp: today?.min ?? data.current.temperature, maxTemp: today?.max ?? data.current.temperature,
+    summary: data.insights?.summary, placeName: data.place.name, conditionText: data.current.text, upcoming: data.hours,
+  });
+  const statement = heroLine.text;
   const shareWeather = () => void Share.share({ message: `${data.place.name} ${Math.round(data.current.temperature)}° ${data.current.text} · ${statement}` });
   const temperature = Math.round(data.current.temperature);
   const artWidth = Math.min(156, Math.max(90, (width - layout.pageMarginHero * 2) * 0.43));
   const figureSize = compact || fontScale > 1.35 ? 'panel' : 'hero';
   const nextDay = data.days[1];
+  const uv = data.current.uvIndex;
+  const uvPeak = data.days[0]?.uvIndexMax;
+  const localClock = new Intl.DateTimeFormat('en-GB', { timeZone: data.place.tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(now);
+  // 日落后当前紫外线必然接近 0，这时用户要规划的是明天，改用明日最高值给出建议
+  const afterSunset = localClock >= data.sun.sunset || localClock < data.sun.sunrise;
+  const tomorrowUv = data.days[1]?.uvIndexMax;
+  const planningTomorrow = afterSunset && tomorrowUv !== undefined;
+  const planUv = planningTomorrow ? tomorrowUv : uv;
+  const planLabel = planningTomorrow ? '明日最高' : '现在';
+  const planGuidance = planUv === undefined ? undefined : uvGuidance(planUv);
   const smartInsights = buildSmartInsights({
     now, timezone: data.place.tz, minTemp: today?.min ?? data.current.temperature, maxTemp: today?.max ?? data.current.temperature,
+    feelsLike: data.current.feelsLike, upcoming: data.hours, humidity: data.current.humidity,
     nextDayPop: nextDay?.pop ?? peak?.pop, nextDayMin: nextDay?.min, nextDayMax: nextDay?.max, nextDayText: nextDay?.text,
     peakPop: peak?.pop, peakLabel: peakTime || undefined, aqi: data.air?.aqi, uvIndex: data.current.uvIndex, alertTitle: alert?.title,
   });
@@ -161,23 +177,24 @@ export function TodayScreen() {
               <Figure size={figureSize} pairs={[{ n: temperature, u: '°' }]} />
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel={`重播${data.current.text}动效`} onPress={() => { if (!reducedMotion) setWeatherReplay((value) => value + 1); void tapLight(); }} style={({ pressed }) => ({ opacity: pressed ? 0.82 : 1, transform: [{ scale: pressed && !reducedMotion ? 0.97 : 1 }] })}>
-              <WeatherMotion key={`${data.current.condition}-${weatherReplay}`} condition={data.current.condition} width={artWidth} active={!airOpen} />
+              <WeatherMotion key={`${data.current.condition}-${weatherReplay}`} condition={data.current.condition} width={artWidth} active={!airOpen && !uvOpen && !alertsOpen} />
             </Pressable>
           </View>
-          <T role="note" style={{ marginTop: 8 }}>{statement}</T>
-          <T role="note" style={{ marginTop: 3 }}>体感 {Math.round(data.current.feelsLike)}° · 湿度 {data.current.humidity === undefined ? '暂缺' : formatPercent(data.current.humidity)} · {data.current.wind.compass}风 {formatWind(data.current.wind.speed, data.units).replace(/ /g, '\u00a0')} · 日落 {data.sun.sunset}</T>
+          <T role="statement" numberOfLines={1} style={{ marginTop: 6 }}>{statement}</T>
+          <T role="note" numberOfLines={1} style={{ marginTop: 3 }}>
+            {heroLine.detail ?? `体感 ${Math.round(data.current.feelsLike)}°`}
+          </T>
         </View>
 
-        {/* 温度面板：96–104pt 高的曲线 + 三枚 stamp，无坐标轴 */}
+        {/* 温度面板：96–104pt 高的曲线 + 两枚 stamp，无坐标轴 */}
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: heroToPanel }}>
           <Panel variant="hero">
             <PanelHead title="今日气温" summary={today ? `${Math.round(today.min)}° – ${Math.round(today.max)}°` : undefined} />
             {todayHours.length > 0 ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={tightFold ? 82 : 96} accessibilityLabel={`今日温度曲线，最低 ${Math.round(Math.min(...todayHours.map((hour) => hour.temperature)))} 度，最高 ${Math.round(maxTemp)} 度，现在 ${Math.round(data.current.temperature)} 度。`} /> : <T role="note">暂无逐时温度</T>}
             <Stamps
               items={[
-                { label: '日出', value: data.sun.sunrise },
+                { label: planningTomorrow ? '明日紫外线' : '紫外线', value: planUv === undefined ? '暂缺' : String(Math.round(planUv)), accent: planUv !== undefined && planUv >= 6, onPress: () => setUvOpen(true) },
                 { label: hottestHour ? `最高 ${formatClock(hottestHour.at, data.place.tz, hour12)}` : '最高', value: `${Math.round(maxTemp)}°` },
-                { label: '日落', value: data.sun.sunset },
               ]}
             />
           </Panel>
@@ -188,7 +205,7 @@ export function TodayScreen() {
             items={[
               { key: 'air', icon: 'air', label: data.air ? `空气 ${data.air.aqi}` : '空气质量', accent: true, onPress: openAir },
               { key: 'rain', icon: 'umbrella', label: '降水提醒', onPress: () => router.push('/hourly') },
-              { key: 'sun', icon: 'sunrise', label: '日出日落', onPress: () => router.push('/sun') },
+              { key: 'uv', icon: 'uv', label: planUv === undefined ? '紫外线' : `紫外线 ${Math.round(planUv)}`, accent: planUv !== undefined && planUv >= 6, onPress: () => setUvOpen(true) },
               { key: 'share', icon: 'share', label: '分享', onPress: shareWeather },
             ]}
           />
@@ -198,6 +215,7 @@ export function TodayScreen() {
           <InsightCarousel items={smartInsights} onAction={(insight) => {
             if (insight.action === 'hourly') router.push('/hourly');
             else if (insight.action === 'alert' && alert) openAlerts();
+            else if (insight.action === 'uv') setUvOpen(true);
             else setAirOpen(true);
           }} />
         </View>
@@ -209,6 +227,35 @@ export function TodayScreen() {
         </View>
         }
       />
+
+      {/* 紫外线详情：防晒建议，并保留日出日落入口 */}
+      <Sheet
+        visible={uvOpen}
+        onClose={() => setUvOpen(false)}
+        title="紫外线"
+        summary={planGuidance && planUv !== undefined ? `${planLabel} ${Math.round(planUv)} · ${planGuidance.level}` : undefined}
+      >
+        <View style={{ paddingHorizontal: 20 }}>
+          {planGuidance && planUv !== undefined ? (
+            <>
+              <Figure size="panel" pairs={[{ n: Math.round(planUv), u: 'UVI', animate: true }]} />
+              <T role="statement" style={{ marginTop: 4 }}>{planGuidance.advice}</T>
+            </>
+          ) : (
+            <T role="rowTitle">这一带暂未提供紫外线数据</T>
+          )}
+          {uvPeak !== undefined || tomorrowUv !== undefined ? <View style={{ marginTop: 14 }}>
+            {uvPeak !== undefined ? <Row first title="今日最高" value={`${Math.round(uvPeak)} · ${uvGuidance(uvPeak).level}`} /> : null}
+            {tomorrowUv !== undefined ? <Row first={uvPeak === undefined} title="明日最高" value={`${Math.round(tomorrowUv)} · ${uvGuidance(tomorrowUv).level}`} /> : null}
+          </View> : null}
+          <Panel variant="list" padded={false} style={{ marginTop: 14 }}>
+            <Row icon="sunrise" title="查看日出日落" chevron onPress={() => { setUvOpen(false); router.push('/sun'); }} />
+          </Panel>
+          <View style={{ marginTop: 18 }}>
+            <PrimaryButton label="好" onPress={() => setUvOpen(false)} />
+          </View>
+        </View>
+      </Sheet>
 
       {/* 空气质量详情 */}
       <Sheet
