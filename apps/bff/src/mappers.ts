@@ -31,18 +31,36 @@ export type QwHour = {
   condition: { text: string; code: string };
   temperature: QwValue;
   feelsLike: QwValue;
-  wind: { speed: QwValue };
-  precipitation: { amount: QwValue; probability?: number };
+  humidity?: number;
+  wind: { direction?: { degree: number; compass?: string }; speed: QwValue; scale?: number };
+  windGust?: QwValue;
+  precipitation: { amount?: QwValue; intensity?: QwValue; probability?: number; type?: string };
+  pressure?: QwValue;
+  visibility?: QwValue;
+  dewPoint?: QwValue;
+  cloudCover?: number;
   uvIndex?: number;
 };
 export type QwDay = {
-  forecastDate: string;
+  forecastDate?: string;
+  forecastStartTime?: string;
   sunrise?: string;
   sunset?: string;
+  astro?: { sunrise?: string; sunset?: string };
   conditionDay?: { text: string; code: string };
   condition?: { text: string; code: string };
-  tempMax: QwValue;
-  tempMin: QwValue;
+  daytime?: {
+    condition?: { text: string; code: string };
+    precipitation?: { probability?: number; amount?: QwValue };
+    wind?: { direction?: { degree: number }; speed?: QwValue };
+    windGustMax?: QwValue;
+    humidity?: number;
+    cloudCover?: number;
+  };
+  tempMax?: QwValue;
+  tempMin?: QwValue;
+  temperatureMax?: QwValue;
+  temperatureMin?: QwValue;
   precipitation?: { probability?: number; amount?: QwValue };
   uvIndexMax?: number;
 };
@@ -52,11 +70,15 @@ export type QwAir = {
 };
 export type QwWarning = {
   id?: string;
-  title: string;
+  title?: string;
+  headline?: string;
   typeName?: string;
+  eventType?: { name?: string; code?: string };
   severityColor?: string;
+  color?: { code?: string };
   issuedTime?: string;
   endTime?: string;
+  expireTime?: string;
   description?: string;
   status?: string;
   senderName?: string;
@@ -133,6 +155,33 @@ export function toWeatherCode(raw: string | undefined, isNight = false): Weather
   return 'unknown';
 }
 
+const fraction = (value: number | undefined): number | undefined => {
+  if (value === undefined || !Number.isFinite(value)) return undefined;
+  return Math.max(0, Math.min(1, value > 1 ? value / 100 : value));
+};
+
+const unitProbability = (value: number | undefined): number | undefined => {
+  if (value === undefined || !Number.isFinite(value)) return undefined;
+  return Math.max(0, Math.min(1, value > 1 ? value / 100 : value));
+};
+
+function clock(value: string | undefined, tz: string): string {
+  if (!value) return '--:--';
+  if (/^\d{2}:\d{2}$/.test(value)) return value;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '--:--';
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date);
+  const hour = parts.find((part) => part.type === 'hour')?.value ?? '00';
+  const minute = parts.find((part) => part.type === 'minute')?.value ?? '00';
+  return `${hour}:${minute}`;
+}
+
+function localDay(iso: string, tz: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso.slice(0, 10);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(date);
+}
+
 /* ---------------- 映射函数 ---------------- */
 
 export function mapCurrent(dto: QwCurrent, units: Units, isNight: boolean): CurrentWeather {
@@ -143,12 +192,12 @@ export function mapCurrent(dto: QwCurrent, units: Units, isNight: boolean): Curr
     text: dto.condition.text || WeatherText[code],
     temperature: temp(dto.temperature, units),
     feelsLike: temp(dto.feelsLike, units),
-    humidity: dto.humidity,
+    humidity: fraction(dto.humidity),
     dewPoint: temp(dto.dewPoint, units),
     pressure: dto.pressure.value,
     visibility: dist(dto.visibility, units),
     uvIndex: Math.max(0, Math.min(15, Math.round(dto.uvIndex ?? 0))),
-    cloudCover: dto.cloudCover ?? 0,
+    cloudCover: fraction(dto.cloudCover) ?? 0,
     wind: {
       speed: speed(dto.wind.speed, units),
       gust: speed(dto.windGust ?? dto.wind.speed, units),
@@ -164,32 +213,53 @@ export function mapCurrent(dto: QwCurrent, units: Units, isNight: boolean): Curr
 }
 
 export function mapHour(dto: QwHour, units: Units, isNight: boolean): HourPoint {
+  const degree = dto.wind.direction?.degree;
   return {
     at: dto.forecastTime,
     condition: toWeatherCode(dto.condition.code, isNight),
     temperature: temp(dto.temperature, units),
     feelsLike: temp(dto.feelsLike, units),
-    pop: Math.max(0, Math.min(1, dto.precipitation.probability ?? 0)),
-    precipMm: toMm(dto.precipitation.amount),
+    pop: unitProbability(dto.precipitation.probability),
+    precipMm: dto.precipitation.amount ? toMm(dto.precipitation.amount) : undefined,
     windSpeed: speed(dto.wind.speed, units),
-    uvIndex: Math.max(0, Math.min(15, Math.round(dto.uvIndex ?? 0))),
+    ...(degree === undefined ? {} : { windDirection: ((Math.round(degree) % 360) + 360) % 360 }),
+    uvIndex: dto.uvIndex === undefined ? undefined : Math.max(0, Math.min(15, Math.round(dto.uvIndex))),
+    ...(fraction(dto.humidity) === undefined ? {} : { humidity: fraction(dto.humidity) }),
+    ...(fraction(dto.cloudCover) === undefined ? {} : { cloudCover: fraction(dto.cloudCover) }),
+    ...(dto.visibility ? { visibility: dist(dto.visibility, units) } : {}),
+    ...(dto.pressure ? { pressure: dto.pressure.value } : {}),
   };
 }
 
-export function mapDay(dto: QwDay, units: Units): DayPoint {
-  const cond = dto.conditionDay ?? dto.condition ?? { text: '', code: '999' };
+export function mapDay(dto: QwDay, units: Units, tz = 'UTC'): DayPoint {
+  const daytime = dto.daytime;
+  const cond = dto.conditionDay ?? dto.condition ?? daytime?.condition ?? { text: '', code: '999' };
   const code = toWeatherCode(cond.code);
+  const start = dto.forecastDate ?? dto.forecastStartTime ?? '';
+  const date = dto.forecastDate ? start.slice(0, 10) : localDay(start, tz);
+  const max = dto.tempMax ?? dto.temperatureMax;
+  const min = dto.tempMin ?? dto.temperatureMin;
+  if (!max || !min || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('qweather day incomplete');
+  const precip = daytime?.precipitation ?? dto.precipitation;
+  const wind = daytime?.wind?.speed;
+  const gust = daytime?.windGustMax;
+  const direction = daytime?.wind?.direction?.degree;
   return {
-    date: dto.forecastDate.slice(0, 10),
+    date,
     condition: code,
     text: cond.text || WeatherText[code],
-    min: temp(dto.tempMin, units),
-    max: temp(dto.tempMax, units),
-    pop: Math.max(0, Math.min(1, dto.precipitation?.probability ?? 0)),
-    precipMm: dto.precipitation?.amount ? toMm(dto.precipitation.amount) : 0,
-    uvIndexMax: Math.max(0, Math.min(15, Math.round(dto.uvIndexMax ?? 0))),
-    sunrise: dto.sunrise ?? '--:--',
-    sunset: dto.sunset ?? '--:--',
+    min: temp(min, units),
+    max: temp(max, units),
+    ...(unitProbability(precip?.probability) === undefined ? {} : { pop: unitProbability(precip?.probability) }),
+    ...(precip?.amount ? { precipMm: toMm(precip.amount) } : {}),
+    ...(dto.uvIndexMax === undefined ? {} : { uvIndexMax: Math.max(0, Math.min(15, Math.round(dto.uvIndexMax))) }),
+    sunrise: clock(dto.sunrise ?? dto.astro?.sunrise, tz),
+    sunset: clock(dto.sunset ?? dto.astro?.sunset, tz),
+    ...(fraction(daytime?.humidity) === undefined ? {} : { humidity: fraction(daytime?.humidity) }),
+    ...(fraction(daytime?.cloudCover) === undefined ? {} : { cloudCover: fraction(daytime?.cloudCover) }),
+    ...(wind ? { windSpeed: speed(wind, units) } : {}),
+    ...(gust ? { windGust: speed(gust, units) } : {}),
+    ...(direction === undefined ? {} : { windDirection: ((Math.round(direction) % 360) + 360) % 360 }),
   };
 }
 
@@ -229,15 +299,18 @@ const LEVELS: Record<string, Alert['level']> = {
 };
 
 export function mapWarning(dto: QwWarning, i = 0): Alert {
-  const raw = (dto.severityColor ?? dto.title.match(/蓝|黄|橙|红/)?.[0] ?? '').toLowerCase();
+  const title = dto.headline ?? dto.title ?? '天气预警';
+  const fromColor = dto.color?.code ?? dto.severityColor ?? '';
+  const fromTitle = title.match(/蓝|黄|橙|红/)?.[0] ?? '';
+  const raw = (fromColor || fromTitle).toLowerCase();
   const colour = raw || 'unknown';
   return {
     id: dto.id ?? `w-${i}`,
-    title: dto.title,
+    title,
     level: LEVELS[colour] ?? 'unknown',
-    type: dto.typeName ?? '',
+    type: dto.eventType?.name ?? dto.typeName ?? '',
     issuedAt: dto.issuedTime ?? new Date().toISOString(),
-    expiresAt: dto.endTime ?? null,
+    expiresAt: dto.expireTime ?? dto.endTime ?? null,
     source: dto.senderName ?? dto.sender,
     description: dto.description ?? '',
   };

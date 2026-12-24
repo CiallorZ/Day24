@@ -5,6 +5,7 @@ import worker from './index.js';
 import { hashPushToken, runPushSweep, subscribePush, unsubscribePush } from './push.js';
 import { screenCacheKey } from './screen-cache.js';
 import type { Env, KVNamespace } from './types.js';
+import { resetUpaAuthCache, upaSign } from './upa-push.js';
 
 type StoredEntry = { value: string; expirationTtl?: number };
 
@@ -425,4 +426,64 @@ test('推送管理接口需要独立密钥，未配置时明确拒绝', async ()
   }), secure.env);
   assert.equal(ok.status, 200);
   assert.deepEqual(await ok.json(), { scanned: 0, sent: 0, removed: 0, failed: 0 });
+});
+
+test('统一推送签名是 appKey、毫秒时间戳和 masterSecret 的 SHA-256', async () => {
+  const sign = await upaSign('app-key', '1700000000000', 'master-secret');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('app-key1700000000000master-secret'));
+  assert.equal(sign, [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join(''));
+});
+
+test('统一推送联盟按个推 REST 下发，不把 CID 交给 Expo', async () => {
+  resetUpaAuthCache();
+  const cid = 'cid1234567890abcd';
+  const { env, kv } = makeEnv({ UPA_APP_ID: 'app', UPA_APP_KEY: 'app-key', UPA_MASTER_SECRET: 'master-secret', UPA_BASE_URL: 'https://upa.test/v2/app' });
+  const now = new Date('2026-12-23T10:00:00+08:00');
+  await subscribePush(env, { ...validSubscription, token: cid, channel: 'upa' }, now);
+  cacheBundle(kv, bundleWith({ precipitation: forecast(5, 25) }));
+  const calls = mockFetch((url) => {
+    if (url.endsWith('/auth')) return jsonResponse({ code: 0, data: { token: 'upa-token', expire_time: String(Date.now() + 3_600_000) } });
+    return jsonResponse({ code: 0, data: { task1: { [cid]: 'successed_offline' } } });
+  });
+
+  const summary = await runPushSweep(env, now);
+  assert.deepEqual(summary, { scanned: 1, sent: 1, removed: 0, failed: 0 });
+  assert.equal(calls.some((call) => call.url.includes('exp.host')), false);
+  assert.equal(calls[0]!.url, 'https://upa.test/v2/app/auth');
+  assert.equal(calls[1]!.url, 'https://upa.test/v2/app/push/single/cid');
+  assert.equal(calls[1]!.headers.token, 'upa-token');
+  const body = calls[1]!.body as { audience: { cid: string[] }; push_channel: { android: { ups: { notification: { click_type: string; payload: string } } } } };
+  assert.deepEqual(body.audience.cid, [cid]);
+  assert.equal(body.push_channel.android.ups.notification.click_type, 'payload');
+  assert.match(body.push_channel.android.ups.notification.payload, /day24:\/\/hourly/);
+  const hash = await hashPushToken(cid);
+  assert.equal(JSON.parse(kv.store.get(`push:state:${hash}`)!.value).pendingTickets, undefined);
+});
+
+test('统一推送未配置或 CID 无效时不回退到 Expo', async () => {
+  resetUpaAuthCache();
+  const cid = 'cid1234567890abcd';
+  const now = new Date('2026-12-23T10:00:00+08:00');
+  const missing = makeEnv();
+  await subscribePush(missing.env, { ...validSubscription, token: cid, channel: 'upa' }, now);
+  cacheBundle(missing.kv, bundleWith({ precipitation: forecast(5, 25) }));
+  const expoCalls = mockFetch(() => jsonResponse({ data: [{ status: 'ok', id: 'ticket-1' }] }));
+  const failed = await runPushSweep(missing.env, now);
+  assert.equal(failed.failed, 1);
+  assert.equal(failed.sent, 0);
+  assert.equal(expoCalls.length, 0);
+  const hash = await hashPushToken(cid);
+  assert.equal(missing.kv.store.has(`push:sub:${hash}`), true);
+  assert.equal(missing.kv.store.has(`push:state:${hash}`), false);
+
+  const invalid = makeEnv({ UPA_APP_ID: 'app', UPA_APP_KEY: 'app-key', UPA_MASTER_SECRET: 'master-secret', UPA_BASE_URL: 'https://upa.test/v2/app' });
+  await subscribePush(invalid.env, { ...validSubscription, token: cid, channel: 'upa' }, now);
+  cacheBundle(invalid.kv, bundleWith({ precipitation: forecast(5, 25) }));
+  mockFetch((url) => url.endsWith('/auth')
+    ? jsonResponse({ code: 0, data: { token: 'upa-token', expire_time: String(Date.now() + 3_600_000) } })
+    : jsonResponse({ code: 0, data: { task1: { [cid]: 'target user is invalid' } } }));
+  const removed = await runPushSweep(invalid.env, now);
+  assert.equal(removed.removed, 1);
+  assert.equal(removed.sent, 0);
+  assert.equal(invalid.kv.store.has(`push:sub:${hash}`), false);
 });

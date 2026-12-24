@@ -3,6 +3,7 @@
  * 因此「今日」「逐时」「预报」共享同一个 queryKey —— 切 Tab 不再发请求。
  */
 import { QueryClient, useQuery } from '@tanstack/react-query';
+import { useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { ScreenBundle } from '@day24/contract';
 import { provider } from './providers';
@@ -61,10 +62,11 @@ async function loadScreenResult(args: {
   mockAgeMinutes: number;
   identity: string;
   signal: AbortSignal;
+  fresh?: boolean;
 }): Promise<ScreenResult> {
-  const { place, units, aqiScale, preview, mockAgeMinutes, identity, signal } = args;
+  const { place, units, aqiScale, preview, mockAgeMinutes, identity, signal, fresh } = args;
   try {
-    const bundle = await provider.getScreen({ place, hours: 48, days: 7, units, aqiScale, signal, mockWeather: preview, mockAgeMinutes });
+    const bundle = await provider.getScreen({ place, hours: 48, days: 7, units, aqiScale, signal, mockWeather: preview, mockAgeMinutes, fresh });
     if (provider.id === 'bff' && !signal.aborted) saveSnapshot({ key: identity, cityId: place.id, bundle });
     return { bundle, fromSnapshot: false };
   } catch (err) {
@@ -84,11 +86,12 @@ export function useScreen() {
   const baseKey = screenKey({ id: place.id, lat: place.lat, lon: place.lon, units, aqiScale, hours: 48, days: 7 });
   const key = provider.id === 'mock' ? [...baseKey, 'mock', preview ?? 'auto', mockAgeMinutes] : baseKey;
   const identity = JSON.stringify(baseKey);
+  const forceFresh = useRef(false);
 
   const query = useQuery<ScreenResult>({
     queryKey: key,
     staleTime: (query) => query.state.data?.fromSnapshot ? 0 : 60_000,
-    queryFn: ({ signal }) => loadScreenResult({ place, units, aqiScale, preview, mockAgeMinutes, identity, signal }),
+    queryFn: ({ signal }) => loadScreenResult({ place, units, aqiScale, preview, mockAgeMinutes, identity, signal, fresh: forceFresh.current }),
   });
   return {
     data: query.data?.bundle,
@@ -98,7 +101,14 @@ export function useScreen() {
     isError: query.isError,
     error: query.error,
     dataUpdatedAt: query.dataUpdatedAt,
-    refetch: query.refetch,
+    refetch: async () => {
+      forceFresh.current = true;
+      try {
+        return await query.refetch();
+      } finally {
+        forceFresh.current = false;
+      }
+    },
   };
 }
 

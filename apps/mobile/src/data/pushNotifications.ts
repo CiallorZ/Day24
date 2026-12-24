@@ -6,6 +6,7 @@ import {
   PUSH_CHANNELS,
   PushSubscriptionResponse,
   ROUTES,
+  UPA_CID_PATTERN,
   type Place,
 } from '@day24/contract';
 import { BFF_BASE_URL, BFF_CLIENT_KEY } from './bffConfig';
@@ -103,12 +104,25 @@ function validToken(value: unknown): value is string {
   return typeof value === 'string' && EXPO_PUSH_TOKEN_PATTERN.test(value);
 }
 
+function validUpaCid(value: unknown): value is string {
+  return typeof value === 'string' && UPA_CID_PATTERN.test(value);
+}
+
+async function storedUpaCid(): Promise<string | null> {
+  const fromEnv = process.env.EXPO_PUBLIC_UPA_CID?.trim();
+  if (validUpaCid(fromEnv)) return fromEnv;
+  const stored = await kv.getItem(KEYS.upaCid).catch(() => null);
+  return validUpaCid(stored) ? stored : null;
+}
+
 function missingFirebaseConfig(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   return /googleServicesFile|Firebase Messaging instance|Default FirebaseApp/i.test(message);
 }
 
-type TokenResolution = { token: string } | { reason: 'missing-firebase-config' | 'token-failed' };
+type TokenResolution =
+  | { token: string; channel?: 'upa' }
+  | { reason: 'missing-firebase-config' | 'token-failed' };
 
 async function resolveToken(projectId: string, forceRefresh: boolean): Promise<TokenResolution> {
   if (!forceRefresh && validToken(sessionToken)) return { token: sessionToken };
@@ -157,18 +171,37 @@ async function enableRemotePush(
 ): Promise<PushSyncResult> {
   const platform = currentPlatform();
   if (!platform) return { status: 'unavailable', reason: 'unsupported-platform' };
-  const projectId = projectIdFromConfig();
-  if (!projectId) return { status: 'unavailable', reason: 'missing-project-id' };
   if (!await notificationPermission(requestPermission)) return { status: 'permission-denied' };
-
   await prepareChannels();
-  const resolved = await resolveToken(projectId, forceTokenRefresh);
-  if ('reason' in resolved) return { status: 'unavailable', reason: resolved.reason };
-  const token = resolved.token;
+  const previous = validSubscriptionToken(sessionToken)
+    ? sessionToken
+    : await kv.getItem(KEYS.pushToken).catch(() => null);
+
+  const cid = platform === 'android' ? await storedUpaCid() : null;
+  let token: string;
+  let channel: 'upa' | undefined;
+  if (cid) {
+    token = cid;
+    channel = 'upa';
+    sessionToken = cid;
+    await kv.setItem(KEYS.pushToken, cid).catch(() => undefined);
+    await kv.setItem(KEYS.upaCid, cid).catch(() => undefined);
+  } else {
+    const projectId = projectIdFromConfig();
+    if (!projectId) return { status: 'unavailable', reason: 'missing-project-id' };
+    const resolved = await resolveToken(projectId, forceTokenRefresh);
+    if ('reason' in resolved) return { status: 'unavailable', reason: resolved.reason };
+    token = resolved.token;
+  }
+
+  if (previous && previous !== token) {
+    await postJson(ROUTES.pushUnsubscribe, { token: previous }).catch(() => undefined);
+  }
 
   try {
     const raw = await postJson(ROUTES.pushSubscribe, {
       token,
+      ...(channel ? { channel } : {}),
       platform,
       place: {
         id: place.id,
@@ -188,11 +221,15 @@ async function enableRemotePush(
   }
 }
 
+function validSubscriptionToken(value: unknown): value is string {
+  return validToken(value) || validUpaCid(value);
+}
+
 async function disableRemotePush(): Promise<PushSyncResult> {
-  const stored = validToken(sessionToken)
+  const stored = validSubscriptionToken(sessionToken)
     ? sessionToken
     : await kv.getItem(KEYS.pushToken).catch(() => null);
-  if (!validToken(stored)) {
+  if (!validSubscriptionToken(stored)) {
     sessionToken = null;
     return { status: 'disabled' };
   }
@@ -201,6 +238,7 @@ async function disableRemotePush(): Promise<PushSyncResult> {
     PushSubscriptionResponse.parse(raw);
     sessionToken = null;
     await kv.removeItem(KEYS.pushToken).catch(() => undefined);
+    await kv.removeItem(KEYS.upaCid).catch(() => undefined);
     return { status: 'disabled' };
   } catch {
     return { status: 'error', reason: 'unsubscribe-failed' };

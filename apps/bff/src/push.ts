@@ -9,6 +9,8 @@ import {
 import { planPushNotifications, type PushMessageDraft, type PushState, type PushSubscriptionRecord } from './push-events.js';
 import { getScreenBundle, screenCacheKey } from './screen-cache.js';
 import type { Env, KVNamespace } from './types.js';
+import { sendUpaPush, upaConfigured } from './upa-push.js';
+import { EXPO_PUSH_TOKEN_PATTERN } from '@day24/contract';
 
 const PUSH_SUB_PREFIX = 'push:sub:';
 const PUSH_STATE_PREFIX = 'push:state:';
@@ -109,8 +111,10 @@ export async function subscribePush(env: Env, input: unknown, now = new Date()):
   }
 
   const existing = parseRecord(await readJson<unknown>(env, key));
+  const channel = request.channel ?? (EXPO_PUSH_TOKEN_PATTERN.test(request.token) ? 'expo' : 'upa');
   const record: PushSubscriptionRecord = {
     token: request.token,
+    channel,
     platform: request.platform,
     place: {
       ...request.place,
@@ -289,7 +293,23 @@ async function processSubscription(
     return;
   }
 
-  const tickets = await sendExpoPush(env, planned.messages.map((draft) => payloadFor(draft, record.token)));
+  const tickets = record.channel === 'upa' || (!record.channel && !EXPO_PUSH_TOKEN_PATTERN.test(record.token))
+    ? null
+    : await sendExpoPush(env, planned.messages.map((draft) => payloadFor(draft, record.token)));
+  if (!tickets) {
+    if (!upaConfigured(env)) throw new Error('unified push is not configured');
+    const sent = await sendUpaPush(env, record.token, planned.messages);
+    if (sent.invalidToken) {
+      await deleteKey(env, key);
+      await deleteKey(env, stateKey(hash));
+      summary.removed += 1;
+      return;
+    }
+    summary.sent += sent.delivered;
+    delete planned.state.pendingTickets;
+    await saveStateIfChanged(env, hash, persistedState, planned.state);
+    return;
+  }
   let invalidToken = false;
   const pendingTickets = { ...(planned.state.pendingTickets ?? {}) };
   let delivered = 0;

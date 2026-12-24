@@ -109,14 +109,14 @@ export const type = {
   },
   "roles": {
     "heroFigure": {
-      "size": 116,
+      "size": 96,
       "weight": 500,
-      "tracking": -2.8,
+      "tracking": -2.4,
       "lineHeight": 1.05,
       "color": "text.primary"
     },
     "heroUnit": {
-      "size": 42,
+      "size": 38,
       "weight": 500,
       "tracking": 0,
       "lineHeight": 1.05,

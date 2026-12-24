@@ -4,7 +4,7 @@
  * 正文拥有独立滚动区域，顶部安全区与底部导航不覆盖内容。
  */
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, RefreshControl, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,10 +30,8 @@ import { WeatherDetailCard } from './WeatherDetails';
 import { weatherDetailItems, type WeatherDetailKind } from './weatherDetailItems';
 import { InsightCarousel } from '@/components/InsightCarousel';
 import { buildHeroLine, buildSmartInsights, buildUvPlan, uvGuidance, type UvSource } from '@/lib/insights';
-import { tapLight } from '@/lib/haptics';
 import { SourceAttribution } from '@/components/SourceAttribution';
 import { StatusBarVeil } from '@/components/Immersive';
-import { useReducedMotion } from 'react-native-reanimated';
 import { alertLevelText } from '@/lib/alertGuidance';
 import { resolveTodayHigh } from '@/lib/todayHigh';
 
@@ -53,9 +51,7 @@ export function TodayScreen() {
   const { data, isLoading, isError, refetch, fromSnapshot } = useScreen();
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [uvOpen, setUvOpen] = useState(false);
-  const [weatherReplay, setWeatherReplay] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
-  const reducedMotion = useReducedMotion();
   const listRef = useRef<FlashListRef<WeatherDetailKind>>(null);
   const sceneRef = useRef<ComponentRef<typeof View>>(null);
   const refresh = () => {
@@ -82,6 +78,7 @@ export function TodayScreen() {
     currentTemperature: data.current.temperature,
     hours: todayHours,
   });
+  const todayLow = todayHours.length ? Math.min(...todayHours.map((hour) => hour.temperature)) : today?.min;
   const peak = data.hours.reduce<(typeof data.hours)[number] | undefined>((best, hour) => hour.pop !== undefined && (!best || hour.pop > (best.pop ?? -1)) ? hour : best, undefined);
   const alert = data.alerts[0];
   const openAlert = (id: string) => {
@@ -97,7 +94,6 @@ export function TodayScreen() {
     summary: data.insights?.summary, placeName: data.place.name, conditionText: data.current.text,
   });
   const statement = heroLine.text;
-  const shareWeather = () => void Share.share({ message: `${data.place.name} ${Math.round(data.current.temperature)}° ${data.current.text} · ${statement}` });
   const temperature = Math.round(data.current.temperature);
   const artWidth = Math.min(156, Math.max(90, (width - layout.pageMarginHero * 2) * 0.43));
   const figureSize = compact || fontScale > 1.35 ? 'panel' : 'hero';
@@ -132,7 +128,6 @@ export function TodayScreen() {
     ...(data.air ? [{ key: 'air', icon: 'air' as const, label: '空气质量', accessibilityLabel: '空气质量，查看详情', accent: data.air.aqi >= 100, onPress: scrollToAir }] : []),
     { key: 'rain', icon: 'umbrella' as const, label: '降水详情', onPress: () => router.push('/hourly') },
     { key: 'sun', icon: 'sunrise' as const, label: '日出日落', onPress: () => router.push('/sun') },
-    { key: 'share', icon: 'share' as const, label: '分享', onPress: shareWeather },
   ];
   const toolbarActions = [
     { icon: 'settings' as const, label: '设置', onPress: () => router.push('/settings') },
@@ -186,9 +181,9 @@ export function TodayScreen() {
               </TabHeading>
               <Figure size={figureSize} pairs={[{ n: temperature, u: '°' }]} />
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel={`重播${data.current.text}动效`} onPress={() => { if (!reducedMotion) setWeatherReplay((value) => value + 1); void tapLight(); }} style={({ pressed }) => ({ opacity: pressed ? 0.82 : 1, transform: [{ scale: pressed && !reducedMotion ? 0.97 : 1 }] })}>
-              <WeatherMotion key={`${data.current.condition}-${weatherReplay}`} condition={data.current.condition} width={artWidth} active={!uvOpen && !alertsOpen} />
-            </Pressable>
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <WeatherMotion condition={data.current.condition} width={artWidth} active={!uvOpen && !alertsOpen} />
+            </View>
           </View>
           <T role="statement" numberOfLines={1} style={{ marginTop: 6 }}>{statement}</T>
           {heroLine.detail ? <T role="note" numberOfLines={1} style={{ marginTop: 3 }}>{heroLine.detail}</T> : null}
@@ -197,8 +192,8 @@ export function TodayScreen() {
         {/* 温度面板：96–104pt 高的曲线 + 两枚 stamp，无坐标轴 */}
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: heroToPanel }}>
           <Panel variant="hero">
-            <PanelHead title="今日气温" summary={today ? `${Math.round(today.min)}° – ${Math.round(today.max)}°` : undefined} />
-            {todayHours.length > 0 ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={tightFold ? 82 : 96} accessibilityLabel={`今日温度曲线，最低 ${Math.round(Math.min(...todayHours.map((hour) => hour.temperature)))} 度，最高 ${Math.round(todayHigh.value)} 度，现在 ${Math.round(data.current.temperature)} 度。`} /> : <T role="note">今天的逐时气温还没回来，先看下面的天气细节。</T>}
+            <PanelHead title="今日气温" summary={todayLow !== undefined ? `${Math.round(todayLow)}° – ${Math.round(todayHigh.value)}°` : undefined} />
+            {todayHours.length > 0 ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={tightFold ? 82 : 96} accessibilityLabel={`今日温度曲线，最低 ${Math.round(todayLow ?? todayHigh.value)} 度，最高 ${Math.round(todayHigh.value)} 度，现在 ${Math.round(data.current.temperature)} 度。`} /> : <T role="note">今天的逐时气温还没回来，先看下面的天气细节。</T>}
             <Stamps
               items={[
                 { label: uvPlan.stampLabel, value: uvPlan.value === undefined ? '暂缺' : String(Math.round(uvPlan.value)), accent: planUvValue !== undefined && planUvValue >= 6, onPress: () => setUvOpen(true), accessibilityHint: '查看防晒建议' },

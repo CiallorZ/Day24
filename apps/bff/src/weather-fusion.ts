@@ -4,16 +4,20 @@ import { buildCaiyunBundle } from './caiyun-bundle.js';
 import { buildMetNorwayBundle, fetchMetNorway } from './met-norway.js';
 import { buildNwsBundle, fetchNws } from './nws.js';
 import { buildOpenMeteoBundle, fetchOpenMeteo, type OpenMeteoData } from './open-meteo.js';
-import { SOURCE_INFO, sourceStatus, type SourceId } from './source-catalog.js';
+import { buildQweatherBundle, qweatherConfigured } from './qweather-bundle.js';
+import { SOURCE_INFO, leadWeight, primaryRank, sourceStatus, type SourceId } from './source-catalog.js';
+import { fetchNearestMetar, type MetarObs } from './metar.js';
 import type { Env } from './types.js';
-import { robustEstimate, roundEstimate, type EstimateResult } from './weather-estimator.js';
+import { robustEstimate, roundEstimate, type EstimateResult, type EstimateSample } from './weather-estimator.js';
 import { reconcileCurrentWeather, reconcileDayForecast, reconcileMinutelyWithCurrent } from './weather-semantics.js';
 
 type SourcedBundle = { id: SourceId; bundle: Bundle; openMeteo?: OpenMeteoData };
 type Row<T> = { id: SourceId; value: T };
 type ToleranceKind = 'temperature' | 'speed' | 'precipitation' | 'other';
 
-const localDate = (iso: string, timezone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date(iso));
+function localDate(iso: string, format: Intl.DateTimeFormat): string {
+  return format.format(new Date(iso));
+}
 
 function toleranceFor(kind: ToleranceKind, value: number, units: Units): number {
   if (units === 'metric') return value;
@@ -23,42 +27,51 @@ function toleranceFor(kind: ToleranceKind, value: number, units: Units): number 
   return value;
 }
 
-function estimate<T>(rows: Row<T>[], read: (value: T) => number | undefined, tolerance: number, units: Units, kind: ToleranceKind = 'other', excluded?: ReadonlySet<SourceId>): EstimateResult | null {
-  const samples = rows.flatMap((row) => {
+function estimate<T>(rows: Row<T>[], read: (value: T) => number | undefined, tolerance: number, units: Units, lat: number, lon: number, kind: ToleranceKind = 'other', excluded?: ReadonlySet<SourceId>, leadHours = 0, extras: Array<{ source: string; value: number; weight: number }> = []): EstimateResult | null {
+  const samples: EstimateSample[] = rows.flatMap((row) => {
     if (excluded?.has(row.id)) return [];
     const value = read(row.value);
-    return value === undefined ? [] : [{ source: row.id, value, weight: SOURCE_INFO[row.id].weight }];
+    return value === undefined ? [] : [{ source: row.id, value, weight: leadWeight(row.id, lat, lon, leadHours) }];
   });
+  for (const extra of extras) {
+    if (Number.isFinite(extra.value) && extra.weight > 0) samples.push(extra);
+  }
   return robustEstimate(samples, toleranceFor(kind, tolerance, units));
 }
 
-function direction(rows: Row<Bundle>[]): number | undefined {
+function direction(rows: Row<Bundle>[], lat: number, lon: number, leadHours = 0, extra?: { degree: number; weight: number }): number | undefined {
   const vectors = rows.map((row) => {
     const radians = row.value.current.wind.degree * Math.PI / 180;
-    const weight = SOURCE_INFO[row.id].weight;
+    const weight = leadWeight(row.id, lat, lon, leadHours);
     return { x: Math.cos(radians) * weight, y: Math.sin(radians) * weight };
   });
+  if (extra && extra.weight > 0) {
+    const radians = extra.degree * Math.PI / 180;
+    vectors.push({ x: Math.cos(radians) * extra.weight, y: Math.sin(radians) * extra.weight });
+  }
   if (!vectors.length) return undefined;
   const x = vectors.reduce((sum, vector) => sum + vector.x, 0);
   const y = vectors.reduce((sum, vector) => sum + vector.y, 0);
   return ((Math.round(Math.atan2(y, x) * 180 / Math.PI) % 360) + 360) % 360;
 }
 
-function fuseCurrent(primary: SourcedBundle, supplements: SourcedBundle[], nowcastRateMmH?: number): { current: Bundle['current']; temperature?: EstimateResult | null; rejectedCount: number } {
+function fuseCurrent(primary: SourcedBundle, supplements: SourcedBundle[], nowcastRateMmH?: number, metar?: MetarObs | null): { current: Bundle['current']; temperature?: EstimateResult | null; rejectedCount: number } {
   const rows = [primary, ...supplements].map((source) => ({ id: source.id, value: source.bundle }));
   const current = { ...primary.bundle.current, wind: { ...primary.bundle.current.wind }, precip: { ...primary.bundle.current.precip } };
   const units = primary.bundle.units;
+  const { lat, lon } = primary.bundle.place;
+  const obs = (value: number | undefined) => value === undefined || !metar?.weight ? [] : [{ source: 'metar', value, weight: metar.weight }];
   const results = {
-    temperature: estimate(rows, (bundle) => bundle.current.temperature, 3, units, 'temperature'),
-    feelsLike: estimate(rows, (bundle) => bundle.current.feelsLike, 3, units, 'temperature'),
-    humidity: estimate(rows, (bundle) => bundle.current.humidity, 0.15, units),
-    dewPoint: estimate(rows, (bundle) => bundle.current.dewPoint, 3, units, 'temperature'),
-    pressure: estimate(rows, (bundle) => bundle.current.pressure, 8, units),
-    cloudCover: estimate(rows, (bundle) => bundle.current.cloudCover, 0.35, units),
-    visibility: estimate(rows, (bundle) => bundle.current.visibility, 5, units, 'speed'),
-    windSpeed: estimate(rows, (bundle) => bundle.current.wind.speed, 12, units, 'speed'),
-    windGust: estimate(rows, (bundle) => bundle.current.wind.gust, 15, units, 'speed'),
-    precipitation: estimate(rows, (bundle) => bundle.current.precip.mmPerHour, 2, units, 'precipitation'),
+    temperature: estimate(rows, (bundle) => bundle.current.temperature, 3, units, lat, lon, 'temperature', undefined, 0, obs(metar?.temperature)),
+    feelsLike: estimate(rows, (bundle) => bundle.current.feelsLike, 3, units, lat, lon, 'temperature'),
+    humidity: estimate(rows, (bundle) => bundle.current.humidity, 0.15, units, lat, lon),
+    dewPoint: estimate(rows, (bundle) => bundle.current.dewPoint, 3, units, lat, lon, 'temperature', undefined, 0, obs(metar?.dewPoint)),
+    pressure: estimate(rows, (bundle) => bundle.current.pressure, 8, units, lat, lon, 'other', undefined, 0, obs(metar?.pressureHpa)),
+    cloudCover: estimate(rows, (bundle) => bundle.current.cloudCover, 0.35, units, lat, lon),
+    visibility: estimate(rows, (bundle) => bundle.current.visibility, 5, units, lat, lon, 'speed', undefined, 0, obs(metar?.visibility)),
+    windSpeed: estimate(rows, (bundle) => bundle.current.wind.speed, 12, units, lat, lon, 'speed', undefined, 0, obs(metar?.windSpeed)),
+    windGust: estimate(rows, (bundle) => bundle.current.wind.gust, 15, units, lat, lon, 'speed'),
+    precipitation: estimate(rows, (bundle) => bundle.current.precip.mmPerHour, 2, units, lat, lon, 'precipitation'),
   };
   if (results.temperature) current.temperature = roundEstimate(results.temperature.value);
   if (results.feelsLike) current.feelsLike = roundEstimate(results.feelsLike.value);
@@ -70,7 +83,7 @@ function fuseCurrent(primary: SourcedBundle, supplements: SourcedBundle[], nowca
   if (results.windSpeed) current.wind.speed = roundEstimate(results.windSpeed.value);
   if (results.windGust) current.wind.gust = roundEstimate(results.windGust.value);
   if (results.precipitation) current.precip.mmPerHour = roundEstimate(results.precipitation.value);
-  const degree = direction(rows);
+  const degree = direction(rows, lat, lon, 0, metar?.windDegree !== undefined ? { degree: metar.windDegree, weight: metar.weight } : undefined);
   if (degree !== undefined) {
     current.wind.degree = degree;
     current.wind.compass = compassZh(degree);
@@ -84,23 +97,27 @@ function fuseCurrent(primary: SourcedBundle, supplements: SourcedBundle[], nowca
 
 function fuseHours(primary: SourcedBundle, supplements: SourcedBundle[]): HourPoint[] {
   const units = primary.bundle.units;
+  const { lat, lon } = primary.bundle.place;
   const available = supplements.map((source) => ({ ...source, hours: new Map(source.bundle.hours.map((hour) => [Date.parse(hour.at), hour])) }));
   const openMeteo = supplements.find((source) => source.id === 'open-meteo');
   const uvTimes = new Map((openMeteo?.openMeteo?.air?.hourly?.time ?? []).map((time, index) => [time, openMeteo?.openMeteo?.air?.hourly?.uv_index?.[index]]));
+  const observedMs = Date.parse(primary.bundle.current.observedAt);
   return primary.bundle.hours.map((hour) => {
+    const lead = Math.max(0, (Date.parse(hour.at) - observedMs) / 3_600_000);
     const rows = [{ id: primary.id, value: hour }, ...available.flatMap((source) => {
       const match = source.hours.get(Date.parse(hour.at));
       return match ? [{ id: source.id, value: match }] : [];
     })];
-    const temperature = estimate(rows, (point) => point.temperature, 3, units, 'temperature');
-    const feelsLike = estimate(rows, (point) => point.feelsLike, 3, units, 'temperature');
-    const pop = estimate(rows, (point) => point.pop, 0.35, units, 'other', new Set<SourceId>(['met-norway']));
-    const precipitation = estimate(rows, (point) => point.precipMm, 2, units, 'precipitation');
-    const windSpeed = estimate(rows, (point) => point.windSpeed, 12, units, 'speed');
-    const humidity = estimate(rows, (point) => point.humidity, 0.2, units);
-    const pressure = estimate(rows, (point) => point.pressure && point.pressure > 0 ? point.pressure : undefined, 8, units);
-    const cloudCover = estimate(rows, (point) => point.cloudCover, 0.35, units);
-    const visibility = estimate(rows, (point) => point.visibility && point.visibility > 0 ? point.visibility : undefined, 5, units, 'speed');
+    const vote = (read: (point: HourPoint) => number | undefined, tolerance: number, kind: ToleranceKind = 'other', excluded?: ReadonlySet<SourceId>) => estimate(rows, read, tolerance, units, lat, lon, kind, excluded, lead);
+    const temperature = vote((point) => point.temperature, 3, 'temperature');
+    const feelsLike = vote((point) => point.feelsLike, 3, 'temperature');
+    const pop = vote((point) => point.pop, 0.35, 'other', new Set<SourceId>(['met-norway']));
+    const precipitation = vote((point) => point.precipMm, 2, 'precipitation');
+    const windSpeed = vote((point) => point.windSpeed, 12, 'speed');
+    const humidity = vote((point) => point.humidity, 0.2);
+    const pressure = vote((point) => point.pressure && point.pressure > 0 ? point.pressure : undefined, 8);
+    const cloudCover = vote((point) => point.cloudCover, 0.35);
+    const visibility = vote((point) => point.visibility && point.visibility > 0 ? point.visibility : undefined, 5, 'speed');
     const uvIndex = uvTimes.get(Date.parse(hour.at) / 1000);
     return {
       ...hour,
@@ -120,25 +137,30 @@ function fuseHours(primary: SourcedBundle, supplements: SourcedBundle[]): HourPo
 
 function fuseDays(primary: SourcedBundle, supplements: SourcedBundle[]): DayPoint[] {
   const units = primary.bundle.units;
+  const { lat, lon } = primary.bundle.place;
+  const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: primary.bundle.place.tz });
   const available = supplements.map((source) => ({ ...source, days: new Map(source.bundle.days.map((day) => [day.date, day])) }));
+  const observedDay = dayFormat.format(new Date(primary.bundle.current.observedAt));
   const days = primary.bundle.days.map((day) => {
+    const lead = Math.max(0, Math.round((Date.parse(`${day.date}T00:00:00Z`) - Date.parse(`${observedDay}T00:00:00Z`)) / 86_400_000)) * 24 + 12;
     const rows = [{ id: primary.id, value: day }, ...available.flatMap((source) => {
       const match = source.days.get(day.date);
       return match ? [{ id: source.id, value: match }] : [];
     })];
-    const min = estimate(rows, (point) => point.min, 3, units, 'temperature');
-    const max = estimate(rows, (point) => point.max, 3, units, 'temperature');
-    const pop = estimate(rows, (point) => reconcileDayForecast(point).pop, 0.35, units, 'other', new Set<SourceId>(['met-norway']));
-    const precipitation = estimate(rows, (point) => point.precipMm, 2, units, 'precipitation');
-    const windSpeed = estimate(rows, (point) => point.windSpeed, 12, units, 'speed');
+    const vote = (read: (point: DayPoint) => number | undefined, tolerance: number, kind: ToleranceKind = 'other', excluded?: ReadonlySet<SourceId>) => estimate(rows, read, tolerance, units, lat, lon, kind, excluded, lead);
+    const min = vote((point) => point.min, 3, 'temperature');
+    const max = vote((point) => point.max, 3, 'temperature');
+    const pop = vote((point) => reconcileDayForecast(point).pop, 0.35, 'other', new Set<SourceId>(['met-norway']));
+    const precipitation = vote((point) => point.precipMm, 2, 'precipitation');
+    const windSpeed = vote((point) => point.windSpeed, 12, 'speed');
     const openMeteo = available.find((source) => source.id === 'open-meteo');
-    const dailyIndex = openMeteo?.openMeteo?.forecast.daily.time.findIndex((time) => new Intl.DateTimeFormat('en-CA', { timeZone: primary.bundle.place.tz }).format(new Date(time * 1000)) === day.date);
+    const dailyIndex = openMeteo?.openMeteo?.forecast.daily.time.findIndex((time) => dayFormat.format(new Date(time * 1000)) === day.date);
     const gustMissing = dailyIndex !== undefined && dailyIndex >= 0 && openMeteo?.openMeteo?.forecast.daily.wind_gusts_10m_max[dailyIndex] == null;
-    const windGust = estimate(rows, (point) => point.windGust, 15, units, 'speed', gustMissing ? new Set<SourceId>(['open-meteo']) : undefined);
+    const windGust = vote((point) => point.windGust, 15, 'speed', gustMissing ? new Set<SourceId>(['open-meteo']) : undefined);
     const uvIndexMax = openMeteo?.days.get(day.date)?.uvIndexMax;
     const fused = reconcileDayForecast(
       day,
-      rows.map((row) => ({ id: row.id, weight: SOURCE_INFO[row.id].weight, value: row.value })),
+      rows.map((row) => ({ id: row.id, weight: leadWeight(row.id, lat, lon, lead), value: row.value })),
       pop?.value,
       precipitation?.value,
     );
@@ -164,33 +186,50 @@ function fuseDays(primary: SourcedBundle, supplements: SourcedBundle[]): DayPoin
   return days.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 10);
 }
 
-export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBundle[]): Bundle {
+function minutelyRank(source: SourcedBundle): number {
+  const minutely = source.bundle.insights?.minutely;
+  if (!minutely?.precipitation.length) return 9;
+  if (minutely.source === 'caiyun' || (!minutely.source && source.id === 'caiyun')) return 0;
+  if (minutely.source === 'qweather' || (!minutely.source && source.id === 'qweather')) return 1;
+  if (minutely.source === 'open-meteo' || (!minutely.source && source.id === 'open-meteo')) return 2;
+  return 3;
+}
+
+export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBundle[], metar?: MetarObs | null): Bundle {
   const sources = [primary, ...supplements];
-  const minutelySource = sources.find((source) => (source.bundle.insights?.minutely?.precipitation.length ?? 0) > 0);
+  const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: primary.bundle.place.tz });
+  const observedDay = localDate(primary.bundle.current.observedAt, dayFormat);
+  const minutelySource = [...sources].sort((left, right) => minutelyRank(left) - minutelyRank(right)).find((source) => minutelyRank(source) < 9);
   const rawMinutely = minutelySource?.bundle.insights?.minutely;
-  const current = fuseCurrent(primary, supplements, rawMinutely?.precipitation[0]);
+  const current = fuseCurrent(primary, supplements, rawMinutely?.precipitation[0], metar);
   const minutely = reconcileMinutelyWithCurrent(rawMinutely, current.current, primary.bundle.units);
   const hours = fuseHours(primary, supplements);
   const days = fuseDays(primary, supplements);
   const alerts = [...new Map(sources.flatMap((source) => source.bundle.alerts).map((alert) => [alert.id, alert])).values()];
-  const openMeteo = supplements.find((source) => source.id === 'open-meteo');
-  const air = primary.bundle.air ?? openMeteo?.bundle.air ?? null;
+  const openMeteo = supplements.find((source) => source.id === 'open-meteo') ?? (primary.id === 'open-meteo' ? primary : undefined);
+  const airCarrier = sources.find((source) => source.id === 'caiyun' && source.bundle.air)
+    ?? sources.find((source) => source.id === 'qweather' && source.bundle.air)
+    ?? sources.find((source) => source.bundle.air);
+  const air = airCarrier?.bundle.air ?? null;
   const temperatureSpreadC = current.temperature ? roundEstimate(current.temperature.spread / (primary.bundle.units === 'imperial' ? 1.8 : 1)) : null;
   const agreement: NonNullable<WeatherInsights['fusion']>['agreement'] = temperatureSpreadC === null ? undefined : temperatureSpreadC <= 1.5 ? 'consistent' : temperatureSpreadC <= 3 ? 'mixed' : 'divergent';
   const confidence = sources.length === 1
-    ? primary.id === 'caiyun' ? 'single-source' : 'fallback'
+    ? primary.id === 'caiyun' || primary.id === 'qweather' ? 'single-source' : 'fallback'
     : (current.temperature?.rejected.length ?? 0) > 0 || (temperatureSpreadC ?? 0) > 3 ? 'review'
       : (current.temperature?.sampleCount ?? 0) >= 3 ? 'high' : 'medium';
+  const lifeIndices = primary.bundle.insights?.lifeIndices?.length
+    ? primary.bundle.insights.lifeIndices
+    : supplements.find((source) => source.bundle.insights?.lifeIndices?.length)?.bundle.insights?.lifeIndices ?? [];
   return ScreenBundle.parse({
     ...primary.bundle, current: current.current, hours, days, alerts,
-    todayHours: hours.filter((hour) => localDate(hour.at, primary.bundle.place.tz) === localDate(primary.bundle.current.observedAt, primary.bundle.place.tz)),
+    todayHours: hours.filter((hour) => localDate(hour.at, dayFormat) === observedDay),
     air,
-    attribution: { text: sources.map((source) => SOURCE_INFO[source.id].name).join(' · '), url: SOURCE_INFO[primary.id].url },
+    attribution: { text: `${sources.map((source) => SOURCE_INFO[source.id].name).join(' · ')}${metar ? ' · 机场观测' : ''}`, url: SOURCE_INFO[primary.id].url },
     insights: {
       ...primary.bundle.insights,
       ...(minutely ? { minutely } : {}),
-      lifeIndices: primary.bundle.insights?.lifeIndices ?? [],
-      airTrend: primary.bundle.air ? primary.bundle.insights?.airTrend ?? [] : openMeteo?.bundle.insights?.airTrend ?? [],
+      lifeIndices,
+      airTrend: airCarrier?.bundle.insights?.airTrend?.length ? airCarrier.bundle.insights.airTrend : openMeteo?.bundle.insights?.airTrend ?? [],
       coverage: {
         ...(primary.bundle.insights?.coverage ?? { minutelyAvailable: false, alertsAvailable: false }),
         minutelyAvailable: Boolean(minutely),
@@ -214,41 +253,46 @@ export function fuseBundles(primary: Bundle, secondary: Bundle, secondaryData?: 
 }
 
 export async function buildFusedBundle(env: Env, query: ScreenQuery, name: string): Promise<Bundle> {
+  const ids = ['qweather', 'caiyun', 'open-meteo', 'met-norway', 'nws'] as const;
   const requests = [
+    qweatherConfigured(env) ? buildQweatherBundle(env, query, name).then((bundle) => ({ id: 'qweather', bundle }) satisfies SourcedBundle) : Promise.resolve(null),
     buildCaiyunBundle(env, query, name).then((bundle) => ({ id: 'caiyun', bundle }) satisfies SourcedBundle),
     fetchOpenMeteo(query).then((data) => ({ id: 'open-meteo', bundle: buildOpenMeteoBundle(data, query, name), openMeteo: data }) satisfies SourcedBundle),
     fetchMetNorway(query, env.PUBLIC_API_CONTACT).then((data) => ({ id: 'met-norway', bundle: buildMetNorwayBundle(data, query, name) }) satisfies SourcedBundle),
     fetchNws(query, env.PUBLIC_API_CONTACT).then((data) => data ? ({ id: 'nws', bundle: buildNwsBundle(data, query, name) }) satisfies SourcedBundle : null),
   ] as const;
+  const metarPromise = fetchNearestMetar(query.lat, query.lon, query.units, env.PUBLIC_API_CONTACT);
   const results = await Promise.allSettled(requests);
+  const metar = await metarPromise;
   const available = results.flatMap((result) => result.status === 'fulfilled' && result.value ? [result.value] : []);
   if (!available.length) {
     const failed = results.find((result) => result.status === 'rejected');
     throw failed?.status === 'rejected' ? failed.reason : new Error('all weather sources unavailable');
   }
-  const primaryIndex = available.findIndex((source) => source.id === 'caiyun');
-  const nwsIndex = available.findIndex((source) => source.id === 'nws');
-  const selected = primaryIndex >= 0 ? primaryIndex : nwsIndex >= 0 ? nwsIndex : 0;
-  const primary = available[selected]!;
-  const fused = fuseBundleSources(primary, available.filter((_, index) => index !== selected));
+  const primary = [...available].sort((left, right) => {
+    const rank = primaryRank(left.id, query.lat, query.lon) - primaryRank(right.id, query.lat, query.lon);
+    return rank || ids.indexOf(left.id) - ids.indexOf(right.id);
+  })[0]!;
+  const fused = fuseBundleSources(primary, available.filter((source) => source !== primary), metar);
   fused.days = fused.days.slice(0, Math.max(query.days, primary.bundle.days.length));
   fused.insights!.coverage.dailyCount = fused.days.length;
   const active = new Set(available.map((source) => source.id));
-  const openMeteo = available.find((source) => source.id === 'open-meteo');
-  const minutelyFromOpenMeteo = (primary.bundle.insights?.minutely?.precipitation.length ?? 0) === 0
-    && (openMeteo?.bundle.insights?.minutely?.precipitation.length ?? 0) > 0;
-  const ids = ['caiyun', 'open-meteo', 'met-norway', 'nws'] as const;
+  const minutelySource = fused.insights?.minutely?.source;
   const sources: NonNullable<WeatherInsights['sources']> = ids.map((id, index) => {
-    if (active.has(id)) {
-      const detail = id === 'open-meteo' && minutelyFromOpenMeteo ? '短时降水按 15 分钟粒度兜底' : undefined;
-      return sourceStatus(id, id === primary.id && primary.id === 'caiyun' ? 'used' : 'fallback', detail);
-    }
+    const detail = id === minutelySource && minutelySource === 'open-meteo'
+      ? '短时降水按 15 分钟粒度兜底'
+      : id === minutelySource && minutelySource === 'qweather'
+        ? '短时降水按 5 分钟一段'
+        : undefined;
+    if (active.has(id)) return sourceStatus(id, id === primary.id ? 'used' : 'fallback', detail);
     const result = results[index]!;
+    if (id === 'qweather' && !qweatherConfigured(env)) return sourceStatus(id, 'unavailable', '服务端未配置 JWT 凭据', 'not-configured');
     if (result.status === 'fulfilled' && result.value === null) return sourceStatus(id, 'unavailable', '当前位置不在覆盖范围', 'out-of-coverage');
-    if (id === 'caiyun' && !env.CAIYUN_APP_KEY) return sourceStatus(id, 'unavailable', '服务端未配置凭据', 'not-configured');
+    if (id === 'caiyun' && !env.CAIYUN_APP_KEY && !env.CAIYUN_TOKEN) return sourceStatus(id, 'unavailable', '服务端未配置凭据', 'not-configured');
     if (result.status === 'rejected') console.warn(`weather source ${id} failed`, result.reason instanceof Error ? result.reason.message : String(result.reason));
     return sourceStatus(id, 'unavailable', '请求失败或数据无效', 'request-failed');
   });
+  const openMeteo = available.find((source) => source.id === 'open-meteo');
   sources.push(sourceStatus('cams', openMeteo?.openMeteo?.air?.current ? 'fallback' : 'unavailable', openMeteo?.openMeteo?.air?.current ? undefined : '空气与紫外线接口未返回', openMeteo?.openMeteo?.air?.current ? undefined : 'partial'));
   fused.insights = {
     ...fused.insights,

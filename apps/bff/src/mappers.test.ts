@@ -103,4 +103,18 @@ test('预警：级别映射到四档，识别不出的级别标 unknown（不猜
   // 只给标题时，从标题里找颜色
   const c = mapWarning({ id: '3', title: '高温橙色预警' });
   assert.equal(c.level, 'orange');
+  const official = mapWarning({
+    id: '4',
+    headline: '临桂区气象台更新大风蓝色预警信号',
+    color: { code: 'blue' },
+    eventType: { name: '大风' },
+    issuedTime: '2025-10-24T11:19+08:00',
+    expireTime: '2025-10-25T11:19+08:00',
+    senderName: '临桂区气象台',
+    description: '继续发布大风蓝色预警信号。',
+  });
+  assert.equal(official.level, 'blue');
+  assert.equal(official.type, '大风');
+  assert.equal(official.title.includes('蓝色'), true);
+  assert.equal(official.expiresAt, '2025-10-25T11:19+08:00');
 });

@@ -12,12 +12,22 @@ id = "7f2ac6bcf80f45838093966a88ffed61"
 preview_id = "7f2ac6bcf80f45838093966a88ffed61"
 
 # secrets（不要写进这里）：
+#   wrangler secret put QWEATHER_API_HOST
+#   wrangler secret put QWEATHER_DEVELOPER_ID
+#   wrangler secret put QWEATHER_PROJECT_ID
+#   wrangler secret put QWEATHER_KEY_ID
+#   wrangler secret put QWEATHER_PRIVATE_KEY_PEM
+#   wrangler secret put QWEATHER_JWT_ALG（可选，缺省 EdDSA；P-256 项目填 ES256）
 #   wrangler secret put CAIYUN_APP_KEY
 #   wrangler secret put CAIYUN_APP_SECRET
 #   wrangler secret put CAIYUN_AUTH_MODE
 #   wrangler secret put CLIENT_KEY（可选）
 #   wrangler secret put EXPO_PUSH_ACCESS_TOKEN（可选，Expo 推送安全模式）
 #   wrangler secret put PUSH_ADMIN_KEY（可选，手动触发 /v1/push/run）
+#   wrangler secret put UPA_APP_ID（统一推送联盟 / 个推）
+#   wrangler secret put UPA_APP_KEY
+#   wrangler secret put UPA_MASTER_SECRET
+#   wrangler secret put UPA_BASE_URL（可选，缺省 https://restapi.getui.com/v2/$UPA_APP_ID）
 
 # 每 5 分钟扫描一次订阅；同一网格复用 /v1/screen 的 KV 缓存与并发合并。
 [triggers]

@@ -7,6 +7,8 @@ export type ScreenRequest = {
   units: Units;
   aqiScale: AqiScale;
   signal?: AbortSignal;
+  /** 用户下拉刷新时绕过 BFF 边缘缓存。 */
+  fresh?: boolean;
   mockWeather?: WeatherCode;
   mockAgeMinutes?: number;
 };

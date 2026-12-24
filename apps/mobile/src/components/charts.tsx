@@ -142,7 +142,7 @@ export function Bars({
   labels,
   nowLabel,
 }: {
-  values: number[];
+  values: Array<number | null>;
   width: number;
   height: number;
   nowIndex: number;
@@ -159,6 +159,7 @@ export function Bars({
     <View>
       <Canvas style={{ width, height }}>
         {values.map((v, i) => {
+          if (v == null) return null;
           const bh = Math.max(3, (v / max) * (height - 18));
           const x = i * (bw + gap);
           const y = height - bh - 14;

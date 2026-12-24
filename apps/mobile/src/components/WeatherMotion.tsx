@@ -8,7 +8,6 @@ import type { WeatherCode } from '@day24/contract';
 import { useIsFocused } from 'expo-router';
 import { motion } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
-import { deviceTier } from '@/lib/deviceTier';
 
 // Reserve the complete right-hand scene, including cloud and wind overscan.
 const SCENE_X = 150;
@@ -49,7 +48,6 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const phase = useSharedValue(0);
   const cloudPhase = useSharedValue(0);
-  const low = deviceTier() === 'low';
   const [settled, setSettled] = useState(false);
   const animate = focused && active && settled && foreground && !reduced && condition !== 'unknown';
 
@@ -81,9 +79,9 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
   }, [animate, phase, cloudPhase, profile.duration, profile.precipitation]);
 
   const density = condition === 'drizzle' ? 14 : condition === 'thunder' || condition === 'heavyRain' ? 30 : condition === 'heavySnow' ? 32 : condition === 'snow' ? 20 : 24;
-  const particles = useMemo(() => weatherParticles(low ? Math.ceil(density / 2) : density, 2026), [low, density]);
-  const dustParticles = useMemo(() => weatherParticles(low ? 8 : 16, 731), [low]);
-  const stars = useMemo(() => weatherParticles(low ? 6 : 12, 24), [low]);
+  const particles = useMemo(() => weatherParticles(density, 2026), [density]);
+  const dustParticles = useMemo(() => weatherParticles(16, 731), []);
+  const stars = useMemo(() => weatherParticles(12, 24), []);
   const skyStyle = useAnimatedStyle(() => {
     const p = profile.precipitation === 'none' ? phase.value : cloudPhase.value;
     const wave = Math.sin(p * Math.PI * 2);

@@ -104,7 +104,7 @@ const path = usePathValue(p => {
 | 面板入场（opacity + translateY 8） | Reanimated Layout / `withTiming` | 逐块 delay 40ms；`reduceMotion` 时只保留 opacity |
 | 数字滚动 400ms | `withTiming` + `useDerivedValue` + `AnimatedTextInput`（`editable={false}`） | 不用 setState 逐帧渲染 |
 | 现在点呼吸 2s | `withRepeat(withTiming(1.08), -1, true)` | 变换在 UI 线程，即使 JS 卡住也顺滑 |
-| 天气动画 | 静态 SVG 图层 + Reanimated UI 线程平移与透明度 | 仅今日屏当前可见时循环；低档 12 个、高档 24 个基础粒子；尊重系统减少动态效果 |
+| 天气动画 | 静态 SVG 图层 + Reanimated UI 线程平移与透明度 | 仅今日屏当前可见时循环；各档位保留完整粒子与雷光，离开前台、打开弹层或系统减少动态效果时暂停 |
 | Tab 药丸 250ms | `withSpring` translateX | 药丸是单个 view，不重建 |
 | 按压 0.97 | Reanimated `useAnimatedStyle` + `Gesture.Tap` | 不用 `TouchableOpacity` 的 JS 反馈 |
 | 城市分页 | `Gesture.Pan` + `withSpring`，`Animated.ScrollView` 不用 | 手势与图表共存 |
@@ -302,3 +302,7 @@ Sentry 里配置三个 issue 类型：`stall > 200ms`、`frozen frame`、`slow s
 ### 内存
 
 同环境六个样本末次 PSS 205.3–209.7MiB，全部低于 260MiB 预算，与 §15 原生 x86_64 结论一致。本轮改动不涉及视图挂载数量与位图尺寸，真机 290MiB 的差距仍指向 ARM 真机的 Skia/Vulkan 图形内存与 Atmosphere 位图，需设备恢复后按 §15 的 15 分钟脚本复测。原始数据：`reports/perf/baseline*-summary.json`、`shift250*-summary.json` 与 `2026-12-23-emulator-tab-transition-analysis.json`。
+
+### 动效范围（2026-12-24）
+
+真机最近一次多源测量仍为 290.0MiB，高于 260MiB 预算，且没有新的 ARM 长时样本。产品选择是先保留完整天气图形：各档位都挂载降水粒子、扬尘和雷光，只在离开前台、打开弹层或系统开启「减少动态效果」时停止。这不是内存验收通过，260MiB 预算仍要等 ARM 真机按 §15 的 15 分钟脚本复测。

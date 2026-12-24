@@ -4,13 +4,15 @@
 > 视觉争议看 [`../DESIGN.md`](../DESIGN.md)；架构看 [`02-architecture.md`](02-architecture.md)；里程碑口径看 [`07-roadmap.md`](07-roadmap.md)。
 > 给 AI 代理的操作约定在 [`../AGENTS.md`](../AGENTS.md)。
 
-最后更新：2026-12-23 · 接手人：CodeX
+最后更新：2026-12-24 · 接手人：CodeX
 
 产品规格 v2.0 实施进度见 [`10-product-spec-v2.md`](10-product-spec-v2.md)。当前开展彩云真实数据与长页面打磨：48 小时、3 日、空气趋势、六种污染物和五项生活指数已通过真实北京、香港、佛山、新加坡响应验证，今日页下方信息可自然滑动。分钟级降水和预警按套餐实际覆盖显示。生产 Worker 已部署，彩云签名认证与正式商店签名仍待完成。
 
-多源实时进展：彩云、Open-Meteo、MET Norway、NOAA NWS 与 CAMS 已接入统一生产链路，字段级缺测、稳健融合、来源状态和降级说明见 [`18-weather-sources-fusion.md`](18-weather-sources-fusion.md)。生产 App 默认真实 BFF，Mock 仅限开发预览。
+多源实时进展：彩云、和风（配置 JWT 时作为辅锚）、Open-Meteo、MET Norway、NOAA NWS 与 CAMS 已接入融合链路，35 km 内新鲜 METAR 只校正当前温度、露点与风；字段级缺测、稳健融合、来源状态和降级说明见 [`18-weather-sources-fusion.md`](18-weather-sources-fusion.md)。生产 App 默认真实 BFF，Mock 仅限开发预览。
 
 远程推送进展（v1.1.0）：合约、BFF 订阅/退订/5 分钟 cron、分钟级降雨状态机、官方预警去重与升级、Expo 投递/回执清理、设置页开关和通知深链已完成；彩云套餐缺少分钟降水时改用 Open-Meteo `minutely_15` 真实 15 分钟粒度兜底，生产 Worker 已部署（`860ed427-dea7-49d4-aeb5-0562851e0f84`）；真实系统送达尚待外部 EAS/FCM/APNs 配置，详见 [`22-push-notifications.md`](22-push-notifications.md)。
+
+当前分支：`quiet-today`（PR #2，未发布），已合入 `main` 的 v1.1.0 发布记录并补齐令牌与文档；生产 Worker 仍为 v1.1.0 的 `860ed427`，本分支的和风 JWT、统一推送联盟服务端通道与融合调权尚未部署。
 
 ---
 
@@ -25,9 +27,9 @@
 | 5 | 开发文档 01–08 | ✅ | `docs/` |
 | 6 | 契约 `@day24/contract` | ✅ | `npm run typecheck` + 15 个契约单测 |
 | 7 | 核心算法 `@day24/core` | ✅ | 25 个单测：日出日落对天文台 ±6 min、极昼/极夜、曲线切分 |
-| 8 | BFF `apps/bff`（聚合 / 缓存 / 降级 / 换算 / 推送） | ✅ 四天气源与 CAMS 已联调；推送路由与 cron 已部署 | 北京/新加坡/纽约真实响应；`/healthz`、`/v1/screen`、`/v1/push/*` 已验证（真实投递待凭据） |
+| 8 | BFF `apps/bff`（聚合 / 缓存 / 降级 / 换算 / 推送） | ✅ 彩云/和风/Open-Meteo/MET/NWS 与 CAMS 已接入；生产已部署（和风 JWT 待配置） | 北京/新加坡/纽约真实响应；`/healthz`、`/v1/screen`、`/v1/push/*` 已验证（真实投递待凭据） |
 | 9 | App `apps/mobile`（9 路由 / 6 屏 / 11 组件 / 数据与通知层） | 🚧 Android 独立 APK 已在模拟器与实体机运行；x86_64 生产/深色 Maestro 通过；推送设置与深链已实现 | `mockups/device/weather/`，`reports/perf/2026-12-21-2509FPN0BC.json` |
-| 10 | 门禁：令牌 / 类型 / 单测 / 设计约束 / 性能 | ✅ | `npm run ci` 全绿（162 tests），真实多源响应约 3.04 KB gzip |
+| 10 | 门禁：令牌 / 类型 / 单测 / 设计约束 / 性能 | ✅ | `npm run ci` 全绿（176 tests），真实多源响应约 3.30 KB gzip |
 | 11 | App 图标与启动图 | ✅ 占位版 | `python3 design/make-app-icons.py` 可复现，建议发布前由设计替换 |
 | 12 | E2E 冒烟（Maestro） | 🚧 Android Maestro 已通过，iOS 真机待运行 | 首次启动、三主屏、降水切换、日出日落、城市、深色；`apps/mobile/e2e/smoke.yaml` |
 | 13 | Sentry / EAS Update / 商店素材 | ⏳ | 需账号，见 P6 |
@@ -36,10 +38,11 @@
 
 ```
 ✓ tokens up to date
-# tests 162  # pass 162  # fail 0
+# tests 176  # pass 176  # fail 0
 ✓ 设计门禁通过（0 条警告）
-✓ 一屏响应：17.0 KB 原始 / 3.04 KB gzip（预算 6 KB）
+✓ 一屏响应：17.0 KB 原始 / 3.30 KB gzip（预算 6 KB）
 ✓ 路由 6 个（推送 3），首屏请求数 = 1
+✓ 性能门禁通过
 ```
 
 ---
@@ -339,3 +342,4 @@ day24-v0.1.0/
 - 2026-12-24 当前现象口径统一：✅ 新增 `weather-semantics.ts`，把有效降水阈值统一为 `0.2 mm/h`，彩云 / Open-Meteo / MET / NWS 映射与融合层、短时描述、降雨推送共用同一阈值与现象升级规则；修复雨夹雪 / 雷雨落成 `none`、短时「当前有…」误用两小时峰值的问题；生产抽查发现「实况小雨 + 短时序列首点为 0」的反向不一致，已用实况强度回填短时第 0 点并统一重写描述；162 项仓库测试、移动端类型检查与 9 套 38 项 Jest 通过；已部署 Worker（`76b3aeec-3b2c-47aa-8f4b-91234f8db2de`）并完成北京 / 上海 / 雅加达 / 西雅图 / 波哥大 / 悉尼生产响应核对。
 - 2026-12-24 日级预报口径统一：✅ `reconcileDayForecast` 收口日级 `condition / pop`：单源「小雨 + 0%」视为概率缺测并采用其他来源有效概率；融合后高降水概率或达到阈值的降水强度会按来源权重升级主源干现象；最终不再输出「小雨 0%」。162 项仓库测试通过；已部署 Worker（`860ed427-dea7-49d4-aeb5-0562851e0f84`），生产复核伦敦 12-26（小雨 0%→56%）、纽约 12-25（少云 87%→雪 87%），北京 / 上海 / 广州 / 新加坡未复现降水现象配 0%。
 - 2026-12-24 v1.1.0 代码审查与发布：✅ 复核 `v1.0.0..2f94aee` 全部 116 个文件的 BFF、客户端、Android 原生与推送链路，未发现阻塞启动/构建/天气主流程的缺陷；✅ `npm run ci` 162 项测试、移动端 9 套 38 项 Jest、移动端 TypeScript 通过；✅ 生成 `1.1.0 (10)` arm64 体验 APK 并创建正式 GitHub Release。评审记录见 [`23-v1.1.0-code-review.md`](23-v1.1.0-code-review.md)。
+- 2026-12-24 quiet-today 对齐与 v1.1.0 发布记录合并：✅ 合并 `main`（`82cf570`）并解决 `CHANGELOG.md` 冲突，保留已发布 1.1.0 记录、本分支改动单列「未发布」；✅ 重新生成令牌生成物并同步 README、架构、数据层、性能、推送与 BFF 文档中的过期版本 / Worker / 融合主次 / 测试数字；✅ `npm run ci` 全绿（176 项仓库测试、0 条 lint 警告、令牌与类型检查通过、一屏 17.0 KB 原始 / 3.30 KB gzip），移动端 TypeScript 与 9 套 38 项 Jest 通过。🚧 未部署生产 Worker、未打包 APK；真实推送与真机验收仍待后续。
