@@ -1,0 +1,413 @@
+# Manual arm64 debug-signed Release APK, matching the v1.2.0 experience build:
+# assembleRelease, Hermes bytecode, R8 minify off, debug signing, production HTTPS BFF.
+# CLIENT_KEY / EXPO_PUBLIC_CLIENT_KEY is intentionally omitted while the production
+# Worker leaves CLIENT_KEY unset. Wire a repo secret in a future PR when enforcing
+# client auth. Do not embed production secrets in this workflow.
+name: android-apk
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: BFF HTTPS base URL baked into the APK as EXPO_PUBLIC_BFF_URL
+        type: string
+        required: false
+        default: "https://day24-bff.io2oul.workers.dev"
+      label:
+        description: Optional filename suffix (empty uses production). For a pre-release this must be a tag such as v1.2.1 or v1.2.1-rc.1
+        type: string
+        required: false
+        default: ""
+      publish_prerelease:
+        description: Publish the APK as a GitHub pre-release (requires a safe label tag)
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      apk_name: ${{ steps.package.outputs.apk_name }}
+      version: ${{ steps.package.outputs.version }}
+      version_code: ${{ steps.package.outputs.version_code }}
+      sha256: ${{ steps.package.outputs.sha256 }}
+      commit: ${{ steps.package.outputs.commit }}
+      bff_url: ${{ steps.package.outputs.bff_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13
+          cache: pnpm
+
+      # Expo SDK 58 / RN 0.88 / AGP 9.2.1 / Gradle 9.4.1: JDK 17
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure Android SDK packages
+        env:
+          COMPILE_SDK: "37"
+          TARGET_SDK: "36"
+          BUILD_TOOLS: "37.0.0"
+          NDK_VERSION: "27.1.12297006"
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK" ] || [ ! -d "$SDK" ]; then
+            echo "ANDROID_HOME / ANDROID_SDK_ROOT is not set on this runner"
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-}"
+
+          SDKMANAGER=""
+          if [ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          elif command -v sdkmanager >/dev/null 2>&1; then
+            SDKMANAGER="$(command -v sdkmanager)"
+          else
+            echo "sdkmanager not found"
+            exit 1
+          fi
+
+          platform_present() {
+            local api="$1"
+            [ -d "$SDK/platforms/android-${api}" ] || [ -d "$SDK/platforms/android-${api}.0" ]
+          }
+
+          need_install=()
+          if ! platform_present "$COMPILE_SDK"; then
+            # API 37+ is published as platforms;android-37.0, not platforms;android-37.
+            need_install+=("platforms;android-${COMPILE_SDK}.0")
+          fi
+          if ! platform_present "$TARGET_SDK"; then
+            need_install+=("platforms;android-${TARGET_SDK}")
+          fi
+          if [ ! -d "$SDK/build-tools/${BUILD_TOOLS}" ]; then
+            need_install+=("build-tools;${BUILD_TOOLS}")
+          fi
+          if [ ! -d "$SDK/ndk/${NDK_VERSION}" ]; then
+            need_install+=("ndk;${NDK_VERSION}")
+          fi
+
+          if [ "${#need_install[@]}" -gt 0 ]; then
+            echo "Installing missing SDK packages: ${need_install[*]}"
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            "$SDKMANAGER" "${need_install[@]}"
+          else
+            echo "Required SDK packages already present; skipping full SDK reinstall"
+          fi
+
+          if [ ! -d "$SDK/platforms/android-${COMPILE_SDK}" ] && [ -d "$SDK/platforms/android-${COMPILE_SDK}.0" ]; then
+            echo "Linking platforms/android-${COMPILE_SDK} -> android-${COMPILE_SDK}.0 for compileSdk hash lookup"
+            ln -s "android-${COMPILE_SDK}.0" "$SDK/platforms/android-${COMPILE_SDK}"
+          fi
+
+          platform_present "$COMPILE_SDK"
+          test -d "$SDK/build-tools/${BUILD_TOOLS}"
+          test -d "$SDK/ndk/${NDK_VERSION}"
+
+          AAPT2="$SDK/build-tools/${BUILD_TOOLS}/aapt2"
+          APKSIGNER="$SDK/build-tools/${BUILD_TOOLS}/apksigner"
+          ZIPALIGN="$SDK/build-tools/${BUILD_TOOLS}/zipalign"
+          for tool in "$AAPT2" "$APKSIGNER" "$ZIPALIGN"; do
+            if [ ! -x "$tool" ]; then
+              echo "Missing or non-executable tool: $tool"
+              ls -la "$SDK/build-tools" || true
+              exit 1
+            fi
+            echo "found $tool"
+          done
+
+          echo "sdk.dir=$SDK" > apps/mobile/android/local.properties
+          {
+            echo "ANDROID_SDK_ROOT=$SDK"
+            echo "ANDROID_HOME=$SDK"
+            echo "AAPT2=$AAPT2"
+            echo "APKSIGNER=$APKSIGNER"
+            echo "ZIPALIGN=$ZIPALIGN"
+          } >> "$GITHUB_ENV"
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Ensure debug keystore
+        run: |
+          set -euo pipefail
+          KEYSTORE="apps/mobile/android/app/debug.keystore"
+          # debug.keystore is gitignored (*.keystore). Release currently signs with
+          # signingConfigs.debug, so generate a runner-local debug keystore only.
+          # Never commit a keystore.
+          if [ -f "$KEYSTORE" ]; then
+            echo "debug.keystore already present"
+          else
+            echo "Generating runner-local debug.keystore (not committed)"
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE" \
+              -storetype PKCS12 \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Validate workflow inputs
+        env:
+          INPUT_API_BASE_URL: ${{ inputs.api_base_url }}
+          INPUT_LABEL: ${{ inputs.label }}
+          INPUT_PUBLISH_PRERELEASE: ${{ inputs.publish_prerelease }}
+        run: |
+          set -euo pipefail
+          url="${INPUT_API_BASE_URL}"
+          if [ -z "$url" ]; then
+            url="https://day24-bff.io2oul.workers.dev"
+          fi
+          case "$url" in
+            https://*) ;;
+            *)
+              echo "api_base_url must use the https:// scheme"
+              exit 1
+              ;;
+          esac
+          if [[ "$url" =~ [[:space:]] ]] || [[ "$url" == *$'\n'* ]]; then
+            echo "api_base_url must not contain whitespace"
+            exit 1
+          fi
+          if ! python3 - "$url" <<'PY'
+          import sys
+          from urllib.parse import urlparse
+          parsed = urlparse(sys.argv[1])
+          if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
+              raise SystemExit("api_base_url must be an https URL with a host and no credentials")
+          PY
+          then
+            exit 1
+          fi
+
+          label="${INPUT_LABEL}"
+          suffix="production"
+          if [ -n "$label" ]; then
+            if [[ ! "$label" =~ ^[A-Za-z0-9._-]+$ ]]; then
+              echo "label may only contain letters, digits, dot, underscore, and hyphen"
+              exit 1
+            fi
+            suffix="$label"
+          fi
+
+          if [ "${INPUT_PUBLISH_PRERELEASE}" = "true" ]; then
+            if [[ ! "$label" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
+              echo "publish_prerelease requires label to be a safe tag like vX.Y.Z or vX.Y.Z-rc.N"
+              exit 1
+            fi
+          fi
+
+          {
+            echo "EXPO_PUBLIC_BFF_URL=$url"
+            echo "EXPO_PUBLIC_PROVIDER=bff"
+            echo "APK_SUFFIX=$suffix"
+            echo "VALIDATED_LABEL=$label"
+          } >> "$GITHUB_ENV"
+          echo "Using EXPO_PUBLIC_BFF_URL=$url"
+          echo "Using APK suffix=$suffix"
+          echo "EXPO_PUBLIC_CLIENT_KEY is intentionally unset"
+
+      - name: Assemble arm64 Release APK
+        working-directory: apps/mobile/android
+        run: |
+          set -euo pipefail
+          # EXPO_PUBLIC_BFF_URL / EXPO_PUBLIC_PROVIDER come from the previous step via GITHUB_ENV.
+          # CLIENT_KEY is intentionally omitted while production Worker leaves it unset.
+          # v1.2.0 closed R8 minify even though gradle.properties currently enables it.
+          # Release signingConfig already points at signingConfigs.debug.
+          ./gradlew :app:assembleRelease \
+            -PreactNativeArchitectures=arm64-v8a \
+            -Pandroid.enableMinifyInReleaseBuilds=false \
+            --no-daemon
+
+      - name: Package and verify APK
+        id: package
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./apps/mobile/app.json').expo.version")"
+          BUILD="$(node -p "String(require('./apps/mobile/app.json').expo.android.versionCode)")"
+          APK_NAME="Day24-v${VERSION}-build${BUILD}-${APK_SUFFIX}-arm64.apk"
+          mkdir -p dist-apk
+          SRC="apps/mobile/android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$SRC" ]; then
+            echo "Expected APK missing: $SRC"
+            find apps/mobile/android/app/build/outputs/apk -type f -name '*.apk' || true
+            exit 1
+          fi
+          cp "$SRC" "dist-apk/${APK_NAME}"
+          APK="dist-apk/${APK_NAME}"
+
+          (
+            cd dist-apk
+            sha256sum "$APK_NAME" > "${APK_NAME}.sha256"
+          )
+          SHA256="$(awk '{print $1}' "dist-apk/${APK_NAME}.sha256")"
+          SIZE="$(wc -c < "$APK" | tr -d ' ')"
+
+          echo "=== aapt2 dump badging ==="
+          "$AAPT2" dump badging "$APK" | tee /tmp/aapt2-badging.txt
+          grep -q "package: name='app.day24.mobile'" /tmp/aapt2-badging.txt
+          grep -q "versionName='${VERSION}'" /tmp/aapt2-badging.txt
+          grep -q "versionCode='${BUILD}'" /tmp/aapt2-badging.txt
+          grep -q "native-code: 'arm64-v8a'" /tmp/aapt2-badging.txt
+          if grep -E "native-code:.*(x86_64|armeabi-v7a|'x86')" /tmp/aapt2-badging.txt; then
+            echo "APK contains unexpected ABIs"
+            exit 1
+          fi
+
+          echo "=== apksigner verify --print-certs ==="
+          "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/apksigner.txt
+          grep -q "CN=Android Debug" /tmp/apksigner.txt
+
+          echo "=== zipalign -c -v 4 ==="
+          if "$ZIPALIGN" -c -v 4 "$APK"; then
+            echo "zipalign verification passed"
+          else
+            echo "zipalign reported the APK is not 4-byte aligned"
+            exit 1
+          fi
+
+          echo "=== ZIP ABI / Hermes inspection ==="
+          unzip -l "$APK" > /tmp/apk-zip.txt
+          grep -q "lib/arm64-v8a/" /tmp/apk-zip.txt
+          if grep -q "lib/x86_64/" /tmp/apk-zip.txt; then
+            echo "APK unexpectedly contains lib/x86_64/"
+            exit 1
+          fi
+          if grep -Eq "lib/(armeabi-v7a|x86)/" /tmp/apk-zip.txt; then
+            echo "APK unexpectedly contains extra ABIs"
+            exit 1
+          fi
+          if ! grep -Eq "assets/index.android.bundle|assets/.*hermes" /tmp/apk-zip.txt; then
+            echo "Hermes bundle not found in APK"
+            cat /tmp/apk-zip.txt
+            exit 1
+          fi
+
+          BFF_HOST="$(python3 -c "from urllib.parse import urlparse; import os; print(urlparse(os.environ['EXPO_PUBLIC_BFF_URL']).hostname)")"
+          BUNDLE_ENTRY="$(awk '/assets\/index.android.bundle/ { print $4; exit }' /tmp/apk-zip.txt)"
+          if [ -z "$BUNDLE_ENTRY" ]; then
+            echo "Could not locate assets/index.android.bundle in APK"
+            exit 1
+          fi
+          if ! unzip -p "$APK" "$BUNDLE_ENTRY" | grep -a -q "$BFF_HOST"; then
+            echo "Hermes bundle does not contain BFF host ${BFF_HOST}"
+            exit 1
+          fi
+
+          {
+            echo "apk_name=${APK_NAME}"
+            echo "version=${VERSION}"
+            echo "version_code=${BUILD}"
+            echo "sha256=${SHA256}"
+            echo "commit=${COMMIT_SHA}"
+            echo "bff_url=${EXPO_PUBLIC_BFF_URL}"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## Day24 arm64 debug-signed APK"
+            echo
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| File | \`${APK_NAME}\` |"
+            echo "| Size | ${SIZE} bytes |"
+            echo "| SHA-256 | \`${SHA256}\` |"
+            echo "| Version | ${VERSION} (${BUILD}) |"
+            echo "| BFF URL | ${EXPO_PUBLIC_BFF_URL} |"
+            echo "| Commit | \`${COMMIT_SHA}\` |"
+            echo "| ABI | arm64-v8a |"
+            echo "| Signing | debug (CN=Android Debug) |"
+            echo "| R8 minify | disabled to match v1.2.0 |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: day24-android-apk
+          path: |
+            dist-apk/*.apk
+            dist-apk/*.apk.sha256
+          retention-days: 30
+          if-no-files-found: error
+
+  publish-release:
+    needs: build-apk
+    if: inputs.publish_prerelease == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: day24-android-apk
+          path: dist-apk
+
+      - name: Create GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_LABEL: ${{ inputs.label }}
+          APK_NAME: ${{ needs.build-apk.outputs.apk_name }}
+          VERSION: ${{ needs.build-apk.outputs.version }}
+          VERSION_CODE: ${{ needs.build-apk.outputs.version_code }}
+          SHA256: ${{ needs.build-apk.outputs.sha256 }}
+          COMMIT_SHA: ${{ needs.build-apk.outputs.commit }}
+          BFF_URL: ${{ needs.build-apk.outputs.bff_url }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$INPUT_LABEL" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
+            echo "publish_prerelease requires label to be a safe tag like vX.Y.Z or vX.Y.Z-rc.N"
+            exit 1
+          fi
+          APK="dist-apk/${APK_NAME}"
+          SHA_FILE="${APK}.sha256"
+          test -f "$APK"
+          test -f "$SHA_FILE"
+          NOTES="$(cat <<EOF
+          Debug-signed arm64-v8a Release APK for Day24 ${VERSION} (${VERSION_CODE}).
+
+          - File: ${APK_NAME}
+          - SHA-256: ${SHA256}
+          - BFF URL: ${BFF_URL}
+          - Commit: ${COMMIT_SHA}
+          - Signing: Android debug keystore (experience build, not a store signing key)
+          - R8 minify: disabled to match v1.2.0
+          EOF
+          )"
+          gh release create "$INPUT_LABEL" \
+            --repo "$GITHUB_REPOSITORY" \
+            --prerelease \
+            --target "$TARGET_SHA" \
+            --title "Day24 ${INPUT_LABEL} arm64 APK" \
+            --notes "$NOTES" \
+            -- "$APK" "$SHA_FILE"
