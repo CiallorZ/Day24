@@ -107,6 +107,13 @@ export function dayLabel(dateIso: string, nowIso: string, tz: string): string {
 /** 「东南风 3 级」 */
 export const formatWindFull = (compass: string, scale: number) => `${compass}风 ${scale} 级`;
 
+/** 请求标尺与返回标尺不一致时，用克制的一句说明，不把美标读数当成国标。 */
+export function aqiScaleCaption(requested: 'cn' | 'us', returned: 'cn' | 'us'): string {
+  if (requested === returned) return returned === 'cn' ? '国标' : '美标';
+  if (requested === 'cn' && returned === 'us') return '暂用美标';
+  return '暂用国标';
+}
+
 /** 空气质量等级 → 一句人话（不引入颜色，规范要求用文字表达轻重） */
 export function aqiAdvice(aqi: number): string {
   if (aqi <= 50) return '空气很干净，适合开窗透透气，也可以放心安排户外活动。';

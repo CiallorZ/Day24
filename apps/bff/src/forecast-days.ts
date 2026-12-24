@@ -23,7 +23,8 @@ export function aggregateForecastDays(hours: HourPoint[], lat: number, lon: numb
     const humidity = average(points.flatMap((point) => point.humidity === undefined ? [] : [point.humidity]));
     const cloudCover = average(points.flatMap((point) => point.cloudCover === undefined ? [] : [point.cloudCover]));
     const visibility = average(points.flatMap((point) => point.visibility === undefined ? [] : [point.visibility]));
-    const precipMm = average(points.flatMap((point) => point.precipMm === undefined ? [] : [point.precipMm]));
+    const precipValues = points.flatMap((point) => point.precipMm === undefined ? [] : [point.precipMm]);
+    const precipMm = precipValues.length ? precipValues.reduce((sum, value) => sum + value, 0) : undefined;
     return {
       date, condition, text: WeatherText[condition],
       min: Math.min(...points.map((point) => point.temperature)), max: Math.max(...points.map((point) => point.temperature)),

@@ -82,7 +82,7 @@ export function mapCaiyunDays(dto: CaiyunResponse['result']['daily'], units: Uni
     return {
       date: value.date.slice(0, 10), condition, text: WeatherText[condition],
       min: temperature(value.min, units), max: temperature(value.max, units),
-      pop: dto.precipitation[index]?.probability === undefined ? undefined : Math.round(clamp(dto.precipitation[index]!.probability! / 100) * 1000) / 1000, precipMm: dto.precipitation[index]?.avg === undefined ? undefined : amount(dto.precipitation[index]!.avg, units),
+      pop: dto.precipitation[index]?.probability === undefined ? undefined : Math.round(clamp(dto.precipitation[index]!.probability! / 100) * 1000) / 1000, precipMm: dto.precipitation[index]?.avg === undefined ? undefined : amount(dto.precipitation[index]!.avg * 24, units),
       sunrise: astro?.sunrise.time ?? '--:--', sunset: astro?.sunset.time ?? '--:--',
       humidity: dto.humidity[index]?.avg === undefined ? undefined : Math.round(clamp(dto.humidity[index]!.avg) * 1000) / 1000, cloudCover: dto.cloudrate[index]?.avg === undefined ? undefined : Math.round(clamp(dto.cloudrate[index]!.avg) * 1000) / 1000, visibility: dto.visibility[index]?.avg === undefined ? undefined : distance(dto.visibility[index]!.avg, units),
       windSpeed: speed(dto.wind[index]?.avg.speed ?? 0, units), windGust: speed(dto.wind[index]?.max.speed ?? 0, units),

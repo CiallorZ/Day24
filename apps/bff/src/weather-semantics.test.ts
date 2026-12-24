@@ -6,6 +6,7 @@ import {
   precipThresholdForUnits,
   dropModelVisibility,
   reconcileCurrentWeather,
+  clampGust,
   reconcileDayBounds,
   reconcileDayForecast,
   reconcileMinutelyWithCurrent,
@@ -246,8 +247,8 @@ test('日级预报：高概率或达到阈值的降水强度会把主源干现�
   assert.equal(reconcileDayForecast(day({ condition: 'overcast', text: '阴', pop: 0.6 }), tieRows, 0.6, 0.4).condition, 'rain');
 
   assert.equal(reconcileDayForecast(day({ condition: 'partlyCloudy', text: '少云', pop: 0.49 }), rows, 0.49, 0.5).condition, 'partlyCloudy');
-  assert.equal(reconcileDayForecast(day({ condition: 'partlyCloudy', text: '少云', pop: 0.1 }), rows, undefined, 0.1).condition, 'partlyCloudy');
-  assert.equal(reconcileDayForecast(day({ condition: 'partlyCloudy', text: '少云', pop: 0.1 }), rows, undefined, 0.2).condition, 'snow');
+  assert.equal(reconcileDayForecast(day({ condition: 'partlyCloudy', text: '少云', pop: 0.1 }), rows, undefined, 0.4).condition, 'partlyCloudy');
+  assert.equal(reconcileDayForecast(day({ condition: 'partlyCloudy', text: '少云', pop: 0.1 }), rows, undefined, 1).condition, 'snow');
   assert.equal(reconcileDayForecast(day({ condition: 'partlyCloudy', text: '少云', pop: 0.8 }), [], 0.8, 0.1).condition, 'partlyCloudy');
 });
 
@@ -290,4 +291,45 @@ test('日最高覆盖实况与逐时，且至少 6 小时里六成同现象时�
     'Asia/Shanghai',
   );
   assert.equal(mixed[0]?.condition, 'overcast');
+});
+
+test('晚上只剩三小时时，实况霾不会被日预报少云单独盖住', () => {
+  const eveningHours = [
+    { at: '2026-12-24T21:00:00+08:00', condition: 'partlyCloudy' as const, temperature: 4, feelsLike: 3, windSpeed: 4 },
+    { at: '2026-12-24T22:00:00+08:00', condition: 'partlyCloudy' as const, temperature: 3, feelsLike: 2, windSpeed: 4 },
+    { at: '2026-12-24T23:00:00+08:00', condition: 'cloudy' as const, temperature: 3, feelsLike: 2, windSpeed: 3 },
+  ];
+  const hazeEvening = reconcileDayBounds(
+    [day({ date: '2026-12-24', condition: 'partlyCloudy', text: '少云', max: 8, min: 1 })],
+    eveningHours,
+    { ...current('haze'), observedAt: '2026-12-24T13:00:00.000Z', temperature: 4 },
+    'Asia/Shanghai',
+  );
+  assert.equal(hazeEvening[0]?.condition, 'haze');
+  assert.equal(hazeEvening[0]?.text, '霾');
+
+  const rainHours = eveningHours.map((hour) => ({ ...hour, condition: 'rain' as const }));
+  const civilDay = [
+    ...Array.from({ length: 12 }, (_, index) => ({
+      at: `2026-12-24T${String(index + 8).padStart(2, '0')}:00:00+08:00`,
+      condition: 'rain' as const,
+      temperature: 6,
+      feelsLike: 5,
+      windSpeed: 5,
+    })),
+    ...rainHours,
+  ];
+  const rainyDay = reconcileDayBounds(
+    [day({ date: '2026-12-24', condition: 'partlyCloudy', text: '少云', max: 8, min: 1 })],
+    civilDay,
+    { ...current('rain'), observedAt: '2026-12-24T13:00:00.000Z', temperature: 5 },
+    'Asia/Shanghai',
+  );
+  assert.equal(rainyDay[0]?.condition, 'rain');
+});
+
+test('阵风不得低于平均风速', () => {
+  assert.equal(clampGust(9.7, 8.6), 9.7);
+  assert.equal(clampGust(9.7, 12), 12);
+  assert.equal(clampGust(9.7, undefined), undefined);
 });

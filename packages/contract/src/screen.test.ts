@@ -139,6 +139,7 @@ test('路由常量与 BFF 实现一致', () => {
   assert.equal(ROUTES.screen, '/v1/screen');
   assert.equal(ROUTES.alert, '/v1/alert');
   assert.equal(ROUTES.search, '/v1/place/search');
+  assert.equal(ROUTES.timezone, '/v1/place/tz');
   assert.equal(ROUTES.health, '/healthz');
   assert.equal(ROUTES.pushSubscribe, '/v1/push/subscribe');
   assert.equal(ROUTES.pushUnsubscribe, '/v1/push/unsubscribe');

@@ -17,6 +17,10 @@ export function buildWeekOutlook(days: readonly DayPoint[], updatedAt: string, t
 
   const wetDays = days.filter((day) => (day.pop ?? 0) >= 0.5);
   const wettest = days.reduce<DayPoint | undefined>((best, day) => {
+    const dayPop = day.pop ?? -1;
+    const bestPop = best?.pop ?? -1;
+    if (dayPop > bestPop) return day;
+    if (dayPop < bestPop) return best;
     if (!hasValue(day.precipMm)) return best;
     if (!best || day.precipMm > (best.precipMm ?? 0)) return day;
     return best;

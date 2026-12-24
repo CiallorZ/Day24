@@ -1,5 +1,5 @@
 import { compassZh } from '@day24/core';
-import { ScreenBundle, type DayPoint, type HourPoint, type ScreenBundle as Bundle, type ScreenQuery, type Units, type WeatherInsights } from '@day24/contract';
+import { ScreenBundle, type DayPoint, type HourPoint, type ScreenBundle as Bundle, type ScreenQuery, type Units, type WeatherCode, type WeatherInsights } from '@day24/contract';
 import { buildCaiyunBundle } from './caiyun-bundle.js';
 import { buildMetNorwayBundle, fetchMetNorway } from './met-norway.js';
 import { buildNwsBundle, fetchNws } from './nws.js';
@@ -12,7 +12,7 @@ import { robustEstimate, roundEstimate, type EstimateResult, type EstimateSample
 import { withPrimaryPollutant } from './hj633.js';
 import { roundFraction } from './mappers.js';
 import { hourPressurePair, metarQnhVote, reduceStationPressure, type PressurePair } from './pressure-reference.js';
-import { dropModelVisibility, reconcileCurrentWeather, reconcileDayBounds, reconcileDayForecast, reconcileMinutelyWithCurrent, reconcileObservedVisibility } from './weather-semantics.js';
+import { clampGust, dropModelVisibility, isWetCondition, reconcileCurrentWeather, reconcileDayBounds, reconcileDayForecast, reconcileMinutelyWithCurrent, reconcileObservedVisibility } from './weather-semantics.js';
 
 type SourcedBundle = { id: SourceId; bundle: Bundle; openMeteo?: OpenMeteoData };
 type Row<T> = { id: SourceId; value: T };
@@ -85,7 +85,8 @@ function fuseCurrent(primary: SourcedBundle, supplements: SourcedBundle[], nowca
   if (results.cloudCover) current.cloudCover = roundFraction(results.cloudCover.value);
   if (results.visibility) current.visibility = roundEstimate(results.visibility.value);
   if (results.windSpeed) current.wind.speed = roundEstimate(results.windSpeed.value);
-  if (results.windGust) current.wind.gust = roundEstimate(results.windGust.value);
+  if (results.windGust) current.wind.gust = clampGust(current.wind.speed, roundEstimate(results.windGust.value));
+  else if (current.wind.gust !== undefined) current.wind.gust = clampGust(current.wind.speed, current.wind.gust);
   if (results.precipitation) current.precip.mmPerHour = roundEstimate(results.precipitation.value);
   const degree = direction(rows, lat, lon, 0, metar?.windDegree !== undefined ? { degree: metar.windDegree, weight: metar.weight } : undefined);
   if (degree !== undefined) {
@@ -102,6 +103,49 @@ function fuseCurrent(primary: SourcedBundle, supplements: SourcedBundle[], nowca
   }
   const rejectedCount = Object.values(results).reduce((sum, result) => sum + (result?.rejected.length ?? 0), 0);
   return { current: reconcileCurrentWeather(current, units, nowcastRateMmH), temperature: results.temperature, rejectedCount };
+}
+
+function voteHourCondition(
+  primary: HourPoint,
+  rows: Array<{ id: SourceId; value: HourPoint }>,
+  lat: number,
+  lon: number,
+  leadHours: number,
+): WeatherCode {
+  if (isWetCondition(primary.condition) || rows.length < 2) return primary.condition;
+  let wetWeight = 0;
+  let totalWeight = 0;
+  const wetScores = new Map<WeatherCode, number>();
+  for (const row of rows) {
+    const weight = leadWeight(row.id, lat, lon, leadHours);
+    totalWeight += weight;
+    if (!isWetCondition(row.value.condition)) continue;
+    wetWeight += weight;
+    wetScores.set(row.value.condition, (wetScores.get(row.value.condition) ?? 0) + weight);
+  }
+  if (totalWeight <= 0 || wetWeight / totalWeight < 0.6) return primary.condition;
+  return [...wetScores.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? primary.condition;
+}
+
+function civilDayHours(
+  primary: SourcedBundle,
+  supplements: SourcedBundle[],
+  fusedHours: HourPoint[],
+  observedDay: string,
+  dayFormat: Intl.DateTimeFormat,
+): HourPoint[] {
+  const byTime = new Map<number, HourPoint>();
+  const consider = (hour: HourPoint, overwrite = false) => {
+    if (localDate(hour.at, dayFormat) !== observedDay) return;
+    const key = Date.parse(hour.at);
+    if (overwrite || !byTime.has(key)) byTime.set(key, hour);
+  };
+  for (const hour of primary.bundle.todayHours ?? []) consider(hour);
+  for (const source of supplements) {
+    for (const hour of source.bundle.todayHours ?? []) consider(hour);
+  }
+  for (const hour of fusedHours) consider(hour, true);
+  return [...byTime.values()].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).slice(0, 25);
 }
 
 function fuseHours(primary: SourcedBundle, supplements: SourcedBundle[]): HourPoint[] {
@@ -128,8 +172,10 @@ function fuseHours(primary: SourcedBundle, supplements: SourcedBundle[]): HourPo
     const cloudCover = vote((point) => point.cloudCover, 0.35);
     const visibility = vote((point) => point.visibility && point.visibility > 0 ? point.visibility : undefined, 5, 'speed');
     const uvIndex = uvTimes.get(Date.parse(hour.at) / 1000);
+    const condition = voteHourCondition(hour, rows, lat, lon, lead);
     return {
       ...hour,
+      condition,
       ...(temperature ? { temperature: roundEstimate(temperature.value) } : {}),
       ...(feelsLike ? { feelsLike: roundEstimate(feelsLike.value) } : {}),
       ...(pop ? { pop: roundFraction(pop.value) } : {}),
@@ -182,7 +228,7 @@ function fuseDays(primary: SourcedBundle, supplements: SourcedBundle[]): DayPoin
       ...(max ? { max: roundEstimate(max.value) } : {}),
       ...(precipitation ? { precipMm: roundEstimate(precipitation.value) } : {}),
       ...(windSpeed ? { windSpeed: roundEstimate(windSpeed.value) } : {}),
-      ...(windGust ? { windGust: roundEstimate(windGust.value) } : {}),
+      ...(windGust ? { windGust: clampGust(windSpeed?.value ?? day.windSpeed ?? 0, roundEstimate(windGust.value)) } : day.windGust !== undefined && day.windSpeed !== undefined ? { windGust: clampGust(day.windSpeed, day.windGust) } : {}),
       ...(uvIndexMax === undefined ? {} : { uvIndexMax }),
     };
   });
@@ -266,7 +312,8 @@ export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBu
   current.current = reconcileObservedVisibility(current.current, metar?.visibility, primary.bundle.units);
   const minutely = reconcileMinutelyWithCurrent(rawMinutely, current.current, primary.bundle.units);
   const hours = fuseHours(primary, supplements);
-  const days = reconcileDayBounds(fuseDays(primary, supplements), hours, current.current, primary.bundle.place.tz);
+  const todayHours = civilDayHours(primary, supplements, hours, observedDay, dayFormat);
+  const days = reconcileDayBounds(fuseDays(primary, supplements), todayHours, current.current, primary.bundle.place.tz);
   const alerts = [...new Map(sources.flatMap((source) => source.bundle.alerts).map((alert) => [alert.id, alert])).values()];
   const openMeteo = supplements.find((source) => source.id === 'open-meteo') ?? (primary.id === 'open-meteo' ? primary : undefined);
   const airCarrier = sources.find((source) => source.id === 'caiyun' && source.bundle.air)
@@ -284,7 +331,7 @@ export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBu
     : supplements.find((source) => source.bundle.insights?.lifeIndices?.length)?.bundle.insights?.lifeIndices ?? [];
   return ScreenBundle.parse({
     ...primary.bundle, current: current.current, hours, days, alerts,
-    todayHours: hours.filter((hour) => localDate(hour.at, dayFormat) === observedDay),
+    todayHours,
     air,
     attribution: { text: `${sources.map((source) => SOURCE_INFO[source.id].name).join(' · ')}${metar ? ' · 机场观测' : ''}`, url: SOURCE_INFO[primary.id].url },
     insights: {

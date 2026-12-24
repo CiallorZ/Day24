@@ -2,7 +2,7 @@
  * 逐时（docs/04 §3）
  * 只回答一个问题：接下来会发生什么。曲线、降水、未来风和抽样细节各司其职。
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -11,13 +11,15 @@ import { WeatherText } from '@day24/contract';
 import { layout } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { Panel, PanelHead, Row, T } from '@/components/primitives';
-import { Toolbar } from '@/components/chrome';
+import { Sheet, Toolbar } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { Bars, Curve, Dial } from '@/components/charts';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
 import { nowIndexAt, useNow } from '@/lib/now';
-import { formatClock, formatPercent, formatTemp, formatWind } from '@/lib/format';
+import { formatClock, formatDateTime, formatPercent, formatTemp, formatWind } from '@/lib/format';
+import { alertToolbarAction, openAlertTarget } from '@/lib/alertActions';
+import { alertLevelText } from '@/lib/alertGuidance';
 import { tidyNarrative } from '@/lib/insights';
 import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataState';
 import { QuietSkeleton } from '@/features/today/Skeleton';
@@ -36,6 +38,8 @@ export function HourlyScreen() {
   const placeName = useSettings((state) => state.place.name);
   const now = useNow();
   const [refreshing, setRefreshing] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const sceneRef = useRef<ComponentRef<typeof View>>(null);
   const { data, isLoading, refetch, fromSnapshot, isError } = useScreen();
   const refresh = () => {
     setRefreshing(true);
@@ -67,9 +71,19 @@ export function HourlyScreen() {
   const windCompass = windPeak?.windDirection !== undefined ? compassZh(windPeak.windDirection) : data.current.wind.compass;
   const summary = tidyNarrative(data.insights?.hourlySummary, data.place.name, data.current.text);
   const precipitationUnit = data.units === 'metric' ? 'mm' : 'in';
+  const openAlert = (id: string) => {
+    setAlertsOpen(false);
+    router.push({ pathname: '/alert/[id]', params: { id } });
+  };
+  const openAlerts = () => {
+    const target = openAlertTarget(data.alerts);
+    if (target?.kind === 'list') setAlertsOpen(true);
+    else if (target?.kind === 'detail') openAlert(target.id);
+  };
+  const bell = alertToolbarAction(data.alerts, openAlerts);
 
   return (
-    <View style={{ flex: 1 }}>
+    <View ref={sceneRef} collapsable={false} style={{ flex: 1 }}>
       <Atmosphere variant="quiet" condition={data.current.condition} />
       <ScrollView
         style={{ flex: 1 }}
@@ -80,7 +94,10 @@ export function HourlyScreen() {
         <Toolbar
           city={placeName}
           onCityPress={() => router.push('/cities')}
-          actions={[{ icon: 'settings', label: '设置', onPress: () => router.push('/settings') }]}
+          actions={[
+            { icon: 'settings', label: '设置', onPress: () => router.push('/settings') },
+            ...(bell ? [bell] : []),
+          ]}
         />
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
 
@@ -140,6 +157,21 @@ export function HourlyScreen() {
         </View>
       </ScrollView>
       <StatusBarVeil />
+      <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} blurTarget={sceneRef} title="天气预警" summary={`${data.alerts.length} 条`}>
+        <View style={{ paddingHorizontal: 20 }}>
+          <Panel variant="list" padded={false}>
+            {data.alerts.map((item, index) => <Row
+              key={item.id}
+              first={index === 0}
+              icon="bell"
+              title={item.title}
+              sub={`${alertLevelText(item.level)}预警 · ${formatDateTime(item.issuedAt, data.place.tz, hour12)}`}
+              chevron
+              onPress={() => openAlert(item.id)}
+            />)}
+          </Panel>
+        </View>
+      </Sheet>
     </View>
   );
 }

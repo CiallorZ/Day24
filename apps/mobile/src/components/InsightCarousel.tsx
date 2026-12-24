@@ -5,7 +5,7 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTimin
 import { useIsFocused } from 'expo-router';
 import type { SmartInsight } from '@/lib/insights';
 import { SingleRowPanel } from './primitives';
-import { radius } from '@/design/tokens';
+import { layout, radius } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { tapLight } from '@/lib/haptics';
 
@@ -57,7 +57,14 @@ export function InsightCarousel({ items, onAction }: { items: SmartInsight[]; on
       </Animated.View></GestureDetector>
       <View accessibilityLabel={`${active.eyebrow}，第 ${activeIndex + 1} 张，共 ${items.length} 张`} style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 8 }}>
         {items.map((item, itemIndex) => (
-          <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`查看${item.eyebrow}`} onPress={() => select(itemIndex)} hitSlop={8}>
+          <Pressable
+            key={item.id}
+            accessibilityRole="button"
+            accessibilityLabel={`查看${item.eyebrow}`}
+            onPress={() => select(itemIndex)}
+            hitSlop={8}
+            style={{ minWidth: layout.controlMinTarget, minHeight: layout.controlMinTarget, alignItems: 'center', justifyContent: 'center' }}
+          >
             <View style={{ width: itemIndex === activeIndex ? 14 : 5, height: 5, borderRadius: radius.progress, backgroundColor: itemIndex === activeIndex ? c.tint : c.hairline }} />
           </Pressable>
         ))}

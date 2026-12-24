@@ -31,6 +31,35 @@ type RawMetar = {
 };
 
 const MAX_AGE_MS = 90 * 60 * 1000;
+const CAVOK_MILES = 10 / 1.609344;
+
+/**
+ * METAR 能见度：数字英里、`10+` / `6+`、分数英里（`1 1/2`）与 CAVOK。
+ * `10+` 按至少 10 英里（约 16 km）计；CAVOK 按至少 10 km 计。
+ */
+export function parseMetarVisibilityMiles(raw: unknown): number | undefined {
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) return raw;
+  if (typeof raw !== 'string') return undefined;
+  const text = raw.trim().toUpperCase().replace(/SM$/i, '').trim();
+  if (!text) return undefined;
+  if (text === 'CAVOK') return CAVOK_MILES;
+  const plus = /^(\d+(?:\.\d+)?)\+$/.exec(text);
+  if (plus) return Number(plus[1]);
+  const mixed = /^(\d+)\s+(\d+)\/(\d+)$/.exec(text);
+  if (mixed) {
+    const whole = Number(mixed[1]);
+    const numerator = Number(mixed[2]);
+    const denominator = Number(mixed[3]);
+    if (denominator > 0) return whole + numerator / denominator;
+  }
+  const fraction = /^(\d+)\/(\d+)$/.exec(text);
+  if (fraction) {
+    const denominator = Number(fraction[2]);
+    if (denominator > 0) return Number(fraction[1]) / denominator;
+  }
+  const numeric = Number(text);
+  return Number.isFinite(numeric) && numeric >= 0 ? numeric : undefined;
+}
 
 function haversineKm(lat: number, lon: number, otherLat: number, otherLon: number): number {
   const radians = Math.PI / 180;
@@ -57,7 +86,8 @@ export function selectMetar(body: unknown, lat: number, lon: number, units: Unit
   if (!best) return null;
   const { raw, distanceKm } = best;
   const windDegree = typeof raw.wdir === 'number' && raw.wdir >= 0 && raw.wdir <= 360 ? raw.wdir : undefined;
-  const visibility = typeof raw.visib === 'number' ? mapDistance({ value: raw.visib, unit: 'mi' }, units) : undefined;
+  const visibilityMiles = parseMetarVisibilityMiles(raw.visib);
+  const visibility = visibilityMiles === undefined ? undefined : mapDistance({ value: visibilityMiles, unit: 'mi' }, units);
   return {
     icao: raw.icaoId!,
     distanceKm: Math.round(distanceKm * 10) / 10,

@@ -1,5 +1,5 @@
 /// <reference types="jest" />
-import { formatClock, formatLocalClock } from './format';
+import { aqiScaleCaption, formatClock, formatLocalClock } from './format';
 
 describe('formatClock', () => {
   it('24 小时制保持两位小时', () => {
@@ -24,5 +24,13 @@ describe('formatClock', () => {
     expect(formatLocalClock('19:05', true)).toBe('晚上7:05');
     expect(formatLocalClock('07:02', false)).toBe('07:02');
     expect(formatLocalClock('--:--', true)).toBe('--:--');
+  });
+});
+
+describe('aqiScaleCaption', () => {
+  it('请求国标却只拿到美标时标明暂用美标', () => {
+    expect(aqiScaleCaption('cn', 'us')).toBe('暂用美标');
+    expect(aqiScaleCaption('cn', 'cn')).toBe('国标');
+    expect(aqiScaleCaption('us', 'us')).toBe('美标');
   });
 });

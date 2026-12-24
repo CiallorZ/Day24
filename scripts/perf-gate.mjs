@@ -55,7 +55,7 @@ try {
   const bffIndex = readFileSync(join(ROOT, 'apps/bff/src/index.ts'), 'utf8');
   const routeRefs = [...new Set([...bffIndex.matchAll(/url\.pathname === ROUTES\.(\w+)/g)].map((match) => match[1]))];
   const pushRoutes = new Set(['pushSubscribe', 'pushUnsubscribe', 'pushRun']);
-  const screenRoutes = new Set(['screen', 'search', 'health', 'alert']);
+  const screenRoutes = new Set(['screen', 'search', 'health', 'alert', 'timezone']);
   const unknownRoutes = routeRefs.filter((name) => !screenRoutes.has(name) && !pushRoutes.has(name));
   const missingRoutes = [...screenRoutes].filter((name) => !routeRefs.includes(name));
   const screenCount = (bffIndex.match(/url\.pathname === ROUTES\.screen\b/g) ?? []).length;

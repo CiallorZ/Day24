@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { selectMetar } from './metar.js';
+import { parseMetarVisibilityMiles, selectMetar } from './metar.js';
 import { leadWeight } from './source-catalog.js';
 
 const now = Date.parse('2026-12-24T05:00:00.000Z');
@@ -20,6 +20,30 @@ test('最近的新鲜机场观测才参与，远站、旧报和可变风向被�
   assert.equal(selected?.pressureHpa, 1031);
   assert.ok((selected?.distanceKm ?? 99) < 30);
   assert.ok((selected?.weight ?? 0) > 0.2 && (selected?.weight ?? 1) < 0.9);
+});
+
+test('METAR 能见度解析 10+、分数英里与 CAVOK', () => {
+  assert.equal(parseMetarVisibilityMiles(6), 6);
+  assert.equal(parseMetarVisibilityMiles('10+'), 10);
+  assert.equal(parseMetarVisibilityMiles('6+'), 6);
+  assert.equal(parseMetarVisibilityMiles('1 1/2'), 1.5);
+  assert.equal(parseMetarVisibilityMiles('1/2'), 0.5);
+  assert.ok(Math.abs((parseMetarVisibilityMiles('CAVOK') ?? 0) - 10 / 1.609344) < 1e-9);
+
+  const plus = selectMetar([
+    { icaoId: 'ZBAA', temp: 1, obsTime: now / 1000, lat: 40.082, lon: 116.603, visib: '10+' },
+  ], 39.9, 116.41, 'metric', now);
+  assert.ok((plus?.visibility ?? 0) >= 16);
+
+  const fraction = selectMetar([
+    { icaoId: 'ZBAA', temp: 1, obsTime: now / 1000, lat: 40.082, lon: 116.603, visib: '1 1/2' },
+  ], 39.9, 116.41, 'metric', now);
+  assert.equal(fraction?.visibility, 2.4);
+
+  const cavok = selectMetar([
+    { icaoId: 'ZBAA', temp: 1, obsTime: now / 1000, lat: 40.082, lon: 116.603, visib: 'CAVOK' },
+  ], 39.9, 116.41, 'metric', now);
+  assert.equal(cavok?.visibility, 10);
 });
 
 test('短时局地权重大，一天以后全球模式超过衰减后的彩云', () => {

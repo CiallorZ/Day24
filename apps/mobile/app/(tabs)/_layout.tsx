@@ -5,7 +5,7 @@ import { BlurTargetView } from 'expo-blur';
 import { useReducedMotion } from 'react-native-reanimated';
 import { TabBar, type TabKey } from '@/components/chrome';
 import { motion } from '@/design/tokens';
-import { canBlurChrome, deviceTier } from '@/lib/deviceTier';
+import { canBlurChrome } from '@/lib/deviceTier';
 import { useTheme } from '@/design/theme';
 import { SceneTargetSync } from '@/components/SceneCapture';
 
@@ -34,9 +34,8 @@ export default function TabsLayout() {
       },
     }),
   }), []);
-  // Avoid React Activity effect teardown on capable devices while allowing the
-  // native navigator to detach offscreen surfaces and reclaim graphics memory.
-  const keepEffects = deviceTier() === 'high';
+  // 离屏 Tab 不再保持 Skia / 动效：稳定态内存优先，切回时再挂载曲线。
+  const keepEffects = false;
   return (
     <Tabs
       detachInactiveScreens

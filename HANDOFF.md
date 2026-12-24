@@ -8,7 +8,7 @@
 
 ## 1. 一句话现状
 
-**设计侧完成，工程侧已可运行**：`main` 为 `ac0b523`（PR #2 / PR #3 已合并），版本 `1.2.0 (11)`，GitHub Release 已发布。Android 独立 APK 曾在模拟器与实体机 `2509FPN0BC` 运行；iOS 真机仍未验收。生产 BFF 已提供多源融合、和风 5 分钟短时降水与海平面气压。Wave 1 整改在本分支，尚未合并或部署。推送凭据与生产 `CLIENT_KEY` 仍未配置。
+**设计侧完成，工程侧已可运行**：`main` 为 `f3a36d1`（已合并 Wave 1 PR #4），版本 `1.2.0 (11)`，GitHub Release 已发布。Android 独立 APK 曾在模拟器与实体机 `2509FPN0BC` 运行；iOS 真机仍未验收。生产 BFF 已提供多源融合、和风 5 分钟短时降水与海平面气压。Wave 2 整改在本分支，尚未合并或部署。推送凭据与生产 `CLIENT_KEY` 仍未配置。
 
 ---
 
@@ -23,7 +23,7 @@
 | 开发文档 | ✅ 8 篇（技术路线/架构/设计系统/页面/数据层/性能/排期/发布） | `docs/` |
 | 契约 | ✅ zod，屏幕 / 推送契约均有单测 | `packages/contract` |
 | 核心算法 | ✅ 太阳位置、日出日落（含极昼极夜）、曲线数学，均有单测 | `packages/core` |
-| BFF | ✅ 多源聚合 + KV 缓存 + single-flight + 降级 + 换算 + 推送骨架；缓存键 `screen:v11` | `apps/bff` |
+| BFF | ✅ 多源聚合 + KV / Cache API + SWR + single-flight + 降级 + 换算 + 推送骨架；缓存键 `screen:v12` | `apps/bff` |
 | App | ✅ 代码完整；Android 模拟器与实体机曾安装运行。iOS 真机与本轮真机复测未做 | `apps/mobile` |
 | CI / 门禁 | ✅ tokens → typecheck → test → lint → perf:gate | `.github/workflows/ci.yml`、`scripts/` |
 
@@ -36,12 +36,12 @@
 ```bash
 npm run tokens:check    # ✓ tokens 与 tokens.json 同步（含 apps/mobile/src/design/tokens.ts）
 npm run typecheck       # ✓ packages/core · packages/contract · apps/bff 三个 tsc 全绿
-npm run test            # ✓ 210 passed；0 failed
+npm run test            # ✓ 219 passed；0 failed
 npm run lint            # ✓ 设计门禁通过（颜色/圆角/字号/氛围层/零外链）
-npm run perf:gate       # ✓ 一屏 17.0 KB 原始 / 3.35 KB gzip；纽约 9 预警夹具 5.21 KB gzip（预算 6 KB）
+npm run perf:gate       # ✓ 一屏 17.0 KB 原始 / 3.38 KB gzip；纽约 9 预警夹具 5.21 KB gzip（预算 6 KB）
 cd apps/mobile && pnpm exec tsc -p tsconfig.json --noEmit  # ✓ 移动端类型检查
-cd apps/mobile && npm test -- --runInBand                  # ✓ 9 suites / 38 tests
-# 历史：Android 模拟器与实体机 2509FPN0BC 曾安装运行。本轮 Wave 1 未复测真机，也未跑 Maestro。
+cd apps/mobile && npm test -- --runInBand                  # ✓ 12 suites / 47 tests
+# 历史：Android 模拟器与实体机 2509FPN0BC 曾安装运行。本轮 Wave 2 未复测真机 PSS，也未跑 Maestro。
 ```
 
 写测试时抓出的真 bug（都已修，值得记住）：
@@ -112,7 +112,7 @@ npx expo run:android                       # Windows 先走 Android，Skia / Rea
 npm run tokens          # 改完 tokens.json 后重新生成（CSS + TS + 原型注入）
 npm run tokens:check    # CI 用：生成物是否过期 / 是否越出调色板
 npm run typecheck       # core + contract + bff
-npm run test            # 210 个单测
+npm run test            # 219 个单测
 npm run lint            # 设计约束门禁
 npm run perf:gate       # 一屏体积 + 纽约 9 预警最坏夹具 + 请求数 + 真机基准报告（若有）
 python3 design/shoot.py # 重出 7 张效果图（需 playwright chromium）

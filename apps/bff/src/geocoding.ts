@@ -14,6 +14,32 @@ const GeocodingResponse = z.object({
   })).optional(),
 });
 
+const TimezoneResponse = z.object({
+  timezone: z.string().min(1),
+});
+
+/** 用坐标向 Open-Meteo 要 IANA 时区。失败时返回 null，由调用方回退。 */
+export async function resolveCoordinateTimezone(lat: number, lon: number, fetcher: typeof fetch = fetch): Promise<string | null> {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  try {
+    const params = new URLSearchParams({
+      latitude: String(lat),
+      longitude: String(lon),
+      current: 'temperature_2m',
+      timezone: 'auto',
+    });
+    const response = await fetcher(`https://api.open-meteo.com/v1/forecast?${params}`, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!response.ok) return null;
+    const payload = TimezoneResponse.safeParse(await response.json());
+    return payload.success ? payload.data.timezone : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Global city search for non-commercial previews, with an offline local fallback. */
 export async function searchGlobalPlaces(query: string, fetcher: typeof fetch = fetch) {
   const term = query.trim();

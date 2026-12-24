@@ -1,24 +1,28 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useIsFocused } from 'expo-router';
 import type { ScreenBundle } from '@day24/contract';
 import { layout } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { type IconName } from '@/design/icons';
 import { Panel, PanelHead, Row, T } from '@/components/primitives';
 import { Curve } from '@/components/charts';
-import { aqiAdvice, formatDateTime, formatPercent, formatVisibility, formatWind, formatWindFull } from '@/lib/format';
+import { aqiAdvice, aqiScaleCaption, formatDateTime, formatPercent, formatVisibility, formatWind, formatWindFull } from '@/lib/format';
+import type { AqiScale } from '@day24/contract';
 import { lifeAdvice } from '@/lib/lifeAdvice';
 import type { WeatherDetailKind } from './weatherDetailItems';
 
 const lifeIcons: Record<string, IconName> = { ultraviolet: 'sun', comfort: 'thermometer', dressing: 'layers', carWashing: 'drop', coldRisk: 'air' };
 
-export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, width, hour12 }: {
+export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, width, hour12, aqiScale }: {
   kind: WeatherDetailKind;
   data: ScreenBundle;
   width: number;
   hour12: boolean;
+  aqiScale?: AqiScale;
 }) {
   const { c } = useTheme();
+  const focused = useIsFocused();
   const insights = data.insights;
   const chartWidth = width - layout.pageMarginHero * 2 - layout.panelPadX * 2;
   const trend = insights?.airTrend ?? [];
@@ -34,13 +38,13 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
       <PanelHead title="短时降水" />
       <T role="statement">{minutely.description ?? '未来两小时的雨情已经在这里了，出门前看一眼。'}</T>
       {minutely.precipitation.length > 4 ? <View style={{ marginTop: 10 }}>
-        <Curve
+        {focused ? <Curve
           values={minutely.precipitation}
           nowIndex={0}
           width={chartWidth}
           height={58}
           accessibilityLabel={`未来两小时降水强度曲线${stepMinutes > 1 ? `，${stepMinutes} 分钟粒度` : ''}`}
-        />
+        /> : <View style={{ height: 58 }} />}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 }}>
           {axisLabels.map((label) => <T key={label} role="axis">{label}</T>)}
         </View>
@@ -51,13 +55,13 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
 
   if (kind === 'air' && data.air) {
     return <View style={styles.item}><Panel>
-      <PanelHead title="空气质量" summary={`${data.air.aqi} ${data.air.category} · ${data.air.scale === 'cn' ? '国标' : '美标'}`} />
+      <PanelHead title="空气质量" summary={`${data.air.aqi} ${data.air.category} · ${aqiScaleCaption(aqiScale ?? data.air.scale, data.air.scale)}`} />
       <T role="statement">{aqiAdvice(data.air.aqi)}</T>
       <T role="caption" style={{ marginTop: 6 }}>
         {data.air.primary ? `首要污染物 ${data.air.primary} · ` : ''}监测数据 {formatDateTime(data.air.at, data.place.tz, hour12)}
       </T>
       {trend.length > 1 ? <View style={{ marginTop: 12 }}>
-        <Curve values={trend.map((point) => point.aqi)} nowIndex={0} width={chartWidth} height={76} accessibilityLabel={`未来 ${trend.length} 小时空气质量趋势，现在 ${data.air.aqi}。`} />
+        {focused ? <Curve values={trend.map((point) => point.aqi)} nowIndex={0} width={chartWidth} height={76} accessibilityLabel={`未来 ${trend.length} 小时空气质量趋势，现在 ${data.air.aqi}。`} /> : <View style={{ height: 76 }} />}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <T role="axis">现在</T><T role="axis">{Math.floor(trend.length / 2)} 小时后</T><T role="axis">{trend.length - 1} 小时后</T>
         </View>

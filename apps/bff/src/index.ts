@@ -10,7 +10,7 @@
 import { ROUTES, ScreenQuery, type ApiError } from '@day24/contract';
 import { UpstreamError } from './qweather.js';
 import type { Env } from './types.js';
-import { searchGlobalPlaces } from './geocoding.js';
+import { resolveCoordinateTimezone, searchGlobalPlaces } from './geocoding.js';
 import { getScreenBundle } from './screen-cache.js';
 import { runPushSweep, subscribePush, unsubscribePush } from './push.js';
 import { clientKeyAccepted, sameSecret } from './auth.js';
@@ -59,7 +59,7 @@ async function resolveFresh(req: Request, env: Env, query: ScreenQuery): Promise
 /* ---------------- 路由 ---------------- */
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx?: { waitUntil(promise: Promise<unknown>): void }): Promise<Response> {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 
@@ -79,7 +79,10 @@ export default {
       if (url.pathname === ROUTES.screen) {
         const query = ScreenQuery.parse(Object.fromEntries(url.searchParams));
         const fresh = await resolveFresh(req, env, query);
-        const { bundle, cache } = await getScreenBundle(env, query, url.searchParams.get('name') ?? '当前位置', { fresh });
+        const { bundle, cache } = await getScreenBundle(env, query, url.searchParams.get('name') ?? '当前位置', {
+          fresh,
+          waitUntil: ctx ? (promise) => ctx.waitUntil(promise) : undefined,
+        });
         return json(compactScreenBundle(bundle), { headers: { 'x-cache': cache, 'cache-control': fresh ? 'no-store' : 'public, max-age=60' } });
       }
 
@@ -87,7 +90,9 @@ export default {
         const query = ScreenQuery.parse(Object.fromEntries(url.searchParams));
         const id = url.searchParams.get('id');
         if (!id) return fail('bad_request', 400, 'id is required');
-        const { bundle } = await getScreenBundle(env, query, url.searchParams.get('name') ?? '当前位置');
+        const { bundle } = await getScreenBundle(env, query, url.searchParams.get('name') ?? '当前位置', {
+          waitUntil: ctx ? (promise) => ctx.waitUntil(promise) : undefined,
+        });
         const alert = findAlert(bundle, id);
         if (!alert) return fail('bad_request', 404, 'alert not found');
         return json(alert, { headers: { 'cache-control': 'public, max-age=60' } });
@@ -98,6 +103,17 @@ export default {
         if (!q) return fail('bad_request', 400, 'q is required');
         const places = await searchGlobalPlaces(q);
         return json({ places }, { headers: { 'cache-control': 'public, max-age=86400' } });
+      }
+
+      if (url.pathname === ROUTES.timezone) {
+        const lat = Number(url.searchParams.get('lat'));
+        const lon = Number(url.searchParams.get('lon'));
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+          return fail('bad_request', 400, 'lat and lon are required');
+        }
+        const tz = await resolveCoordinateTimezone(lat, lon);
+        if (!tz) return fail('upstream_unavailable', 502, 'timezone unavailable');
+        return json({ tz }, { headers: { 'cache-control': 'public, max-age=86400' } });
       }
 
       if (url.pathname === ROUTES.pushSubscribe || url.pathname === ROUTES.pushUnsubscribe) {
