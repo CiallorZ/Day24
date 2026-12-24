@@ -237,11 +237,22 @@ jobs:
         working-directory: apps/mobile/android
         run: |
           set -euo pipefail
+          # git tracks gradlew as 100644, so ubuntu-latest checkout is not executable.
+          # The wrapper is a POSIX sh script with LF endings; bash can run it after chmod.
+          if [ ! -f ./gradlew ]; then
+            echo "Missing Gradle wrapper: apps/mobile/android/gradlew"
+            exit 1
+          fi
+          if grep -q $'\r' ./gradlew; then
+            echo "gradlew has CRLF line endings; Linux cannot execute the wrapper"
+            exit 1
+          fi
+          chmod +x ./gradlew
           # EXPO_PUBLIC_BFF_URL / EXPO_PUBLIC_PROVIDER come from the previous step via GITHUB_ENV.
           # CLIENT_KEY is intentionally omitted while production Worker leaves it unset.
           # v1.2.0 closed R8 minify even though gradle.properties currently enables it.
           # Release signingConfig already points at signingConfigs.debug.
-          ./gradlew :app:assembleRelease \
+          bash ./gradlew :app:assembleRelease \
             -PreactNativeArchitectures=arm64-v8a \
             -Pandroid.enableMinifyInReleaseBuilds=false \
             --no-daemon
