@@ -4,21 +4,19 @@
  */
 import { ScreenBundle, ROUTES, type Place } from '@day24/contract';
 import type { ScreenRequest, WeatherProvider } from './types';
-
-const BASE = process.env.EXPO_PUBLIC_BFF_URL ?? 'https://day24-bff.io2oul.workers.dev';
-const CLIENT_KEY = process.env.EXPO_PUBLIC_CLIENT_KEY ?? '';
+import { BFF_BASE_URL, BFF_CLIENT_KEY } from '../bffConfig';
 
 const TIMEOUT_MS = 15_000;
 
 async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {
-  if (!BASE) throw new Error('missing EXPO_PUBLIC_BFF_URL');
+  if (!BFF_BASE_URL) throw new Error('missing EXPO_PUBLIC_BFF_URL');
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   const onAbort = () => ctrl.abort();
   signal?.addEventListener('abort', onAbort);
   try {
-    const res = await fetch(`${BASE}${path}`, {
-      headers: CLIENT_KEY ? { 'x-day24-client': CLIENT_KEY } : undefined,
+    const res = await fetch(`${BFF_BASE_URL}${path}`, {
+      headers: BFF_CLIENT_KEY ? { 'x-day24-client': BFF_CLIENT_KEY } : undefined,
       signal: ctrl.signal,
     });
     if (!res.ok) throw new Error(`bff ${res.status}`);

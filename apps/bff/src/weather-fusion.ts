@@ -7,6 +7,7 @@ import { buildOpenMeteoBundle, fetchOpenMeteo, type OpenMeteoData } from './open
 import { SOURCE_INFO, sourceStatus, type SourceId } from './source-catalog.js';
 import type { Env } from './types.js';
 import { robustEstimate, roundEstimate, type EstimateResult } from './weather-estimator.js';
+import { reconcileCurrentWeather, reconcileDayForecast, reconcileMinutelyWithCurrent } from './weather-semantics.js';
 
 type SourcedBundle = { id: SourceId; bundle: Bundle; openMeteo?: OpenMeteoData };
 type Row<T> = { id: SourceId; value: T };
@@ -43,7 +44,7 @@ function direction(rows: Row<Bundle>[]): number | undefined {
   return ((Math.round(Math.atan2(y, x) * 180 / Math.PI) % 360) + 360) % 360;
 }
 
-function fuseCurrent(primary: SourcedBundle, supplements: SourcedBundle[]): { current: Bundle['current']; temperature?: EstimateResult | null; rejectedCount: number } {
+function fuseCurrent(primary: SourcedBundle, supplements: SourcedBundle[], nowcastRateMmH?: number): { current: Bundle['current']; temperature?: EstimateResult | null; rejectedCount: number } {
   const rows = [primary, ...supplements].map((source) => ({ id: source.id, value: source.bundle }));
   const current = { ...primary.bundle.current, wind: { ...primary.bundle.current.wind }, precip: { ...primary.bundle.current.precip } };
   const units = primary.bundle.units;
@@ -78,7 +79,7 @@ function fuseCurrent(primary: SourcedBundle, supplements: SourcedBundle[]): { cu
   const openMeteo = supplements.find((source) => source.id === 'open-meteo');
   if (openMeteo?.openMeteo?.air?.current?.uv_index != null) current.uvIndex = openMeteo.bundle.current.uvIndex;
   const rejectedCount = Object.values(results).reduce((sum, result) => sum + (result?.rejected.length ?? 0), 0);
-  return { current, temperature: results.temperature, rejectedCount };
+  return { current: reconcileCurrentWeather(current, units, nowcastRateMmH), temperature: results.temperature, rejectedCount };
 }
 
 function fuseHours(primary: SourcedBundle, supplements: SourcedBundle[]): HourPoint[] {
@@ -127,7 +128,7 @@ function fuseDays(primary: SourcedBundle, supplements: SourcedBundle[]): DayPoin
     })];
     const min = estimate(rows, (point) => point.min, 3, units, 'temperature');
     const max = estimate(rows, (point) => point.max, 3, units, 'temperature');
-    const pop = estimate(rows, (point) => point.pop, 0.35, units, 'other', new Set<SourceId>(['met-norway']));
+    const pop = estimate(rows, (point) => reconcileDayForecast(point).pop, 0.35, units, 'other', new Set<SourceId>(['met-norway']));
     const precipitation = estimate(rows, (point) => point.precipMm, 2, units, 'precipitation');
     const windSpeed = estimate(rows, (point) => point.windSpeed, 12, units, 'speed');
     const openMeteo = available.find((source) => source.id === 'open-meteo');
@@ -135,11 +136,16 @@ function fuseDays(primary: SourcedBundle, supplements: SourcedBundle[]): DayPoin
     const gustMissing = dailyIndex !== undefined && dailyIndex >= 0 && openMeteo?.openMeteo?.forecast.daily.wind_gusts_10m_max[dailyIndex] == null;
     const windGust = estimate(rows, (point) => point.windGust, 15, units, 'speed', gustMissing ? new Set<SourceId>(['open-meteo']) : undefined);
     const uvIndexMax = openMeteo?.days.get(day.date)?.uvIndexMax;
+    const fused = reconcileDayForecast(
+      day,
+      rows.map((row) => ({ id: row.id, weight: SOURCE_INFO[row.id].weight, value: row.value })),
+      pop?.value,
+      precipitation?.value,
+    );
     return {
-      ...day,
+      ...fused,
       ...(min ? { min: roundEstimate(min.value) } : {}),
       ...(max ? { max: roundEstimate(max.value) } : {}),
-      ...(pop ? { pop: Math.max(0, Math.min(1, pop.value)) } : {}),
       ...(precipitation ? { precipMm: roundEstimate(precipitation.value) } : {}),
       ...(windSpeed ? { windSpeed: roundEstimate(windSpeed.value) } : {}),
       ...(windGust ? { windGust: roundEstimate(windGust.value) } : {}),
@@ -150,7 +156,7 @@ function fuseDays(primary: SourcedBundle, supplements: SourcedBundle[]): DayPoin
   for (const source of supplements) {
     for (const day of source.bundle.days) {
       if (!dates.has(day.date)) {
-        days.push(day);
+        days.push(reconcileDayForecast(day));
         dates.add(day.date);
       }
     }
@@ -159,10 +165,13 @@ function fuseDays(primary: SourcedBundle, supplements: SourcedBundle[]): DayPoin
 }
 
 export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBundle[]): Bundle {
-  const current = fuseCurrent(primary, supplements);
+  const sources = [primary, ...supplements];
+  const minutelySource = sources.find((source) => (source.bundle.insights?.minutely?.precipitation.length ?? 0) > 0);
+  const rawMinutely = minutelySource?.bundle.insights?.minutely;
+  const current = fuseCurrent(primary, supplements, rawMinutely?.precipitation[0]);
+  const minutely = reconcileMinutelyWithCurrent(rawMinutely, current.current, primary.bundle.units);
   const hours = fuseHours(primary, supplements);
   const days = fuseDays(primary, supplements);
-  const sources = [primary, ...supplements];
   const alerts = [...new Map(sources.flatMap((source) => source.bundle.alerts).map((alert) => [alert.id, alert])).values()];
   const openMeteo = supplements.find((source) => source.id === 'open-meteo');
   const air = primary.bundle.air ?? openMeteo?.bundle.air ?? null;
@@ -179,10 +188,12 @@ export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBu
     attribution: { text: sources.map((source) => SOURCE_INFO[source.id].name).join(' · '), url: SOURCE_INFO[primary.id].url },
     insights: {
       ...primary.bundle.insights,
+      ...(minutely ? { minutely } : {}),
       lifeIndices: primary.bundle.insights?.lifeIndices ?? [],
       airTrend: primary.bundle.air ? primary.bundle.insights?.airTrend ?? [] : openMeteo?.bundle.insights?.airTrend ?? [],
       coverage: {
         ...(primary.bundle.insights?.coverage ?? { minutelyAvailable: false, alertsAvailable: false }),
+        minutelyAvailable: Boolean(minutely),
         alertsAvailable: alerts.length > 0 || sources.some((source) => source.bundle.insights?.coverage.alertsAvailable),
         hourlyCount: hours.length, dailyCount: days.length,
       },
@@ -223,16 +234,21 @@ export async function buildFusedBundle(env: Env, query: ScreenQuery, name: strin
   fused.days = fused.days.slice(0, Math.max(query.days, primary.bundle.days.length));
   fused.insights!.coverage.dailyCount = fused.days.length;
   const active = new Set(available.map((source) => source.id));
+  const openMeteo = available.find((source) => source.id === 'open-meteo');
+  const minutelyFromOpenMeteo = (primary.bundle.insights?.minutely?.precipitation.length ?? 0) === 0
+    && (openMeteo?.bundle.insights?.minutely?.precipitation.length ?? 0) > 0;
   const ids = ['caiyun', 'open-meteo', 'met-norway', 'nws'] as const;
   const sources: NonNullable<WeatherInsights['sources']> = ids.map((id, index) => {
-    if (active.has(id)) return sourceStatus(id, id === primary.id && primary.id === 'caiyun' ? 'used' : 'fallback');
+    if (active.has(id)) {
+      const detail = id === 'open-meteo' && minutelyFromOpenMeteo ? '短时降水按 15 分钟粒度兜底' : undefined;
+      return sourceStatus(id, id === primary.id && primary.id === 'caiyun' ? 'used' : 'fallback', detail);
+    }
     const result = results[index]!;
     if (result.status === 'fulfilled' && result.value === null) return sourceStatus(id, 'unavailable', '当前位置不在覆盖范围', 'out-of-coverage');
     if (id === 'caiyun' && !env.CAIYUN_APP_KEY) return sourceStatus(id, 'unavailable', '服务端未配置凭据', 'not-configured');
     if (result.status === 'rejected') console.warn(`weather source ${id} failed`, result.reason instanceof Error ? result.reason.message : String(result.reason));
     return sourceStatus(id, 'unavailable', '请求失败或数据无效', 'request-failed');
   });
-  const openMeteo = available.find((source) => source.id === 'open-meteo');
   sources.push(sourceStatus('cams', openMeteo?.openMeteo?.air?.current ? 'fallback' : 'unavailable', openMeteo?.openMeteo?.air?.current ? undefined : '空气与紫外线接口未返回', openMeteo?.openMeteo?.air?.current ? undefined : 'partial'));
   fused.insights = {
     ...fused.insights,

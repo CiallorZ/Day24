@@ -4,7 +4,7 @@
 
 ## 当前数据源
 
-主源为彩云天气 v2.6 综合天气接口，Open-Meteo、MET Norway 提供全球补充与独立兜底，NOAA NWS 在美国覆盖地区补充官方观测和预警，CAMS 补充紫外线、美标空气和趋势。和风天气 v1 代码保留，但没有凭据时不会进入生产请求路径。
+主源为彩云天气 v2.6 综合天气接口，Open-Meteo、MET Norway 提供全球补充与独立兜底，NOAA NWS 在美国覆盖地区补充官方观测和预警，CAMS 补充紫外线、美标空气和趋势。当前彩云套餐不返回分钟级降水时，Open-Meteo `minutely_15` 提供 15 分钟粒度短时降水兜底。和风天气 v1 代码保留，但没有凭据时不会进入生产请求路径。
 
 来源覆盖、额度、字段、许可和算法详见 [`docs/18-weather-sources-fusion.md`](../../docs/18-weather-sources-fusion.md)。
 
@@ -15,7 +15,7 @@
 | 空气 | 彩云国标/美标 AQI；CAMS 美标 AQI 兜底、48 小时趋势、PM2.5、PM10、O₃、NO₂、SO₂、CO |
 | 生活指数 | 紫外线、舒适度、穿衣、洗车、感冒风险 |
 | 天文 | 日出、日落，并结合本地算法计算正午、黄金时刻和日照长度 |
-| 增强能力 | 分钟级降水与预警按套餐实际返回映射，未返回时明确标注覆盖状态 |
+| 增强能力 | 短时降水优先彩云分钟级，缺测时由 Open-Meteo 15 分钟降水兜底；预警按实际上游能力映射 |
 
 城市搜索使用本地城市目录，避免额外消耗天气 API 配额。
 
@@ -39,11 +39,38 @@ curl "localhost:8787/v1/screen?lat=39.9042&lon=116.4074&tz=Asia/Shanghai&hours=4
 
 生产环境使用 `wrangler secret put CAIYUN_APP_KEY`、`CAIYUN_APP_SECRET` 和可选的 `CLIENT_KEY`，不要把凭据写入 `wrangler.toml` 或 `EXPO_PUBLIC_` 变量。
 
+## 远程降雨与预警推送
+
+BFF 同时承担推送订阅与扫描，客户端不持有任何推送密钥：
+
+| 路由 | 作用 |
+|---|---|
+| `POST /v1/push/subscribe` | 登记 Expo Token、当前城市、时区与降雨/预警偏好 |
+| `POST /v1/push/unsubscribe` | 删除订阅与事件状态 |
+| `POST /v1/push/run` | 手动扫描一次，需 `Authorization: Bearer <PUSH_ADMIN_KEY>` |
+
+- `wrangler.toml` 已配置 `*/5 * * * *` cron，`scheduled()` 调用 `runPushSweep()`。
+- 订阅与状态以 `push:sub:<sha256(token)>`、`push:state:<sha256(token)>` 存入 KV；订阅 180 天、状态 30 天，关闭两个偏好或回执确认令牌失效时清理。
+- 扫描复用 `getScreenBundle()` 的 0.01° 网格缓存与同轮请求合并；天气全部失败时保留订阅、不写状态、不发推测内容。
+- 规则：按 `stepMinutes` 换算真实短时降水，降雨持续 5 分钟且在未来 15 分钟内提前提醒，雨停需连续 10 分钟干燥；15 分钟粒度文案带「约」；预警按 ID 去重、升级合并、过期忽略；每日最多 4 条、同类冷却 30 分钟、22:30–07:00 静默，仅红色预警绕过静默。
+- Expo 发送支持最多 100 条批量、临时错误重试、票据回执查询及 `DeviceNotRegistered` / `MismatchSenderId` / `InvalidPushToken` 清理。
+
+服务端 secrets：
+
+```bash
+npx wrangler secret put EXPO_PUSH_ACCESS_TOKEN   # 可选；Expo 开启 Enhanced Push Security 时配置
+npx wrangler secret put PUSH_ADMIN_KEY           # 可选；允许手动触发 /v1/push/run
+```
+
+`EXPO_PUSH_URL`、`EXPO_PUSH_RECEIPTS_URL` 仅用于测试代理。完整载荷、降级、配置与验收步骤见 [`docs/22-push-notifications.md`](../../docs/22-push-notifications.md)。
+
 ## 已部署环境
 
-生产地址为 `https://day24-bff.io2oul.workers.dev`。`DAY24_CACHE` 使用正式 KV，缓存键为 `screen:v6:multi-source:*`。彩云凭据和认证模式保存在 Worker secrets，客户端只接收聚合后的天气数据。
+生产地址为 `https://day24-bff.io2oul.workers.dev`。`DAY24_CACHE` 使用正式 KV，缓存键为 `screen:v7:multi-source:*`。彩云凭据和认证模式保存在 Worker secrets，客户端只接收聚合后的天气数据。
 
-2026-12-23 生产验收：健康检查 200；北京与纽约均返回 48 小时、7 日并通过契约；北京复测彩云、Open-Meteo、MET 与 CAMS 可用，第二次请求命中缓存；纽约返回 CAMS 美标空气与 3 条 NWS 预警；新加坡城市搜索返回真实坐标与时区。上游短时失败时保留来源状态并由其他真实来源接管。
+2026-12-23 生产验收：健康检查 200；北京、纽约、新加坡均返回 48 小时、7 日并通过契约；北京返回 `minutelyAvailable=true`、`stepMinutes=15`、9 个短时降水点与 Open-Meteo 兜底说明；纽约返回 CAMS 美标空气与 3 条 NWS 预警；新加坡真实降雨响应生成「当前有小雨，预计约 90 分钟后转停。」。上游短时失败时保留来源状态并由其他真实来源接管。
+
+当前线上 Worker 已部署 `1.1.0` 开发版（Version ID `d35cfb14-a665-4d35-b92a-eaa5d03b05ac`），远程推送路由与 `*/5 * * * *` cron 已生效；`PUSH_ADMIN_KEY` 与 `EXPO_PUSH_ACCESS_TOKEN` 尚未配置，配置后可手动触发 `/v1/push/run` 并启用 Expo 安全模式。
 
 App 禁止明文 HTTP。生产默认连接 `https://day24-bff.io2oul.workers.dev`，也可用 `EXPO_PUBLIC_BFF_URL` 覆盖。局域网 HTTP 仅限临时测试构建，在仓库外的构建副本单独开启，不把该网络配置带回主工程。
 
@@ -65,6 +92,9 @@ source-catalog.ts    来源署名与可信度权重
 catalog.ts           本地城市目录与搜索
 qweather.ts          备用源取数与重试
 mappers.ts           共享单位换算与备用源映射
+push.ts              推送订阅、Expo 批量投递、回执与定时扫描
+push-events.ts       降雨/预警事件研判、静默、冷却与每日预算
+screen-cache.ts      屏幕缓存校验、5 分钟缓存与并发合并
 ```
 
 `ScreenBundle.parse` 在 Worker 出口和客户端入口各执行一次。风向会归一化到 `0…359`，降水概率统一为 `0…1`，日降水的 `avg` 保留为平均降水强度，不作为累计降水量展示。
@@ -73,7 +103,7 @@ mappers.ts           共享单位换算与备用源映射
 
 - `screen:*` 缓存 300 秒，响应头 `x-cache: hit|miss` 可用于检查命中。
 - 同一网格的并发请求由 `inflight` 合并，避免重复消耗上游配额。
-- 彩云分钟级降水或预警缺失不会阻塞整屏，覆盖信息通过 `insights.coverage` 传给 UI。
+- 彩云分钟级降水缺失时由 Open-Meteo `minutely_15` 兜底（最多 9 点、15 分钟步长），两条来源都缺失才标记 `minutelyAvailable=false`；覆盖信息通过 `insights.coverage` 传给 UI。
 - 四个天气源独立降级，NWS 非覆盖地区不请求；全部失败才返回错误，客户端使用此前的真实快照兜底。
 - 公共源按 `max-age`/`Expires` 缓存并支持 `If-Modified-Since`，避免重复消耗配额。
 

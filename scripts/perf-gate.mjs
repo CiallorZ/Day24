@@ -50,11 +50,21 @@ try {
   if (kb > kbBudget) failures.push(`${line} —— 超预算`);
   else notes.push(`✓ ${line}`);
 
-  // 请求数由架构保证：/v1/screen 一次拿全；这里做静态断言防止有人偷偷加第二个端点
+  // 首屏请求数由架构保证：/v1/screen 一次拿全。推送订阅/退订/管理端点是独立后台能力，
+  // 不参与首屏数据请求，但这里仍会拦截未知天气端点。
   const bffIndex = readFileSync(join(ROOT, 'apps/bff/src/index.ts'), 'utf8');
-  const handlers = (bffIndex.match(/url\.pathname === ROUTES\./g) ?? []).length;
-  if (handlers > 3) failures.push(`BFF 路由数 ${handlers} 超出预期（只应有 screen / search / health）`);
-  else notes.push(`✓ 路由数 ${handlers}，首屏请求数 = ${Math.min(reqBudget, 1)}`);
+  const routeRefs = [...new Set([...bffIndex.matchAll(/url\.pathname === ROUTES\.(\w+)/g)].map((match) => match[1]))];
+  const pushRoutes = new Set(['pushSubscribe', 'pushUnsubscribe', 'pushRun']);
+  const screenRoutes = new Set(['screen', 'search', 'health']);
+  const unknownRoutes = routeRefs.filter((name) => !screenRoutes.has(name) && !pushRoutes.has(name));
+  const missingRoutes = [...screenRoutes].filter((name) => !routeRefs.includes(name));
+  const screenCount = (bffIndex.match(/url\.pathname === ROUTES\.screen\b/g) ?? []).length;
+  if (screenCount !== 1 || missingRoutes.length > 0 || unknownRoutes.length > 0) {
+    failures.push(`BFF 路由异常：${routeRefs.join(', ') || '无'}（首屏只应有 screen / search / health）`);
+  } else {
+    const pushCount = routeRefs.filter((name) => pushRoutes.has(name)).length;
+    notes.push(`✓ 路由 ${routeRefs.length} 个（推送 ${pushCount}），首屏请求数 = ${Math.min(reqBudget, 1)}`);
+  }
 } catch (e) {
   failures.push(`无法生成响应样本（需要 tsx）：${String(e.message).split('\n')[0]}`);
 }

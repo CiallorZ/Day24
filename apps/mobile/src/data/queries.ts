@@ -103,12 +103,13 @@ export function useScreen() {
 }
 
 /** 首屏用：有快照就立刻渲染，不必等网络 */
-export async function primeFromSnapshot(): Promise<void> {
-  if (provider.id !== 'bff') return;
+export async function primeFromSnapshot(): Promise<boolean> {
+  if (provider.id !== 'bff') return false;
   const { place, units, aqiScale } = useSettings.getState();
   const key = screenKey({ id: place.id, lat: place.lat, lon: place.lon, units, aqiScale, hours: 48, days: 7 });
   const bundle = await readSnapshot(JSON.stringify(key));
   if (bundle && !queryClient.getQueryData(key)) queryClient.setQueryData<ScreenResult>(key, { bundle, fromSnapshot: true }, { updatedAt: 0 });
+  return Boolean(bundle || queryClient.getQueryData(key));
 }
 
 /** 开屏预取与三主屏共享同一个 QueryClient 和查询键。 */

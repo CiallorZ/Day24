@@ -34,6 +34,9 @@ test('metric:v2 实况与空气质量：气压 Pa 转 hPa、风速已为 km/h、
   assert.equal(current.pressure, 1010);
   assert.equal(current.wind.speed, 18);
   assert.equal(current.precip.mmPerHour, 2);
+  assert.equal(current.condition, 'drizzle');
+  assert.equal(current.text, '小雨');
+  assert.equal(current.precip.type, 'rain');
   const air = mapCaiyunAir(realtime.air_quality, 'cn', '2026-12-22T00:00:00Z');
   assert.equal(air?.aqi, 42);
   assert.equal(mapCaiyunAir(realtime.air_quality, 'us', '2026-12-22T00:00:00Z')?.aqi, 58);
@@ -109,6 +112,8 @@ test('彩云完整聚合通过契约，保留套餐实际返回的覆盖范围',
     assert.equal(bundle.insights?.minutely?.description, '未来一小时不会下雨');
     assert.deepEqual(bundle.insights?.minutely?.precipitation, [0, 0.1]);
     assert.deepEqual(bundle.insights?.minutely?.probability, [0, 0.1, 0.2, 0.1]);
+    assert.equal(bundle.insights?.minutely?.stepMinutes, 1);
+    assert.equal(bundle.insights?.minutely?.source, 'caiyun');
     // 没有生效预警不等于上游不支持预警；覆盖能力按接口能力标注。
     assert.equal(bundle.insights?.coverage.alertsAvailable, true);
   } finally {

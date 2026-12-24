@@ -1,6 +1,7 @@
 import { WeatherText, type AirQuality, type Alert, type CurrentWeather, type DayPoint, type HourPoint, type LifeIndex, type Units, type WeatherCode, type WeatherInsights } from '@day24/contract';
 import { compassZh } from '@day24/core';
 import type { CaiyunResponse, CaiyunValue } from './caiyun.js';
+import { reconcileCurrentWeather } from './weather-semantics.js';
 
 const round = (value: number) => Math.round(value * 10) / 10;
 const temperature = (celsius: number, units: Units) => round(units === 'metric' ? celsius : celsius * 1.8 + 32);
@@ -25,16 +26,15 @@ export function caiyunWeatherCode(skycon: string): WeatherCode {
 
 export function mapCaiyunCurrent(dto: CaiyunResponse['result']['realtime'], units: Units, observedAt: string): CurrentWeather {
   const condition = caiyunWeatherCode(dto.skycon);
-  const wet = condition.includes('Rain') || ['rain', 'drizzle', 'thunder'].includes(condition);
-  return {
+  return reconcileCurrentWeather({
     observedAt, condition, text: WeatherText[condition],
     temperature: temperature(dto.temperature, units), feelsLike: temperature(dto.apparent_temperature, units),
     humidity: clamp(dto.humidity), dewPoint: temperature(dto.temperature - (100 - dto.humidity * 100) / 5, units),
     pressure: round(dto.pressure / 100), visibility: distance(dto.visibility, units),
     uvIndex: dto.life_index?.ultraviolet?.index === undefined ? undefined : clamp(Math.round(dto.life_index.ultraviolet.index), 15), cloudCover: clamp(dto.cloudrate),
     wind: { speed: speed(dto.wind.speed, units), scale: windScale(dto.wind.speed), degree: direction(dto.wind.direction), compass: compassZh(dto.wind.direction) },
-    precip: { mmPerHour: amount(dto.precipitation.local.intensity, units), type: ['snow', 'heavySnow'].includes(condition) ? 'snow' : wet ? 'rain' : 'none' },
-  };
+    precip: { mmPerHour: amount(dto.precipitation.local.intensity, units), type: 'none' },
+  }, units);
 }
 
 export function mapCaiyunAir(dto: CaiyunResponse['result']['realtime']['air_quality'], scale: 'cn' | 'us', at: string): AirQuality | null {
@@ -102,7 +102,14 @@ export function caiyunInsights(dto: CaiyunResponse['result'], scale: 'cn' | 'us'
   return {
     summary: dto.forecast_keypoint, hourlySummary: dto.hourly.description, lifeIndices,
     airTrend: mapCaiyunAir(dto.realtime.air_quality, scale, '') ? (dto.hourly.air_quality?.aqi ?? []).map((item) => ({ at: item.datetime, aqi: item.value[scale === 'cn' ? 'chn' : 'usa'] })) : [],
-    minutely: minutely ? { description: minutely.description, precipitation: minutely.precipitation_2h.slice(0, 120), probability: minutely.probability?.slice(0, 4) ?? [], accumulation: minutely.accumulation?.slice(0, 2) ?? [] } : undefined,
+    minutely: minutely ? {
+      description: minutely.description,
+      precipitation: minutely.precipitation_2h.slice(0, 120),
+      probability: minutely.probability?.slice(0, 4) ?? [],
+      accumulation: minutely.accumulation?.slice(0, 2) ?? [],
+      stepMinutes: 1,
+      source: 'caiyun',
+    } : undefined,
     coverage: {
       hourlyCount: dto.hourly.temperature.length,
       dailyCount: dto.daily.temperature.length,

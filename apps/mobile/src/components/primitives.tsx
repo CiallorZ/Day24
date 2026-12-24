@@ -16,12 +16,15 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Animated, { useSharedValue, withTiming, useAnimatedProps, useAnimatedStyle } from 'react-native-reanimated';
+import { useReducedMotion, withSpring } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { layout, motion, radius, stroke, type as typeScale } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { figureScale, font, tabular, type FigureSize, type TypeRole } from '@/design/typography';
 import { chipShadow, glassShadow } from '@/design/elevation';
 import { Icon, type IconName } from '@/design/icons';
 import { withAlpha } from '@/lib/color';
+import { GlassPressable, GlassSurface } from './glass';
 
 /* ============================ Text ============================ */
 
@@ -98,6 +101,18 @@ export function Panel({
         style,
       ]}
     >
+      <LinearGradient
+        pointerEvents="none"
+        colors={[
+          withAlpha(c.markerRing, isDark ? 0.055 : 0.22),
+          withAlpha(c.markerRing, 0),
+          withAlpha(c.ink, isDark ? 0.07 : 0.012),
+        ]}
+        locations={[0, 0.46, 1]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
       {children}
     </View>
   );
@@ -107,9 +122,9 @@ export function Panel({
 export function PanelHead({ title, summary }: { title: string; summary?: string }) {
   return (
     <View style={styles.panelHead}>
-      <T role="panelTitle" style={{ flexShrink: 1 }}>{title}</T>
+      <T role="panelTitle" style={{ flexShrink: 1, minWidth: 0 }}>{title}</T>
       {summary ? (
-        <T role="note" tabularNums style={{ flexShrink: 1, textAlign: 'right' }}>
+        <T role="note" tabularNums style={{ flexShrink: 1, minWidth: 0, maxWidth: '54%', textAlign: 'right' }}>
           {summary}
         </T>
       ) : null}
@@ -265,7 +280,7 @@ export function Row({ icon, title, sub, value, current, past, chevron, onPress, 
         ) : null}
       </View>
       {value !== undefined ? (
-        <T role={current ? 'rowValueCurrent' : 'rowValue'} tabularNums numberOfLines={1}>
+        <T role={current ? 'rowValueCurrent' : 'rowValue'} tabularNums numberOfLines={1} style={{ flexShrink: 1, maxWidth: '48%', textAlign: 'right' }}>
           {value}
         </T>
       ) : null}
@@ -308,7 +323,7 @@ export function Stamps({ items }: { items: StampItem[] }) {
           </>
         );
         return (
-          <View key={it.label} style={[{ flex: 1 }, items.length > 2 && i > 0 && !trailing && { alignItems: 'center' }, trailing && { alignItems: 'flex-end' }]}>
+          <View key={it.label} style={[{ flex: 1, minWidth: 0 }, items.length > 2 && i > 0 && !trailing && { alignItems: 'center' }, trailing && { alignItems: 'flex-end' }]}>
             {it.onPress ? (
               <Pressable
                 accessibilityRole="button"
@@ -340,13 +355,16 @@ export function Segmented<T extends string>({
   onChange: (key: T) => void;
 }) {
   const { c, isDark } = useTheme();
+  const reduced = useReducedMotion();
   const index = Math.max(0, items.findIndex((i) => i.key === value));
   const x = useSharedValue(index);
   const [trackWidth, setTrackWidth] = useState(0);
 
   useEffect(() => {
-    x.value = withTiming(index, { duration: motion.duration.fast });
-  }, [index, x]);
+    x.value = reduced
+      ? index
+      : withSpring(index, { duration: motion.tabPillSlide, dampingRatio: motion.tabPillDampingRatio });
+  }, [index, reduced, x]);
 
   const itemWidth = Math.max(0, trackWidth - layout.segmentedInset * 2) / items.length;
   const pill = useAnimatedStyle(() => ({
@@ -355,30 +373,45 @@ export function Segmented<T extends string>({
   }));
 
   return (
-    <View onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)} style={[styles.segmentTrack, { backgroundColor: c.well, borderRadius: radius.capsule }]}>
-      <Animated.View
-        style={[
-          styles.segmentPill,
-          pill as never,
-          {
-              backgroundColor: isDark ? withAlpha(c.ink3, 0.55) : c.markerRing,
-            borderRadius: radius.capsule,
-            ...chipShadow(c.ink, isDark),
-          },
-        ]}
-      />
-      {items.map((it) => (
-          <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: it.key === value }} style={styles.segmentItem} onPress={() => onChange(it.key)}>
-          <Text
-            style={[
-              font('chip'),
-              { color: c.ink, fontWeight: it.key === value ? '600' : '500' },
+    <View onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)} style={styles.segmentHost}>
+      <GlassSurface tone="control" shapeRadius={radius.capsule} style={styles.segmentTrack}>
+        <Animated.View
+          style={[
+            styles.segmentPill,
+            pill as never,
+            {
+              backgroundColor: isDark ? withAlpha(c.ink3, 0.48) : withAlpha(c.markerRing, 0.90),
+              borderColor: withAlpha(c.tint, 0.28),
+              borderRadius: radius.capsule,
+              ...chipShadow(c.ink, isDark),
+            },
+          ]}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[
+              withAlpha(c.markerRing, isDark ? 0.16 : 0.56),
+              withAlpha(c.markerRing, 0.02),
+              withAlpha(c.ink, isDark ? 0.10 : 0.02),
             ]}
+            locations={[0, 0.5, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
+        {items.map((it) => (
+          <Pressable
+            key={it.key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: it.key === value }}
+            style={styles.segmentItem}
+            onPress={() => onChange(it.key)}
           >
-            {it.label}
-          </Text>
-        </Pressable>
-      ))}
+            <Text style={[font('chip'), { color: it.key === value ? c.ink : c.ink2, textAlign: 'center' }]}>
+              {it.label}
+            </Text>
+          </Pressable>
+        ))}
+      </GlassSurface>
     </View>
   );
 }
@@ -390,35 +423,27 @@ export function QuickActions({
 }: {
   items: Array<{ key: string; icon: IconName; label: string; accessibilityLabel?: string; accent?: boolean; onPress?: () => void }>;
 }) {
-  const { c, isDark } = useTheme();
+  const { c } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const twoColumns = width < 345 || fontScale > 1.25;
   return (
     <View style={[styles.qaRow, twoColumns && { flexWrap: 'wrap' }]}>
       {items.map((it) => (
-        <Pressable
+        <GlassPressable
           key={it.key}
           accessibilityRole="button"
           accessibilityLabel={it.accessibilityLabel ?? it.label}
           onPress={it.onPress}
-          style={({ pressed }) => [
-            styles.qaTile,
-              twoColumns && { flexBasis: '46%' },
-            {
-              backgroundColor: c.glass,
-              borderTopColor: c.rim,
-              borderBottomColor: c.rimLow,
-              ...glassShadow(c.ink, isDark),
-              transform: [{ scale: pressed ? motion.pressScale : 1 }],
-              opacity: pressed ? motion.pressOpacity : 1,
-            },
-          ]}
+          tone="control"
+          shapeRadius={radius.tile}
+          containerStyle={twoColumns ? styles.qaTileWrapTwo : styles.qaTileWrap}
+          style={styles.qaTile}
         >
           <Icon name={it.icon} size={22} color={it.accent ? c.tint : c.ink2} />
-            <Text style={[font('chip'), { color: c.ink, marginTop: 7, textAlign: 'center' }]}>
+          <Text style={[font('chip'), { color: c.ink, marginTop: 7, textAlign: 'center' }]}>
             {it.label}
           </Text>
-        </Pressable>
+        </GlassPressable>
       ))}
     </View>
   );
@@ -438,7 +463,7 @@ export function StatTile({ label, pairs, note }: { label: string; pairs: FigureP
   );
 }
 
-/** 单行面板：72pt，22pt 图标 + 17/600 标题 + 15 灰副行 + chevron */
+/** 单行面板：72pt，22pt 图标 + 17/500 标题 + 15 灰副行 + chevron */
 export function SingleRowPanel({
   icon,
   title,
@@ -452,35 +477,27 @@ export function SingleRowPanel({
   accent?: boolean;
   onPress?: () => void;
 }) {
-  const { c, isDark } = useTheme();
+  const { c } = useTheme();
   return (
-    <Pressable
+    <GlassPressable
       accessibilityRole="button"
       accessibilityLabel={[title, sub].filter(Boolean).join('，')}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.singleRow,
-        {
-          backgroundColor: c.glass,
-          borderRadius: radius.tile,
-          borderTopColor: c.rim,
-          borderBottomColor: c.rimLow,
-          ...glassShadow(c.ink, isDark),
-          transform: [{ scale: pressed ? motion.pressScale : 1 }],
-        },
-      ]}
+      tone="control"
+      shapeRadius={radius.tile}
+      style={styles.singleRow}
     >
       <Icon name={icon} size={22} color={accent ? c.tint : c.ink2} />
       <View style={{ flex: 1, marginLeft: 14, minWidth: 0 }}>
         <T role="rowTitleCurrent">{title}</T>
         {sub ? (
-            <T role="note" style={{ marginTop: 2 }}>
+          <T role="note" style={{ marginTop: 2 }}>
             {sub}
           </T>
         ) : null}
       </View>
       <Icon name="chevron" size={15} color={c.ink3} />
-    </Pressable>
+    </GlassPressable>
   );
 }
 
@@ -512,23 +529,22 @@ const styles = StyleSheet.create({
   stamps: { flexDirection: 'row', marginTop: 10, paddingHorizontal: 2 },
   segmentTrack: {
     flexDirection: 'row',
-    height: layout.segmentedHeight,
+    minHeight: layout.segmentedHeight,
     padding: layout.segmentedInset,
     position: 'relative',
   },
-  segmentPill: { position: 'absolute', top: 2, bottom: 2, left: 2 },
-  segmentItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  segmentHost: { width: '100%' },
+  segmentPill: { position: 'absolute', top: 2, bottom: 2, left: 2, overflow: 'hidden', borderWidth: stroke.hairline },
+  segmentItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 5, paddingHorizontal: 4 },
   qaRow: { flexDirection: 'row', gap: 10 },
+  qaTileWrap: { flex: 1, minWidth: 0 },
+  qaTileWrapTwo: { flexBasis: '46%', flexGrow: 1, minWidth: 0 },
   qaTile: {
-    flex: 1,
     minHeight: 72,
     paddingVertical: 8,
     paddingHorizontal: 3,
-    borderRadius: radius.tile,
     alignItems: 'center',
     justifyContent: 'center',
-    borderTopWidth: stroke.rim,
-    borderBottomWidth: stroke.rim,
   },
   singleRow: {
     flexDirection: 'row',
@@ -536,7 +552,5 @@ const styles = StyleSheet.create({
     minHeight: 72,
     paddingVertical: 10,
     paddingHorizontal: 18,
-    borderTopWidth: stroke.rim,
-    borderBottomWidth: stroke.rim,
   },
 });

@@ -1,4 +1,4 @@
-import { ScrollView, View } from 'react-native';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { Panel, Row, T } from '@/components/primitives';
 import { Atmosphere } from '@/components/Atmosphere';
 import { Toolbar } from '@/components/chrome';
 import { provider } from '@/data/providers';
+import { BottomSafeVeil, StatusBarVeil } from '@/components/Immersive';
 
 export type LegalPage = 'about' | 'privacy' | 'licenses' | 'terms';
 
@@ -27,9 +28,10 @@ const pages: Record<LegalPage, { title: string; subtitle: string; sections: Arra
       { title: '定位用途', body: '只有你主动选择使用当前位置时，App 才申请使用期间定位。坐标用于获取附近天气，不用于广告、跟踪或后台定位。' },
       { title: '保存在设备上的数据', body: '城市列表、阅读设置和最近的天气快照保存在系统应用沙箱。定位坐标取整到约 1 公里后保存，原始坐标不写入本地。清除应用数据或卸载应用即可删除。' },
       { title: '本地日出提醒', body: '只有你主动开启日出提醒时才申请通知权限。城市、未来日出时间和开关状态仅用于系统本地通知，不经过远程推送服务器。撤回权限或关闭提醒后不再发送。' },
+      { title: '远程降雨与预警提醒', body: '只有你主动开启降雨或预警提醒时，才申请通知权限并登记推送令牌。自建聚合层保存推送令牌、当前城市名称与取整到约 1 公里的坐标、时区、语言、提醒偏好，以及用于去重、静默和每日节流的事件状态，不包含账号、精确位置或后台定位。推送请求由聚合层经 HTTPS 发往 Expo Push Service，再经 Apple 或 Google 系统推送通道送达。关闭提醒时会请求清理订阅；在系统设置撤回通知权限后，应用会在下次启动或回到前台时同步停止并清理订阅。' },
       { title: '不采集的信息', body: '不读取通讯录、剪贴板、相册列表，不申请后台定位，不接入广告或社交 SDK，不出售个人信息。' },
-      { title: '网络与第三方', body: '真实天气模式下，取整后的城市坐标会经 HTTPS 发送到自建聚合层，再查询彩云、Open-Meteo、CAMS、MET Norway，以及美国覆盖地区的 NOAA NWS。定位期间系统地理编码服务也会处理取整坐标。开发预览的本地示例模式不需要上传位置，生产版本不会用示例数据替代真实请求。' },
-      { title: '你的选择', body: '你可以拒绝定位并手动选择城市。权限可在系统设置中随时撤回，拒绝权限不影响手动城市查询。' },
+      { title: '网络与第三方', body: '真实天气模式下，取整后的城市坐标会经 HTTPS 发送到自建聚合层，再查询彩云、Open-Meteo、CAMS、MET Norway，以及美国覆盖地区的 NOAA NWS。定位期间系统地理编码服务也会处理取整坐标。开启远程提醒后，聚合层会把推送令牌与通知内容交给 Expo Push Service，再由 Apple 或 Google 系统推送通道送达设备。开发预览的本地示例模式不需要上传位置，生产版本不会用示例数据替代真实请求。' },
+      { title: '你的选择', body: '你可以拒绝定位并手动选择城市，也可以分别关闭日出、降雨和预警提醒。权限可在系统设置中随时撤回，拒绝定位或通知权限都不影响手动查看天气。' },
     ],
   },
   licenses: {
@@ -57,16 +59,22 @@ const pages: Record<LegalPage, { title: string; subtitle: string; sections: Arra
 
 export function LegalScreen({ page }: { page: LegalPage }) {
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
   const router = useRouter();
   const content = pages[page];
   const version = Constants.expoConfig?.version ?? '—';
   const build = Constants.expoConfig?.android?.versionCode ?? Constants.expoConfig?.ios?.buildNumber;
   const versionLabel = build === undefined ? version : `${version} (${build})`;
+  const width = Math.min(windowWidth - insets.left - insets.right, layout.contentMaxWidthTablet);
 
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" />
-      <ScrollView style={{ marginTop: insets.top }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
+        showsVerticalScrollIndicator={false}
+      >
         <Toolbar back={() => router.back()} actions={[]} />
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="largeTitle">{content.title}</T>
@@ -87,6 +95,8 @@ export function LegalScreen({ page }: { page: LegalPage }) {
           ))}
         </View>
       </ScrollView>
+      <StatusBarVeil />
+      <BottomSafeVeil />
     </View>
   );
 }

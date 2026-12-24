@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layout } from '@/design/tokens';
@@ -6,11 +6,14 @@ import { Atmosphere } from '@/components/Atmosphere';
 import { PrimaryButton } from '@/components/chrome';
 import { Panel, T } from '@/components/primitives';
 import { useSettings } from '@/data/store';
+import { BottomSafeVeil, StatusBarVeil } from '@/components/Immersive';
 
 export default function OnboardingPage() {
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
   const router = useRouter();
   const complete = useSettings((state) => state.completeOnboarding);
+  const width = Math.min(windowWidth - insets.left - insets.right, layout.contentMaxWidthTablet);
   const enter = () => {
     complete();
     router.replace('/');
@@ -19,8 +22,19 @@ export default function OnboardingPage() {
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="scenic" />
-      <View style={{ flex: 1, paddingTop: insets.top + 36, paddingHorizontal: layout.pageMarginHero }}>
-        <T role="eyebrow">廿四时 DAY24</T>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          width,
+          alignSelf: 'center',
+          flexGrow: 1,
+          paddingTop: insets.top + 32,
+          paddingBottom: insets.bottom + layout.heroToPanelTight,
+          paddingHorizontal: layout.pageMarginHero,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <T role="eyebrow">廿四时</T>
         <T role="largeTitle" style={{ marginTop: 18 }}>天气预报，{'\n'}不必热闹。</T>
         <T role="note" style={{ marginTop: 10 }}>一眼看见今天的重点。需要时，再看逐时、多日与日出日落。</T>
         <View style={{ marginTop: 30, gap: layout.panelGap }}>
@@ -30,8 +44,10 @@ export default function OnboardingPage() {
         </View>
         <View style={{ flex: 1 }} />
         <PrimaryButton label="开始使用" icon="chevron" onPress={enter} />
-        <T role="note" style={{ marginTop: 12, marginBottom: insets.bottom + 16, textAlign: 'center' }}>手动选择城市即可体验，定位只在你主动选择时申请。</T>
-      </View>
+        <T role="note" style={{ marginTop: 12, textAlign: 'center' }}>手动选择城市即可体验，定位只在你主动选择时申请。</T>
+      </ScrollView>
+      <StatusBarVeil />
+      <BottomSafeVeil />
     </View>
   );
 }

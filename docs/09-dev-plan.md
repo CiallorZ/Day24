@@ -10,6 +10,8 @@
 
 多源实时进展：彩云、Open-Meteo、MET Norway、NOAA NWS 与 CAMS 已接入统一生产链路，字段级缺测、稳健融合、来源状态和降级说明见 [`18-weather-sources-fusion.md`](18-weather-sources-fusion.md)。生产 App 默认真实 BFF，Mock 仅限开发预览。
 
+远程推送进展（v1.1.0）：合约、BFF 订阅/退订/5 分钟 cron、分钟级降雨状态机、官方预警去重与升级、Expo 投递/回执清理、设置页开关和通知深链已完成；彩云套餐缺少分钟降水时改用 Open-Meteo `minutely_15` 真实 15 分钟粒度兜底，生产 Worker 已部署（`d35cfb14-a665-4d35-b92a-eaa5d03b05ac`）；真实系统送达尚待外部 EAS/FCM/APNs 配置，详见 [`22-push-notifications.md`](22-push-notifications.md)。
+
 ---
 
 ## 1. 进度快照
@@ -21,11 +23,11 @@
 | 3 | 效果图 7 张（亮 4 屏 + 暗 1 屏 + 2 画廊） | ✅ | `python3 design/shoot.py`、`design/gallery.py` 可复现 |
 | 4 | 可交互原型（零外链、三 Tab、弹层、亮暗） | ✅ | `prototype/index.html`；Playwright 交互验收通过，`console errors: []` |
 | 5 | 开发文档 01–08 | ✅ | `docs/` |
-| 6 | 契约 `@day24/contract` | ✅ | `npm run typecheck` + 13 个契约单测 |
-| 7 | 核心算法 `@day24/core` | ✅ | 20 个单测：日出日落对天文台 ±6 min、极昼/极夜、曲线切分 |
-| 8 | BFF `apps/bff`（聚合 / 缓存 / 降级 / 换算） | ✅ 四天气源与 CAMS 已联调 | 北京三源、纽约四源真实响应；`/healthz`、`/v1/screen` 已验证 |
-| 9 | App `apps/mobile`（9 路由 / 6 屏 / 11 组件 / 数据层） | 🚧 Android 独立 APK 已在模拟器与实体机运行；x86_64 生产/深色 Maestro 通过 | `mockups/device/weather/`，`reports/perf/2026-12-21-2509FPN0BC.json` |
-| 10 | 门禁：令牌 / 类型 / 单测 / 设计约束 / 性能 | ✅ | `npm run ci` 全绿（114 tests），真实多源响应约 3.21 KB gzip |
+| 6 | 契约 `@day24/contract` | ✅ | `npm run typecheck` + 15 个契约单测 |
+| 7 | 核心算法 `@day24/core` | ✅ | 25 个单测：日出日落对天文台 ±6 min、极昼/极夜、曲线切分 |
+| 8 | BFF `apps/bff`（聚合 / 缓存 / 降级 / 换算 / 推送） | ✅ 四天气源与 CAMS 已联调；推送路由与 cron 已部署 | 北京/新加坡/纽约真实响应；`/healthz`、`/v1/screen`、`/v1/push/*` 已验证（真实投递待凭据） |
+| 9 | App `apps/mobile`（9 路由 / 6 屏 / 11 组件 / 数据与通知层） | 🚧 Android 独立 APK 已在模拟器与实体机运行；x86_64 生产/深色 Maestro 通过；推送设置与深链已实现 | `mockups/device/weather/`，`reports/perf/2026-12-21-2509FPN0BC.json` |
+| 10 | 门禁：令牌 / 类型 / 单测 / 设计约束 / 性能 | ✅ | `npm run ci` 全绿（143 tests），真实多源响应约 3.29 KB gzip |
 | 11 | App 图标与启动图 | ✅ 占位版 | `python3 design/make-app-icons.py` 可复现，建议发布前由设计替换 |
 | 12 | E2E 冒烟（Maestro） | 🚧 Android Maestro 已通过，iOS 真机待运行 | 首次启动、三主屏、降水切换、日出日落、城市、深色；`apps/mobile/e2e/smoke.yaml` |
 | 13 | Sentry / EAS Update / 商店素材 | ⏳ | 需账号，见 P6 |
@@ -34,15 +36,26 @@
 
 ```
 ✓ tokens up to date
-# tests 114  # pass 114  # fail 0
+# tests 143  # pass 143  # fail 0
 ✓ 设计门禁通过（0 条警告）
-✓ 一屏响应：17.0 KB 原始 / 3.21 KB gzip（预算 6 KB）
-✓ 路由数 3，首屏请求数 = 1
+✓ 一屏响应：17.0 KB 原始 / 3.29 KB gzip（预算 6 KB）
+✓ 路由 6 个（推送 3），首屏请求数 = 1
 ```
 
 ---
 
 ## 2. 已验证 / 未验证
+
+**v1.1.0 远程降雨与预警推送（2026-12-23，开发中未发布）**
+
+- 共享契约新增 Expo Push Token 校验、订阅/退订请求、双通知渠道与节流常量；BFF 新增 `/v1/push/subscribe`、`/v1/push/unsubscribe`、`/v1/push/run` 与每 5 分钟 `scheduled()` 扫描，复用 `getScreenBundle` 的 0.01° 网格缓存和同轮请求合并。
+- 降雨按真实短时降水判断：彩云分钟级优先；彩云套餐未返回时由 Open-Meteo `minutely_15` 兜底（15 分钟累计量换算为 mm/h、最多 9 点约 2 小时、`stepMinutes=15`）。阈值 0.2 mm/h（与当前天气现象、短时描述共用 `PRECIP_THRESHOLD_MM_H`）、持续 5 分钟、未来 15 分钟窗口；雨快停需连续 10 分钟干燥。状态机按步长换算分钟与文案，15 分钟粒度用「约 N 分钟后」；支持开始/停止去重、120 分钟开始抑制、雨后 15 分钟抑制与 4 小时补报上限；缺测不猜测、不用 mock 替代。
+- 预警按 ID 去重、升级合并、过期忽略；按红橙黄蓝排序，红色预警绕过 22:30–07:00 静默；每日最多 4 条、同类型 30 分钟冷却，全部规则有单测。
+- BFF 使用 SHA-256 后的令牌作 KV key，坐标取整到 2 位小数，订阅 180 天、状态 30 天；Expo 票据/回执清理失效令牌，临时失败保留状态重试，KV 读取故障保留订阅且不重复发送（新增回归用例）。
+- App 设置页新增「消息推送」：降雨提醒、天气预警两个主动开关，仅开启时申请通知权限；Android 创建 `day24_rain` / `day24_alerts` 双渠道并配置品牌色与白底通知图标；iOS/Android 深链白名单接入 `/sun`、`/hourly` 与 `/alert/[id]`。
+- 隐私政策补充远程推送数据用途、经 Expo/Apple/Google 的传输链路，以及去重/静默/每日节流所需事件状态；启动、回前台与城市切换都会同步订阅，撤回权限或缺少配置时自动关闭本地偏好并清理服务端订阅。
+- 验证：根工程 143 项测试、移动端 21 项 Jest、移动端 TypeScript、Design/Release Manifest 合并、Android Hermes 导出与 Worker dry-run 通过；生产 Worker 已部署（`d35cfb14-a665-4d35-b92a-eaa5d03b05ac`，cron 已注册）；北京线上返回 15 分钟短时降水兜底，新加坡真实降雨 bundle 产出 `rain_start` 草稿，纽约 3 条 NWS 预警产出最高等级 `alert` 草稿。
+- 未验证：EAS projectId、Android `google-services.json`、iOS APNs 凭据与 `EXPO_PUSH_ACCESS_TOKEN` / `PUSH_ADMIN_KEY` 尚未配置；真机远程送达、系统渠道展示、点击深链与静默时段待凭据到位后验收。详见 [`22-push-notifications.md`](22-push-notifications.md)。
 
 **v1.0.0 模块去重、文案与正式发布（2026-12-23）**
 
@@ -220,7 +233,7 @@
 
 - **P4-1** 预警详情页（`app/alert/[id].tsx`）：级别、生效/失效时间、全文、来源。
 - **P4-2** 空气弹层补全：6 项污染物 + 建议文案（已有 `aqiAdvice`）。
-- **P4-3** 通知：日出提醒、降雨提醒、预警推送（`expo-notifications`，本地调度 + 权限引导）。
+- **P4-3** 通知：日出提醒（本地调度已完成）、降雨提醒与预警推送（1.1.0 远程链路与单测完成，真实系统送达待外部推送凭据与 Worker 部署）。
 - **P4-4** 深链 `day24://`：`/sun`、`/cities`、`/alert/:id` 可从通知与分享卡片进入。
 
 ### P5 · 打磨（M5，3 pd）
@@ -320,3 +333,7 @@ day24-v0.1.0/
 - 2026-12-22 产品详情走查：✅ 修复日落后次日日出语境、日均降水单位、多预警可达性、预警加载/失败状态及空气弹层小屏滚动；提醒按钮改为明确禁用态。72 项仓库测试、5 项移动端测试、完整 Maestro 与日落后/失效 ID/小屏大字号专项通过，双架构候选包构建成功。⛔ 通知能力、生产 Worker、正式签名和实体机验收未满足，本轮未提交、未推送、未发布。清单见 `docs/17-v0.2.3-detail-review.md`。
 - 2026-12-22 日出提醒补齐：✅ 本地通知未来 14 次调度、主动权限申请、拒绝兜底、关闭、持久化、前台与城市切换重排、通知深链和隐私说明完成。75 项仓库测试、10 项移动端测试、完整 Maestro、系统拒绝授权、14→0 闹钟、应用与模拟器系统重启、城市切换通过；短时探针确认通知展示及点击 `/sun`。🚧 iOS 与 ARM64 实体机通知和系统重启恢复待设备验证，本轮源码提交并推送，候选包不发布。
 - 2026-12-23 Dock 动效整改：✅ 按规范恢复 250ms `withSpring`，从动画当前位置接续拖动，加入速度吸附、连续图标/文字反馈与同向主屏转场；搜索按压、减少动态效果和原型手势同步完成。80 项仓库测试、移动端类型检查、完整 Maestro、ADB 双向拖动/回弹/轻扫、搜索和深色状态通过，原型 Playwright 无控制台错误。模拟器同脚本单轮慢帧 67.4%→63.1%，绝对慢帧仍高，需实体机复测，不能据此宣称帧率达标。
+- 2026-12-23 v1.1.0 远程推送：✅ 契约、BFF 订阅/退订/5 分钟 cron、降雨状态机、预警去重升级、静默与预算、Expo 票据/回执、KV 读取故障容错、设置页双开关与通知深链完成；✅ 彩云套餐缺少分钟降水，改为 Open-Meteo `minutely_15` 真实 15 分钟粒度兜底并部署 Worker（`d35cfb14-a665-4d35-b92a-eaa5d03b05ac`）；143 项仓库测试、21 项移动端测试、TypeScript、Debug/Release Manifest 合并、Android Hermes 导出与线上真实 bundle 研判通过。🚧 真实系统推送未验收：缺 EAS projectId、Android `google-services.json`、iOS APNs 与 Worker `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN`；早报（F-31）与每类阈值设置未实现。清单见 `docs/22-push-notifications.md`。
+- 2026-12-23 走查修正：✅ 今日最高以日预报为口径，逐时只剩尾部时段时显示「今日最高 31°」，不再把夜间时段误标为最高；✅ 生活建议移除彩云原始分值并修正「较不适宜 / 较易发 / 不易发」语义反转；✅ 12 小时制统一中文时段（早上 / 中午 / 下午 / 晚上 / 凌晨），修复 Android 英文 AM/PM；✅ 来源署名与城市副标题修正断词和时区占位，全局文本去掉 Android `balanced` 导致的词内换行，城市搜索补「正在查找」等待态；✅ 模拟器（Android 16 / 1080×2400）浅深色、12 小时制、底栏点击 / 横滑 / 按压、三主屏底部避让与日出页实拍复核。143 项仓库测试、移动端类型检查、9 套 38 项 Jest 通过；本轮未提交。
+- 2026-12-24 当前现象口径统一：✅ 新增 `weather-semantics.ts`，把有效降水阈值统一为 `0.2 mm/h`，彩云 / Open-Meteo / MET / NWS 映射与融合层、短时描述、降雨推送共用同一阈值与现象升级规则；修复雨夹雪 / 雷雨落成 `none`、短时「当前有…」误用两小时峰值的问题；生产抽查发现「实况小雨 + 短时序列首点为 0」的反向不一致，已用实况强度回填短时第 0 点并统一重写描述；158 项仓库测试、移动端类型检查与 9 套 38 项 Jest 通过；已部署 Worker（`76b3aeec-3b2c-47aa-8f4b-91234f8db2de`）并完成北京 / 上海 / 雅加达 / 西雅图 / 波哥大 / 悉尼生产响应核对。本轮未提交。
+- 2026-12-24 日级预报口径统一：✅ `reconcileDayForecast` 收口日级 `condition / pop`：单源「小雨 + 0%」视为概率缺测并采用其他来源有效概率；融合后高降水概率或达到阈值的降水强度会按来源权重升级主源干现象；最终不再输出「小雨 0%」。162 项仓库测试通过；已部署 Worker（`860ed427-dea7-49d4-aeb5-0562851e0f84`），生产复核伦敦 12-26（小雨 0%→56%）、纽约 12-25（少云 87%→雪 87%），北京 / 上海 / 广州 / 新加坡未复现降水现象配 0%。本轮未提交。

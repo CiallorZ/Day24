@@ -31,9 +31,11 @@ class GlassDockView(context: Context, appContext: AppContext) : ExpoView(context
   private var dark = false
   private var tintColor = Color.WHITE
   private var panelWidth = 0f
+  private var mode = "dock"
   private val density = resources.displayMetrics.density
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val renderer = if (Build.VERSION.SDK_INT >= 33) DockRenderer() else null
+  private val backdropRenderer = if (Build.VERSION.SDK_INT >= 31) BackdropRenderer() else null
   private var renderFailed = false
 
   init {
@@ -45,6 +47,7 @@ class GlassDockView(context: Context, appContext: AppContext) : ExpoView(context
     if (targetTag == tag) return
     targetTag = tag
     if (Build.VERSION.SDK_INT >= 33) renderer?.release()
+    if (Build.VERSION.SDK_INT >= 31) backdropRenderer?.release()
     if (isAttachedToWindow) connect()
     scheduleCapture()
   }
@@ -65,6 +68,14 @@ class GlassDockView(context: Context, appContext: AppContext) : ExpoView(context
     scheduleCapture()
   }
 
+  fun setMode(value: String) {
+    val next = if (value == "backdrop") "backdrop" else "dock"
+    if (mode == next) return
+    mode = next
+    dirty = true
+    scheduleCapture()
+  }
+
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
     connect()
@@ -76,6 +87,7 @@ class GlassDockView(context: Context, appContext: AppContext) : ExpoView(context
     removeCallbacks(captureTask)
     capturePosted = false
     if (Build.VERSION.SDK_INT >= 33) renderer?.release()
+    if (Build.VERSION.SDK_INT >= 31) backdropRenderer?.release()
     dirty = true
     super.onDetachedFromWindow()
   }
@@ -111,9 +123,29 @@ class GlassDockView(context: Context, appContext: AppContext) : ExpoView(context
 
   override fun onDraw(canvas: Canvas) {
     super.onDraw(canvas)
-    if (width == 0 || height == 0 || panelWidth <= 0) return
+    if (width == 0 || height == 0) return
     if (source == null && targetTag != null && isAttachedToWindow) connect()
     val target = source
+    if (mode == "backdrop") {
+      if (!renderFailed && Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated && target?.isAttachedToWindow == true && backdropRenderer != null) {
+        try {
+          if (dirty) {
+            val ownPosition = IntArray(2)
+            val targetPosition = IntArray(2)
+            getLocationInWindow(ownPosition)
+            target.getLocationInWindow(targetPosition)
+            backdropRenderer.capture(target, width, height, targetPosition[0] - ownPosition[0], targetPosition[1] - ownPosition[1], density)
+            dirty = false
+          }
+          backdropRenderer.draw(canvas)
+        } catch (failure: RuntimeException) {
+          renderFailed = true
+          Log.w("Day24Glass", "Using composited modal scrim after backdrop blur failed", failure)
+        }
+      }
+      return
+    }
+    if (panelWidth <= 0) return
     if (!renderFailed && Build.VERSION.SDK_INT >= 33 && canvas.isHardwareAccelerated && target?.isAttachedToWindow == true && renderer != null) {
       try {
         if (dirty) {
@@ -131,12 +163,62 @@ class GlassDockView(context: Context, appContext: AppContext) : ExpoView(context
         Log.w("Day24Glass", "Using composited dock after hardware capture failed", failure)
       }
     }
-    // Theme-aware fallback also covers first layout and target handover.
-    paint.color = tintColor
-    paint.alpha = 235
+    // Translucent composited fallback: first layout, target handover and
+    // unsupported capture paths must never regress into an opaque dark block.
+    val panelRight = panelWidth * density
     val radius = height / 2f
-    canvas.drawRoundRect(0f, 0f, panelWidth * density, height.toFloat(), radius, radius, paint)
+    paint.style = Paint.Style.FILL
+    paint.color = tintColor
+    paint.alpha = if (dark) 88 else 104
+    canvas.drawRoundRect(0f, 0f, panelRight, height.toFloat(), radius, radius, paint)
     canvas.drawRoundRect(width - height.toFloat(), 0f, width.toFloat(), height.toFloat(), radius, radius, paint)
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = max(1f, density * 0.75f)
+    paint.color = Color.WHITE
+    paint.alpha = if (dark) 38 else 86
+    canvas.drawRoundRect(0f, 0f, panelRight, height.toFloat(), radius, radius, paint)
+    canvas.drawRoundRect(width - height.toFloat(), 0f, width.toFloat(), height.toFloat(), radius, radius, paint)
+    paint.style = Paint.Style.FILL
+  }
+}
+
+@RequiresApi(31)
+private class BackdropRenderer {
+  private val node = RenderNode("Day24GlassBackdrop")
+  private val scale = 0.25f
+  private var effectKey: List<Any>? = null
+
+  fun capture(source: View, width: Int, height: Int, offsetX: Int, offsetY: Int, density: Float) {
+    val scaledWidth = max(1, ceil(width * scale).toInt())
+    val scaledHeight = max(1, ceil(height * scale).toInt())
+    node.setPosition(0, 0, scaledWidth, scaledHeight)
+    val recording = node.beginRecording(scaledWidth, scaledHeight)
+    try {
+      recording.scale(scale, scale)
+      recording.translate(offsetX.toFloat(), offsetY.toFloat())
+      source.draw(recording)
+    } finally {
+      node.endRecording()
+    }
+    val key = listOf(scaledWidth, scaledHeight, density)
+    if (effectKey != key) {
+      val blur = max(1f, 24f * density * scale)
+      node.setRenderEffect(RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP))
+      effectKey = key
+    }
+  }
+
+  fun draw(canvas: Canvas) {
+    val saved = canvas.save()
+    canvas.scale(1f / scale, 1f / scale)
+    canvas.drawRenderNode(node)
+    canvas.restoreToCount(saved)
+  }
+
+  fun release() {
+    node.discardDisplayList()
+    node.setRenderEffect(null)
+    effectKey = null
   }
 }
 
@@ -171,7 +253,7 @@ private class DockRenderer {
       shader.setFloatUniform("panelWidth", panel * scale)
       shader.setFloatUniform("margin", margin)
       shader.setFloatUniform("pixelDensity", density * scale)
-      shader.setFloatUniform("material", Color.red(tint) / 255f, Color.green(tint) / 255f, Color.blue(tint) / 255f, if (dark) 0.64f else 0.62f)
+      shader.setFloatUniform("material", Color.red(tint) / 255f, Color.green(tint) / 255f, Color.blue(tint) / 255f, if (dark) 0.46f else 0.44f)
       val blur = max(1f, 3.5f * density * scale)
       node.setRenderEffect(RenderEffect.createChainEffect(
         RenderEffect.createRuntimeShaderEffect(shader, "backdrop"),

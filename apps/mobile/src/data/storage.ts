@@ -9,6 +9,7 @@ export const kv = Storage;
 export const KEYS = {
   settings: 'day24.settings.v1',
   snapshot: 'day24.snapshot.v1',
+  pushToken: 'day24.push.token.v1',
 } as const;
 
 export async function readJSON<T>(key: string): Promise<T | null> {

@@ -32,15 +32,37 @@ export const formatDuration = (minutes: number) => {
   return `${h}h ${m}m`;
 };
 
-/** ISO → 地点本地「14:00」；12 小时制时带 AM/PM */
+function chineseClock(hour: number, minuteText: string): string {
+  const normalized = ((Math.trunc(hour) % 24) + 24) % 24;
+  const minute = minuteText.padStart(2, '0');
+  if (normalized === 0) return `凌晨12:${minute}`;
+  const period = normalized < 6 ? '凌晨' : normalized < 9 ? '早上' : normalized < 12 ? '上午' : normalized === 12 ? '中午' : normalized < 18 ? '下午' : '晚上';
+  return `${period}${normalized % 12 || 12}:${minute}`;
+}
+
+/** 地点本地 HH:mm → 24 小时制或中文 12 小时制 */
+export function formatLocalClock(clock: string, hour12 = false): string {
+  if (!hour12) return clock;
+  const match = /^(\d{1,2}):(\d{2})$/.exec(clock.trim());
+  if (!match) return clock;
+  return chineseClock(Number(match[1]), match[2]!);
+}
+
+/** ISO → 地点本地「14:00」；12 小时制时用中文时段，避免出现 AM/PM */
 export function formatClock(iso: string | Date, tz: string, hour12 = false): string {
   const d = typeof iso === 'string' ? new Date(iso) : iso;
-  return new Intl.DateTimeFormat(hour12 ? 'en-US' : 'en-GB', {
+  const clock = new Intl.DateTimeFormat('en-GB', {
     hour: '2-digit',
     minute: '2-digit',
-    hour12,
+    hour12: false,
     timeZone: tz,
   }).format(d);
+  if (!hour12) return clock;
+
+  const [hourText = '0', minuteText = '00'] = clock.split(':');
+  const hour = Number(hourText);
+  if (!Number.isFinite(hour)) return clock;
+  return chineseClock(hour, minuteText);
 }
 
 export function formatDateTime(iso: string, tz: string, hour12 = false): string {

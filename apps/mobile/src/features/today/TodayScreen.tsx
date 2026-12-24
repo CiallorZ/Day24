@@ -3,7 +3,7 @@
  * 首屏突出当前气温、天气场景和紧急通知，后续空气与生活信息向下展开。
  * 正文拥有独立滚动区域，顶部安全区与底部导航不覆盖内容。
  */
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, RefreshControl, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
@@ -32,8 +32,10 @@ import { InsightCarousel } from '@/components/InsightCarousel';
 import { buildHeroLine, buildSmartInsights, buildUvPlan, uvGuidance, type UvSource } from '@/lib/insights';
 import { tapLight } from '@/lib/haptics';
 import { SourceAttribution } from '@/components/SourceAttribution';
+import { StatusBarVeil } from '@/components/Immersive';
 import { useReducedMotion } from 'react-native-reanimated';
 import { alertLevelText } from '@/lib/alertGuidance';
+import { resolveTodayHigh } from '@/lib/todayHigh';
 
 export function TodayScreen() {
   const router = useRouter();
@@ -48,12 +50,18 @@ export function TodayScreen() {
   const hour12 = useSettings((state) => state.hour12);
   const placeName = useSettings((state) => state.place.name);
   const now = useNow();
-  const { data, isLoading, isError, refetch, isFetching, fromSnapshot } = useScreen();
+  const { data, isLoading, isError, refetch, fromSnapshot } = useScreen();
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [uvOpen, setUvOpen] = useState(false);
   const [weatherReplay, setWeatherReplay] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const reducedMotion = useReducedMotion();
   const listRef = useRef<FlashListRef<WeatherDetailKind>>(null);
+  const sceneRef = useRef<ComponentRef<typeof View>>(null);
+  const refresh = () => {
+    setRefreshing(true);
+    void refetch().finally(() => setRefreshing(false));
+  };
 
   const todayHours = data?.todayHours ?? data?.hours ?? [];
   const temperatures = useMemo(() => todayHours.map((hour) => hour.temperature), [todayHours]);
@@ -68,9 +76,12 @@ export function TodayScreen() {
   }
 
   const chartW = width - layout.pageMarginHero * 2 - layout.panelPadX * 2;
-  const maxTemp = Math.max(data.current.temperature, ...todayHours.map((h) => h.temperature));
-  const hottestHour = todayHours.find((h) => h.temperature === maxTemp);
   const today = data.days[0];
+  const todayHigh = resolveTodayHigh({
+    dailyMax: today?.max,
+    currentTemperature: data.current.temperature,
+    hours: todayHours,
+  });
   const peak = data.hours.reduce<(typeof data.hours)[number] | undefined>((best, hour) => hour.pop !== undefined && (!best || hour.pop > (best.pop ?? -1)) ? hour : best, undefined);
   const alert = data.alerts[0];
   const openAlert = (id: string) => {
@@ -104,7 +115,8 @@ export function TodayScreen() {
     tomorrowMax: tomorrowUv,
   });
   const planUv = uvPlan.value;
-  const planGuidance = planUv === undefined ? undefined : uvGuidance(planUv);
+  const planUvValue = planUv === undefined ? undefined : Math.round(planUv);
+  const planGuidance = planUvValue === undefined ? undefined : uvGuidance(planUvValue);
   const smartInsights = buildSmartInsights({
     now, timezone: data.place.tz, minTemp: today?.min ?? data.current.temperature, maxTemp: today?.max ?? data.current.temperature,
     feelsLike: data.current.feelsLike, upcoming: data.hours, humidity: data.current.humidity,
@@ -130,6 +142,7 @@ export function TodayScreen() {
 
   return (
     <View style={{ flex: 1 }}>
+      <View ref={sceneRef} collapsable={false} style={{ flex: 1 }}>
       <Atmosphere variant="scenic" condition={data.current.condition} />
       <FlashList
         ref={listRef}
@@ -138,10 +151,10 @@ export function TodayScreen() {
         keyExtractor={(item) => item}
         getItemType={(item) => item}
         renderItem={({ item }) => <WeatherDetailCard kind={item} data={data} width={width} hour12={hour12} />}
-        style={{ marginTop: insets.top }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingBottom: layout.scrollBottomInset + insets.bottom }}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: layout.scrollBottomInset + insets.bottom }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={isFetching} onRefresh={() => void refetch()} tintColor={c.ink3} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.ink3} progressViewOffset={insets.top} />}
         ListHeaderComponent={<>
         <Toolbar
           city={placeName}
@@ -185,11 +198,11 @@ export function TodayScreen() {
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: heroToPanel }}>
           <Panel variant="hero">
             <PanelHead title="今日气温" summary={today ? `${Math.round(today.min)}° – ${Math.round(today.max)}°` : undefined} />
-            {todayHours.length > 0 ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={tightFold ? 82 : 96} accessibilityLabel={`今日温度曲线，最低 ${Math.round(Math.min(...todayHours.map((hour) => hour.temperature)))} 度，最高 ${Math.round(maxTemp)} 度，现在 ${Math.round(data.current.temperature)} 度。`} /> : <T role="note">今天的逐时气温还没回来，先看下面的天气细节。</T>}
+            {todayHours.length > 0 ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={tightFold ? 82 : 96} accessibilityLabel={`今日温度曲线，最低 ${Math.round(Math.min(...todayHours.map((hour) => hour.temperature)))} 度，最高 ${Math.round(todayHigh.value)} 度，现在 ${Math.round(data.current.temperature)} 度。`} /> : <T role="note">今天的逐时气温还没回来，先看下面的天气细节。</T>}
             <Stamps
               items={[
-                { label: uvPlan.stampLabel, value: uvPlan.value === undefined ? '暂缺' : String(Math.round(uvPlan.value)), accent: uvPlan.value !== undefined && uvPlan.value >= 6, onPress: () => setUvOpen(true), accessibilityHint: '查看防晒建议' },
-                { label: hottestHour ? `最高 ${formatClock(hottestHour.at, data.place.tz, hour12)}` : '最高', value: `${Math.round(maxTemp)}°` },
+                { label: uvPlan.stampLabel, value: uvPlan.value === undefined ? '暂缺' : String(Math.round(uvPlan.value)), accent: planUvValue !== undefined && planUvValue >= 6, onPress: () => setUvOpen(true), accessibilityHint: '查看防晒建议' },
+                { label: todayHigh.hour ? `最高 ${formatClock(todayHigh.hour.at, data.place.tz, hour12)}` : '今日最高', value: `${Math.round(todayHigh.value)}°` },
               ]}
             />
           </Panel>
@@ -212,18 +225,21 @@ export function TodayScreen() {
         </View>
         }
       />
+      <StatusBarVeil />
+      </View>
 
       {/* 紫外线详情：防晒建议，并保留日出日落入口 */}
       <Sheet
         visible={uvOpen}
         onClose={() => setUvOpen(false)}
+        blurTarget={sceneRef}
         title="紫外线"
-        summary={planGuidance && planUv !== undefined ? `${uvPlan.label} ${Math.round(planUv)} · ${planGuidance.level}` : undefined}
+        summary={planGuidance && planUvValue !== undefined ? `${uvPlan.label} ${planUvValue} · ${planGuidance.level}` : undefined}
       >
         <View style={{ paddingHorizontal: 20 }}>
-          {planGuidance && planUv !== undefined ? (
+          {planGuidance && planUvValue !== undefined ? (
             <>
-              <Figure size="panel" pairs={[{ n: Math.round(planUv), u: 'UVI', animate: true }]} />
+              <Figure size="panel" pairs={[{ n: planUvValue, u: 'UVI', animate: true }]} />
               <T role="statement" style={{ marginTop: 4 }}>{planGuidance.advice}</T>
               {uvPlan.note ? <T role="note" style={{ marginTop: 6 }}>{uvPlan.note}</T> : null}
             </>
@@ -236,7 +252,7 @@ export function TodayScreen() {
               { source: 'todayMax' as UvSource, label: '今日最高', value: todayUvPeak },
               { source: 'tomorrowMax' as UvSource, label: '明日最高', value: tomorrowUv },
             ].filter((item): item is { source: UvSource; label: string; value: number } => item.value !== undefined && item.source !== uvPlan.source).map((item, index) => (
-              <Row key={item.label} first={index === 0} title={item.label} value={`${Math.round(item.value)} · ${uvGuidance(item.value).level}`} />
+              <Row key={item.label} first={index === 0} title={item.label} value={`${Math.round(item.value)} · ${uvGuidance(Math.round(item.value)).level}`} />
             ))}
           </View>
           <View style={{ marginTop: 18 }}>
@@ -245,7 +261,7 @@ export function TodayScreen() {
         </View>
       </Sheet>
 
-      <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} title="天气预警" summary={`${data.alerts.length} 条`}>
+      <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} blurTarget={sceneRef} title="天气预警" summary={`${data.alerts.length} 条`}>
         <View style={{ paddingHorizontal: 20 }}>
           <Panel variant="list" padded={false}>
             {data.alerts.map((item, index) => <Row

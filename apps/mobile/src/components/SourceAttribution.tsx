@@ -22,19 +22,29 @@ export function SourceAttribution({ data, prefix, coverage }: {
     review ? '来源之间有些分歧，已按可信度保留了更可靠的数据。' : undefined,
     singleSource ? `目前主要使用${sources[0]?.name ?? '单一来源'}，其他来源恢复后会自动加入校验。` : undefined,
   ].filter((note): note is string => Boolean(note));
+  const keepName = (name: string) => Array.from(name.replace(/\s+/g, '\u00A0')).join('\u2060');
   return (
     <View>
-      <Text style={[font('caption'), { color: c.ink2, textAlign: 'center', lineHeight: 18 }]}>
+      <Text
+        style={[font('caption'), { color: c.ink2, textAlign: 'center', lineHeight: 18 }]}
+      >
         {prefix ? `${prefix} · ` : ''}
         {coverageText ? `${coverageText} · ` : ''}
         {sources.map((source, index) => (
           <Text key={`${source.name}-${index}`}>
             {index > 0 ? ' · ' : ''}
-            <Text accessibilityRole="link" onPress={() => { if (source.url) void Linking.openURL(source.url); }} style={{ textDecorationLine: 'underline' }}>{source.name}</Text>
+            <Text accessibilityRole="link" onPress={() => { if (source.url) void Linking.openURL(source.url); }} style={{ textDecorationLine: 'underline' }}>{keepName(source.name)}</Text>
           </Text>
         ))}
       </Text>
-      {notes.map((note) => <Text key={note} style={[font('caption'), { color: c.ink2, textAlign: 'center', marginTop: 4, lineHeight: 18 }]}>{note}</Text>)}
+      {notes.map((note) => (
+        <Text
+          key={note}
+          style={[font('caption'), { color: c.ink2, textAlign: 'center', marginTop: 4, lineHeight: 18 }]}
+        >
+          {note}
+        </Text>
+      ))}
     </View>
   );
 }

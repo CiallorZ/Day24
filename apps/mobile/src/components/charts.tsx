@@ -6,7 +6,7 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import { Canvas, Circle, DashPathEffect, Group, LinearGradient, Path, RadialGradient, RoundedRect, vec } from '@shopify/react-native-skia';
-import { cancelAnimation, useDerivedValue, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { cancelAnimation, Easing, useDerivedValue, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useIsFocused } from 'expo-router';
 import { arcPoints, smoothPath, splitAtNow, splitByProgress, type Point } from '@day24/core';
 import { motion, stroke } from '@/design/tokens';
@@ -95,8 +95,8 @@ export function NowMarker({ x, y, radius = 30, active = false }: { x: number; y:
   const { c } = useTheme();
   const reduced = useReducedMotion();
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
-  const breath = useSharedValue(1);
-  const haloRadius = useDerivedValue(() => radius * breath.value);
+  const breath = useSharedValue(0);
+  const haloRadius = useDerivedValue(() => radius * (1 + (motion.markerBreathScale - 1) * (0.5 - 0.5 * Math.cos(breath.value * Math.PI * 2))));
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => setForeground(state === 'active'));
@@ -104,11 +104,11 @@ export function NowMarker({ x, y, radius = 30, active = false }: { x: number; y:
   }, []);
 
   useEffect(() => {
-    breath.value = 1;
+    breath.value = 0;
     // Mid-tier devices keep the marker and halo, but avoid continuously
     // redrawing every mounted Skia chart, including charts below the fold.
     const timer = active && foreground && !reduced && deviceTier() === 'high' ? setTimeout(() => {
-      breath.value = withRepeat(withTiming(motion.markerBreathScale, { duration: motion.duration.breathe }), -1, true);
+      breath.value = withRepeat(withTiming(1, { duration: motion.duration.breathe * 2, easing: Easing.linear }), -1, false);
     }, motion.duration.base) : undefined;
     return () => {
       if (timer !== undefined) clearTimeout(timer);
@@ -226,7 +226,7 @@ export function Dial({
       const a = ((i * 5 - 90) * Math.PI) / 180;
       const major = i % 9 === 0;
       const mid = i % 3 === 0;
-      const len = major ? 9 : mid ? 6 : 3;
+      const len = major ? 8 : mid ? 6 : 3;
       d += `M${(cx + Math.cos(a) * r).toFixed(2)} ${(cx + Math.sin(a) * r).toFixed(2)}L${(
         cx +
         Math.cos(a) * (r - len)
@@ -237,7 +237,7 @@ export function Dial({
 
   const arc = useMemo(() => {
     const a1 = ((direction - 90) * Math.PI) / 180;
-    const rr = r - 14;
+    const rr = r - 10;
     return {
       path: `M${cx} ${cx - rr}A${rr} ${rr} 0 ${direction > 180 ? 1 : 0} 1 ${(cx + Math.cos(a1) * rr).toFixed(2)} ${(cx + Math.sin(a1) * rr).toFixed(2)}`,
       x: cx + Math.cos(a1) * rr,
@@ -250,11 +250,11 @@ export function Dial({
       <Canvas style={{ width: size, height: size }}>
         <Path path={ticks} style="stroke" strokeWidth={1} color={c.ink3} strokeCap="round" />
         <Path path={arc.path} style="stroke" strokeWidth={4} strokeCap="round" color={c.tint} />
-        <Circle cx={arc.x} cy={arc.y} r={16} opacity={0.9}>
-          <RadialGradient c={vec(arc.x, arc.y)} r={16} colors={[withAlpha(c.glow, 0.8), withAlpha(c.glow, 0)]} />
+        <Circle cx={arc.x} cy={arc.y} r={14} opacity={0.9}>
+          <RadialGradient c={vec(arc.x, arc.y)} r={14} colors={[withAlpha(c.glow, 0.8), withAlpha(c.glow, 0)]} />
         </Circle>
-        <Circle cx={arc.x} cy={arc.y} r={8} color={c.markerRing} />
-        <Circle cx={arc.x} cy={arc.y} r={4.6} color={c.tint} />
+        <Circle cx={arc.x} cy={arc.y} r={7} color={c.markerRing} />
+        <Circle cx={arc.x} cy={arc.y} r={4} color={c.tint} />
       </Canvas>
       {/* 文字用 RN 渲染：Skia 的 Text 需要字体文件，系统字这里更合适 */}
       <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">

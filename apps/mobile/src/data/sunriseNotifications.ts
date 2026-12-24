@@ -12,14 +12,28 @@ export type SunriseReminderResult = {
 };
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+  handleNotification: async (notification) => {
+    const kind = notification.request.content.data?.kind;
+    return {
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: kind === 'alert' || kind === 'alert_upgrade',
+      shouldSetBadge: false,
+    };
+  },
 });
 
 const permitted = (permissions: Notifications.NotificationPermissionsStatus) =>
   permissions.granted || permissions.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
 
 async function prepareChannel(): Promise<void> {
-  await Notifications.setNotificationChannelAsync(CHANNEL_ID, { name: '日出提醒', importance: Notifications.AndroidImportance.DEFAULT });
+  await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+    name: '日出提醒',
+    importance: Notifications.AndroidImportance.DEFAULT,
+    sound: null,
+    enableVibrate: false,
+    showBadge: false,
+  });
 }
 
 async function notificationPermission(request: boolean): Promise<boolean> {

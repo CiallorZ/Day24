@@ -1,7 +1,8 @@
 import { sunTimes } from '@day24/core';
-import { WeatherText, type AirQuality, type DayPoint, type HourPoint, type ScreenBundle, type ScreenQuery, type WeatherCode } from '@day24/contract';
+import { WeatherText, type AirQuality, type DayPoint, type HourPoint, type ScreenBundle, type ScreenQuery, type WeatherCode, type WeatherInsights } from '@day24/contract';
 import { compassZh } from '@day24/core';
 import { UpstreamError } from './qweather.js';
+import { describeMinutely, reconcileCurrentWeather, reconcileMinutelyWithCurrent } from './weather-semantics.js';
 
 type Values = Array<number | null>;
 
@@ -66,6 +67,11 @@ export type OpenMeteoForecast = {
     wind_gusts_10m_max: Values;
     wind_direction_10m_dominant: Values;
   };
+  minutely_15?: {
+    time: number[];
+    precipitation?: Values;
+    precipitation_probability?: Values;
+  };
 };
 
 export type OpenMeteoData = { forecast: OpenMeteoForecast; air?: OpenMeteoAir };
@@ -73,6 +79,8 @@ export type OpenMeteoData = { forecast: OpenMeteoForecast; air?: OpenMeteoAir };
 const CURRENT = 'temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,is_day,precipitation,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m';
 const HOURLY = 'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,precipitation,weather_code,is_day,cloud_cover,visibility,surface_pressure,wind_speed_10m,wind_direction_10m';
 const DAILY = 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant';
+const MINUTELY_STEP_MINUTES = 15;
+const MINUTELY_POINTS = 9;
 
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(6500) });
@@ -87,6 +95,8 @@ export async function fetchOpenMeteo(query: ScreenQuery): Promise<OpenMeteoData>
   forecastQuery.set('current', CURRENT);
   forecastQuery.set('hourly', HOURLY);
   forecastQuery.set('daily', DAILY);
+  forecastQuery.set('minutely_15', 'precipitation,precipitation_probability');
+  forecastQuery.set('forecast_minutely_15', '12');
   forecastQuery.set('forecast_hours', String(query.hours));
   forecastQuery.set('forecast_days', String(Math.max(1, query.days)));
   const airQuery = new URLSearchParams(shared);
@@ -188,6 +198,34 @@ function usAqiCategory(aqi: number): string {
   return '危险';
 }
 
+/**
+ * Open-Meteo 15 分钟降水是“前 15 分钟累计量（mm）”，这里换算成 mm/h 与彩云
+ * precipitation_2h 保持同一单位；时间戳取严格晚于 current.time 的第一格，
+ * 让第 0 格代表当前/即将开始的 15 分钟，而不是已经过去的时段。
+ */
+export function mapOpenMeteoMinutely(data: OpenMeteoData): NonNullable<WeatherInsights['minutely']> | undefined {
+  const source = data.forecast.minutely_15;
+  if (!source || !Array.isArray(source.time) || !Array.isArray(source.precipitation)) return undefined;
+  const start = source.time.findIndex((time) => time > data.forecast.current.time);
+  if (start < 0) return undefined;
+  const precipitation: number[] = [];
+  for (let index = start; index < Math.min(source.time.length, start + MINUTELY_POINTS); index += 1) {
+    const value = source.precipitation[index];
+    if (typeof value !== 'number' || !Number.isFinite(value)) break;
+    precipitation.push(round(Math.max(0, value) * (60 / MINUTELY_STEP_MINUTES)));
+  }
+  if (precipitation.length < 4) return undefined;
+
+  return {
+    description: describeMinutely(precipitation, MINUTELY_STEP_MINUTES),
+    precipitation,
+    probability: [],
+    accumulation: [],
+    stepMinutes: MINUTELY_STEP_MINUTES,
+    source: 'open-meteo',
+  };
+}
+
 function mapAir(data: OpenMeteoData): AirQuality | null {
   const current = data.air?.current;
   if (!current || current.us_aqi === undefined) return null;
@@ -216,17 +254,20 @@ export function buildOpenMeteoBundle(data: OpenMeteoData, query: ScreenQuery, na
   const today = days[0];
   const sun = sunTimes(new Date(observedAt), query.lat, query.lon, forecast.timezone);
   const hasCams = data.air?.current !== undefined;
+  const rawMinutely = mapOpenMeteoMinutely(data);
+  const currentWeather = reconcileCurrentWeather({
+    observedAt, condition, text: WeatherText[condition],
+    temperature: temperature(current.temperature_2m, query.units), feelsLike: temperature(current.apparent_temperature, query.units),
+    humidity: Math.max(0, Math.min(1, current.relative_humidity_2m / 100)), dewPoint: temperature(current.dew_point_2m, query.units),
+    pressure: round(current.surface_pressure), visibility: hours[0]?.visibility,
+    uvIndex: data.air?.current?.uv_index == null ? undefined : Math.max(0, Math.min(15, data.air.current.uv_index)), cloudCover: Math.max(0, Math.min(1, current.cloud_cover / 100)),
+    wind: { speed: speed(current.wind_speed_10m, query.units), gust: speed(current.wind_gusts_10m, query.units), scale: windScale(current.wind_speed_10m), degree: direction(current.wind_direction_10m), compass: compassZh(current.wind_direction_10m) },
+    precip: { mmPerHour: amount(current.precipitation, query.units), type: 'none' },
+  }, query.units, rawMinutely?.precipitation[0]);
+  const minutely = reconcileMinutelyWithCurrent(rawMinutely, currentWeather, query.units);
   return {
     place: { name, tz: forecast.timezone, lat: query.lat, lon: query.lon }, units: query.units,
-    current: {
-      observedAt, condition, text: WeatherText[condition],
-      temperature: temperature(current.temperature_2m, query.units), feelsLike: temperature(current.apparent_temperature, query.units),
-      humidity: Math.max(0, Math.min(1, current.relative_humidity_2m / 100)), dewPoint: temperature(current.dew_point_2m, query.units),
-      pressure: round(current.surface_pressure), visibility: hours[0]?.visibility,
-      uvIndex: data.air?.current?.uv_index == null ? undefined : Math.max(0, Math.min(15, data.air.current.uv_index)), cloudCover: Math.max(0, Math.min(1, current.cloud_cover / 100)),
-      wind: { speed: speed(current.wind_speed_10m, query.units), gust: speed(current.wind_gusts_10m, query.units), scale: windScale(current.wind_speed_10m), degree: direction(current.wind_direction_10m), compass: compassZh(current.wind_direction_10m) },
-      precip: { mmPerHour: amount(current.precipitation, query.units), type: ['snow', 'heavySnow'].includes(condition) ? 'snow' : condition === 'sleet' ? 'mixed' : ['rain', 'heavyRain', 'drizzle', 'thunder'].includes(condition) ? 'rain' : 'none' },
-    },
+    current: currentWeather,
     hours, todayHours: hours.filter((hour) => localDate(Date.parse(hour.at) / 1000, forecast.timezone) === localDate(current.time, forecast.timezone)),
     days, air: mapAir(data), alerts: [],
     sun: today ? { ...sun, sunrise: today.sunrise, sunset: today.sunset } : sun,
@@ -238,7 +279,8 @@ export function buildOpenMeteoBundle(data: OpenMeteoData, query: ScreenQuery, na
         const aqi = data.air?.hourly?.us_aqi?.[index];
         return aqi == null ? [] : [{ at: at(time), aqi: Math.round(aqi) }];
       }),
-      coverage: { hourlyCount: hours.length, dailyCount: days.length, minutelyAvailable: false, alertsAvailable: false },
+      ...(minutely ? { minutely } : {}),
+      coverage: { hourlyCount: hours.length, dailyCount: days.length, minutelyAvailable: Boolean(minutely), alertsAvailable: false },
       sources: [
         { id: 'open-meteo', name: 'Open-Meteo', url: 'https://open-meteo.com/', status: 'fallback' },
         { id: 'cams', name: 'Copernicus CAMS', url: 'https://atmosphere.copernicus.eu/', status: hasCams ? 'used' : 'unavailable' },

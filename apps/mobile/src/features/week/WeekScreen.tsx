@@ -3,6 +3,7 @@
  * 行高 54 的单行列表；第一行是「今天」，用 ink 与 tint 强调，其余靠层级退后。
  * 行里只放：星期 · 现象 · 图标 · 温度区间；明显降水只在温度右侧补充概率。
  */
+import { useState } from 'react';
 import { RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,6 +21,7 @@ import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataSta
 import { TabHeading } from '@/components/TabHeading';
 import { SourceAttribution } from '@/components/SourceAttribution';
 import { buildWeekOutlook } from '@/lib/weekOutlook';
+import { StatusBarVeil } from '@/components/Immersive';
 
 export function WeekScreen() {
   const insets = useSafeAreaInsets();
@@ -29,7 +31,12 @@ export function WeekScreen() {
   const router = useRouter();
   const hour12 = useSettings((state) => state.hour12);
   const placeName = useSettings((state) => state.place.name);
-  const { data, isLoading, isFetching, refetch, fromSnapshot, isError } = useScreen();
+  const [refreshing, setRefreshing] = useState(false);
+  const { data, isLoading, refetch, fromSnapshot, isError } = useScreen();
+  const refresh = () => {
+    setRefreshing(true);
+    void refetch().finally(() => setRefreshing(false));
+  };
 
   if (isError && !data) return <WeatherErrorState city={placeName} onCityPress={() => router.push('/cities')} onRetry={() => void refetch()} />;
   if (isLoading || !data) return <View style={{ flex: 1 }}><Atmosphere variant="quiet" /></View>;
@@ -37,17 +44,18 @@ export function WeekScreen() {
   const minTemp = Math.min(...data.days.map((d) => d.min));
   const maxTemp = Math.max(...data.days.map((d) => d.max));
   const span = maxTemp - minTemp || 1;
-  const textColumnScale = Math.min(1.5, Math.max(1, fontScale));
+  const stackedRows = fontScale > 1.25;
+  const textColumnScale = Math.min(1.2, Math.max(1, fontScale));
   const outlook = buildWeekOutlook(data.days, data.updatedAt, data.place.tz);
 
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" condition={data.current.condition} />
       <ScrollView
-        style={{ marginTop: insets.top }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingBottom: layout.scrollBottomInset + insets.bottom }}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: layout.scrollBottomInset + insets.bottom }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={isFetching} onRefresh={() => void refetch()} tintColor={c.ink3} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.ink3} progressViewOffset={insets.top} />}
       >
         <Toolbar
           city={placeName}
@@ -66,6 +74,35 @@ export function WeekScreen() {
               const length = Math.max(6, (d.max - d.min) / span * 100);
               const popLabel = d.pop === undefined ? '暂缺' : formatPercent(d.pop);
               const showPop = d.pop !== undefined && d.pop >= 0.3;
+              const rangeBar = (
+                <View style={{ flex: 1, height: 6, backgroundColor: c.well, borderRadius: radius.progress, overflow: 'hidden' }}>
+                  {i === 0 ? <LinearGradient colors={[c.glow, c.tint]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: `${left}%`, width: `${Math.min(length, 100 - left)}%`, height: '100%', borderRadius: radius.progress }} /> : <View style={{ position: 'absolute', left: `${left}%`, width: `${Math.min(length, 100 - left)}%`, height: '100%', opacity: 0.55, borderRadius: radius.progress, backgroundColor: c.ink3 }} />}
+                </View>
+              );
+              if (stackedRows) {
+                return (
+                  <View
+                    key={d.date}
+                    accessible
+                    accessibilityLabel={`${label} ${d.text} 最低 ${Math.round(d.min)}度 最高 ${Math.round(d.max)}度 降水概率 ${popLabel}`}
+                    style={{ marginHorizontal: layout.panelPadX, paddingVertical: 10, borderTopWidth: i ? stroke.hairline : 0, borderTopColor: c.hairline }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <T role={i === 0 ? 'rowTitleCurrent' : 'rowTitle'}>{label}</T>
+                        <T role="caption" color={c.ink2} style={{ marginTop: 2 }}>{d.text}</T>
+                      </View>
+                      <Icon name={weatherIcon[d.condition]} size={19} color={c.ink2} />
+                      <T role="rowValue" tabularNums>{Math.round(d.min)}°</T>
+                      <T role="rowTitle" tabularNums>{Math.round(d.max)}°</T>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
+                      {rangeBar}
+                      {showPop ? <T role="caption" color={c.ink2}>降水 {popLabel}</T> : null}
+                    </View>
+                  </View>
+                );
+              }
               return (
                 <View key={d.date} accessible accessibilityLabel={`${label} ${d.text} 最低 ${Math.round(d.min)}度 最高 ${Math.round(d.max)}度 降水概率 ${popLabel}`} style={{ marginHorizontal: layout.panelPadX, minHeight: 48, paddingVertical: 6, borderTopWidth: i ? stroke.hairline : 0, borderTopColor: c.hairline, flexDirection: 'row', alignItems: 'center', gap: width < 365 ? 6 : 10 }}>
                   <View style={{ width: 64 * textColumnScale }}>
@@ -73,9 +110,7 @@ export function WeekScreen() {
                     <T role="caption" color={c.ink2} numberOfLines={1} style={{ marginTop: 2 }}>{d.text}</T>
                   </View>
                   <Icon name={weatherIcon[d.condition]} size={19} color={c.ink2} />
-                  <View style={{ flex: 1, height: 6, backgroundColor: c.well, borderRadius: radius.progress, overflow: 'hidden' }}>
-                    {i === 0 ? <LinearGradient colors={[c.glow, c.tint]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: `${left}%`, width: `${Math.min(length, 100 - left)}%`, height: '100%', borderRadius: radius.progress }} /> : <View style={{ position: 'absolute', left: `${left}%`, width: `${Math.min(length, 100 - left)}%`, height: '100%', opacity: 0.55, borderRadius: radius.progress, backgroundColor: c.ink3 }} />}
-                  </View>
+                  {rangeBar}
                   <T role="rowValue" tabularNums numberOfLines={1} style={{ width: 40 * textColumnScale, textAlign: 'right' }}>{Math.round(d.min)}°</T>
                   <View style={{ width: 66 * textColumnScale, alignItems: 'flex-end' }}>
                     <T role="rowTitle" tabularNums numberOfLines={1}>{Math.round(d.max)}°</T>
@@ -99,6 +134,7 @@ export function WeekScreen() {
           <SourceAttribution data={data} prefix={formatUpdatedAt(data.updatedAt, data.place.tz, hour12)} />
         </View>
       </ScrollView>
+      <StatusBarVeil />
     </View>
   );
 }

@@ -1,35 +1,25 @@
 /**
- * Day24 BFF —— 一屏一次请求。
+ * Day24 BFF —— 一屏一次请求，并为远程降雨/预警推送提供订阅与定时扫描。
  *
  * 职责边界（docs/02 §1）：
- *   1. 持有天气源凭据（客户端永远拿不到）
+ *   1. 持有天气源与推送凭据（客户端永远拿不到）
  *   2. 把 current + hourly + daily + air + warning 聚合成一个 ScreenBundle
  *   3. 按 0.01° 网格做边缘缓存 + 并发去重（single-flight）
  *   4. 单位换算与天气码翻译（唯一改动点）
  */
-import {
-  ROUTES,
-  ScreenBundle,
-  ScreenQuery,
-  gridKey,
-  type ApiError,
-  type Place,
-  type ScreenBundle as Bundle,
-  type ScreenQuery as Query,
-} from '@day24/contract';
+import { ROUTES, ScreenQuery, type ApiError } from '@day24/contract';
 import { UpstreamError } from './qweather.js';
 import type { Env } from './types.js';
-import { buildFusedBundle } from './weather-fusion.js';
 import { searchGlobalPlaces } from './geocoding.js';
-
-const TTL_SCREEN = 300; // 实况 5 分钟；其余数据在 bundle 里被它兜住
+import { getScreenBundle } from './screen-cache.js';
+import { runPushSweep, subscribePush, unsubscribePush } from './push.js';
 
 /* ---------------- 小工具 ---------------- */
 
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'content-type,x-day24-client',
-  'access-control-allow-methods': 'GET,OPTIONS',
+  'access-control-allow-headers': 'content-type,x-day24-client,authorization',
+  'access-control-allow-methods': 'GET,POST,OPTIONS',
 } as const;
 
 function json(body: unknown, init: ResponseInit = {}): Response {
@@ -44,8 +34,26 @@ function fail(code: ApiError['code'], status: number, message: string): Response
   return json({ code, message, requestId } satisfies ApiError, { status });
 }
 
-/** 同一网格的并发请求合并成一次上游调用（弱网下显著省配额） */
-const inflight = new Map<string, Promise<Bundle>>();
+function sameSecret(offered: string, expected: string): boolean {
+  if (offered.length !== expected.length) return false;
+  let diff = 0;
+  for (let index = 0; index < expected.length; index += 1) {
+    diff |= offered.charCodeAt(index) ^ expected.charCodeAt(index);
+  }
+  return diff === 0;
+}
+
+async function handlePushRun(req: Request, env: Env): Promise<Response> {
+  if (req.method !== 'POST') return fail('bad_request', 405, 'method not allowed');
+  if (!env.PUSH_ADMIN_KEY) return fail('unauthorized', 403, 'push admin is not configured');
+  const header = req.headers.get('authorization') ?? '';
+  const offered = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (!offered || !sameSecret(offered, env.PUSH_ADMIN_KEY)) {
+    return fail('unauthorized', 401, 'push admin key required');
+  }
+  const summary = await runPushSweep(env);
+  return json(summary, { headers: { 'cache-control': 'no-store' } });
+}
 
 /* ---------------- 路由 ---------------- */
 
@@ -58,28 +66,18 @@ export default {
       return json({ ok: true, ts: new Date().toISOString(), provider: 'multi-source' });
     }
 
-    // 极轻的客户端鉴权：只用来挡掉扫描器，不承担安全职责（真正的安全是私钥不在客户端）
-    if (env.CLIENT_KEY && req.headers.get('x-day24-client') !== env.CLIENT_KEY) {
-      return fail('unauthorized', 401, 'client key required');
-    }
-
     try {
+      if (url.pathname === ROUTES.pushRun) return await handlePushRun(req, env);
+
+      // 极轻的客户端鉴权：只用来挡掉扫描器，不承担安全职责（真正的安全是私钥不在客户端）
+      if (env.CLIENT_KEY && req.headers.get('x-day24-client') !== env.CLIENT_KEY) {
+        return fail('unauthorized', 401, 'client key required');
+      }
+
       if (url.pathname === ROUTES.screen) {
-        const q = ScreenQuery.parse(Object.fromEntries(url.searchParams));
-        const key = `screen:v6:multi-source:${gridKey(q.lat, q.lon)}:${q.hours}:${q.days}:${q.units}:${q.aqiScale}:${q.tz}`;
-
-        const cached = await env.DAY24_CACHE.get(key, 'json') as Bundle | null;
-        if (cached) return json(cached, { headers: { 'x-cache': 'hit', 'cache-control': 'public, max-age=60' } });
-
-        let flight = inflight.get(key);
-        if (!flight) {
-          flight = buildFusedBundle(env, q, url.searchParams.get('name') ?? '当前位置').finally(() => inflight.delete(key));
-          inflight.set(key, flight);
-        }
-        const bundle = ScreenBundle.parse(await flight);
-
-        await env.DAY24_CACHE.put(key, JSON.stringify(bundle), { expirationTtl: TTL_SCREEN });
-        return json(bundle, { headers: { 'x-cache': 'miss', 'cache-control': 'public, max-age=60' } });
+        const query = ScreenQuery.parse(Object.fromEntries(url.searchParams));
+        const { bundle, cache } = await getScreenBundle(env, query, url.searchParams.get('name') ?? '当前位置');
+        return json(bundle, { headers: { 'x-cache': cache, 'cache-control': 'public, max-age=60' } });
       }
 
       if (url.pathname === ROUTES.search) {
@@ -87,6 +85,20 @@ export default {
         if (!q) return fail('bad_request', 400, 'q is required');
         const places = await searchGlobalPlaces(q);
         return json({ places }, { headers: { 'cache-control': 'public, max-age=86400' } });
+      }
+
+      if (url.pathname === ROUTES.pushSubscribe || url.pathname === ROUTES.pushUnsubscribe) {
+        if (req.method !== 'POST') return fail('bad_request', 405, 'method not allowed');
+        let body: unknown;
+        try {
+          body = await req.json();
+        } catch {
+          return fail('bad_request', 400, 'invalid json');
+        }
+        const result = url.pathname === ROUTES.pushSubscribe
+          ? await subscribePush(env, body)
+          : await unsubscribePush(env, body);
+        return json(result, { headers: { 'cache-control': 'no-store' } });
       }
 
       return fail('bad_request', 404, `no route ${url.pathname}`);
@@ -99,5 +111,17 @@ export default {
       console.error('internal', err);
       return fail('internal', 500, 'internal error');
     }
+  },
+
+  async scheduled(
+    controller: { scheduledTime?: number },
+    env: Env,
+    ctx: { waitUntil(promise: Promise<unknown>): void },
+  ): Promise<void> {
+    const now = new Date(typeof controller?.scheduledTime === 'number' ? controller.scheduledTime : Date.now());
+    const task = runPushSweep(env, now)
+      .then((summary) => console.log('push sweep', JSON.stringify(summary)))
+      .catch((error) => console.error('push sweep failed', error instanceof Error ? error.message : 'unknown'));
+    ctx.waitUntil(task);
   },
 };

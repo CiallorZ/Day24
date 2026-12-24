@@ -3,23 +3,24 @@
  * 详情页模板：返回圆钮 → 大数字（剩余日照）→ 弧线 → 四行事实 → sticky 主按钮。
  */
 import { useMemo, useState } from 'react';
-import { Alert, Linking, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Alert, Linking, ScrollView, Share, View, useWindowDimensions } from 'react-native';
 import { compassZh, solarPosition } from '@day24/core';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { layout, space as spacing } from '@/design/tokens';
+import { layout } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { Figure, Panel, PanelHead, Row, Stamps, T } from '@/components/primitives';
 import { PrimaryButton, Toolbar } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { SunArc } from '@/components/charts';
 import { useScreen } from '@/data/queries';
-import { splitDuration, formatDateTime, formatDuration } from '@/lib/format';
+import { splitDuration, formatDateTime, formatDuration, formatLocalClock } from '@/lib/format';
 import { progressOfDay, useNow } from '@/lib/now';
 import { sunDetail } from '@/lib/sunDetail';
 import { useSettings } from '@/data/store';
 import { syncSunriseReminder } from '@/data/sunriseNotifications';
 import { upcomingSunrises } from '@/lib/sunriseReminders';
+import { GlassActionBar, StatusBarVeil } from '@/components/Immersive';
 
 export function SunScreen() {
   const insets = useSafeAreaInsets();
@@ -42,8 +43,7 @@ export function SunScreen() {
   if (!data) return <View style={{ flex: 1, backgroundColor: c.canvas }} />;
 
   const width = Math.min(windowWidth - insets.left - insets.right, layout.contentMaxWidthTablet);
-  const horizontalInset = (windowWidth - width) / 2 + layout.pageMarginList;
-  const detail = sunDetail(now, data);
+  const detail = sunDetail(now, data, hour12);
   const parts = splitDuration(detail?.remainMinutes ?? 0);
   const chartW = width - layout.pageMarginList * 2 - layout.panelPadX * 2;
   const polar = data.sun.polar !== 'none';
@@ -72,10 +72,11 @@ export function SunScreen() {
     <View style={{ flex: 1 }}>
       <Atmosphere variant={detail?.phase === 'afterSunset' ? 'quiet' : 'warm'} />
       <ScrollView
-        style={{ marginTop: insets.top }} contentContainerStyle={{ width, alignSelf: 'center', paddingBottom: 180 }}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: layout.panelGap }}
         showsVerticalScrollIndicator={false}
       >
-        <Toolbar back={() => router.back()} actions={[{ icon: 'share', label: '分享', onPress: () => void Share.share({ message: `${data.place.name} · 日出 ${data.sun.sunrise} · 日落 ${data.sun.sunset}` }) }]} />
+        <Toolbar back={() => router.back()} actions={[{ icon: 'share', label: '分享', onPress: () => void Share.share({ message: `${data.place.name} · 日出 ${formatLocalClock(data.sun.sunrise, hour12)} · 日落 ${formatLocalClock(data.sun.sunset, hour12)}` }) }]} />
 
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="eyebrow">{polar ? (data.sun.polar === 'midnightSun' ? '极昼' : '极夜') : detail?.eyebrow}</T>
@@ -96,9 +97,9 @@ export function SunScreen() {
             <SunArc progress={progress} width={chartW} height={140} />
             <Stamps
               items={[
-                { label: '日出', value: data.sun.sunrise },
-                { label: '正午', value: data.sun.solarNoon },
-                { label: '日落', value: data.sun.sunset },
+                { label: '日出', value: formatLocalClock(data.sun.sunrise, hour12) },
+                { label: '正午', value: formatLocalClock(data.sun.solarNoon, hour12) },
+                { label: '日落', value: formatLocalClock(data.sun.sunset, hour12) },
               ]}
             />
           </Panel>
@@ -106,14 +107,14 @@ export function SunScreen() {
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <Panel variant="list" padded={false}>
-            <Row first icon="sun" title={`黄金时刻 ${data.sun.goldenHour}`} sub="日落前的低角度暖光" />
-            <Row icon="sunset" title="蓝调时刻" sub="日落后的暮光" value={data.sun.blueHour} />
+            <Row first icon="sun" title={`黄金时刻 ${formatLocalClock(data.sun.goldenHour, hour12)}`} sub="日落前的低角度暖光" />
+            <Row icon="sunset" title="蓝调时刻" sub="日落后的暮光" value={formatLocalClock(data.sun.blueHour, hour12)} />
           </Panel>
         </View>
       </ScrollView>
 
-      {/* sticky 主按钮：全屏唯一的一处 glow 填充 */}
-      <View style={[styles.sticky, { left: horizontalInset, right: horizontalInset, paddingBottom: Math.max(insets.bottom, 16) }]} pointerEvents="box-none">
+      <StatusBarVeil />
+      <GlassActionBar>
         <PrimaryButton
           label={polar ? '这里今天没有日出提醒' : reminderBusy ? '正在设置…' : reminderEnabled ? '关闭日出提醒' : '每天日出提醒我'}
           icon="bell"
@@ -123,15 +124,7 @@ export function SunScreen() {
         <T role="caption" color={c.ink2} style={{ marginTop: 8, textAlign: 'center' }}>
           {reminderEnabled && nextSunrise ? `最近 ${formatDateTime(nextSunrise.toISOString(), place.tz, hour12)} · 已安排未来 14 次` : '按当前城市的日出时间提醒你，随时可以关掉。'}
         </T>
-      </View>
+      </GlassActionBar>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  sticky: {
-    position: 'absolute',
-    bottom: 0,
-    paddingTop: spacing['6'],
-  },
-});

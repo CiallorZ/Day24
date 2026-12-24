@@ -4,6 +4,8 @@ import { locateCurrentPlace, locationPermissionError } from './location';
 import * as Location from 'expo-location';
 
 const STARTUP_TIMEOUT_MS = 4500;
+const SNAPSHOT_STARTUP_WAIT_MS = 1400;
+
 async function refreshConsentedLocation(): Promise<void> {
   const state = useSettings.getState();
   if (!state.locationOptIn) return;
@@ -24,13 +26,14 @@ async function refreshConsentedLocation(): Promise<void> {
 }
 
 export async function prepareStartup(): Promise<void> {
-  await primeFromSnapshot();
+  const hasSnapshot = await primeFromSnapshot();
   const work = async () => {
     await refreshConsentedLocation();
     await prefetchLatestWeather();
   };
+  const waitMs = hasSnapshot ? SNAPSHOT_STARTUP_WAIT_MS : STARTUP_TIMEOUT_MS;
   await Promise.race([
     work().catch(() => undefined),
-    new Promise<void>((resolve) => setTimeout(resolve, STARTUP_TIMEOUT_MS)),
+    new Promise<void>((resolve) => setTimeout(resolve, waitMs)),
   ]);
 }

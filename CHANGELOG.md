@@ -1,5 +1,21 @@
 # 更新记录
 
+## 1.1.0 · 开发中（尚未发布，2026-12-23）
+
+- 应用版本统一为 `1.1.0 (10)`，覆盖根包、移动端、`app.json`、iOS `buildNumber` 与 Android `versionCode` / `versionName`。
+- 新增远程降雨与官方预警推送：共享契约、BFF 订阅 / 退订 / 手动扫描路由、Cloudflare Cron `*/5 * * * *` 与 `scheduled()` 扫描。
+- 降雨提醒读取真实短时降水：彩云分钟级可用时优先使用 1 分钟粒度；生产实测当前彩云套餐不返回分钟级降水，改由 Open-Meteo `minutely_15` 真实模型数据兜底（15 分钟累计量换算为 mm/h、最多 9 点约 2 小时、`stepMinutes=15`）。状态机按步长换算分钟与文案：未来 15 分钟内持续至少 5 分钟降雨时提前提醒；连续 10 分钟干燥时提醒雨快停 / 已停；短暂阵雨与短暂放晴不误报，15 分钟粒度标题带「约」。统一签名「— 廿四时 · 不打扰的天气」，不使用 emoji。
+- 预警推送按 ID 去重、等级升级合并、降级与过期忽略；红色预警绕过 22:30–07:00 静默；每日最多 4 条、同类型 30 分钟冷却，按订阅城市当地日期重置。
+- 设置页新增「消息推送」：降雨提醒与天气预警独立开关，只有用户主动开启时才申请通知权限、获取 Expo Token 并登记；缺少 Expo projectId、Android FCM 配置、权限被拒或令牌失败时展示明确说明并关闭本地偏好。
+- 通知深链白名单接入 `day24://hourly`、`day24://alert/<安全编码 ID>` 与 `day24://sun`；冷启动、回前台和城市切换自动同步订阅，撤回权限时清理服务端订阅。
+- Android 原生补齐 `POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`、Expo Firebase Messaging Service、可选 `google-services.json` Gradle 插件、默认通知图标与品牌色 `#B4791F`；新增 mdpi–xxxhdpi 白底通知图标。
+- Android 创建 `day24_rain`（静音、无震动）与 `day24_alerts`（高重要度、默认声音与震动）双渠道；前景处理器只对预警类播放声音，本地日出与降雨保持安静。
+- 服务端以 SHA-256 哈希作 KV 订阅键，坐标取整到 2 位小数；订阅 TTL 180 天、状态 TTL 30 天，关闭两个偏好或 Expo 回执确认令牌失效时清理。Expo 批量投递、票据回执与临时失败重试接入；天气源失败保留订阅且不写状态；KV 读取故障不再被误判为无效订阅。
+- 隐私政策补充远程推送所需数据、Expo / Apple / Google 传输链路、自动清理与去重 / 静默 / 每日节流状态说明。
+- 验证：143 项仓库测试、21 项移动端 Jest、移动端 TypeScript、Debug/Release Manifest 合并、Android Hermes 导出与 Worker dry-run 通过；一屏响应 3.29 KB gzip，路由 6 个（推送 3），首屏请求数 1。生产 Worker 已部署（Version ID `d35cfb14-a665-4d35-b92a-eaa5d03b05ac`）并注册 5 分钟 cron；北京线上返回 15 分钟短时降水兜底；新加坡真实降雨 bundle 产出 `rain_start` 草稿，纽约 3 条 NWS 预警产出最高等级 `alert` 草稿。
+- 天气现象口径统一：当前天气与短时降水在四源映射、融合层和降雨推送共用 `0.2 mm/h` 阈值（原 `0.1 mm/h`），`precip.type` 统一推导，实况下雨而短时首点为 0 时用实况强度回填并重写描述；日级预报把「降水现象 + 0%」视为概率缺测，高降水概率会按来源权重校正主源干现象，不再输出「小雨 0%」或「少云 + 87%」。162 项仓库测试、移动端类型检查与 9 套 38 项 Jest 通过；生产 Worker 更新至 `860ed427-dea7-49d4-aeb5-0562851e0f84`。
+- 发布边界：EAS projectId、Android `google-services.json`、iOS APNs 凭据与 Worker `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN` 尚未配置，因此真实系统推送送达、点击深链与系统渠道展示尚未验收；本版尚未打包 APK 或创建 Release。
+
 ## 1.0.0 · 2026-12-23
 
 - 正式版本号升级为 `1.0.0 (9)`，Android 包名、iOS buildNumber、原生 Gradle 与应用配置保持一致。

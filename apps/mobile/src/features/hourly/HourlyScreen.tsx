@@ -2,11 +2,12 @@
  * 逐时（docs/04 §3）
  * 只回答一个问题：接下来会发生什么。曲线、降水、未来风和抽样细节各司其职。
  */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { compassZh } from '@day24/core';
+import { WeatherText } from '@day24/contract';
 import { layout } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { Panel, PanelHead, Row, T } from '@/components/primitives';
@@ -22,6 +23,7 @@ import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataSta
 import { TabHeading } from '@/components/TabHeading';
 import { SourceAttribution } from '@/components/SourceAttribution';
 import { weatherIcon } from '@/design/icons';
+import { StatusBarVeil } from '@/components/Immersive';
 
 export function HourlyScreen() {
   const insets = useSafeAreaInsets();
@@ -32,7 +34,12 @@ export function HourlyScreen() {
   const hour12 = useSettings((state) => state.hour12);
   const placeName = useSettings((state) => state.place.name);
   const now = useNow();
-  const { data, isLoading, isFetching, refetch, fromSnapshot, isError } = useScreen();
+  const [refreshing, setRefreshing] = useState(false);
+  const { data, isLoading, refetch, fromSnapshot, isError } = useScreen();
+  const refresh = () => {
+    setRefreshing(true);
+    void refetch().finally(() => setRefreshing(false));
+  };
 
   const nowIndex = useMemo(() => (data ? nowIndexAt(data.hours, now) : 0), [data, now]);
   const hours = useMemo(() => data?.hours ?? [], [data?.hours]);
@@ -62,10 +69,10 @@ export function HourlyScreen() {
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" condition={data.current.condition} />
       <ScrollView
-        style={{ marginTop: insets.top }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingBottom: layout.scrollBottomInset + insets.bottom }}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: layout.scrollBottomInset + insets.bottom }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={isFetching} onRefresh={() => void refetch()} tintColor={c.ink3} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.ink3} progressViewOffset={insets.top} />}
       >
         <Toolbar
           city={placeName}
@@ -99,7 +106,7 @@ export function HourlyScreen() {
             />
             <View style={{ alignItems: 'center', marginTop: 2 }}>
               <Dial
-                size={Math.min(chartW, 94)}
+                size={Math.min(chartW, 108)}
                 direction={windDirection}
                 label={windCompass}
                 sublabel={formatWind(windSpeed, data.units)}
@@ -117,7 +124,7 @@ export function HourlyScreen() {
                 first={index === 0}
                 icon={weatherIcon[hour.condition]}
                 title={formatClock(hour.at, data.place.tz, hour12)}
-                sub={`${hour.condition} · 降水 ${hour.precipMm === undefined ? '暂缺' : `${hour.precipMm.toFixed(1)} ${precipitationUnit}`} · 湿度 ${hour.humidity !== undefined ? formatPercent(hour.humidity) : '暂缺'} · 紫外线 ${hour.uvIndex === undefined ? '暂缺' : Math.round(hour.uvIndex)}`}
+                sub={`${WeatherText[hour.condition]} · 降水${hour.precipMm === undefined ? '暂缺' : `${hour.precipMm === 0 ? '0' : hour.precipMm.toFixed(1)}${precipitationUnit}`} · 湿度${hour.humidity !== undefined ? formatPercent(hour.humidity) : '暂缺'} · UV ${hour.uvIndex === undefined ? '暂缺' : Math.round(hour.uvIndex)}`}
                 value={formatTemp(hour.temperature, data.units)}
               />
             ))}
@@ -128,6 +135,7 @@ export function HourlyScreen() {
           <SourceAttribution data={data} />
         </View>
       </ScrollView>
+      <StatusBarVeil />
     </View>
   );
 }

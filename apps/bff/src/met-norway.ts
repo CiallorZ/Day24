@@ -4,6 +4,7 @@ import { aggregateForecastDays } from './forecast-days.js';
 import { mapPrecipitation, mapSpeed, mapTemperature, mapWindScale } from './mappers.js';
 import { getPublicJson } from './public-api.js';
 import { sourceStatus } from './source-catalog.js';
+import { reconcileCurrentWeather } from './weather-semantics.js';
 
 type MetDetails = {
   air_pressure_at_sea_level?: number;
@@ -85,7 +86,7 @@ export function buildMetNorwayBundle(data: MetNorwayData, query: ScreenQuery, na
   const sun = sunTimes(new Date(first.time), query.lat, query.lon, query.tz);
   return {
     place: { name, tz: query.tz, lat: query.lat, lon: query.lon }, units: query.units,
-    current: {
+    current: reconcileCurrentWeather({
       observedAt: first.time, condition, text: WeatherText[condition],
       temperature: mapTemperature({ value: details.air_temperature, unit: '°C' }, query.units),
       feelsLike: mapTemperature({ value: details.apparent_air_temperature ?? details.air_temperature, unit: '°C' }, query.units),
@@ -95,8 +96,8 @@ export function buildMetNorwayBundle(data: MetNorwayData, query: ScreenQuery, na
       uvIndex: details.ultraviolet_index_clear_sky === undefined ? undefined : Math.max(0, Math.min(15, details.ultraviolet_index_clear_sky)),
       cloudCover: details.cloud_area_fraction === undefined ? undefined : Math.max(0, Math.min(1, details.cloud_area_fraction / 100)),
       wind: { speed, gust: details.wind_speed_of_gust === undefined ? undefined : mapSpeed({ value: details.wind_speed_of_gust, unit: 'm/s' }, query.units), scale: mapWindScale(details.wind_speed * 3.6), degree, compass: compassZh(degree) },
-      precip: { mmPerHour: precipitationRate, type: ['snow', 'heavySnow'].includes(condition) ? 'snow' : condition === 'sleet' ? 'mixed' : (precipitationRate ?? 0) > 0 ? 'rain' : 'none' },
-    },
+      precip: { mmPerHour: precipitationRate, type: 'none' },
+    }, query.units),
     hours, todayHours: hours.filter((hour) => new Intl.DateTimeFormat('en-CA', { timeZone: query.tz }).format(new Date(hour.at)) === new Intl.DateTimeFormat('en-CA', { timeZone: query.tz }).format(new Date(first.time))), days, air: null, alerts: [],
     sun: days[0] ? { ...sun, sunrise: days[0].sunrise, sunset: days[0].sunset } : sun,
     updatedAt: first.time,

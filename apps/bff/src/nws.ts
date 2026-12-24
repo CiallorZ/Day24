@@ -4,6 +4,7 @@ import { aggregateForecastDays } from './forecast-days.js';
 import { mapDistance, mapPrecipitation, mapPressure, mapSpeed, mapTemperature, mapWindScaleValue } from './mappers.js';
 import { getPublicJson } from './public-api.js';
 import { sourceStatus } from './source-catalog.js';
+import { reconcileCurrentWeather } from './weather-semantics.js';
 
 type Quantity = { value: number | null; unitCode: string };
 type Period = {
@@ -152,7 +153,7 @@ function observationCurrent(observation: Observation, period: Period, query: Scr
   const temp = temperature(value.temperature, query) ?? mapTemperature({ value: period.temperature, unit: period.temperatureUnit }, query.units);
   const degree = direction(value.windDirection?.value) ?? 0;
   const pressure = value.seaLevelPressure?.value ?? value.barometricPressure?.value;
-  return {
+  return reconcileCurrentWeather({
     observedAt: value.timestamp, condition, text: value.textDescription || WeatherText[condition],
     temperature: temp, feelsLike: temperature(value.heatIndex, query) ?? temperature(value.windChill, query) ?? temp,
     humidity: percentage(value.relativeHumidity) ?? percentage(period.relativeHumidity),
@@ -161,8 +162,8 @@ function observationCurrent(observation: Observation, period: Period, query: Scr
     visibility: value.visibility?.value == null ? undefined : mapDistance({ value: value.visibility.value, unit: 'm' }, query.units),
     cloudCover: cloudCover(value.cloudLayers),
     wind: { speed: speed(value.windSpeed, query) ?? windString(period.windSpeed, query) ?? 0, gust: speed(value.windGust, query), scale: mapWindScaleValue(speed(value.windSpeed, query) ?? windString(period.windSpeed, query) ?? 0, query.units), degree, compass: compassZh(degree) },
-    precip: { mmPerHour: precipitation(value.precipitationLastHour, query), type: ['snow', 'heavySnow'].includes(condition) ? 'snow' : condition === 'sleet' ? 'mixed' : ['rain', 'heavyRain', 'drizzle', 'thunder'].includes(condition) ? 'rain' : 'none' },
-  };
+    precip: { mmPerHour: precipitation(value.precipitationLastHour, query), type: 'none' },
+  }, query.units);
 }
 
 function forecastCurrent(period: Period, query: ScreenQuery, observedAt: string): CurrentWeather {
@@ -170,15 +171,15 @@ function forecastCurrent(period: Period, query: ScreenQuery, observedAt: string)
   const condition = mapped === 'clear' && period.isDaytime === false ? 'clearNight' : mapped;
   const degree = compass(period.windDirection) ?? 0;
   const wind = windString(period.windSpeed, query) ?? 0;
-  return {
+  return reconcileCurrentWeather({
     observedAt, condition, text: period.shortForecast || WeatherText[condition],
     temperature: mapTemperature({ value: period.temperature, unit: period.temperatureUnit }, query.units),
     feelsLike: mapTemperature({ value: period.temperature, unit: period.temperatureUnit }, query.units),
     humidity: percentage(period.relativeHumidity),
     dewPoint: temperature(period.dewpoint, query),
     wind: { speed: wind, scale: mapWindScaleValue(wind, query.units), degree, compass: compassZh(degree) },
-    precip: { type: ['snow', 'heavySnow'].includes(condition) ? 'snow' : condition === 'sleet' ? 'mixed' : ['rain', 'heavyRain', 'drizzle', 'thunder'].includes(condition) ? 'rain' : 'none' },
-  };
+    precip: { type: 'none' },
+  }, query.units);
 }
 
 function mapAlerts(data: NwsData, observedAt: string): Alert[] {

@@ -1,11 +1,15 @@
 export * from './enums.js';
 export * from './screen.js';
+export * from './push.js';
 
-/** BFF 路由（App 侧只认这三个） */
+/** BFF 路由 */
 export const ROUTES = {
   screen: '/v1/screen',
   search: '/v1/place/search',
   health: '/healthz',
+  pushSubscribe: '/v1/push/subscribe',
+  pushUnsubscribe: '/v1/push/unsubscribe',
+  pushRun: '/v1/push/run',
 } as const;
 
 /** 缓存 key 的网格精度：0.01° ≈ 1.1 km */

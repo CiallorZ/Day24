@@ -20,6 +20,7 @@ docs/perf/*.json
 *.aab
 *.keystore
 *.jks
+google-services.json
 **/.kotlin/
 # 交付包与临时真机截图（产品画廊除外）
 *.zip

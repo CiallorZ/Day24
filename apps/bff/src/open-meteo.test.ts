@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ScreenBundle, type ScreenQuery } from '@day24/contract';
 import { mockProvider } from '../../../apps/mobile/src/data/providers/mock.js';
-import { buildOpenMeteoBundle, openMeteoWeatherCode, type OpenMeteoData } from './open-meteo.js';
+import { buildOpenMeteoBundle, mapOpenMeteoMinutely, openMeteoWeatherCode, type OpenMeteoData } from './open-meteo.js';
 import { buildFusedBundle, fuseBundles } from './weather-fusion.js';
 
 const query: ScreenQuery = { lat: 23.02, lon: 113.12, tz: 'Asia/Shanghai', hours: 1, days: 1, units: 'metric', aqiScale: 'us', lang: 'zh' };
@@ -45,13 +45,15 @@ test('融合在小分歧时加权，补充紫外线与阵风并保留完整预�
   primary.current.wind.gust = undefined;
   primary.days = primary.days.slice(0, 1);
   const secondary = buildOpenMeteoBundle(data, query, '佛山');
-  secondary.days.push({ ...secondary.days[0]!, date: '2026-12-23' });
+  secondary.days = secondary.days.slice(0, 1).map((day) => ({ ...day, date: primary.days[0]!.date }));
+  secondary.days.push({ ...secondary.days[0]!, date: '2099-01-01' });
   const fused = fuseBundles(primary, secondary, data);
   assert.equal(fused.current.temperature, 20.5);
   assert.equal(fused.current.wind.degree, 355);
   assert.equal(fused.current.wind.gust, 31);
   assert.equal(fused.current.uvIndex, 6);
   assert.equal(fused.days.length, 2);
+  assert.deepEqual(fused.days.map((day) => day.date).sort(), [primary.days[0]!.date, '2099-01-01'].sort());
   assert.equal(fused.insights?.fusion?.confidence, 'medium');
   assert.equal(ScreenBundle.safeParse(fused).success, true);
 });
@@ -110,4 +112,179 @@ test('彩云不可用时 Open-Meteo 接管整屏并保留来源诊断', async ()
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test('Open-Meteo 15 分钟降水换算为 mm/h 并生成短时描述', () => {
+  const withMinutely = structuredClone(data);
+  withMinutely.forecast.current.time = 1797897600;
+  withMinutely.forecast.minutely_15 = {
+    time: [1797897600, 1797898500, 1797899400, 1797900300, 1797901200, 1797902100, 1797903000, 1797903900, 1797904800],
+    precipitation: [9, 0, 0.2, 0.2, 0.2, 0.2, 0, 0, 0],
+  };
+  const minutely = mapOpenMeteoMinutely(withMinutely);
+  assert.equal(minutely?.stepMinutes, 15);
+  assert.equal(minutely?.source, 'open-meteo');
+  assert.deepEqual(minutely?.precipitation, [0, 0.8, 0.8, 0.8, 0.8, 0, 0, 0]);
+  assert.equal(minutely?.description, '预计约 15 分钟后开始下小雨，持续约 60 分钟。');
+
+  const bundle = buildOpenMeteoBundle(withMinutely, query, '佛山');
+  assert.equal(bundle.insights?.coverage.minutelyAvailable, true);
+  assert.equal(bundle.insights?.minutely?.stepMinutes, 15);
+  assert.equal(ScreenBundle.safeParse(bundle).success, true);
+});
+
+test('短时降水统一使用 0.2 mm/h 阈值，并按当前强度而不是两小时峰值选文案', () => {
+  const times = [1797897600, 1797898500, 1797899400, 1797900300, 1797901200, 1797902100, 1797903000, 1797903900, 1797904800];
+  const minutelyOf = (values: number[]) => {
+    const next = structuredClone(data);
+    next.forecast.current.time = times[0]!;
+    next.forecast.minutely_15 = { time: times, precipitation: values };
+    return mapOpenMeteoMinutely(next);
+  };
+
+  const trace = minutelyOf([9, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03]);
+  assert.deepEqual(trace?.precipitation.slice(0, 3), [0.1, 0.1, 0.1]);
+  assert.equal(trace?.description, '未来两小时没有明显降水。');
+
+  const light = minutelyOf([0, 0.05, 0.05, 0.05, 0.05, 0, 0, 0, 0]);
+  assert.deepEqual(light?.precipitation.slice(0, 5), [0.2, 0.2, 0.2, 0.2, 0]);
+  assert.equal(light?.description, '当前有小雨，预计约 60 分钟后转停。');
+
+  const currentVsPeak = minutelyOf([0, 0.05, 0.05, 0.05, 2.5, 2.5, 2.5, 2.5, 2.5]);
+  assert.equal(currentVsPeak?.description, '当前有小雨，未来两小时还会持续。');
+
+  const upcoming = minutelyOf([9, 0, 0, 0.05, 2.5, 0, 0, 0, 0]);
+  assert.equal(upcoming?.description, '预计约 30 分钟后开始下大雨，持续约 30 分钟。');
+});
+
+test('Open-Meteo 当前现象与降水强度按统一口径对齐', () => {
+  const trace = structuredClone(data);
+  trace.forecast.current.weather_code = 3;
+  trace.forecast.current.precipitation = 0.1;
+  const overcast = buildOpenMeteoBundle(trace, query, '佛山');
+  assert.equal(overcast.current.condition, 'overcast');
+  assert.equal(overcast.current.text, '阴');
+  assert.equal(overcast.current.precip.type, 'none');
+
+  const wet = structuredClone(data);
+  wet.forecast.current.weather_code = 3;
+  wet.forecast.current.precipitation = 0.2;
+  const raining = buildOpenMeteoBundle(wet, query, '佛山');
+  assert.equal(raining.current.condition, 'drizzle');
+  assert.equal(raining.current.text, '小雨');
+  assert.equal(raining.current.precip.type, 'rain');
+});
+
+test('Open-Meteo 实况为雨而 15 分钟序列首点为 0 时，短时描述跟随实况', () => {
+  const times = [1797897600, 1797898500, 1797899400, 1797900300, 1797901200, 1797902100, 1797903000, 1797903900, 1797904800];
+  const rainy = structuredClone(data);
+  rainy.forecast.current.time = times[0]!;
+  rainy.forecast.current.weather_code = 63;
+  rainy.forecast.current.precipitation = 0.9;
+  rainy.forecast.minutely_15 = { time: times, precipitation: Array(9).fill(0) };
+  const bundle = buildOpenMeteoBundle(rainy, query, '佛山');
+  assert.equal(bundle.current.condition, 'rain');
+  assert.equal(bundle.insights?.minutely?.precipitation[0], 0.9);
+  assert.equal(bundle.insights?.minutely?.description, '当前有小雨，预计约 15 分钟后转停。');
+});
+
+test('融合后的当前现象与分钟级临近降水共用 0.2 mm/h 阈值', async () => {
+  const primary = await mockProvider.getScreen({ place: { id: 'fs', name: '佛山', lat: 23.02, lon: 113.12, tz: 'Asia/Shanghai' }, hours: 48, days: 7, units: 'metric', aqiScale: 'us' });
+  primary.current.condition = 'overcast';
+  primary.current.text = '阴';
+  primary.current.precip = { mmPerHour: 0, type: 'none' };
+  const times = [1797897600, 1797898500, 1797899400, 1797900300, 1797901200, 1797902100, 1797903000, 1797903900, 1797904800];
+
+  const traceData = structuredClone(data);
+  traceData.forecast.current.time = times[0]!;
+  traceData.forecast.current.precipitation = 0;
+  traceData.forecast.minutely_15 = { time: times, precipitation: [0, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03] };
+  const traceFused = fuseBundles(primary, buildOpenMeteoBundle(traceData, query, '佛山'), traceData);
+  assert.equal(traceFused.current.condition, 'overcast');
+  assert.equal(traceFused.current.precip.type, 'none');
+
+  const nowcastData = structuredClone(data);
+  nowcastData.forecast.current.time = times[0]!;
+  nowcastData.forecast.current.precipitation = 0;
+  nowcastData.forecast.minutely_15 = { time: times, precipitation: [0, 0.05, 0.05, 0.05, 0.05, 0, 0, 0, 0] };
+  const nowcastFused = fuseBundles(primary, buildOpenMeteoBundle(nowcastData, query, '佛山'), nowcastData);
+  assert.equal(nowcastFused.current.condition, 'drizzle');
+  assert.equal(nowcastFused.current.text, '小雨');
+  assert.equal(nowcastFused.current.precip.type, 'rain');
+  assert.equal(ScreenBundle.safeParse(nowcastFused).success, true);
+});
+
+test('融合时实况小雨会校正另一来源的短时序列首点，避免「当前有雨」与「没有降水」并存', async () => {
+  const primary = await mockProvider.getScreen({ place: { id: 'fs', name: '佛山', lat: 23.02, lon: 113.12, tz: 'Asia/Shanghai' }, hours: 48, days: 7, units: 'metric', aqiScale: 'us' });
+  primary.current.condition = 'drizzle';
+  primary.current.text = '小雨';
+  primary.current.precip = { mmPerHour: 0.9, type: 'rain' };
+  const times = [1797897600, 1797898500, 1797899400, 1797900300, 1797901200, 1797902100, 1797903000, 1797903900, 1797904800];
+  const dryData = structuredClone(data);
+  dryData.forecast.current.time = times[0]!;
+  dryData.forecast.current.weather_code = 3;
+  dryData.forecast.current.precipitation = 0;
+  dryData.forecast.minutely_15 = { time: times, precipitation: Array(9).fill(0) };
+  const fused = fuseBundles(primary, buildOpenMeteoBundle(dryData, query, '佛山'), dryData);
+  assert.equal(fused.current.condition, 'drizzle');
+  assert.equal(fused.current.precip.mmPerHour, 0.7);
+  assert.equal(fused.insights?.minutely?.precipitation[0], 0.7);
+  assert.equal(fused.insights?.minutely?.description, '当前有小雨，预计约 15 分钟后转停。');
+  assert.equal(ScreenBundle.safeParse(fused).success, true);
+});
+
+test('彩云缺少分钟级降水时由 Open-Meteo 15 分钟降水兜底，彩云有数据时保持主源优先', async () => {
+  const withMinutely = structuredClone(data);
+  withMinutely.forecast.current.time = 1797897600;
+  withMinutely.forecast.minutely_15 = {
+    time: [1797897600, 1797898500, 1797899400, 1797900300, 1797901200, 1797902100, 1797903000, 1797903900, 1797904800],
+    precipitation: [0, 0, 0.2, 0.2, 0.2, 0.2, 0, 0, 0],
+  };
+  const primary = await mockProvider.getScreen({ place: { id: 'fs', name: '佛山', lat: 23.02, lon: 113.12, tz: 'Asia/Shanghai' }, hours: 48, days: 7, units: 'metric', aqiScale: 'us' });
+  const secondary = buildOpenMeteoBundle(withMinutely, query, '佛山');
+  const fused = fuseBundles(primary, secondary, withMinutely);
+  assert.equal(fused.insights?.coverage.minutelyAvailable, true);
+  assert.equal(fused.insights?.minutely?.source, 'open-meteo');
+  assert.equal(fused.insights?.minutely?.stepMinutes, 15);
+
+  primary.insights = {
+    lifeIndices: [],
+    airTrend: [],
+    minutely: { precipitation: [0, 0.5], probability: [], accumulation: [], stepMinutes: 1, source: 'caiyun' },
+    coverage: { hourlyCount: primary.hours.length, dailyCount: primary.days.length, minutelyAvailable: true, alertsAvailable: true },
+  };
+  const preferred = fuseBundles(primary, secondary, withMinutely);
+  assert.equal(preferred.insights?.minutely?.source, 'caiyun');
+  assert.deepEqual(preferred.insights?.minutely?.precipitation, [0, 0.5]);
+});
+
+test('融合日预报：主源小雨的 0% 概率视为缺测，采用其他来源有效概率', async () => {
+  const primary = await mockProvider.getScreen({ place: { id: 'fs', name: '佛山', lat: 23.02, lon: 113.12, tz: 'Asia/Shanghai' }, hours: 48, days: 7, units: 'metric', aqiScale: 'us' });
+  primary.days[0] = { ...primary.days[0]!, condition: 'drizzle', text: '小雨', pop: 0, precipMm: 0 };
+  const secondary = buildOpenMeteoBundle(data, query, '佛山');
+  secondary.days[0] = { ...secondary.days[0]!, date: primary.days[0]!.date, condition: 'drizzle', text: '小雨', pop: 0.56, precipMm: 0.2 };
+  const fused = fuseBundles(primary, secondary, data);
+  const today = fused.days.find((day) => day.date === primary.days[0]!.date)!;
+  assert.equal(today.condition, 'drizzle');
+  assert.equal(today.pop, 0.56);
+  assert.equal(ScreenBundle.safeParse(fused).success, true);
+});
+
+test('融合日预报：主源干现象遇到高降水概率时升级为降水现象，且不输出「小雨 0%」', async () => {
+  const primary = await mockProvider.getScreen({ place: { id: 'fs', name: '佛山', lat: 23.02, lon: 113.12, tz: 'Asia/Shanghai' }, hours: 48, days: 7, units: 'metric', aqiScale: 'us' });
+  primary.days[0] = { ...primary.days[0]!, condition: 'partlyCloudy', text: '少云', pop: 0.7, precipMm: 0.6 };
+  const secondary = buildOpenMeteoBundle(data, query, '佛山');
+  secondary.days[0] = { ...secondary.days[0]!, date: primary.days[0]!.date, condition: 'snow', text: '雪', pop: 1, precipMm: 0.7 };
+  const fused = fuseBundles(primary, secondary, data);
+  const today = fused.days.find((day) => day.date === primary.days[0]!.date)!;
+  assert.equal(today.condition, 'snow');
+  assert.equal(today.text, '雪');
+  assert.ok((today.pop ?? 0) >= 0.7);
+
+  primary.days[0] = { ...primary.days[0]!, condition: 'drizzle', text: '小雨', pop: 0, precipMm: 0 };
+  secondary.days[0] = { ...secondary.days[0]!, condition: 'overcast', text: '阴', pop: 0, precipMm: 0 };
+  const zero = fuseBundles(primary, secondary, data);
+  const zeroToday = zero.days.find((day) => day.date === primary.days[0]!.date)!;
+  assert.equal(zeroToday.condition, 'drizzle');
+  assert.equal('pop' in zeroToday, false);
 });

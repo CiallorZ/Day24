@@ -11,6 +11,7 @@ class Day24GlassModule : Module() {
       Prop("panelWidth") { view: GlassDockView, value: Float -> view.setPanelWidth(value) }
       Prop("dark") { view: GlassDockView, value: Boolean -> view.setDark(value) }
       Prop("tintColor") { view: GlassDockView, value: String -> view.setTintColor(value) }
+      Prop("mode") { view: GlassDockView, value: String -> view.setMode(value) }
     }
   }
 }

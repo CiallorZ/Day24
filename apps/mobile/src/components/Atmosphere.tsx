@@ -5,7 +5,7 @@
  * warm    日出日落：dusk 顶色 + 更大的暖光，位置更低
  */
 import { memo } from 'react';
-import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useAtmosphere, useTheme } from '@/design/theme';
@@ -15,7 +15,12 @@ import { weatherGlow } from './WeatherMotion';
 
 export type AtmosphereVariant = 'quiet' | 'scenic' | 'warm';
 
-export const Atmosphere = memo(function Atmosphere({ variant = 'quiet', condition }: { variant?: AtmosphereVariant; condition?: WeatherCode }) {
+export const Atmosphere = memo(function Atmosphere({ variant = 'quiet', condition, transparent = false, style }: {
+  variant?: AtmosphereVariant;
+  condition?: WeatherCode;
+  transparent?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
   const { c, isDark } = useTheme();
   const a = useAtmosphere();
   const { width } = useWindowDimensions();
@@ -42,7 +47,7 @@ export const Atmosphere = memo(function Atmosphere({ variant = 'quiet', conditio
         : [c.dusk, c.mistMid, c.canvas];
 
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.canvas }]}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, !transparent && { backgroundColor: c.canvas }, style]}>
       <LinearGradient
         colors={topColors}
         locations={variant === 'quiet' ? [0, 1, 1] : [0, 0.56, 0.82]}

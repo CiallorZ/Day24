@@ -17,6 +17,12 @@ export function normalizeSavedPlaces(places: Place[]): Place[] {
   })).values());
 }
 
+/** 城市副标题只在有行政区信息时展示，避免把 IANA 时区串直接露给用户。 */
+export function placeSubtitle(place: Pick<Place, 'admin'>): string | undefined {
+  const admin = place.admin?.trim();
+  return admin ? admin : undefined;
+}
+
 /** Keep pre-migration offline snapshots readable for the exact same coordinates. */
 export function legacyHongKongSnapshotKey(key: string): string | undefined {
   const parts: unknown = JSON.parse(key);

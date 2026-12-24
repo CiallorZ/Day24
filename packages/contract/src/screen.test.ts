@@ -139,4 +139,34 @@ test('路由常量与 BFF 实现一致', () => {
   assert.equal(ROUTES.screen, '/v1/screen');
   assert.equal(ROUTES.search, '/v1/place/search');
   assert.equal(ROUTES.health, '/healthz');
+  assert.equal(ROUTES.pushSubscribe, '/v1/push/subscribe');
+  assert.equal(ROUTES.pushUnsubscribe, '/v1/push/unsubscribe');
+  assert.equal(ROUTES.pushRun, '/v1/push/run');
+});
+
+test('短时降水可声明步长与来源，非法步长被拒绝', () => {
+  const withMinutely = {
+    ...bundle,
+    insights: {
+      lifeIndices: [],
+      airTrend: [],
+      minutely: {
+        precipitation: [0, 0.2],
+        probability: [],
+        accumulation: [],
+        stepMinutes: 15,
+        source: 'open-meteo' as const,
+      },
+      coverage: { hourlyCount: 2, dailyCount: 1, minutelyAvailable: true, alertsAvailable: false },
+    },
+  };
+  assert.equal(ScreenBundle.safeParse(withMinutely).success, true);
+  const invalid = {
+    ...withMinutely,
+    insights: {
+      ...withMinutely.insights,
+      minutely: { ...withMinutely.insights.minutely, stepMinutes: 0 },
+    },
+  };
+  assert.equal(ScreenBundle.safeParse(invalid).success, false);
 });

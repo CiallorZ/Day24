@@ -3,66 +3,29 @@
  * 这三处是**唯一允许真模糊**的地方（docs/06 §2.2），并且按设备档位收敛半径。
  */
 import { useEffect, useLayoutEffect, useState, type ReactNode, type RefObject, type ComponentRef } from 'react';
-import { AccessibilityInfo, findNodeHandle, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle, type ViewProps } from 'react-native';
+import { findNodeHandle, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ViewProps } from 'react-native';
 import { requireNativeView } from 'expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, Easing, Extrapolation, interpolate, interpolateColor, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { layout, motion, radius, stroke, sys } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { font } from '@/design/typography';
 import { Icon, type IconName } from '@/design/icons';
-import { glassShadow } from '@/design/elevation';
 import { withAlpha } from '@/lib/color';
 import { canBlurChrome, chromeBlurRadius } from '@/lib/deviceTier';
 import { select } from '@/lib/haptics';
 import { tabIndexAfterGesture, tabPositionDuringGesture } from '@/lib/tabMotion';
+import { GlassPressable, GlassSurface, useReduceTransparency } from './glass';
+import { GlassBackdrop, supportsNativeBackdrop } from './GlassBackdrop';
 
 /* ---------------- 玻璃底：chrome 专用 ---------------- */
-
-function useReduceTransparency() {
-  const [reduceTransparency, setReduceTransparency] = useState(false);
-  useEffect(() => {
-    void AccessibilityInfo.isReduceTransparencyEnabled().then(setReduceTransparency);
-    const subscription = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setReduceTransparency);
-    return () => subscription.remove();
-  }, []);
-  return reduceTransparency;
-}
 
 type GlassDockProps = ViewProps & { targetTag: number; panelWidth: number; dark: boolean; tintColor: string };
 const NativeGlassDock = Platform.OS === 'android' && Number(Platform.Version) >= 33
   ? requireNativeView<GlassDockProps>('Day24Glass') : null;
-
-function GlassSurface({ children, style, blurTarget, externalGlass = false }: { children: ReactNode; style?: StyleProp<ViewStyle>; blurTarget?: RefObject<ComponentRef<typeof View> | null>; externalGlass?: boolean }) {
-  const { c, isDark } = useTheme();
-  const reduceTransparency = useReduceTransparency();
-  const base = [
-    styles.glass,
-    { borderColor: c.rimLow, borderTopColor: c.rim, ...glassShadow(c.ink, isDark) },
-    style,
-  ];
-  if (externalGlass) return <View style={base}>{children}</View>;
-  if (reduceTransparency) return <View style={[...base, { backgroundColor: isDark ? c.well : c.markerRing }]}>{children}</View>;
-  if (Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable()) {
-    return <GlassView glassEffectStyle="regular" colorScheme={isDark ? 'dark' : 'light'} style={[...base, { backgroundColor: 'transparent' }]}>{children}</GlassView>;
-  }
-  // Share a single RenderNode target across both floating surfaces. Retain the
-  // composited material on older and low-memory Android devices.
-  const androidBlur = Platform.OS === 'android' && Number(Platform.Version) >= 31 && canBlurChrome() && !!blurTarget?.current;
-  const nativeBlur = Platform.OS === 'ios' || androidBlur;
-  return (
-    <View style={[...base, { backgroundColor: nativeBlur ? c.glassClear : withAlpha(isDark ? c.well : c.markerRing, 0.9) }]}>
-      {nativeBlur ? <BlurView pointerEvents="none" blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={chromeBlurRadius()} blurReductionFactor={2} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} /> : null}
-      {nativeBlur ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(isDark ? c.well : c.markerRing, 0.46) }]} /> : null}
-      <LinearGradient pointerEvents="none" colors={[withAlpha(c.markerRing, isDark ? 0.09 : 0.38), withAlpha(c.markerRing, 0), withAlpha(c.markerRing, isDark ? 0.025 : 0.12)]} locations={[0, 0.48, 1]} style={StyleSheet.absoluteFill} />
-      {children}
-    </View>
-  );
-}
 
 /* ---------------- 工具条 ---------------- */
 
@@ -81,43 +44,40 @@ export function Toolbar({
   return (
     <View style={styles.toolbar}>
       {back ? (
-        <Pressable
+        <GlassPressable
           onPress={back}
           accessibilityLabel="返回"
-          style={({ pressed }) => [styles.circleWrap, pressed && { opacity: motion.pressOpacity }]}
+          accessibilityRole="button"
+          style={styles.circle}
         >
-          <GlassSurface style={styles.circle}>
-            <Icon name="back" size={layout.toolbarGlyph} color={c.ink} />
-          </GlassSurface>
-        </Pressable>
+          <Icon name="back" size={layout.toolbarGlyph} color={c.ink} />
+        </GlassPressable>
       ) : (
-        <Pressable
+        <GlassPressable
           onPress={onCityPress}
           accessibilityRole="button"
           accessibilityLabel={`当前城市 ${city ?? ''}，点按切换`}
-          style={({ pressed }) => [styles.cityWrap, pressed && { opacity: motion.pressOpacity }]}
+          containerStyle={styles.cityWrap}
+          style={styles.pill}
         >
-          <GlassSurface style={styles.pill}>
-            <Icon name="pin" size={20} color={c.tint} />
-            <Text style={[font('panelTitle'), { color: c.ink, marginLeft: 8, flexShrink: 1 }]} numberOfLines={1}>
-              {city ?? '当前位置'}
-            </Text>
-          </GlassSurface>
-        </Pressable>
+          <Icon name="pin" size={20} color={c.tint} />
+          <Text style={[font('panelTitle'), { color: c.ink, marginLeft: 8, flexShrink: 1 }]} numberOfLines={1}>
+            {city ?? '当前位置'}
+          </Text>
+        </GlassPressable>
       )}
 
       <View style={{ flexDirection: 'row', gap: 10, flexShrink: 0 }}>
         {actions.map((a) => (
-          <Pressable
+          <GlassPressable
             key={a.label}
             onPress={a.onPress}
             accessibilityLabel={a.label}
-            style={({ pressed }) => [styles.circleWrap, pressed && { opacity: motion.pressOpacity }]}
+            accessibilityRole="button"
+            style={styles.circle}
           >
-            <GlassSurface style={styles.circle}>
-              <Icon name={a.icon} size={layout.toolbarGlyph} color={c.ink} />
-            </GlassSurface>
-          </Pressable>
+            <Icon name={a.icon} size={layout.toolbarGlyph} color={c.ink} />
+          </GlassPressable>
         ))}
       </View>
     </View>
@@ -165,8 +125,12 @@ function TabButton({ item, itemIndex, position, selected, onPress, reducedMotion
       accessibilityLabel={`${item.label}${selected ? '，已选中' : ''}`}
       accessibilityState={{ selected }}
       onPress={onPress}
-      onPressIn={() => { pressed.value = withTiming(1, { duration: motion.duration.instant }); }}
-      onPressOut={() => { pressed.value = withTiming(0, { duration: motion.duration.fast }); }}
+      onPressIn={() => { pressed.value = withTiming(1, { duration: reducedMotion ? 0 : motion.duration.instant, easing: Easing.out(Easing.cubic) }); }}
+      onPressOut={() => {
+        pressed.value = reducedMotion
+          ? withTiming(0, { duration: 0 })
+          : withSpring(0, { duration: motion.duration.fast, dampingRatio: motion.tabPillDampingRatio });
+      }}
       style={styles.tabItem}
     >
       <Animated.View style={[styles.tabContent, animatedStyle]}>
@@ -258,23 +222,38 @@ export function TabBar({
     opacity: reducedMotion ? 1 : interpolate(searchPressed.value, [0, 1], [1, motion.pressOpacity], Extrapolation.CLAMP),
     transform: [{ scale: reducedMotion ? 1 : interpolate(searchPressed.value, [0, 1], [1, motion.pressScale], Extrapolation.CLAMP) }],
   }));
+  const scrimHeight = bottom + layout.tabBarHeight + layout.tabBarInsetBottom + layout.panelGap * 2;
+  const dockWidth = barWidth + (onSearch ? 10 + layout.tabDetachedCircle : 0);
 
   if (keyboardVisible) return null;
   return (
     <View pointerEvents="box-none" style={[styles.tabWrap, { paddingBottom: Math.max(bottom, layout.tabBarInsetBottom / 2), paddingLeft: left, paddingRight: right }]}>
       <LinearGradient
         pointerEvents="none"
-        colors={[withAlpha(c.canvas, 0), withAlpha(c.canvas, 0.9), c.canvas]}
-        locations={[0, 0.1, 0.22]}
-        style={styles.tabScrim}
+        colors={[withAlpha(c.canvas, 0), withAlpha(c.canvas, 0.90), withAlpha(c.canvas, 0.99)]}
+        locations={[0, 0.46, 0.70]}
+        style={[styles.tabScrim, { height: scrimHeight }]}
       />
-      <View pointerEvents="box-none" style={styles.dockRow}>
+      <View pointerEvents="box-none" style={[styles.dockRow, { width: dockWidth }]}>
       {sharedGlass && NativeGlassDock ? <NativeGlassDock pointerEvents="none" style={StyleSheet.absoluteFill} targetTag={targetTag!} panelWidth={barWidth} dark={isDark} tintColor={isDark ? c.well : c.markerRing} /> : null}
       <GestureDetector gesture={swipe}><View collapsable={false}>
-      <GlassSurface style={[styles.tabBar, { width: barWidth }]} blurTarget={legacyBlurTarget} externalGlass={sharedGlass}>
+      <GlassSurface tone="floating" allowBlur style={[styles.tabBar, { width: barWidth }]} blurTarget={legacyBlurTarget} externalGlass={sharedGlass}>
         <Animated.View
-          pointerEvents="none" style={[styles.tabPill, { width: tabWidth, backgroundColor: withAlpha(c.glow, isDark ? 0.18 : 0.24), borderColor: withAlpha(c.tint, 0.26), borderRadius: radius.capsule }, pillStyle]}
-        />
+          pointerEvents="none"
+          style={[styles.tabPill, { width: tabWidth, borderColor: withAlpha(c.tint, isDark ? 0.32 : 0.28), borderRadius: radius.capsule }, pillStyle]}
+        >
+          <LinearGradient
+            colors={[
+              withAlpha(c.glow, isDark ? 0.24 : 0.36),
+              withAlpha(c.markerRing, isDark ? 0.07 : 0.44),
+              withAlpha(c.glow, isDark ? 0.10 : 0.16),
+            ]}
+            locations={[0, 0.52, 1]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
         {TABS.map((t) => {
           const itemIndex = TABS.indexOf(t);
           return (
@@ -300,13 +279,18 @@ export function TabBar({
       {onSearch ? (
         <Pressable
           onPress={onSearch}
-          onPressIn={() => { searchPressed.value = withTiming(1, { duration: motion.duration.instant, easing: Easing.out(Easing.cubic) }); }}
-          onPressOut={() => { searchPressed.value = withTiming(0, { duration: motion.duration.fast, easing: Easing.out(Easing.cubic) }); }}
+          onPressIn={() => { searchPressed.value = withTiming(1, { duration: reducedMotion ? 0 : motion.duration.instant, easing: Easing.out(Easing.cubic) }); }}
+          onPressOut={() => {
+            searchPressed.value = reducedMotion
+              ? withTiming(0, { duration: 0 })
+              : withSpring(0, { duration: motion.duration.fast, dampingRatio: motion.tabPillDampingRatio });
+          }}
           accessibilityLabel="城市"
+          accessibilityRole="button"
           style={styles.detached}
         >
           <Animated.View style={searchStyle}>
-            <GlassSurface style={styles.detachedCircle} blurTarget={legacyBlurTarget} externalGlass={sharedGlass}>
+            <GlassSurface tone="floating" allowBlur style={styles.detachedCircle} blurTarget={legacyBlurTarget} externalGlass={sharedGlass}>
               <Icon name="search" size={24} color={c.ink} />
             </GlassSurface>
           </Animated.View>
@@ -324,55 +308,156 @@ export function Sheet({
   onClose,
   title,
   summary,
+  blurTarget,
   children,
 }: {
   visible: boolean;
   onClose: () => void;
   title: string;
   summary?: string;
+  blurTarget?: RefObject<ComponentRef<typeof View> | null>;
   children: ReactNode;
 }) {
   const { c, isDark } = useTheme();
   const reduced = useReducedMotion();
-  const { bottom } = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
-  const y = useSharedValue(1);
+  const reduceTransparency = useReduceTransparency();
+  const { bottom, top } = useSafeAreaInsets();
+  const { height, width, fontScale } = useWindowDimensions();
+  const [mounted, setMounted] = useState(visible);
+  const [backdropTag, setBackdropTag] = useState<number | null>(null);
+  const nativeBackdrop = Platform.OS === 'android' && supportsNativeBackdrop && !reduceTransparency;
+  const hasBackdrop = Platform.OS === 'ios' || (nativeBackdrop && backdropTag !== null);
+  const progress = useSharedValue(visible ? 1 : 0);
+  const drag = useSharedValue(0);
+  const dragStart = useSharedValue(0);
+  const sheetWidth = Math.min(width - layout.pageMarginHero * 2, layout.contentMaxWidthTablet);
+  const sheetMaxHeight = Math.min(height * 0.86, height - top - layout.panelGap * 2);
+  const stacked = fontScale > 1.25;
 
   useEffect(() => {
-    y.value = withTiming(visible ? 0 : 1, { duration: reduced ? 0 : motion.duration.base, easing: Easing.out(Easing.cubic) });
-  }, [visible, y, reduced]);
+    if (visible) setMounted(true);
+  }, [visible]);
 
-  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: y.value * 420 }] }));
-  if (!visible) return null;
+  useEffect(() => {
+    if (!mounted) return;
+    if (visible) {
+      drag.value = 0;
+      progress.value = reduced ? 1 : withTiming(1, { duration: motion.duration.base, easing: Easing.out(Easing.cubic) });
+      return;
+    }
+    drag.value = 0;
+    progress.value = reduced
+      ? 0
+      : withTiming(0, { duration: motion.duration.fast, easing: Easing.in(Easing.cubic) }, (finished) => {
+        if (finished) runOnJS(setMounted)(false);
+      });
+  }, [drag, mounted, progress, reduced, visible]);
+
+  useLayoutEffect(() => {
+    if (!mounted || !nativeBackdrop || !blurTarget) {
+      setBackdropTag(null);
+      return;
+    }
+    const node = blurTarget.current;
+    setBackdropTag(node ? findNodeHandle(node) ?? null : null);
+  }, [blurTarget, mounted, nativeBackdrop, visible]);
+
+  const pan = Gesture.Pan()
+    .activeOffsetY([-8, 8])
+    .failOffsetX([-28, 28])
+    .onBegin(() => { dragStart.value = drag.value; })
+    .onUpdate((event) => {
+      if (!reduced) drag.value = Math.max(0, dragStart.value + event.translationY);
+    })
+    .onEnd((event) => {
+      if (drag.value > 76 || event.velocityY > 900) {
+        runOnJS(onClose)();
+        return;
+      }
+      drag.value = reduced
+        ? 0
+        : withSpring(0, { duration: motion.duration.base, dampingRatio: motion.tabPillDampingRatio });
+    });
+
+  const sheetStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: (1 - progress.value) * height * 0.58 + drag.value }],
+  }));
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
+
+  if (!mounted) return null;
 
   return (
-    <Modal transparent visible animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable
-        style={[styles.scrim, { backgroundColor: withAlpha(isDark ? c.canvas : c.ink, isDark ? 0.48 : 0.18) }]}
-        onPress={onClose}
-        accessibilityLabel="关闭"
-      />
-      <Animated.View
-        style={[
-          styles.sheet,
-          sheetStyle,
-          { maxHeight: height * 0.85, backgroundColor: withAlpha(isDark ? c.well : c.markerRing, 0.97), borderTopColor: c.rim },
-        ]}
-      >
-        <View style={[styles.grabber, { backgroundColor: c.ink3 }]} />
-        <View style={styles.sheetHead}>
-          <Text style={[font('statement'), { color: c.ink }]}>{title}</Text>
-          {summary ? <Text style={[font('note') as never, { color: c.ink2 }]}>{summary}</Text> : null}
-        </View>
-        <ScrollView
-          style={{ flexGrow: 0 }}
-          contentContainerStyle={{ paddingBottom: Math.max(bottom + 12, 24) }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+    <Modal transparent visible={mounted} animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalRoot}>
+        <GlassBackdrop
+          targetTag={nativeBackdrop ? backdropTag : null}
+          dark={isDark}
+          tintColor={isDark ? c.well : c.markerRing}
+          fallbackColor={nativeBackdrop ? c.canvas : undefined}
+        />
+        {Platform.OS === 'ios' && canBlurChrome() && !reduceTransparency ? (
+          <BlurView
+            pointerEvents="none"
+            intensity={chromeBlurRadius()}
+            tint={isDark ? 'dark' : 'light'}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
+        <Animated.View style={[styles.scrim, { backgroundColor: withAlpha(isDark ? c.canvas : c.ink, isDark ? 0.42 : 0.26) }, scrimStyle]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="关闭弹层" />
+        </Animated.View>
+        <Animated.View
+          pointerEvents="box-none"
+          style={[styles.sheetAnchor, { bottom: Math.max(bottom, layout.tabBarInsetBottom), paddingHorizontal: layout.pageMarginHero }, sheetStyle]}
         >
-          {children}
-        </ScrollView>
-      </Animated.View>
+          <GlassSurface
+            tone="sheet"
+            allowBlur
+            frostedBackdrop={hasBackdrop}
+            shapeRadius={radius.sheet}
+            style={[styles.sheet, { width: sheetWidth, maxHeight: sheetMaxHeight }]}
+            containerStyle={{ width: sheetWidth, maxHeight: sheetMaxHeight }}
+          >
+            <GestureDetector gesture={pan}>
+              <View style={styles.grabberArea}>
+                <View style={[styles.grabber, { backgroundColor: withAlpha(c.ink3, 0.9) }]} />
+              </View>
+            </GestureDetector>
+            <View style={[styles.sheetHead, { paddingHorizontal: layout.panelPadX }]}>
+              <View style={[styles.sheetHeadText, stacked && styles.sheetHeadStacked]}>
+                <Text style={[font('statement'), { color: c.ink, flexShrink: 1 }]}>{title}</Text>
+                {summary ? (
+                  <Text
+                    numberOfLines={2}
+                    style={[font('note'), { color: c.ink2, flexShrink: 1, textAlign: stacked ? 'left' : 'right' }]}
+                  >
+                    {summary}
+                  </Text>
+                ) : null}
+              </View>
+              <GlassPressable
+                onPress={onClose}
+                accessibilityLabel="关闭"
+                accessibilityRole="button"
+                shapeRadius={radius.circle}
+                tone="control"
+                hitSlop={6}
+                style={styles.sheetClose}
+              >
+                <Icon name="close" size={16} color={c.ink2} />
+              </GlassPressable>
+            </View>
+            <ScrollView
+              style={styles.sheetScroll}
+              contentContainerStyle={{ paddingBottom: layout.panelPadY }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              {children}
+            </ScrollView>
+          </GlassSurface>
+        </Animated.View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -380,25 +465,54 @@ export function Sheet({
 /* ---------------- 主按钮 ---------------- */
 
 export function PrimaryButton({ label, icon, onPress, disabled = false }: { label: string; icon?: IconName; onPress?: () => void; disabled?: boolean }) {
-  const { c } = useTheme();
+  const { c, isDark } = useTheme();
+  const reduced = useReducedMotion();
+  const press = useSharedValue(0);
+  const pressIn = () => {
+    press.value = withTiming(1, {
+      duration: reduced ? 0 : motion.duration.instant,
+      easing: Easing.out(Easing.cubic),
+    });
+  };
+  const pressOut = () => {
+    press.value = reduced
+      ? withTiming(0, { duration: 0 })
+      : withSpring(0, { duration: motion.duration.fast, dampingRatio: motion.tabPillDampingRatio });
+  };
+  const motionStyle = useAnimatedStyle(() => {
+    const p = reduced ? 0 : press.value;
+    return { transform: [{ scale: 1 - (1 - motion.pressScale) * p }] };
+  });
+  const shineStyle = useAnimatedStyle(() => ({ opacity: press.value * (isDark ? 0.16 : 0.30) }));
   return (
     <Pressable
       onPress={onPress}
+      onPressIn={pressIn}
+      onPressOut={pressOut}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
-      style={({ pressed }) => [
-        styles.primary,
-        {
-          backgroundColor: c.glow,
-          shadowColor: c.glow,
-          transform: [{ scale: pressed ? motion.pressScale : 1 }],
-          opacity: disabled ? 0.55 : pressed ? motion.pressOpacity : 1,
-        },
-      ]}
+      style={styles.primaryPress}
     >
-      {icon ? <Icon name={icon} size={17} color={sys.text.onGlow} /> : null}
-      <Text style={[font('button'), { color: sys.text.onGlow, marginLeft: icon ? 8 : 0 }]}>{label}</Text>
+      <Animated.View style={[styles.primary, { backgroundColor: c.glow, borderColor: withAlpha(c.markerRing, isDark ? 0.30 : 0.58) }, disabled && { opacity: 0.55 }, motionStyle]}>
+        <LinearGradient
+          pointerEvents="none"
+          colors={[
+            withAlpha(c.markerRing, isDark ? 0.24 : 0.52),
+            withAlpha(c.markerRing, 0.04),
+            withAlpha(c.ink, isDark ? 0.14 : 0.06),
+          ]}
+          locations={[0, 0.48, 1]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(c.markerRing, 0.34) }, shineStyle]} />
+        <View style={styles.primaryContent}>
+          {icon ? <Icon name={icon} size={17} color={sys.text.onGlow} /> : null}
+          <Text style={[font('button'), { color: sys.text.onGlow, marginLeft: icon ? 8 : 0 }]}>{label}</Text>
+        </View>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -406,10 +520,6 @@ export function PrimaryButton({ label, icon, onPress, disabled = false }: { labe
 /* ---------------- styles ---------------- */
 
 const styles = StyleSheet.create({
-  glass: {
-    borderWidth: stroke.rim,
-    overflow: 'hidden',
-  },
   toolbar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -427,7 +537,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     maxWidth: 220,
   },
-  circleWrap: { borderRadius: radius.circle },
   circle: {
     width: layout.toolbarCircle,
     height: layout.toolbarCircle,
@@ -448,7 +557,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    height: 118,
   },
   dockRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   tabBar: {
@@ -458,7 +566,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 4,
   },
-  tabPill: { position: 'absolute', top: 4, bottom: 4, left: 4, borderWidth: stroke.hairline },
+  tabPill: { position: 'absolute', top: 4, bottom: 4, left: 4, borderWidth: stroke.hairline, overflow: 'hidden' },
   tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', height: '100%' },
   tabContent: { alignItems: 'center', justifyContent: 'center' },
   tabIcon: { width: layout.tabGlyph, height: layout.tabGlyph },
@@ -471,27 +579,63 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  scrim: StyleSheet.absoluteFill, // 颜色在组件里由 withAlpha(c.ink, .18) 给出
-  sheet: {
+  modalRoot: { flex: 1 },
+  scrim: StyleSheet.absoluteFill,
+  sheetAnchor: {
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: 0,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    borderTopWidth: stroke.rim,
+    alignItems: 'center',
   },
-  grabber: { width: 36, height: 5, borderRadius: radius.progress, alignSelf: 'center', marginTop: 8, marginBottom: 12 },
+  sheet: {
+    flexDirection: 'column',
+  },
+  grabberArea: {
+    paddingTop: 8,
+    paddingBottom: 8,
+    alignItems: 'center',
+  },
+  grabber: { width: 36, height: 5, borderRadius: radius.progress },
   sheetHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: layout.panelGapTight,
+    paddingBottom: layout.panelGapTight,
+  },
+  sheetHeadText: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 10,
+    gap: layout.panelGapTight,
+  },
+  sheetHeadStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+  },
+  sheetClose: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  primaryPress: {
+    width: '100%',
+    alignSelf: 'stretch',
   },
   primary: {
     height: layout.primaryButtonHeight,
     borderRadius: radius.capsule,
+    borderWidth: stroke.rim,
+    overflow: 'hidden',
+  },
+  primaryContent: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

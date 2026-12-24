@@ -19,6 +19,7 @@ export function font(role: TypeRole): TextStyle {
     fontWeight: String(r.weight) as TextStyle['fontWeight'],
     letterSpacing: r.tracking,
     lineHeight: Math.round(r.size * r.lineHeight),
+    includeFontPadding: false,
   };
 }
 

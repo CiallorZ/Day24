@@ -7,6 +7,7 @@ import { TabBar, type TabKey } from '@/components/chrome';
 import { motion } from '@/design/tokens';
 import { canBlurChrome, deviceTier } from '@/lib/deviceTier';
 import { useTheme } from '@/design/theme';
+import { SceneTargetSync } from '@/components/SceneCapture';
 
 const ROUTE: Record<TabKey, string> = { today: 'index', hourly: 'hourly', week: 'week' };
 const KEY: Record<string, TabKey> = { index: 'today', hourly: 'hourly', week: 'week' };
@@ -42,17 +43,23 @@ export default function TabsLayout() {
       screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'shift', ...(reduced ? {} : sceneTransition), sceneStyle: { backgroundColor: c.canvas } }}
       screenLayout={({ route, children }) => <TabScene name={route.name} register={register}>{children}</TabScene>}
       // 自绘标签栏：浮空胶囊 + 分离圆钮，系统的 tabBar 无法做出这个形状
-      tabBar={({ state, navigateToTab }) => (
-        <TabBar
-          value={KEY[state.routes[state.index]?.name ?? 'index'] ?? 'today'}
-          blurTarget={blurTargets[state.routes[state.index]?.name ?? 'index']}
-          onChange={(k) => {
-            const route = state.routes.find((item) => item.name === ROUTE[k]);
-            if (route) navigateToTab(route.key);
-          }}
-          onSearch={() => router.push('/cities')}
-        />
-      )}
+      tabBar={({ state, navigateToTab }) => {
+        const routeName = state.routes[state.index]?.name ?? 'index';
+        return (
+          <>
+            <SceneTargetSync target={targets[routeName] ?? null} />
+            <TabBar
+              value={KEY[routeName] ?? 'today'}
+              blurTarget={blurTargets[routeName]}
+              onChange={(k) => {
+                const route = state.routes.find((item) => item.name === ROUTE[k]);
+                if (route) navigateToTab(route.key);
+              }}
+              onSearch={() => router.push('/cities')}
+            />
+          </>
+        );
+      }}
     >
       <Tabs.Screen name="index" activityEnabled={!keepEffects} />
       <Tabs.Screen name="hourly" activityEnabled={!keepEffects} />

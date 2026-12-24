@@ -3,6 +3,7 @@ import { sunTimes } from '@day24/core';
 import type { Env } from './types.js';
 import { fetchCaiyun } from './caiyun.js';
 import { caiyunInsights, mapCaiyunAir, mapCaiyunAlerts, mapCaiyunCurrent, mapCaiyunDays, mapCaiyunHours } from './caiyun-mappers.js';
+import { reconcileCurrentWeather, reconcileMinutelyWithCurrent } from './weather-semantics.js';
 
 export const CAIYUN_ATTRIBUTION = { text: '数据 彩云天气', url: 'https://caiyunapp.com' };
 
@@ -17,13 +18,21 @@ export async function buildCaiyunBundle(env: Env, query: ScreenQuery, name: stri
   const timezone = query.tz || response.timezone;
   const sun = sunTimes(serverAt, query.lat, query.lon, timezone);
   const todayHours = hours.filter((hour) => new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date(hour.at)) === new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(serverAt));
+  const insights = caiyunInsights(result, query.aqiScale);
+  const current = reconcileCurrentWeather(
+    mapCaiyunCurrent(result.realtime, query.units, observedAt),
+    query.units,
+    insights.minutely?.precipitation[0],
+  );
+  const minutely = reconcileMinutelyWithCurrent(insights.minutely, current, query.units);
+  const alignedInsights = minutely ? { ...insights, minutely } : insights;
   const bundle: Bundle = {
     place: { name, tz: timezone, lat: query.lat, lon: query.lon }, units: query.units,
-    current: mapCaiyunCurrent(result.realtime, query.units, observedAt), hours, todayHours, days,
+    current, hours, todayHours, days,
     air: mapCaiyunAir(result.realtime.air_quality, query.aqiScale, observedAt),
     alerts: mapCaiyunAlerts(result.alert, response.server_time),
     sun: astronomy ? { ...sun, sunrise: astronomy.sunrise.time, sunset: astronomy.sunset.time } : sun,
-    insights: caiyunInsights(result, query.aqiScale), updatedAt: observedAt, attribution: CAIYUN_ATTRIBUTION,
+    insights: alignedInsights, updatedAt: observedAt, attribution: CAIYUN_ATTRIBUTION,
   };
   return ScreenBundle.parse(bundle);
 }

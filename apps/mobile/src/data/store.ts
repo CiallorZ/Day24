@@ -28,6 +28,8 @@ export type SettingsState = {
   locationOptIn: boolean;
   mockAgeMinutes: number;
   sunriseReminderEnabled: boolean;
+  pushRainEnabled: boolean;
+  pushAlertsEnabled: boolean;
   completeOnboarding: () => void;
   setLocationOptIn: (enabled: boolean) => void;
   setMockAgeMinutes: (minutes: number) => void;
@@ -40,6 +42,8 @@ export type SettingsState = {
   setAppearance: (a: ThemePreference) => void;
   setMockWeather: (weather: WeatherCode | 'auto') => void;
   setSunriseReminderEnabled: (enabled: boolean) => void;
+  setPushRainEnabled: (enabled: boolean) => void;
+  setPushAlertsEnabled: (enabled: boolean) => void;
 };
 
 export const useSettings = create<SettingsState>()(
@@ -56,6 +60,8 @@ export const useSettings = create<SettingsState>()(
       locationOptIn: false,
       mockAgeMinutes: 0,
       sunriseReminderEnabled: false,
+      pushRainEnabled: false,
+      pushAlertsEnabled: false,
       completeOnboarding: () => set({ onboardingComplete: true }),
       setLocationOptIn: (locationOptIn) => set({ locationOptIn }),
       setMockAgeMinutes: (mockAgeMinutes) => set({ mockAgeMinutes }),
@@ -80,6 +86,8 @@ export const useSettings = create<SettingsState>()(
       setAppearance: (appearance) => set({ appearance }),
       setMockWeather: (mockWeather) => set({ mockWeather }),
       setSunriseReminderEnabled: (sunriseReminderEnabled) => set({ sunriseReminderEnabled }),
+      setPushRainEnabled: (pushRainEnabled) => set({ pushRainEnabled }),
+      setPushAlertsEnabled: (pushAlertsEnabled) => set({ pushAlertsEnabled }),
     }),
     {
       name: KEYS.settings,

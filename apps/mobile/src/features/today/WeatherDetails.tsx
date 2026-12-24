@@ -24,20 +24,27 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
   const trend = insights?.airTrend ?? [];
 
   if (kind === 'minutely' && insights?.minutely) {
+    const minutely = insights.minutely;
+    const stepMinutes = minutely.stepMinutes ?? 1;
+    const spanMinutes = Math.max(stepMinutes, (minutely.precipitation.length - 1) * stepMinutes);
+    const axisLabels = spanMinutes >= 90
+      ? ['现在', '1 小时后', '2 小时后']
+      : ['现在', `${Math.round(spanMinutes / 2)} 分钟后`, `${spanMinutes} 分钟后`];
     return <View style={styles.item}><Panel>
       <PanelHead title="短时降水" />
-      <T role="statement">{insights.minutely.description ?? '未来两小时的雨情已经在这里了，出门前看一眼。'}</T>
-      {insights.minutely.precipitation.length > 4 ? <View style={{ marginTop: 10 }}>
+      <T role="statement">{minutely.description ?? '未来两小时的雨情已经在这里了，出门前看一眼。'}</T>
+      {minutely.precipitation.length > 4 ? <View style={{ marginTop: 10 }}>
         <Curve
-          values={insights.minutely.precipitation}
+          values={minutely.precipitation}
           nowIndex={0}
           width={chartWidth}
           height={58}
-          accessibilityLabel="未来两小时降水强度曲线"
+          accessibilityLabel={`未来两小时降水强度曲线${stepMinutes > 1 ? `，${stepMinutes} 分钟粒度` : ''}`}
         />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 }}>
-          <T role="axis">现在</T><T role="axis">1 小时后</T><T role="axis">2 小时后</T>
+          {axisLabels.map((label) => <T key={label} role="axis">{label}</T>)}
         </View>
+        {stepMinutes > 1 ? <T role="caption" style={{ marginTop: 6 }}>按 {stepMinutes} 分钟粒度预估，适合看趋势；短时阵雨可能晚一步。</T> : null}
       </View> : null}
     </Panel></View>;
   }
@@ -74,7 +81,6 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
         icon={lifeIcons[item.key] ?? 'sun'}
         title={item.title}
         sub={lifeAdvice(item)}
-        value={item.index}
       />)}
     </Panel></View>;
   }

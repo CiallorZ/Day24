@@ -87,7 +87,7 @@ npx expo run:android                       # Windows 先走 Android，Skia / Rea
 - [ ] `Storybook`（RN）：11 个原语各自一页，方便设计与工程共同确认
 - [ ] 把 `buildBundle` 从 `apps/bff/src/index.ts` 挪到 `bundle.ts`，并为「逐时挂掉仍返回实况」写降级测试
 - [ ] T-0.6：控制台 API Explorer 核对预警 / 分钟级降水 / 天文端点字段，改 `PATHS` 与 `mappers.ts`
-- [ ] 通知（`expo-notifications`）：✅ 日出提醒的本地调度、权限引导、城市重排与点击深链；降雨提醒和预警推送待完成（`docs/04` F-21…F-24）
+- [x] 通知（`expo-notifications`）：✅ 本地日出提醒；✅ 远程降雨/预警推送的契约、BFF 订阅与 5 分钟 cron、按步长换算的降雨状态机、设置开关、Android 渠道与深链完成；✅ Open-Meteo `minutely_15` 兜底彩云缺失的分钟降水；✅ Worker 已部署（`d35cfb14-a665-4d35-b92a-eaa5d03b05ac`），143+21 项测试通过；🚧 真实系统送达待 EAS projectId、FCM/APNs 与 Worker 推送 secrets（`docs/22-push-notifications.md`）
 - [ ] 城市页：定位授权（`expo-location`）与「最多 12 城」上限
 - [ ] 雷达图与小组件（M4/M5，`docs/04` 有规格，暂不实现）
 

@@ -168,6 +168,8 @@ export const WeatherInsights = z.object({
     precipitation: z.array(z.number()).max(120),
     probability: z.array(z.number().min(0).max(1)).max(4),
     accumulation: z.array(z.number()).max(2),
+    stepMinutes: z.number().int().min(1).max(60).optional(),
+    source: z.enum(['caiyun', 'open-meteo']).optional(),
   }).optional(),
   coverage: z.object({
     hourlyCount: z.number().int(),

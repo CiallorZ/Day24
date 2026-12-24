@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layout } from '@/design/tokens';
@@ -8,14 +8,17 @@ import { PrimaryButton, Toolbar } from '@/components/chrome';
 import { Panel, T } from '@/components/primitives';
 import { useSettings } from '@/data/store';
 import { locateCurrentPlace } from '@/data/location';
+import { GlassActionBar, StatusBarVeil } from '@/components/Immersive';
 
 export default function PermissionPage() {
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
   const router = useRouter();
   const addPlace = useSettings((state) => state.addPlace);
   const setLocationOptIn = useSettings((state) => state.setLocationOptIn);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const width = Math.min(windowWidth - insets.left - insets.right, layout.contentMaxWidthTablet);
 
   const locate = async () => {
     setBusy(true);
@@ -38,7 +41,12 @@ export default function PermissionPage() {
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" />
-      <View style={{ flex: 1, paddingTop: insets.top }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: layout.panelGap }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         <Toolbar back={() => router.back()} actions={[]} />
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="largeTitle">用我的位置</T>
@@ -49,14 +57,14 @@ export default function PermissionPage() {
           </Panel>
           {message ? <T role="note" style={{ marginTop: 16 }}>{message}</T> : null}
         </View>
-        <View style={{ flex: 1 }} />
-        <View style={{ paddingHorizontal: layout.pageMarginHero, paddingBottom: insets.bottom + 20, gap: 12 }}>
-          <PrimaryButton label={busy ? '正在获取位置' : '允许并定位'} icon="pin" onPress={() => { if (!busy) void locate(); }} />
-          <Pressable accessibilityRole="button" onPress={() => router.replace('/cities')} style={{ minHeight: layout.primaryButtonHeight, alignItems: 'center', justifyContent: 'center' }}>
-            <T role="button">手动选择城市</T>
-          </Pressable>
-        </View>
-      </View>
+      </ScrollView>
+      <StatusBarVeil />
+      <GlassActionBar>
+        <PrimaryButton label={busy ? '正在获取位置' : '允许并定位'} icon="pin" onPress={() => { if (!busy) void locate(); }} />
+        <Pressable accessibilityRole="button" onPress={() => router.replace('/cities')} style={{ minHeight: layout.controlMinTarget, alignItems: 'center', justifyContent: 'center' }}>
+          <T role="button">手动选择城市</T>
+        </Pressable>
+      </GlassActionBar>
     </View>
   );
 }

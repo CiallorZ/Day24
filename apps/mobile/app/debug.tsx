@@ -1,4 +1,4 @@
-import { ScrollView, View } from 'react-native';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layout } from '@/design/tokens';
@@ -10,19 +10,26 @@ import { useSettings } from '@/data/store';
 import { provider } from '@/data/providers';
 import { dataFreshness } from '@/lib/format';
 import { useNow } from '@/lib/now';
+import { BottomSafeVeil, StatusBarVeil } from '@/components/Immersive';
 
 export default function DebugPage() {
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
   const router = useRouter();
   const now = useNow();
   const { place } = useSettings();
   const { data, dataUpdatedAt, error, isFetching } = useScreen();
   const freshness = data ? dataFreshness(data.updatedAt, now, data.place.tz) : null;
+  const width = Math.min(windowWidth - insets.left - insets.right, layout.contentMaxWidthTablet);
 
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" />
-      <ScrollView style={{ marginTop: insets.top }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
+        showsVerticalScrollIndicator={false}
+      >
         <Toolbar back={() => router.back()} actions={[]} />
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}><T role="largeTitle">数据状态</T><T role="note" style={{ marginTop: 4 }}>天气来源、更新时间和融合结果，方便你反馈问题时对照。</T></View>
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18, gap: layout.panelGap }}>
@@ -58,6 +65,8 @@ export default function DebugPage() {
           <T role="note">这里只展示已经确认的数据；更多上游耗时信息还在接入中，不会用推测值填充。</T>
         </View>
       </ScrollView>
+      <StatusBarVeil />
+      <BottomSafeVeil />
     </View>
   );
 }

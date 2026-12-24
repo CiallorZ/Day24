@@ -1,0 +1,28 @@
+/// <reference types="jest" />
+import { formatClock, formatLocalClock } from './format';
+
+describe('formatClock', () => {
+  it('24 小时制保持两位小时', () => {
+    expect(formatClock('2026-12-23T13:00:00Z', 'Asia/Shanghai', false)).toBe('21:00');
+  });
+
+  it('12 小时制使用中文时段，不出现 AM/PM', () => {
+    const label = formatClock('2026-12-23T13:00:00Z', 'Asia/Shanghai', true);
+    expect(label).toBe('晚上9:00');
+    expect(label).not.toMatch(/AM|PM/i);
+  });
+
+  it('12 小时制正确区分中午、凌晨与早上', () => {
+    expect(formatClock('2026-12-23T04:00:00Z', 'Asia/Shanghai', true)).toBe('中午12:00');
+    expect(formatClock('2026-12-23T16:05:00Z', 'Asia/Shanghai', true)).toBe('凌晨12:05');
+    expect(formatClock('2026-12-23T23:05:00Z', 'Asia/Shanghai', true)).toBe('早上7:05');
+  });
+
+  it('本地钟表时间沿用同一套 12 小时制口径', () => {
+    expect(formatLocalClock('07:02', true)).toBe('早上7:02');
+    expect(formatLocalClock('13:04', true)).toBe('下午1:04');
+    expect(formatLocalClock('19:05', true)).toBe('晚上7:05');
+    expect(formatLocalClock('07:02', false)).toBe('07:02');
+    expect(formatLocalClock('--:--', true)).toBe('--:--');
+  });
+});

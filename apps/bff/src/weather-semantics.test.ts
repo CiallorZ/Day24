@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { WeatherText, type CurrentWeather, type WeatherCode } from '@day24/contract';
+import {
+  PRECIP_THRESHOLD_MM_H,
+  precipThresholdForUnits,
+  reconcileCurrentWeather,
+  reconcileDayForecast,
+  reconcileMinutelyWithCurrent,
+  type MinutelyForecast,
+} from './weather-semantics.js';
+
+function current(condition: WeatherCode, mmPerHour?: number, units: 'metric' | 'imperial' = 'metric'): CurrentWeather {
+  return {
+    observedAt: '2026-12-23T15:00:00.000Z',
+    condition,
+    text: WeatherText[condition],
+    temperature: 20,
+    feelsLike: 20,
+    wind: { speed: 8, scale: 2, degree: 90, compass: '东' },
+    precip: { mmPerHour, type: 'none' },
+  };
+}
+
+test('有效降水阈值统一为 0.2 mm/h，英制按同一物理量换算', () => {
+  assert.equal(PRECIP_THRESHOLD_MM_H, 0.2);
+  assert.equal(precipThresholdForUnits('metric'), 0.2);
+  assert.ok(Math.abs(precipThresholdForUnits('imperial') - 0.2 / 25.4) < 1e-12);
+});
+
+test('晴与多云在痕迹量下保持原现象，不生成小雨', () => {
+  for (const condition of ['clear', 'partlyCloudy', 'cloudy', 'overcast', 'unknown'] as const) {
+    const result = reconcileCurrentWeather(current(condition, 0.1), 'metric');
+    assert.equal(result.condition, condition);
+    assert.equal(result.text, WeatherText[condition]);
+    assert.equal(result.precip.type, 'none');
+  }
+});
+
+test('达到阈值时按强度升级为小雨 / 雨 / 强降雨，并同步中文文案与降水类型', () => {
+  const drizzle = reconcileCurrentWeather(current('overcast', 0.2), 'metric');
+  assert.equal(drizzle.condition, 'drizzle');
+  assert.equal(drizzle.text, '小雨');
+  assert.equal(drizzle.precip.type, 'rain');
+
+  const rain = reconcileCurrentWeather(current('partlyCloudy', 2.5), 'metric');
+  assert.equal(rain.condition, 'rain');
+  assert.equal(rain.text, '雨');
+  assert.equal(rain.precip.type, 'rain');
+
+  const heavy = reconcileCurrentWeather(current('overcast', 8), 'metric');
+  assert.equal(heavy.condition, 'heavyRain');
+  assert.equal(heavy.text, '强降雨');
+  assert.equal(heavy.precip.type, 'rain');
+});
+
+test('雨雪与雨夹雪的降水类型由现象推导，雨夹雪不再落成 none', () => {
+  const snow = reconcileCurrentWeather(current('snow', 0), 'metric');
+  assert.equal(snow.precip.type, 'snow');
+  assert.equal(snow.condition, 'snow');
+  const sleet = reconcileCurrentWeather(current('sleet', 0), 'metric');
+  assert.equal(sleet.precip.type, 'mixed');
+  const thunder = reconcileCurrentWeather(current('thunder', 0), 'metric');
+  assert.equal(thunder.precip.type, 'rain');
+});
+
+test('英制当前强度达到同一阈值时同样升级现象', () => {
+  const trace = reconcileCurrentWeather(current('overcast', 0.1 / 25.4, 'imperial'), 'imperial');
+  assert.equal(trace.condition, 'overcast');
+  const wet = reconcileCurrentWeather(current('overcast', 0.2 / 25.4, 'imperial'), 'imperial');
+  assert.equal(wet.condition, 'drizzle');
+  assert.equal(wet.precip.type, 'rain');
+});
+
+test('分钟级临近降水与当前强度共用证据，统一「现在」与「短时降水」口径', () => {
+  const belowThreshold = reconcileCurrentWeather(current('overcast', 0), 'metric', 0.1);
+  assert.equal(belowThreshold.condition, 'overcast');
+  assert.equal(belowThreshold.precip.type, 'none');
+
+  const nowcastWet = reconcileCurrentWeather(current('overcast', 0), 'metric', 0.3);
+  assert.equal(nowcastWet.condition, 'drizzle');
+  assert.equal(nowcastWet.text, '小雨');
+  assert.equal(nowcastWet.precip.type, 'rain');
+  assert.equal(nowcastWet.precip.mmPerHour, 0);
+
+  const observedWet = reconcileCurrentWeather(current('overcast', 0.2), 'metric', 0.1);
+  assert.equal(observedWet.condition, 'drizzle');
+  assert.equal(observedWet.precip.type, 'rain');
+});
+
+test('雾、霾、沙尘等特殊现象不被降水覆盖，但降水类型仍按证据给出', () => {
+  const fog = reconcileCurrentWeather(current('fog', 0.5), 'metric');
+  assert.equal(fog.condition, 'fog');
+  assert.equal(fog.text, '雾');
+  assert.equal(fog.precip.type, 'rain');
+});
+
+const dryMinutely: MinutelyForecast = {
+  description: '预计约 105 分钟后开始下小雨，可能持续一段时间。',
+  precipitation: [0, 0, 0, 0, 0, 0, 0, 0.5],
+  probability: [],
+  accumulation: [],
+  stepMinutes: 15,
+  source: 'open-meteo',
+};
+
+test('实况已在下雨而短时序列首点为 0 时，用实况校正「现在」点与短时描述', () => {
+  const rainy = reconcileMinutelyWithCurrent(dryMinutely, current('drizzle', 0.9), 'metric');
+  assert.equal(rainy?.precipitation[0], 0.9);
+  assert.equal(rainy?.description, '当前有小雨，预计约 15 分钟后转停。');
+  assert.equal(dryMinutely.precipitation[0], 0);
+
+  const continuous = reconcileMinutelyWithCurrent(
+    { ...dryMinutely, precipitation: [0, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4] },
+    current('rain', 3.2),
+    'metric',
+  );
+  assert.equal(continuous?.precipitation[0], 3.2);
+  assert.equal(continuous?.description, '当前有中雨，未来两小时还会持续。');
+
+  const trace = reconcileMinutelyWithCurrent(
+    { ...dryMinutely, precipitation: Array(8).fill(0) },
+    current('drizzle', 0.1),
+    'metric',
+  );
+  assert.equal(trace?.precipitation[0], PRECIP_THRESHOLD_MM_H);
+  assert.equal(trace?.description, '当前有小雨，预计约 15 分钟后转停。');
+
+  const thunder = reconcileMinutelyWithCurrent(
+    { ...dryMinutely, precipitation: Array(8).fill(0) },
+    current('thunder', 5),
+    'metric',
+  );
+  assert.equal(thunder?.description, '当前有雷阵雨，预计约 15 分钟后转停。');
+});
+
+test('英制实况按同一物理量回填短时「现在」点；非降雨现象与未下雨实况不改序列', () => {
+  const imperial = reconcileMinutelyWithCurrent(
+    { ...dryMinutely, precipitation: Array(8).fill(0) },
+    current('drizzle', 0.9 / 25.4, 'imperial'),
+    'imperial',
+  );
+  assert.equal(imperial?.precipitation[0], 0.9);
+
+  const dry = reconcileMinutelyWithCurrent(dryMinutely, current('overcast', 0), 'metric');
+  assert.equal(dry, dryMinutely);
+
+  const snow = reconcileMinutelyWithCurrent(dryMinutely, current('snow', 0.5), 'metric');
+  assert.equal(snow, dryMinutely);
+
+  const alreadyWet: MinutelyForecast = { ...dryMinutely, precipitation: [0.4, ...Array(7).fill(0)] };
+  assert.equal(reconcileMinutelyWithCurrent(alreadyWet, current('drizzle', 0.9), 'metric'), alreadyWet);
+});
+
+function day(overrides: Partial<Parameters<typeof reconcileDayForecast>[0]> = {}) {
+  return {
+    date: '2026-12-26',
+    condition: 'overcast' as const,
+    text: '阴',
+    min: 4,
+    max: 10,
+    pop: 0,
+    precipMm: 0,
+    sunrise: '07:30',
+    sunset: '16:50',
+    ...overrides,
+  };
+}
+
+test('日级预报：降水现象与 0% 概率冲突时丢弃 0%，保留正概率', () => {
+  const wet = reconcileDayForecast(day({ condition: 'drizzle', text: '小雨', pop: 0 }));
+  assert.equal('pop' in wet, false);
+
+  const dry = reconcileDayForecast(day({ condition: 'overcast', text: '阴', pop: 0 }));
+  assert.equal(dry.pop, 0);
+
+  const low = reconcileDayForecast(day({ condition: 'drizzle', text: '小雨', pop: 0.2 }));
+  assert.equal(low.pop, 0.2);
+
+  const otherSource = reconcileDayForecast(day({ condition: 'drizzle', text: '小雨', pop: 0 }), [], 0.56, 0.2);
+  assert.equal(otherSource.pop, 0.56);
+
+  const allZero = reconcileDayForecast(day({ condition: 'drizzle', text: '小雨', pop: 0 }), [], 0, 0);
+  assert.equal('pop' in allZero, false);
+});
+
+test('日级预报：高概率或达到阈值的降水强度会把主源干现象升级为权重最高的降水现象', () => {
+  const rows = [
+    { id: 'caiyun', weight: 1, value: day({ condition: 'partlyCloudy', text: '少云', pop: 0.7, precipMm: 0.6 }) },
+    { id: 'open-meteo', weight: 1 / 3, value: day({ condition: 'snow', text: '雪', pop: 1, precipMm: 0.7 }) },
+    { id: 'met-norway', weight: 0.75, value: day({ condition: 'heavyRain', text: '强降雨', pop: undefined, precipMm: 0.3 }) },
+    { id: 'nws', weight: 0.9, value: day({ condition: 'snow', text: '雪', pop: 1 }) },
+  ];
+  const upgraded = reconcileDayForecast(day({ condition: 'partlyCloudy', text: '少云', pop: 0.7 }), rows, 0.87, 0.5);
+  assert.equal(upgraded.condition, 'snow');
+  assert.equal(upgraded.text, '雪');
+  assert.equal(upgraded.pop, 0.87);
+
+  const tieRows = [
+    { id: 'open-meteo', weight: 0.75, value: day({ condition: 'drizzle', text: '小雨' }) },
+    { id: 'met-norway', weight: 0.75, value: day({ condition: 'rain', text: '雨' }) },
+  ];
+  assert.equal(reconcileDayForecast(day({ condition: 'overcast', text: '阴', pop: 0.6 }), tieRows, 0.6, 0.4).condition, 'rain');
+
+  assert.equal(reconcileDayForecast(day({ condition: 'partlyCloudy', text: '少云', pop: 0.49 }), rows, 0.49, 0.5).condition, 'partlyCloudy');
+  assert.equal(reconcileDayForecast(day({ condition: 'partlyCloudy', text: '少云', pop: 0.1 }), rows, undefined, 0.1).condition, 'partlyCloudy');
+  assert.equal(reconcileDayForecast(day({ condition: 'partlyCloudy', text: '少云', pop: 0.1 }), rows, undefined, 0.2).condition, 'snow');
+  assert.equal(reconcileDayForecast(day({ condition: 'partlyCloudy', text: '少云', pop: 0.8 }), [], 0.8, 0.1).condition, 'partlyCloudy');
+});
