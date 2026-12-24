@@ -10,8 +10,10 @@ import { planPushNotifications, type PushMessageDraft, type PushState, type Push
 import { getScreenBundle, screenCacheKey } from './screen-cache.js';
 import type { Env, KVNamespace } from './types.js';
 import { sendUpaPush, upaConfigured } from './upa-push.js';
-import { fetchWithTimeout } from './timeout.js';
+import { fetchWithTimeout, isTimeoutError } from './timeout.js';
 import { EXPO_PUSH_TOKEN_PATTERN } from '@day24/contract';
+import { decryptPushToken, encryptPushToken, isEncryptedPushToken } from './push-crypto.js';
+import { kvScanLock, type ScanLock } from './push-lock.js';
 
 const PUSH_SUB_PREFIX = 'push:sub:';
 const PUSH_STATE_PREFIX = 'push:state:';
@@ -22,6 +24,7 @@ const DEFAULT_EXPO_RECEIPTS_URL = 'https://exp.host/--/api/v2/push/getReceipts';
 const EXPO_BATCH_SIZE = 100;
 const RECEIPT_MIN_AGE_MS = 60_000;
 const SWEEP_CONCURRENCY = 4;
+const LIST_PAGE_SIZE = 1000;
 
 type ExpoPushTicket =
   | { status: 'ok'; id: string; message?: string }
@@ -44,11 +47,18 @@ type ExpoPushPayload = {
   ttl: number;
 };
 
+type StoredPushRecord = Omit<PushSubscriptionRecord, 'token'> & {
+  token?: string;
+  tokenEnc?: string;
+};
+
 export type PushSweepSummary = {
   scanned: number;
   sent: number;
+  skipped: number;
   removed: number;
   failed: number;
+  deadLetterCount: number;
 };
 
 export async function hashPushToken(token: string): Promise<string> {
@@ -59,6 +69,10 @@ export async function hashPushToken(token: string): Promise<string> {
 const subscriptionKey = (hash: string) => `${PUSH_SUB_PREFIX}${hash}`;
 const stateKey = (hash: string) => `${PUSH_STATE_PREFIX}${hash}`;
 const roundCoordinate = (value: number) => Math.round(value * 100) / 100;
+
+function emptySummary(): PushSweepSummary {
+  return { scanned: 0, sent: 0, skipped: 0, removed: 0, failed: 0, deadLetterCount: 0 };
+}
 
 async function readJson<T>(env: Env, key: string): Promise<T | null> {
   const raw = await env.DAY24_CACHE.get(key);
@@ -74,30 +88,77 @@ async function deleteKey(env: Env, key: string): Promise<void> {
   await env.DAY24_CACHE.delete?.(key);
 }
 
+/** 完整游标翻页。Cloudflare KV 单页最多约 1000 条，超过 1 万条也不能截断。 */
 async function listKeys(kv: KVNamespace, prefix: string): Promise<string[]> {
   if (!kv.list) throw new Error('KV list unavailable');
   const names: string[] = [];
   let cursor: string | undefined;
-  for (let page = 0; page < 100; page += 1) {
-    const result = await kv.list({ prefix, limit: 100, ...(cursor ? { cursor } : {}) });
+  let complete = false;
+  while (!complete) {
+    const result = await kv.list({ prefix, limit: LIST_PAGE_SIZE, ...(cursor ? { cursor } : {}) });
     names.push(...result.keys.map((item) => item.name));
-    if (result.list_complete || !result.cursor) break;
+    complete = result.list_complete || !result.cursor;
     cursor = result.cursor;
   }
   return names;
 }
 
-function parseRecord(raw: unknown): PushSubscriptionRecord | null {
+async function sealToken(env: Env, token: string): Promise<Pick<StoredPushRecord, 'token' | 'tokenEnc'>> {
+  const secret = env.PUSH_TOKEN_ENCRYPTION_KEY?.trim();
+  if (!secret) return { token };
+  return { tokenEnc: await encryptPushToken(token, secret) };
+}
+
+async function revealToken(env: Env, stored: StoredPushRecord): Promise<string | null> {
+  const secret = env.PUSH_TOKEN_ENCRYPTION_KEY?.trim();
+  if (stored.tokenEnc) {
+    if (!secret) return null;
+    try {
+      return await decryptPushToken(stored.tokenEnc, secret);
+    } catch {
+      return null;
+    }
+  }
+  if (typeof stored.token === 'string' && stored.token && !isEncryptedPushToken(stored.token)) {
+    return stored.token;
+  }
+  if (typeof stored.token === 'string' && isEncryptedPushToken(stored.token)) {
+    if (!secret) return null;
+    try {
+      return await decryptPushToken(stored.token, secret);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+async function parseRecord(env: Env, raw: unknown): Promise<PushSubscriptionRecord | 'undecryptable' | null> {
   if (!raw || typeof raw !== 'object') return null;
-  const parsed = PushSubscribeRequest.safeParse(raw);
+  const stored = raw as StoredPushRecord;
+  const token = await revealToken(env, stored);
+  if (!token) {
+    if (stored.tokenEnc || (typeof stored.token === 'string' && isEncryptedPushToken(stored.token))) return 'undecryptable';
+    return null;
+  }
+  const parsed = PushSubscribeRequest.safeParse({ ...stored, token });
   if (!parsed.success) return null;
-  const record = raw as { createdAt?: unknown; updatedAt?: unknown };
   const fallback = new Date().toISOString();
   return {
     ...parsed.data,
-    createdAt: typeof record.createdAt === 'string' ? record.createdAt : fallback,
-    updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : fallback,
+    createdAt: typeof stored.createdAt === 'string' ? stored.createdAt : fallback,
+    updatedAt: typeof stored.updatedAt === 'string' ? stored.updatedAt : fallback,
   };
+}
+
+async function persistRecord(env: Env, key: string, record: PushSubscriptionRecord): Promise<void> {
+  const sealed = await sealToken(env, record.token);
+  const stored: StoredPushRecord = {
+    ...record,
+    ...sealed,
+  };
+  if (sealed.tokenEnc) delete stored.token;
+  await env.DAY24_CACHE.put(key, JSON.stringify(stored), { expirationTtl: PUSH_SUBSCRIPTION_TTL });
 }
 
 export async function subscribePush(env: Env, input: unknown, now = new Date()): Promise<PushSubscriptionResponseBody> {
@@ -111,7 +172,8 @@ export async function subscribePush(env: Env, input: unknown, now = new Date()):
     return PushSubscriptionResponse.parse({ ok: true, subscribed: false });
   }
 
-  const existing = parseRecord(await readJson<unknown>(env, key));
+  const existing = await parseRecord(env, await readJson<unknown>(env, key));
+  const prior = existing && existing !== 'undecryptable' ? existing : null;
   const channel = request.channel ?? (EXPO_PUSH_TOKEN_PATTERN.test(request.token) ? 'expo' : 'upa');
   const record: PushSubscriptionRecord = {
     token: request.token,
@@ -123,10 +185,10 @@ export async function subscribePush(env: Env, input: unknown, now = new Date()):
       lon: roundCoordinate(request.place.lon),
     },
     preferences: request.preferences,
-    createdAt: existing?.createdAt ?? now.toISOString(),
+    createdAt: prior?.createdAt ?? now.toISOString(),
     updatedAt: now.toISOString(),
   };
-  await env.DAY24_CACHE.put(key, JSON.stringify(record), { expirationTtl: PUSH_SUBSCRIPTION_TTL });
+  await persistRecord(env, key, record);
   return PushSubscriptionResponse.parse({ ok: true, subscribed: true });
 }
 
@@ -240,6 +302,13 @@ async function saveStateIfChanged(env: Env, hash: string, before: PushState | nu
   await saveState(env, hash, after);
 }
 
+async function deadLetter(env: Env, key: string, hash: string, summary: PushSweepSummary): Promise<void> {
+  await deleteKey(env, key);
+  await deleteKey(env, stateKey(hash));
+  summary.removed += 1;
+  summary.deadLetterCount += 1;
+}
+
 type BundleLoader = (query: ScreenQuery, name: string) => Promise<ScreenBundle>;
 
 async function processSubscription(
@@ -251,7 +320,11 @@ async function processSubscription(
   loadBundle: BundleLoader,
 ): Promise<void> {
   const hash = key.slice(PUSH_SUB_PREFIX.length);
-  const record = parseRecord(raw);
+  const record = await parseRecord(env, raw);
+  if (record === 'undecryptable') {
+    await deadLetter(env, key, hash, summary);
+    return;
+  }
   if (!record) {
     await deleteKey(env, key);
     summary.removed += 1;
@@ -269,9 +342,7 @@ async function processSubscription(
   const persistedState = state;
   const cleaned = await cleanupReceipts(env, state, nowMs);
   if (cleaned.invalidToken) {
-    await deleteKey(env, key);
-    await deleteKey(env, stateKey(hash));
-    summary.removed += 1;
+    await deadLetter(env, key, hash, summary);
     return;
   }
   if (cleaned.state !== state) state = cleaned.state;
@@ -290,6 +361,7 @@ async function processSubscription(
   const planned = planPushNotifications({ subscription: record, bundle, state: state ?? undefined, now });
 
   if (!planned.messages.length) {
+    summary.skipped += 1;
     await saveStateIfChanged(env, hash, persistedState, planned.state);
     return;
   }
@@ -301,9 +373,7 @@ async function processSubscription(
     if (!upaConfigured(env)) throw new Error('unified push is not configured');
     const sent = await sendUpaPush(env, record.token, planned.messages);
     if (sent.invalidToken) {
-      await deleteKey(env, key);
-      await deleteKey(env, stateKey(hash));
-      summary.removed += 1;
+      await deadLetter(env, key, hash, summary);
       return;
     }
     summary.sent += sent.delivered;
@@ -326,9 +396,7 @@ async function processSubscription(
   }
   summary.sent += delivered;
   if (invalidToken) {
-    await deleteKey(env, key);
-    await deleteKey(env, stateKey(hash));
-    summary.removed += 1;
+    await deadLetter(env, key, hash, summary);
     return;
   }
   if (Object.keys(pendingTickets).length) planned.state.pendingTickets = pendingTickets;
@@ -336,37 +404,50 @@ async function processSubscription(
   await saveStateIfChanged(env, hash, persistedState, planned.state);
 }
 
-export async function runPushSweep(env: Env, now = new Date()): Promise<PushSweepSummary> {
-  const keys = await listKeys(env.DAY24_CACHE, PUSH_SUB_PREFIX);
-  const summary: PushSweepSummary = { scanned: keys.length, sent: 0, removed: 0, failed: 0 };
-  if (!keys.length) return summary;
+export async function runPushSweep(env: Env, now = new Date(), lock: ScanLock = kvScanLock(env.DAY24_CACHE)): Promise<PushSweepSummary> {
+  const held = await lock.acquire();
+  if (!held) {
+    const skipped = emptySummary();
+    skipped.skipped = 1;
+    return skipped;
+  }
 
-  const screenFlights = new Map<string, Promise<ScreenBundle>>();
-  const loadBundle: BundleLoader = (query, name) => {
-    const cacheKey = screenCacheKey(query);
-    let flight = screenFlights.get(cacheKey);
-    if (!flight) {
-      flight = getScreenBundle(env, query, name).then((result) => result.bundle);
-      screenFlights.set(cacheKey, flight);
-    }
-    return flight;
-  };
+  try {
+    const keys = await listKeys(env.DAY24_CACHE, PUSH_SUB_PREFIX);
+    const summary = emptySummary();
+    summary.scanned = keys.length;
+    if (!keys.length) return summary;
 
-  let cursor = 0;
-  const runner = async () => {
-    while (cursor < keys.length) {
-      const key = keys[cursor]!;
-      cursor += 1;
-      try {
-        const raw = await readJson<unknown>(env, key);
-        await processSubscription(env, key, raw, now, summary, loadBundle);
-      } catch (error) {
-        summary.failed += 1;
-        console.error('push subscription failed', error instanceof Error ? error.message : 'unknown');
+    const screenFlights = new Map<string, Promise<ScreenBundle>>();
+    const loadBundle: BundleLoader = (query, name) => {
+      const cacheKey = screenCacheKey(query);
+      let flight = screenFlights.get(cacheKey);
+      if (!flight) {
+        flight = getScreenBundle(env, query, name).then((result) => result.bundle);
+        screenFlights.set(cacheKey, flight);
       }
-    }
-  };
-  const workers = Array.from({ length: Math.min(SWEEP_CONCURRENCY, keys.length) }, () => runner());
-  await Promise.all(workers);
-  return summary;
+      return flight;
+    };
+
+    let cursor = 0;
+    const runner = async () => {
+      while (cursor < keys.length) {
+        const key = keys[cursor]!;
+        cursor += 1;
+        try {
+          const raw = await readJson<unknown>(env, key);
+          await processSubscription(env, key, raw, now, summary, loadBundle);
+        } catch (error) {
+          summary.failed += 1;
+          const reason = isTimeoutError(error) ? 'timeout' : error instanceof Error ? error.message : 'unknown';
+          console.error('push subscription failed', reason);
+        }
+      }
+    };
+    const workers = Array.from({ length: Math.min(SWEEP_CONCURRENCY, keys.length) }, () => runner());
+    await Promise.all(workers);
+    return summary;
+  } finally {
+    await lock.release(held.owner);
+  }
 }

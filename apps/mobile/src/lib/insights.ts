@@ -1,6 +1,6 @@
 export type SmartInsight = {
-  id: 'commute' | 'rain' | 'temperature';
-  eyebrow: '上班前' | '下班前' | '带伞提醒' | '明日有雨' | '温差提醒';
+  id: 'commute' | 'rain' | 'temperature' | 'air';
+  eyebrow: '上班前' | '下班前' | '出门前' | '傍晚出门' | '带伞提醒' | '明日有雨' | '温差提醒' | '空气';
   title: string;
   detail: string;
   score: number;
@@ -25,7 +25,28 @@ export type InsightInput = {
   nextDayText?: string;
   peakPop?: number;
   uvIndex?: number;
+  /** 地点空气质量指数；缺测时不生成空气建议 */
+  aqi?: number;
 };
+
+const localWeekday = (now: Date, timezone: string) => {
+  const label = new Intl.DateTimeFormat('en-US', { timeZone: timezone, weekday: 'short' }).format(now);
+  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(label);
+};
+
+const isWeekend = (now: Date, timezone: string) => {
+  const day = localWeekday(now, timezone);
+  return day === 0 || day === 6;
+};
+
+/** AQI ≥ 100 时给一句安静的防护建议；空气尚可时不占位置。 */
+export function quietAirSuggestion(aqi: number | undefined): string | null {
+  if (aqi === undefined || !Number.isFinite(aqi) || aqi < 100) return null;
+  if (aqi < 150) return '空气有点浑，少做长时间户外运动，出门戴好口罩，霾天少开窗。';
+  if (aqi < 200) return '空气比较差，出门戴好口罩，减少长时间户外运动，先少开窗。';
+  if (aqi < 300) return '空气很差，尽量留在室内，关好门窗，先别做剧烈运动。';
+  return '空气非常差，避免外出，关好门窗。';
+}
 
 const localHour = (now: Date, timezone: string) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', hour12: false }).format(now));
 
@@ -253,6 +274,7 @@ function buildCommuteInsight(input: InsightInput, hour: number): SmartInsight | 
   const morning = hour >= 7 && hour < 10;
   const evening = hour >= 16 && hour < 20;
   if (!morning && !evening) return null;
+  const weekend = isWeekend(input.now, input.timezone);
 
   const window = (input.upcoming ?? []).filter((hour) => {
     const delta = new Date(hour.at).getTime() - input.now.getTime();
@@ -298,8 +320,8 @@ function buildCommuteInsight(input: InsightInput, hour: number): SmartInsight | 
   if (items.includes('保湿')) topics.push('hydrate');
   return {
     id: 'commute',
-    eyebrow: morning ? '上班前' : '下班前',
-    title: `出门带上：${items.join('、')}`,
+    eyebrow: weekend ? (morning ? '出门前' : '傍晚出门') : (morning ? '上班前' : '下班前'),
+    title: weekend ? `出门可以带上：${items.join('、')}` : `出门带上：${items.join('、')}`,
     detail: reasons.join(' · '),
     score: rainPop !== undefined && rainPop >= 0.3 ? 70 + rainPop * 20 : 44,
     action: 'hourly',
@@ -313,6 +335,18 @@ export function buildSmartInsights(input: InsightInput): SmartInsight[] {
   const topics = new Set(commute?.topics ?? []);
   const items: SmartInsight[] = [];
   if (commute) items.push(commute);
+
+  const air = quietAirSuggestion(input.aqi);
+  if (air) {
+    items.push({
+      id: 'air',
+      eyebrow: '空气',
+      title: '空气不太清爽，出门缓一缓',
+      detail: air,
+      score: 76,
+      action: 'hourly',
+    });
+  }
 
   const window = (input.upcoming ?? []).filter((hour) => {
     const delta = new Date(hour.at).getTime() - input.now.getTime();

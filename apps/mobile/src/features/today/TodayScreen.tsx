@@ -119,7 +119,7 @@ export function TodayScreen() {
     now, timezone: data.place.tz, minTemp: today?.min ?? data.current.temperature, maxTemp: today?.max ?? data.current.temperature,
     feelsLike: data.current.feelsLike, upcoming: data.hours, humidity: data.current.humidity,
     nextDayPop: nextDay?.pop ?? peak?.pop, nextDayMin: nextDay?.min, nextDayMax: nextDay?.max, nextDayText: nextDay?.text,
-    peakPop: peak?.pop, uvIndex: data.current.uvIndex,
+    peakPop: peak?.pop, uvIndex: data.current.uvIndex, aqi: data.air?.aqi,
   });
   const detailItems = weatherDetailItems(data);
   const scrollToAir = () => {
@@ -212,7 +212,7 @@ export function TodayScreen() {
         </View>
 
         {smartInsights.length ? <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: sectionGap }}>
-          <InsightCarousel items={smartInsights} onAction={() => router.push('/hourly')} />
+          <InsightCarousel items={smartInsights} onAction={(insight) => insight.id === 'air' ? scrollToAir() : router.push('/hourly')} />
         </View> : null}
 
         </>}

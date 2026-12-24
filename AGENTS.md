@@ -9,7 +9,7 @@
 
 设计侧（规范 / 令牌 / 效果图 / 可交互原型 / 文档）全部完成。
 工程侧已超过 M0：契约、核心算法、多源 BFF、App 全部屏幕与 CI 门禁都在仓库里，`npm run ci` 全绿。
-Android 独立 APK 曾在模拟器与实体机运行；iOS 真机仍未验收。当前进度以 [`docs/09-dev-plan.md`](docs/09-dev-plan.md) 为准。生产 `CLIENT_KEY`、推送凭据与 Wave 2/3 事项仍待后续。
+Android 独立 APK 曾在模拟器与实体机运行；iOS 真机仍未验收。当前进度以 [`docs/09-dev-plan.md`](docs/09-dev-plan.md) 为准。`main` 已合并 Wave 2 PR #5（`8417954`，缓存键 `screen:v12`）。生产 `CLIENT_KEY`、推送凭据（含 `PUSH_TOKEN_ENCRYPTION_KEY`）与生产 Worker 部署仍待后续。
 
 ---
 
@@ -80,7 +80,7 @@ npm run ci        # = tokens:check → typecheck → test → lint → perf:gate
 |---|---|
 | `npm run tokens:check` | 令牌生成物是否过期（含 `apps/mobile/src/design/tokens.ts`） |
 | `npm run typecheck` | `packages/core`、`packages/contract`、`apps/bff` 三个 tsc |
-| `npm run test` | 210 个单测：太阳算法 / 曲线数学 / 契约 / 映射 / 融合 / 推送 / 刷新限流 |
+| `npm run test` | 单测：太阳算法 / 曲线数学 / 契约 / 映射 / 融合 / 推送 / 刷新限流 |
 | `npm run lint` | 设计约束门禁 |
 | `npm run perf:gate` | 令牌同步 + 一屏与纽约 9 预警最坏响应体积（预算 6 KB gzip）+ 首屏请求数 |
 
@@ -91,7 +91,7 @@ App 与移动端的类型检查需要装完依赖：`cd apps/mobile && npx tsc -
 ## 6. 当前优先事项
 
 1. 先读 [`docs/09-dev-plan.md`](docs/09-dev-plan.md) 的进度表，不要按 2026-12-20 的「真机未跑起来」行动。
-2. Wave 1 之后：合并并部署 Worker 前，确认生产仍未配置 `CLIENT_KEY` 时普通 `/v1/screen` 保持开放；完整强制客户端密钥需要先发布带 `EXPO_PUBLIC_CLIENT_KEY` 的安装包。
+2. 合并并部署 Worker 前，确认生产仍未配置 `CLIENT_KEY` 时普通 `/v1/screen` 保持开放；完整强制客户端密钥需要先发布带 `EXPO_PUBLIC_CLIENT_KEY` 的安装包。生产开启真实推送前配置 `PUSH_TOKEN_ENCRYPTION_KEY`。
 3. 真机 / Maestro / iOS 验收仍按 `docs/09` 任务队列继续，不要把未跑过的步骤写成已完成。
 
 ---

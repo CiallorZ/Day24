@@ -14,6 +14,7 @@ import { resolveCoordinateTimezone, searchGlobalPlaces } from './geocoding.js';
 import { getScreenBundle } from './screen-cache.js';
 import { runPushSweep, subscribePush, unsubscribePush } from './push.js';
 import { clientKeyAccepted, sameSecret } from './auth.js';
+import { pushSubscribeAccepted } from './push-auth.js';
 import { allowRefresh, requestIp } from './refresh-limit.js';
 import { compactScreenBundle, findAlert } from './alert-payload.js';
 
@@ -118,6 +119,9 @@ export default {
 
       if (url.pathname === ROUTES.pushSubscribe || url.pathname === ROUTES.pushUnsubscribe) {
         if (req.method !== 'POST') return fail('bad_request', 405, 'method not allowed');
+        if (!(await pushSubscribeAccepted(req.headers.get('x-day24-client'), env))) {
+          return fail('unauthorized', 401, 'push subscription auth required');
+        }
         let body: unknown;
         try {
           body = await req.json();

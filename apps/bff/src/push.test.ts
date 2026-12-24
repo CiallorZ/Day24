@@ -32,14 +32,25 @@ class MemoryKV {
     this.store.delete(key);
   }
 
-  async list(options?: { prefix?: string; limit?: number }) {
+  async list(options?: { prefix?: string; limit?: number; cursor?: string }) {
     const prefix = options?.prefix ?? '';
+    const limit = options?.limit ?? 1000;
+    const all = [...this.store.keys()].filter((key) => key.startsWith(prefix)).sort();
+    const start = options?.cursor ? Number(options.cursor) : 0;
+    const slice = all.slice(start, start + limit);
+    const next = start + slice.length;
+    const list_complete = next >= all.length;
     return {
-      keys: [...this.store.keys()].filter((key) => key.startsWith(prefix)).sort().map((name) => ({ name })),
-      list_complete: true,
+      keys: slice.map((name) => ({ name })),
+      list_complete,
+      ...(list_complete ? {} : { cursor: String(next) }),
     };
   }
 }
+
+const sweepSummary = (partial: Partial<{ scanned: number; sent: number; skipped: number; removed: number; failed: number; deadLetterCount: number }> = {}) => ({
+  scanned: 0, sent: 0, skipped: 0, removed: 0, failed: 0, deadLetterCount: 0, ...partial,
+});
 
 function makeEnv(extra: Partial<Env> = {}): { env: Env; kv: MemoryKV } {
   const kv = new MemoryKV();
@@ -242,7 +253,7 @@ test('定时扫描复用屏幕缓存发送降雨提醒，写入状态并在重�
   const calls = mockFetch(() => jsonResponse({ data: [{ status: 'ok', id: 'ticket-1' }] }));
 
   const first = await runPushSweep(env, now);
-  assert.deepEqual(first, { scanned: 1, sent: 1, removed: 0, failed: 0 });
+  assert.deepEqual(first, sweepSummary({ scanned: 1, sent: 1 }));
   assert.equal(calls.length, 1);
   assert.equal(calls[0]!.url, 'https://exp.host/--/api/v2/push/send');
   const payload = calls[0]!.body as Array<Record<string, unknown>>;
@@ -268,11 +279,12 @@ test('定时扫描复用屏幕缓存发送降雨提醒，写入状态并在重�
   assert.equal(state.sentToday, 1);
   assert.deepEqual(state.pendingTickets, { 'ticket-1': now.getTime() });
 
-  const putsAfterFirst = kv.puts;
+  const stateAfterFirst = kv.store.get(`push:state:${hash}`)!.value;
   const second = await runPushSweep(env, new Date(now.getTime() + 30_000));
   assert.equal(second.sent, 0);
+  assert.equal(second.skipped, 1);
   assert.equal(calls.length, 1);
-  assert.equal(kv.puts, putsAfterFirst);
+  assert.equal(kv.store.get(`push:state:${hash}`)!.value, stateAfterFirst);
 });
 
 test('同一轮扫描中同一网格只读取一次屏幕缓存', async () => {
@@ -291,7 +303,7 @@ test('同一轮扫描中同一网格只读取一次屏幕缓存', async () => {
   const screenKey = screenCacheKey(cachedQuery);
   const before = kv.gets.get(screenKey) ?? 0;
   const summary = await runPushSweep(env, now);
-  assert.deepEqual(summary, { scanned: 2, sent: 2, removed: 0, failed: 0 });
+  assert.deepEqual(summary, sweepSummary({ scanned: 2, sent: 2 }));
   assert.equal(calls.length, 2);
   assert.equal(kv.gets.get(screenKey), before + 1);
 });
@@ -312,6 +324,7 @@ test('回执返回 DeviceNotRegistered 时清理订阅与状态', async () => {
   assert.equal(calls[0]!.url, 'https://exp.host/--/api/v2/push/getReceipts');
   assert.deepEqual(calls[0]!.body, { ids: ['ticket-1'] });
   assert.equal(summary.removed, 1);
+  assert.equal(summary.deadLetterCount, 1);
   assert.equal(kv.store.size, 1); // 仅剩天气缓存
   assert.ok(![...kv.store.keys()].some((key) => key.startsWith('push:')));
 });
@@ -339,6 +352,7 @@ test('预警即时返回无效令牌时移除订阅，并用高优先级与 Bear
   const summary = await runPushSweep(env, now);
   assert.equal(summary.sent, 0);
   assert.equal(summary.removed, 1);
+  assert.equal(summary.deadLetterCount, 1);
   const payload = (calls[0]!.body as Array<Record<string, unknown>>)[0]!;
   assert.equal(payload.channelId, 'day24_alerts');
   assert.equal(payload.priority, 'high');
@@ -368,14 +382,14 @@ test('Expo 发送接口暂时失败时不写状态，下一轮扫描可以重试
   mockFetch(() => jsonResponse({ message: 'temporarily unavailable' }, 503));
 
   const failed = await runPushSweep(env, now);
-  assert.deepEqual(failed, { scanned: 1, sent: 0, removed: 0, failed: 1 });
+  assert.deepEqual(failed, sweepSummary({ scanned: 1, failed: 1 }));
   const hash = await hashPushToken(validSubscription.token);
   assert.equal(kv.store.has(`push:sub:${hash}`), true);
   assert.equal(kv.store.has(`push:state:${hash}`), false);
 
   mockFetch(() => jsonResponse({ data: [{ status: 'ok', id: 'ticket-retry' }] }));
   const retried = await runPushSweep(env, new Date(now.getTime() + 30_000));
-  assert.deepEqual(retried, { scanned: 1, sent: 1, removed: 0, failed: 0 });
+  assert.deepEqual(retried, sweepSummary({ scanned: 1, sent: 1 }));
   assert.equal(JSON.parse(kv.store.get(`push:state:${hash}`)!.value).sentToday, 1);
 });
 
@@ -391,20 +405,21 @@ test('KV 读取故障时保留订阅与状态，不误删也不重复发送', as
   const subKey = `push:sub:${hash}`;
   const stateKey = `push:state:${hash}`;
   const stateBefore = kv.store.get(stateKey)!.value;
-  const putsBefore = kv.puts;
+  const subBefore = kv.store.get(subKey)!.value;
 
   kv.failGets.add(subKey);
   const failedSubscription = await runPushSweep(env, new Date(now.getTime() + 30_000));
-  assert.deepEqual(failedSubscription, { scanned: 1, sent: 0, removed: 0, failed: 1 });
+  assert.deepEqual(failedSubscription, sweepSummary({ scanned: 1, failed: 1 }));
   assert.equal(kv.store.has(subKey), true);
-  assert.equal(kv.puts, putsBefore);
+  assert.equal(kv.store.get(subKey)!.value, subBefore);
+  assert.equal(kv.store.get(stateKey)!.value, stateBefore);
 
   kv.failGets.delete(subKey);
   kv.failGets.add(stateKey);
   const failedState = await runPushSweep(env, new Date(now.getTime() + 60_000));
-  assert.deepEqual(failedState, { scanned: 1, sent: 0, removed: 0, failed: 1 });
+  assert.deepEqual(failedState, sweepSummary({ scanned: 1, failed: 1 }));
   assert.equal(kv.store.get(stateKey)!.value, stateBefore);
-  assert.equal(kv.puts, putsBefore);
+  assert.equal(kv.store.get(subKey)!.value, subBefore);
 });
 
 test('推送管理接口需要独立密钥，未配置时明确拒绝', async () => {
@@ -425,7 +440,7 @@ test('推送管理接口需要独立密钥，未配置时明确拒绝', async ()
     headers: { authorization: 'Bearer admin-secret' },
   }), secure.env);
   assert.equal(ok.status, 200);
-  assert.deepEqual(await ok.json(), { scanned: 0, sent: 0, removed: 0, failed: 0 });
+  assert.deepEqual(await ok.json(), sweepSummary());
 });
 
 test('统一推送签名是 appKey、毫秒时间戳和 masterSecret 的 SHA-256', async () => {
@@ -447,7 +462,7 @@ test('统一推送联盟按个推 REST 下发，不把 CID 交给 Expo', async (
   });
 
   const summary = await runPushSweep(env, now);
-  assert.deepEqual(summary, { scanned: 1, sent: 1, removed: 0, failed: 0 });
+  assert.deepEqual(summary, sweepSummary({ scanned: 1, sent: 1 }));
   assert.equal(calls.some((call) => call.url.includes('exp.host')), false);
   assert.equal(calls[0]!.url, 'https://upa.test/v2/app/auth');
   assert.equal(calls[1]!.url, 'https://upa.test/v2/app/push/single/cid');
@@ -484,6 +499,120 @@ test('统一推送未配置或 CID 无效时不回退到 Expo', async () => {
     : jsonResponse({ code: 0, data: { task1: { [cid]: 'target user is invalid' } } }));
   const removed = await runPushSweep(invalid.env, now);
   assert.equal(removed.removed, 1);
+  assert.equal(removed.deadLetterCount, 1);
   assert.equal(removed.sent, 0);
   assert.equal(invalid.kv.store.has(`push:sub:${hash}`), false);
+});
+
+test('PUSH_AUTH_REQUIRED=1 时未带密钥的订阅被拒绝，本地未配置时仍开放', async () => {
+  const open = makeEnv();
+  const openRes = await worker.fetch(new Request(`https://bff.test${ROUTES.pushSubscribe}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(validSubscription),
+  }), open.env);
+  assert.equal(openRes.status, 200);
+
+  const locked = makeEnv({ PUSH_AUTH_REQUIRED: '1', PUSH_SIGNING_SECRET: 'push-secret' });
+  const denied = await worker.fetch(new Request(`https://bff.test${ROUTES.pushSubscribe}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(validSubscription),
+  }), locked.env);
+  assert.equal(denied.status, 401);
+
+  const accepted = await worker.fetch(new Request(`https://bff.test${ROUTES.pushSubscribe}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-day24-client': 'push-secret' },
+    body: JSON.stringify(validSubscription),
+  }), locked.env);
+  assert.equal(accepted.status, 200);
+});
+
+test('KV 键不含原始 Expo 令牌；配置加密密钥后值里也看不到明文，且能解密回原令牌', async () => {
+  const { env, kv } = makeEnv({ PUSH_TOKEN_ENCRYPTION_KEY: 'unit-test-push-encryption-secret' });
+  await subscribePush(env, validSubscription);
+  const keys = [...kv.store.keys()];
+  assert.equal(keys.some((key) => key.includes(validSubscription.token)), false);
+  assert.equal(keys.some((key) => key.startsWith('push:sub:')), true);
+  const stored = [...kv.store.values()].map((entry) => entry.value).join('\n');
+  assert.equal(stored.includes(validSubscription.token), false);
+  assert.match(stored, /enc:v1:/);
+
+  const now = new Date('2026-12-23T10:00:00+08:00');
+  cacheBundle(kv, bundleWith({ precipitation: forecast(5, 25) }));
+  const calls = mockFetch(() => jsonResponse({ data: [{ status: 'ok', id: 'ticket-enc' }] }));
+  const summary = await runPushSweep(env, now);
+  assert.equal(summary.sent, 1);
+  const payload = calls[0]!.body as Array<Record<string, unknown>>;
+  assert.equal(payload[0]!.to, validSubscription.token);
+});
+
+test('加密令牌被篡改时拒绝发送并计入死信，不回退明文', async () => {
+  const { env, kv } = makeEnv({ PUSH_TOKEN_ENCRYPTION_KEY: 'unit-test-push-encryption-secret' });
+  await subscribePush(env, validSubscription);
+  const hash = await hashPushToken(validSubscription.token);
+  const key = `push:sub:${hash}`;
+  const stored = JSON.parse(kv.store.get(key)!.value) as { tokenEnc: string };
+  stored.tokenEnc = `${stored.tokenEnc.slice(0, -2)}aa`;
+  kv.store.set(key, { value: JSON.stringify(stored) });
+  const calls = mockFetch(() => jsonResponse({ data: [{ status: 'ok', id: 'ticket-x' }] }));
+  const summary = await runPushSweep(env, new Date('2026-12-23T10:00:00+08:00'));
+  assert.equal(calls.length, 0);
+  assert.equal(summary.deadLetterCount, 1);
+  assert.equal(kv.store.has(key), false);
+});
+
+test('扫描完整翻页 12000 条订阅，不会在单页上限处截断', async () => {
+  const { env, kv } = makeEnv();
+  for (let index = 0; index < 12_000; index += 1) {
+    kv.store.set(`push:sub:${index.toString(16).padStart(64, '0')}`, { value: JSON.stringify({ invalid: true }) });
+  }
+  const summary = await runPushSweep(env, new Date('2026-12-23T10:00:00+08:00'));
+  assert.equal(summary.scanned, 12_000);
+  assert.equal(summary.removed, 12_000);
+});
+
+test('扫描锁占用时重叠运行会跳过，扫描抛错后仍释放锁', async () => {
+  const { env, kv } = makeEnv();
+  kv.store.set('push:lock:scan', { value: JSON.stringify({ owner: 'holder', expiresAt: Date.now() + 60_000 }) });
+  const skipped = await runPushSweep(env);
+  assert.equal(skipped.skipped, 1);
+  assert.equal(skipped.scanned, 0);
+
+  kv.store.delete('push:lock:scan');
+  const originalList = kv.list.bind(kv);
+  kv.list = async () => { throw new Error('list failed'); };
+  await assert.rejects(() => runPushSweep(env), /list failed/);
+  kv.list = originalList;
+  assert.equal(kv.store.has('push:lock:scan'), false);
+  const recovered = await runPushSweep(env);
+  assert.equal(recovered.scanned, 0);
+  assert.equal(recovered.skipped, 0);
+});
+
+test('推送发送超时记为失败并继续处理后续订阅', async () => {
+  const { env, kv } = makeEnv();
+  const now = new Date('2026-12-23T10:00:00+08:00');
+  const secondToken = validSubscription.token.replace(/\]$/, 'b]');
+  await subscribePush(env, validSubscription, now);
+  await subscribePush(env, { ...validSubscription, token: secondToken }, now);
+  cacheBundle(kv, bundleWith({ precipitation: forecast(5, 25) }));
+  const timedOut = new Set<string>();
+  globalThis.fetch = (async (_input, init) => {
+    assert.equal(init?.signal instanceof AbortSignal, true);
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) as Array<{ to?: string }> : [];
+    const token = body[0]?.to ?? '';
+    if (token === validSubscription.token && !timedOut.has(token)) {
+      timedOut.add(token);
+      const error = new Error('aborted');
+      error.name = 'TimeoutError';
+      throw error;
+    }
+    return jsonResponse({ data: [{ status: 'ok', id: `ticket-${token.slice(-2)}` }] });
+  }) as typeof fetch;
+  const summary = await runPushSweep(env, now);
+  assert.equal(summary.scanned, 2);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.sent, 1);
 });

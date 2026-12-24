@@ -7,7 +7,8 @@ import { useTheme } from '@/design/theme';
 import { type IconName } from '@/design/icons';
 import { Panel, PanelHead, Row, T } from '@/components/primitives';
 import { Curve } from '@/components/charts';
-import { aqiAdvice, aqiScaleCaption, formatDateTime, formatPercent, formatVisibility, formatWind, formatWindFull } from '@/lib/format';
+import { aqiScaleCaption, formatDateTime, formatPercent, formatVisibility, formatWind, formatWindFull } from '@/lib/format';
+import { quietAirSuggestion } from '@/lib/insights';
 import type { AqiScale } from '@day24/contract';
 import { lifeAdvice } from '@/lib/lifeAdvice';
 import type { WeatherDetailKind } from './weatherDetailItems';
@@ -54,9 +55,10 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
   }
 
   if (kind === 'air' && data.air) {
+    const airSuggestion = quietAirSuggestion(data.air.aqi);
     return <View style={styles.item}><Panel>
       <PanelHead title="空气质量" summary={`${data.air.aqi} ${data.air.category} · ${aqiScaleCaption(aqiScale ?? data.air.scale, data.air.scale)}`} />
-      <T role="statement">{aqiAdvice(data.air.aqi)}</T>
+      {airSuggestion ? <T role="statement">{airSuggestion}</T> : null}
       <T role="caption" style={{ marginTop: 6 }}>
         {data.air.primary ? `首要污染物 ${data.air.primary} · ` : ''}监测数据 {formatDateTime(data.air.at, data.place.tz, hour12)}
       </T>
