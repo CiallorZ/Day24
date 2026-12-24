@@ -4,7 +4,7 @@
 > 视觉争议看 [`../DESIGN.md`](../DESIGN.md)；架构看 [`02-architecture.md`](02-architecture.md)；里程碑口径看 [`07-roadmap.md`](07-roadmap.md)。
 > 给 AI 代理的操作约定在 [`../AGENTS.md`](../AGENTS.md)。
 
-最后更新：2026-12-24 · 接手人：CodeX
+最后更新：2026-12-24 · 接手人：CodeX · v1.2.1 界面打磨（启动页 / 通知中心 / 轮播提示 / 天气分析）
 
 产品规格 v2.0 实施进度见 [`10-product-spec-v2.md`](10-product-spec-v2.md)。`main` 当前为 `8417954`（已合并 Wave 2 PR #5，缓存键 `screen:v12`）。GitHub `v1.2.0` tag 与 Release 已发布。生产 Worker `https://day24-bff.io2oul.workers.dev` 已运行多源融合、和风中国大陆 5 分钟短时降水与海平面气压订正：2026-12-24 只读复核拉萨气压约 1016 hPa、北京短时为和风 5 分钟粒度。彩云签名认证与正式商店签名仍待完成。Wave 3 源码尚未部署生产 Worker。
 

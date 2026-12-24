@@ -7,7 +7,7 @@ import { Panel, Row, T } from '@/components/primitives';
 import { Atmosphere } from '@/components/Atmosphere';
 import { Toolbar } from '@/components/chrome';
 import { provider } from '@/data/providers';
-import { BottomSafeVeil, StatusBarVeil } from '@/components/Immersive';
+import { BottomSafeVeil } from '@/components/Immersive';
 
 export type LegalPage = 'about' | 'privacy' | 'licenses' | 'terms';
 
@@ -16,7 +16,7 @@ const pages: Record<LegalPage, { title: string; subtitle: string; sections: Arra
     title: '关于廿四时',
     subtitle: '天气预报，不必热闹。',
     sections: [
-      { title: '一眼看懂今天', body: '廿四时先回答此刻与今天，再按需展开逐时、多日、日出日落、紫外线、空气与官方预警。大数字负责重点，细节留在向下滑动之后。' },
+      { title: '一眼看懂今天', body: '先看此刻与今天，细节再向下展开。' },
       { title: '数据来源', body: '配置后的和风天气提供实况、预报、空气和预警，彩云天气提供本地实况、生活指数与分钟降水，Open-Meteo 提供多模型预报补充及基于 GeoNames 的全球城市搜索，Copernicus CAMS 提供紫外线与空气能力，MET Norway 提供全球预报，NOAA NWS 在美国覆盖地区提供观测、预报与官方预警。聚合层会标注来源、缺测与融合置信状态。预警正文保持原样。' },
       { title: '精度说明', body: '天气数据来自多源预报与观测融合，受时间与空间分辨率影响，属于辅助信息，不构成官方预报。请以气象主管部门发布的信息为准。' },
     ],
@@ -95,7 +95,6 @@ export function LegalScreen({ page }: { page: LegalPage }) {
           ))}
         </View>
       </ScrollView>
-      <StatusBarVeil />
       <BottomSafeVeil />
     </View>
   );

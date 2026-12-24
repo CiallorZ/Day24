@@ -16,15 +16,15 @@ import { Atmosphere } from '@/components/Atmosphere';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
 import { dayLabel, formatDateTime, formatPercent, formatUpdatedAt } from '@/lib/format';
-import { alertToolbarAction, openAlertTarget } from '@/lib/alertActions';
 import { alertLevelText } from '@/lib/alertGuidance';
+import { activeAlerts, alertTone, highestAlertLevel, notificationCenterLabel } from '@/lib/alertCenter';
+import { useNow } from '@/lib/now';
 import { Icon, weatherIcon } from '@/design/icons';
 import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataState';
 import { QuietSkeleton } from '@/features/today/Skeleton';
 import { TabHeading } from '@/components/TabHeading';
 import { SourceAttribution } from '@/components/SourceAttribution';
 import { buildWeekOutlook } from '@/lib/weekOutlook';
-import { StatusBarVeil } from '@/components/Immersive';
 
 export function WeekScreen() {
   const insets = useSafeAreaInsets();
@@ -34,6 +34,7 @@ export function WeekScreen() {
   const router = useRouter();
   const hour12 = useSettings((state) => state.hour12);
   const placeName = useSettings((state) => state.place.name);
+  const now = useNow();
   const [refreshing, setRefreshing] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const sceneRef = useRef<ComponentRef<typeof View>>(null);
@@ -56,12 +57,10 @@ export function WeekScreen() {
     setAlertsOpen(false);
     router.push({ pathname: '/alert/[id]', params: { id } });
   };
-  const openAlerts = () => {
-    const target = openAlertTarget(data.alerts);
-    if (target?.kind === 'list') setAlertsOpen(true);
-    else if (target?.kind === 'detail') openAlert(target.id);
-  };
-  const bell = alertToolbarAction(data.alerts, openAlerts);
+  const liveAlerts = activeAlerts(data.alerts, now);
+  const tone = alertTone(highestAlertLevel(data.alerts, now));
+  const accent = tone === 'blue' ? c.alertBlue : tone === 'yellow' ? c.alertYellow : tone === 'orange' ? c.alertOrange : tone === 'red' ? c.alertRed : c.ink;
+  const openAlerts = () => setAlertsOpen(true);
 
   return (
     <View ref={sceneRef} collapsable={false} style={{ flex: 1 }}>
@@ -76,8 +75,7 @@ export function WeekScreen() {
           city={placeName}
           onCityPress={() => router.push('/cities')}
           actions={[
-            { icon: 'settings', label: '设置', onPress: () => router.push('/settings') },
-            ...(bell ? [bell] : []),
+            { icon: 'bell', label: notificationCenterLabel(liveAlerts.length), onPress: openAlerts, color: liveAlerts.length ? accent : c.ink, badge: liveAlerts.length > 0 },
           ]}
         />
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
@@ -85,7 +83,7 @@ export function WeekScreen() {
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18 }}>
           <TabHeading><T role="largeTitle">{data.days.length} 日预报</T></TabHeading>
           <Panel variant="list" padded={false} style={{ marginTop: 14, paddingVertical: 6 }}>
-            {data.days.length === 0 ? <T role="note" style={{ padding: 16 }}>这几天的预报还没回来。下拉刷新一下，或稍后再看看。</T> : null}
+            {data.days.length === 0 ? <T role="note" style={{ padding: 16 }}>这几天的预报还没回来。</T> : null}
             {data.days.map((d, i) => {
               const label = dayLabel(d.date, data.updatedAt, data.place.tz);
               const left = (d.min - minTemp) / span * 100;
@@ -152,11 +150,10 @@ export function WeekScreen() {
           <SourceAttribution data={data} prefix={formatUpdatedAt(data.updatedAt, data.place.tz, hour12)} />
         </View>
       </ScrollView>
-      <StatusBarVeil />
-      <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} blurTarget={sceneRef} title="天气预警" summary={`${data.alerts.length} 条`}>
+      <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} blurTarget={sceneRef} title="通知中心" summary={liveAlerts.length ? `${liveAlerts.length} 条` : '暂无预警'}>
         <View style={{ paddingHorizontal: 20 }}>
-          <Panel variant="list" padded={false}>
-            {data.alerts.map((item, index) => <Row
+          {liveAlerts.length ? <Panel variant="list" padded={false}>
+            {liveAlerts.map((item, index) => <Row
               key={item.id}
               first={index === 0}
               icon="bell"
@@ -165,7 +162,7 @@ export function WeekScreen() {
               chevron
               onPress={() => openAlert(item.id)}
             />)}
-          </Panel>
+          </Panel> : <T role="note">现在没有生效中的天气预警。</T>}
         </View>
       </Sheet>
     </View>

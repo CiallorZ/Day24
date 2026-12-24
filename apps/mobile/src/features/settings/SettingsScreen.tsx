@@ -22,7 +22,7 @@ import {
 } from '@/data/pushNotifications';
 import { WeatherText, type WeatherCode } from '@day24/contract';
 import { Icon, weatherIcon } from '@/design/icons';
-import { BottomSafeVeil, StatusBarVeil } from '@/components/Immersive';
+import { BottomSafeVeil } from '@/components/Immersive';
 
 const PREVIEW_WEATHERS: Array<WeatherCode | 'auto'> = ['auto', 'clear', 'clearNight', 'partlyCloudy', 'cloudy', 'overcast', 'fog', 'drizzle', 'rain', 'thunder', 'snow', 'sleet', 'windy', 'haze', 'dust', 'heavyRain', 'heavySnow'];
 
@@ -122,7 +122,7 @@ export function SettingsScreen() {
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="largeTitle">设置</T>
           <T role="note" style={{ marginTop: 4 }}>
-            按你的习惯，把读数调舒服
+            按习惯调整读数
           </T>
         </View>
 
@@ -280,20 +280,26 @@ export function SettingsScreen() {
         </View>
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
+          <SectionLabel>数据来源</SectionLabel>
+          <Panel style={{ marginTop: 6 }}>
+            <T role="note">彩云天气提供本地实况、生活指数与分钟降水。和风天气在配置后提供实况、预报、空气和预警。Open-Meteo、MET Norway、CAMS 与美国地区的 NOAA NWS 作为补充来源参与融合。缺测会标明，预警正文保持原样。</T>
+          </Panel>
+        </View>
+
+        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <SectionLabel>关于</SectionLabel>
           <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
-            <Row first icon="layers" title="关于与数据来源" chevron onPress={() => router.push('/about')} />
+            <Row first icon="layers" title="关于廿四时" chevron onPress={() => router.push('/about')} />
             <Row icon="layers" title="开源许可" chevron onPress={() => router.push('/licenses')} />
             <Row icon="layers" title="服务条款" chevron onPress={() => router.push('/terms')} />
             <Row icon="settings" title="数据状态" sub="更新时间、来源与融合结果" chevron onPress={() => router.push('/debug')} />
           </Panel>
           <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>版本 {versionLabel}</T>
           <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>
-            廿四时 · 每一次都只问一次天气
+            天气预报，不必热闹。
           </T>
         </View>
       </ScrollView>
-      <StatusBarVeil />
       <BottomSafeVeil />
     </View>
   );

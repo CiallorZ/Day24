@@ -8,7 +8,7 @@ import { PrimaryButton, Toolbar } from '@/components/chrome';
 import { Panel, T } from '@/components/primitives';
 import { useSettings } from '@/data/store';
 import { locateCurrentPlace } from '@/data/location';
-import { GlassActionBar, StatusBarVeil } from '@/components/Immersive';
+import { GlassActionBar } from '@/components/Immersive';
 
 export default function PermissionPage() {
   const insets = useSafeAreaInsets();
@@ -58,7 +58,6 @@ export default function PermissionPage() {
           {message ? <T role="note" style={{ marginTop: 16 }}>{message}</T> : null}
         </View>
       </ScrollView>
-      <StatusBarVeil />
       <GlassActionBar>
         <PrimaryButton label={busy ? '正在获取位置' : '允许并定位'} icon="pin" onPress={() => { if (!busy) void locate(); }} />
         <Pressable accessibilityRole="button" onPress={() => router.replace('/cities')} style={{ minHeight: layout.controlMinTarget, alignItems: 'center', justifyContent: 'center' }}>

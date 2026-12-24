@@ -34,6 +34,10 @@ export const ref = {
     "segmentShadow": "rgba(0,0,0,0.08)",
     "error": "#C2452D",
     "success": "#3F7D58",
+    "alertBlue": "#3D6F9C",
+    "alertYellow": "#B0892A",
+    "alertOrange": "#C56A2D",
+    "alertRed": "#C2452D",
     "markerRing": "#FFFFFF"
   },
   "dark": {
@@ -60,6 +64,10 @@ export const ref = {
     "segmentShadow": "rgba(0,0,0,0.30)",
     "error": "#E0705A",
     "success": "#6FAF88",
+    "alertBlue": "#7BA3C9",
+    "alertYellow": "#E0C36A",
+    "alertOrange": "#E39A62",
+    "alertRed": "#E0705A",
     "markerRing": "#F5F5F7"
   }
 } as const;
@@ -98,7 +106,11 @@ export const sys = {
   },
   "semantic": {
     "error": "ref.error",
-    "success": "ref.success"
+    "success": "ref.success",
+    "alertBlue": "ref.alertBlue",
+    "alertYellow": "ref.alertYellow",
+    "alertOrange": "ref.alertOrange",
+    "alertRed": "ref.alertRed"
   }
 } as const;
 
@@ -151,31 +163,31 @@ export const type = {
       "color": "text.secondary"
     },
     "largeTitle": {
-      "size": 34,
-      "weight": 700,
-      "tracking": 0,
-      "lineHeight": 1.15,
+      "size": 28,
+      "weight": 600,
+      "tracking": -0.3,
+      "lineHeight": 1.18,
       "color": "text.primary"
     },
     "keyWord": {
-      "size": 26,
+      "size": 24,
       "weight": 500,
-      "tracking": -0.4,
-      "lineHeight": 1.2,
+      "tracking": -0.3,
+      "lineHeight": 1.22,
       "color": "text.primary"
     },
     "statement": {
-      "size": 20,
-      "weight": 500,
-      "tracking": 0,
-      "lineHeight": 1.3,
-      "color": "text.primary"
-    },
-    "eyebrow": {
       "size": 17,
       "weight": 500,
       "tracking": 0,
-      "lineHeight": 1.25,
+      "lineHeight": 1.35,
+      "color": "text.primary"
+    },
+    "eyebrow": {
+      "size": 15,
+      "weight": 500,
+      "tracking": 0.1,
+      "lineHeight": 1.28,
       "color": "text.secondary"
     },
     "panelTitle": {

@@ -12,7 +12,7 @@ import { formatDateTime } from '@/lib/format';
 import { alertGuidance, alertLevelText } from '@/lib/alertGuidance';
 import { useSettings } from '@/data/store';
 import { WeatherDataState } from '@/components/WeatherDataState';
-import { BottomSafeVeil, StatusBarVeil } from '@/components/Immersive';
+import { BottomSafeVeil } from '@/components/Immersive';
 import { provider } from '@/data/providers';
 
 export default function AlertPage() {
@@ -81,7 +81,6 @@ export default function AlertPage() {
           </View>
         )}
       </ScrollView>
-      <StatusBarVeil />
       <BottomSafeVeil />
     </View>
   );

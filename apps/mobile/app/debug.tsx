@@ -10,7 +10,7 @@ import { useSettings } from '@/data/store';
 import { provider } from '@/data/providers';
 import { dataFreshness } from '@/lib/format';
 import { useNow } from '@/lib/now';
-import { BottomSafeVeil, StatusBarVeil } from '@/components/Immersive';
+import { BottomSafeVeil } from '@/components/Immersive';
 
 export default function DebugPage() {
   const insets = useSafeAreaInsets();
@@ -65,7 +65,6 @@ export default function DebugPage() {
           <T role="note">这里只展示已经确认的数据；更多上游耗时信息还在接入中，不会用推测值填充。</T>
         </View>
       </ScrollView>
-      <StatusBarVeil />
       <BottomSafeVeil />
     </View>
   );

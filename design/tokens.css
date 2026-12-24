@@ -27,6 +27,10 @@
   --ref-segment-shadow: rgba(0,0,0,0.08);
   --ref-error: #C2452D;
   --ref-success: #3F7D58;
+  --ref-alert-blue: #3D6F9C;
+  --ref-alert-yellow: #B0892A;
+  --ref-alert-orange: #C56A2D;
+  --ref-alert-red: #C2452D;
   --ref-marker-ring: #FFFFFF;
   --sys-text-primary: var(--ref-ink);
   --sys-text-secondary: var(--ref-ink2);
@@ -51,6 +55,10 @@
   --sys-atmos-ridge: var(--ref-ridge);
   --sys-semantic-error: var(--ref-error);
   --sys-semantic-success: var(--ref-success);
+  --sys-semantic-alert-blue: var(--ref-alert-blue);
+  --sys-semantic-alert-yellow: var(--ref-alert-yellow);
+  --sys-semantic-alert-orange: var(--ref-alert-orange);
+  --sys-semantic-alert-red: var(--ref-alert-red);
   --type-family-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
   --type-family-numeric: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans SC", system-ui, sans-serif;
   --type-hero-figure-size: 96px;
@@ -83,25 +91,25 @@
   --type-tile-unit-tracking: 0px;
   --type-tile-unit-line-height: 1.05;
   --type-tile-unit-color: var(--ref-ink2);
-  --type-large-title-size: 34px;
-  --type-large-title-weight: 700;
-  --type-large-title-tracking: 0px;
-  --type-large-title-line-height: 1.15;
+  --type-large-title-size: 28px;
+  --type-large-title-weight: 600;
+  --type-large-title-tracking: -0.3px;
+  --type-large-title-line-height: 1.18;
   --type-large-title-color: var(--ref-ink);
-  --type-key-word-size: 26px;
+  --type-key-word-size: 24px;
   --type-key-word-weight: 500;
-  --type-key-word-tracking: -0.4px;
-  --type-key-word-line-height: 1.2;
+  --type-key-word-tracking: -0.3px;
+  --type-key-word-line-height: 1.22;
   --type-key-word-color: var(--ref-ink);
-  --type-statement-size: 20px;
+  --type-statement-size: 17px;
   --type-statement-weight: 500;
   --type-statement-tracking: 0px;
-  --type-statement-line-height: 1.3;
+  --type-statement-line-height: 1.35;
   --type-statement-color: var(--ref-ink);
-  --type-eyebrow-size: 17px;
+  --type-eyebrow-size: 15px;
   --type-eyebrow-weight: 500;
-  --type-eyebrow-tracking: 0px;
-  --type-eyebrow-line-height: 1.25;
+  --type-eyebrow-tracking: 0.1px;
+  --type-eyebrow-line-height: 1.28;
   --type-eyebrow-color: var(--ref-ink2);
   --type-panel-title-size: 16px;
   --type-panel-title-weight: 500;
@@ -383,6 +391,10 @@
   --ref-segment-shadow: rgba(0,0,0,0.30);
   --ref-error: #E0705A;
   --ref-success: #6FAF88;
+  --ref-alert-blue: #7BA3C9;
+  --ref-alert-yellow: #E0C36A;
+  --ref-alert-orange: #E39A62;
+  --ref-alert-red: #E0705A;
   --ref-marker-ring: #F5F5F7;
 }
 
@@ -411,6 +423,10 @@
     --ref-segment-shadow: rgba(0,0,0,0.30);
     --ref-error: #E0705A;
     --ref-success: #6FAF88;
+    --ref-alert-blue: #7BA3C9;
+    --ref-alert-yellow: #E0C36A;
+    --ref-alert-orange: #E39A62;
+    --ref-alert-red: #E0705A;
     --ref-marker-ring: #F5F5F7;
   }
 }

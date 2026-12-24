@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 import Animated, {
   cancelAnimation,
@@ -22,13 +23,23 @@ import { withAlpha } from '@/lib/color';
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const ARC_LENGTH = 780;
 
-export function BootSplash({ exiting, onFinished }: { exiting: boolean; onFinished: () => void }) {
+export function BootSplash({
+  exiting,
+  onFinished,
+  onPainted,
+}: {
+  exiting: boolean;
+  onFinished: () => void;
+  onPainted?: () => void;
+}) {
   const { c, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const entrance = useSharedValue(0);
   const mark = useSharedValue(0);
   const line = useSharedValue(0);
   const glow = useSharedValue(0);
+  const slogan = useSharedValue(0);
   const exit = useSharedValue(0);
 
   useEffect(() => {
@@ -40,6 +51,9 @@ export function BootSplash({ exiting, onFinished }: { exiting: boolean; onFinish
     line.value = reduced
       ? 1
       : withDelay(190, withTiming(1, { duration: motion.duration.base + 150, easing: Easing.out(Easing.cubic) }));
+    slogan.value = reduced
+      ? 1
+      : withDelay(280, withTiming(1, { duration: motion.duration.slow, easing: Easing.out(Easing.cubic) }));
     if (!reduced) {
       glow.value = withRepeat(
         withTiming(1, { duration: (motion.duration.breathe + 600) * 2, easing: Easing.linear }),
@@ -52,8 +66,9 @@ export function BootSplash({ exiting, onFinished }: { exiting: boolean; onFinish
       cancelAnimation(mark);
       cancelAnimation(line);
       cancelAnimation(glow);
+      cancelAnimation(slogan);
     };
-  }, [entrance, glow, line, mark, reduced]);
+  }, [entrance, glow, line, mark, reduced, slogan]);
 
   useEffect(() => {
     if (!exiting) return;
@@ -62,14 +77,17 @@ export function BootSplash({ exiting, onFinished }: { exiting: boolean; onFinish
       onFinished();
       return;
     }
-    exit.value = withTiming(1, { duration: motion.duration.base + 60, easing: Easing.inOut(Easing.cubic) }, (finished) => {
+    exit.value = withTiming(1, { duration: motion.duration.slow, easing: Easing.inOut(Easing.cubic) }, (finished) => {
       if (finished) runOnJS(onFinished)();
     });
   }, [exit, exiting, onFinished, reduced]);
 
   const rootStyle = useAnimatedStyle(() => ({
     opacity: 1 - exit.value,
-    transform: [{ scale: 1 - exit.value * 0.018 }],
+    transform: [
+      { scale: 1 + exit.value * 0.012 },
+      { translateY: exit.value * -8 },
+    ],
   }));
   const glowStyle = useAnimatedStyle(() => ({
     opacity: 0.34 + (0.5 - 0.5 * Math.cos(glow.value * Math.PI * 2)) * 0.26,
@@ -91,19 +109,21 @@ export function BootSplash({ exiting, onFinished }: { exiting: boolean; onFinish
     opacity: line.value,
     transform: [{ scaleX: line.value }],
   }));
+  const sloganStyle = useAnimatedStyle(() => ({
+    opacity: slogan.value,
+    transform: [{ translateY: (1 - slogan.value) * 8 }],
+  }));
 
   return (
     <Animated.View
       pointerEvents={exiting ? 'none' : 'auto'}
+      onLayout={onPainted}
       style={[StyleSheet.absoluteFill, styles.root, { backgroundColor: c.canvas }, rootStyle]}
     >
       <Atmosphere variant="scenic" />
       <View style={styles.content}>
         <Animated.View style={[styles.markStage, markStyle]}>
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.outerGlow, glowStyle]}
-          >
+          <Animated.View pointerEvents="none" style={[styles.outerGlow, glowStyle]}>
             <Svg width={92} height={92} viewBox="0 0 92 92">
               <Defs>
                 <RadialGradient id="bootGlow" cx="46" cy="46" r="46" gradientUnits="userSpaceOnUse">
@@ -140,6 +160,9 @@ export function BootSplash({ exiting, onFinished }: { exiting: boolean; onFinish
           ]}
         />
       </View>
+      <Animated.View style={[styles.slogan, { paddingBottom: Math.max(insets.bottom, 18) + 10 }, sloganStyle]}>
+        <T role="note" color={c.ink2}>天气预报，不必热闹。</T>
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -171,5 +194,12 @@ const styles = StyleSheet.create({
     height: 2,
     borderRadius: radius.progress,
     marginTop: 14,
+  },
+  slogan: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
   },
 });

@@ -18,15 +18,14 @@ import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
 import { nowIndexAt, useNow } from '@/lib/now';
 import { formatClock, formatDateTime, formatPercent, formatTemp, formatWind } from '@/lib/format';
-import { alertToolbarAction, openAlertTarget } from '@/lib/alertActions';
 import { alertLevelText } from '@/lib/alertGuidance';
+import { activeAlerts, alertTone, highestAlertLevel, notificationCenterLabel } from '@/lib/alertCenter';
 import { tidyNarrative } from '@/lib/insights';
 import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataState';
 import { QuietSkeleton } from '@/features/today/Skeleton';
 import { TabHeading } from '@/components/TabHeading';
 import { SourceAttribution } from '@/components/SourceAttribution';
 import { weatherIcon } from '@/design/icons';
-import { StatusBarVeil } from '@/components/Immersive';
 
 export function HourlyScreen() {
   const insets = useSafeAreaInsets();
@@ -75,12 +74,10 @@ export function HourlyScreen() {
     setAlertsOpen(false);
     router.push({ pathname: '/alert/[id]', params: { id } });
   };
-  const openAlerts = () => {
-    const target = openAlertTarget(data.alerts);
-    if (target?.kind === 'list') setAlertsOpen(true);
-    else if (target?.kind === 'detail') openAlert(target.id);
-  };
-  const bell = alertToolbarAction(data.alerts, openAlerts);
+  const liveAlerts = activeAlerts(data.alerts, now);
+  const tone = alertTone(highestAlertLevel(data.alerts, now));
+  const accent = tone === 'blue' ? c.alertBlue : tone === 'yellow' ? c.alertYellow : tone === 'orange' ? c.alertOrange : tone === 'red' ? c.alertRed : c.ink;
+  const openAlerts = () => setAlertsOpen(true);
 
   return (
     <View ref={sceneRef} collapsable={false} style={{ flex: 1 }}>
@@ -95,8 +92,7 @@ export function HourlyScreen() {
           city={placeName}
           onCityPress={() => router.push('/cities')}
           actions={[
-            { icon: 'settings', label: '设置', onPress: () => router.push('/settings') },
-            ...(bell ? [bell] : []),
+            { icon: 'bell', label: notificationCenterLabel(liveAlerts.length), onPress: openAlerts, color: liveAlerts.length ? accent : c.ink, badge: liveAlerts.length > 0 },
           ]}
         />
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
@@ -108,14 +104,14 @@ export function HourlyScreen() {
           <Panel variant="hero">
             <PanelHead title={`未来 ${hours.length} 小时气温`} summary={temperaturePeak ? `${Math.round(temperaturePeak.temperature)}° 最高 · ${formatClock(temperaturePeak.at, data.place.tz, hour12)}` : undefined} />
             {summary ? <T role="note" style={{ marginBottom: 10 }}>{summary}</T> : null}
-            {hours.length ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={96} accessibilityLabel={`未来${hours.length}小时温度，最低 ${Math.round(Math.min(...temperatures))} 度，最高 ${Math.round(Math.max(...temperatures))} 度`} /> : <T role="note">逐时气温还没回来，先看看降水和风的变化。</T>}
+            {hours.length ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={96} accessibilityLabel={`未来${hours.length}小时温度，最低 ${Math.round(Math.min(...temperatures))} 度，最高 ${Math.round(Math.max(...temperatures))} 度`} /> : <T role="note">逐时气温还没回来。</T>}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{labels.map((label, i) => <T key={i} role={i === 0 ? 'axisCurrent' : 'axis'}>{label}</T>)}</View>
           </Panel>
         </View>
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <Panel>
             <PanelHead title="降水概率" summary={peakAt && peakPop !== undefined ? `${formatClock(peakAt.at, data.place.tz, hour12)} 前后 ${formatPercent(peakPop)}` : undefined} />
-            {knownRainSamples >= 2 ? <Bars values={rainSamples.map((hour) => hour.pop === undefined ? null : Math.round(hour.pop * 100))} width={chartW} height={74} nowIndex={0} labels={labels} nowLabel={0} /> : <T role="note">{hours.length ? '降水概率还不够完整，带伞前再看一眼最新预报。' : '降水概率还没回来，先按天气现象安排出行。'}</T>}
+            {knownRainSamples >= 2 ? <Bars values={rainSamples.map((hour) => hour.pop === undefined ? null : Math.round(hour.pop * 100))} width={chartW} height={74} nowIndex={0} labels={labels} nowLabel={0} /> : <T role="note">{hours.length ? '降水概率还不完整。' : '降水概率还没回来。'}</T>}
             {knownRainSamples >= 2 && knownRainSamples < rainSamples.length ? <T role="note" style={{ marginTop: 8 }}>有的时段没有概率，空着的格子先不画。</T> : null}
           </Panel>
         </View>
@@ -156,11 +152,10 @@ export function HourlyScreen() {
           <SourceAttribution data={data} />
         </View>
       </ScrollView>
-      <StatusBarVeil />
-      <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} blurTarget={sceneRef} title="天气预警" summary={`${data.alerts.length} 条`}>
+      <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} blurTarget={sceneRef} title="通知中心" summary={liveAlerts.length ? `${liveAlerts.length} 条` : '暂无预警'}>
         <View style={{ paddingHorizontal: 20 }}>
-          <Panel variant="list" padded={false}>
-            {data.alerts.map((item, index) => <Row
+          {liveAlerts.length ? <Panel variant="list" padded={false}>
+            {liveAlerts.map((item, index) => <Row
               key={item.id}
               first={index === 0}
               icon="bell"
@@ -169,7 +164,7 @@ export function HourlyScreen() {
               chevron
               onPress={() => openAlert(item.id)}
             />)}
-          </Panel>
+          </Panel> : <T role="note">现在没有生效中的天气预警。</T>}
         </View>
       </Sheet>
     </View>

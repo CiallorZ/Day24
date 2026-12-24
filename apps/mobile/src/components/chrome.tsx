@@ -38,7 +38,7 @@ export function Toolbar({
   city?: string;
   onCityPress?: () => void;
   back?: () => void;
-  actions: Array<{ icon: IconName; onPress: () => void; label: string }>;
+  actions: Array<{ icon: IconName; onPress: () => void; label: string; color?: string; badge?: boolean }>;
 }) {
   const { c } = useTheme();
   return (
@@ -76,7 +76,8 @@ export function Toolbar({
             accessibilityRole="button"
             style={styles.circle}
           >
-            <Icon name={a.icon} size={layout.toolbarGlyph} color={c.ink} />
+            <Icon name={a.icon} size={layout.toolbarGlyph} color={a.color ?? c.ink} />
+            {a.badge ? <View style={{ position: 'absolute', top: 9, right: 9, width: 7, height: 7, borderRadius: radius.circle, backgroundColor: a.color ?? c.tint }} /> : null}
           </GlassPressable>
         ))}
       </View>
@@ -342,7 +343,7 @@ export function Sheet({
     if (!mounted) return;
     if (visible) {
       drag.value = 0;
-      progress.value = reduced ? 1 : withTiming(1, { duration: motion.duration.base, easing: Easing.out(Easing.cubic) });
+      progress.value = reduced ? 1 : withSpring(1, { duration: motion.duration.base, dampingRatio: motion.tabPillDampingRatio });
       return;
     }
     drag.value = 0;
@@ -543,6 +544,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.circle,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
   tabWrap: {
     position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 50,

@@ -8,6 +8,7 @@ appId: app.day24.mobile
 - tapOn: "开始使用"
 - assertVisible: "现在.*"
 - assertVisible: "今日气温"
+- tapOn: "城市"
 - tapOn: "设置"
 - assertVisible: "外观"
 - tapOn: "深色"

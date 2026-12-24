@@ -190,13 +190,16 @@ export function CitiesScreen() {
             >
               <Toolbar
                 back={close}
-                actions={[{ icon: 'pin', label: '定位到当前位置', onPress: () => router.push('/permission') }]}
+                actions={[
+                  { icon: 'pin', label: '定位到当前位置', onPress: () => router.push('/permission') },
+                  { icon: 'settings', label: '设置', onPress: () => router.push('/settings') },
+                ]}
               />
 
               <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 18 }}>
                 <T role="largeTitle">城市</T>
                 <T role="note" style={{ marginTop: 4 }}>
-                  把常看的城市留在这里，最多 12 个；想看别处，随时搜索。
+                  常看的城市留在这里，最多 12 个。
                 </T>
               </View>
 
@@ -304,7 +307,7 @@ export function CitiesScreen() {
                       first
                       icon="settings"
                       title="设置与提醒"
-                      sub="外观、单位和日出提醒"
+                      sub="外观、单位、提醒与数据来源"
                       chevron
                       onPress={() => router.push('/settings')}
                     />

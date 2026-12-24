@@ -19,22 +19,51 @@
     "android": {
       "package": "app.day24.mobile",
       "versionCode": 11,
-      "permissions": ["ACCESS_COARSE_LOCATION"]
+      "permissions": [
+        "ACCESS_COARSE_LOCATION"
+      ]
     },
     "plugins": [
       "expo-router",
       "./plugins/withPrivacy",
-      ["expo-location", { "locationWhenInUsePermission": "用于获取附近天气，仅在使用期间访问。", "isAndroidBackgroundLocationEnabled": false, "isAndroidForegroundServiceEnabled": false }],
-      ["expo-splash-screen", {
-        "backgroundColor": "#F6F6F4",
-        "image": "./assets/splash.png",
-        "imageWidth": 120,
-        "dark": { "backgroundColor": "#0B0B0D", "image": "./assets/splash-dark.png" }
-      }],
-      ["expo-notifications", { "icon": "./assets/notification-icon.png", "color": "#B4791F", "enableRemoteNotifications": true }],
-      "expo-sqlite"
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "用于获取附近天气，仅在使用期间访问。",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F6F6F4",
+          "image": "./assets/splash.png",
+          "imageWidth": 120,
+          "dark": {
+            "backgroundColor": "#0B0B0D",
+            "image": "./assets/splash-dark.png"
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#B4791F",
+          "enableRemoteNotifications": true
+        }
+      ],
+      "expo-sqlite",
+      "expo-sharing"
     ],
-    "experiments": { "typedRoutes": true },
-    "extra": { "router": { "origin": false } }
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "origin": false
+      }
+    }
   }
 }
