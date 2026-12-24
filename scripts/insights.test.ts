@@ -105,7 +105,7 @@ test('温度下方只讲此刻，未来准备交给关注卡，同一屏不重�
 test('数据源要点去掉重复信息和冗余措辞并限制在一行内', () => {
   const summary = buildHeroLine({ ...heroBase, summary: '北京，晴，今天傍晚18点钟后转多云，其后晴。', placeName: '北京', conditionText: '晴' });
   assert.equal(summary.text, '18点后转多云');
-  assert.equal(summary.detail, undefined);
+  assert.equal(summary.detail, '体感 11°');
   const long = buildHeroLine({ ...heroBase, summary: '北京，' + '多云转阴'.repeat(6) });
   assert.ok((long.text ?? '').length <= 18);
   assert.match(long.text ?? '', /…$/);
@@ -121,7 +121,11 @@ test('真实长句只保留带时间的变化，当前现象不与摘要重复',
 test('没有数据源要点时按体感与实际温度的差异描述，不显示暂缺', () => {
   assert.deepEqual(buildHeroLine({ ...heroBase, feelsLike: 7 }), { text: '体感比温度低一些，出门多穿一点', detail: '体感 7°' });
   assert.deepEqual(buildHeroLine({ ...heroBase, feelsLike: 16 }), { text: '体感比温度高一点，穿轻薄些更舒服', detail: '体感 16°' });
-  assert.deepEqual(buildHeroLine(heroBase), { text: '天气平稳，按自己的节奏出门就好' });
+  assert.deepEqual(buildHeroLine(heroBase), { text: '天气平稳，按自己的节奏出门就好', detail: '体感 11°' });
+});
+
+test('主温度下方始终显示体感与风向风速', () => {
+  assert.equal(buildHeroLine({ ...heroBase, windCompass: '南', windScale: 3 }).detail, '体感 11° · 南风 3 级');
 });
 
 test('日落后规划明日紫外线，明日缺测时明确回退今日最高', () => {

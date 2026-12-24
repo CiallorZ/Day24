@@ -1,4 +1,4 @@
-import { WeatherText, type CurrentWeather, type DayPoint, type Units, type WeatherCode, type WeatherInsights } from '@day24/contract';
+import { WeatherText, type CurrentWeather, type DayPoint, type HourPoint, type Units, type WeatherCode, type WeatherInsights } from '@day24/contract';
 
 /**
  * 有效降水阈值（mm/h）。
@@ -214,4 +214,76 @@ export function reconcileDayForecast(
     delete next.pop;
   }
   return next;
+}
+
+const HAZE_VISIBILITY_CAP_KM = 10;
+const FOG_VISIBILITY_CAP_KM = 1;
+
+export function visibilityCapKm(condition: WeatherCode, units: Units): number | undefined {
+  const cap = condition === 'haze' ? HAZE_VISIBILITY_CAP_KM : condition === 'fog' ? FOG_VISIBILITY_CAP_KM : undefined;
+  if (cap === undefined) return undefined;
+  return units === 'metric' ? cap : cap / 1.609344;
+}
+
+/** 观测能见度已落入霾 10 km / 雾 1 km 上限时，丢掉仍报晴空距离的模式能见度。 */
+export function dropModelVisibility(
+  condition: WeatherCode,
+  observationVisibility: number | undefined,
+  modelVisibility: number | undefined,
+  units: Units,
+): number | undefined {
+  if (modelVisibility === undefined) return undefined;
+  const cap = visibilityCapKm(condition, units);
+  if (cap === undefined || observationVisibility === undefined || !Number.isFinite(observationVisibility)) return modelVisibility;
+  if (observationVisibility <= cap && modelVisibility > cap) return undefined;
+  return modelVisibility;
+}
+
+export function reconcileObservedVisibility(
+  current: CurrentWeather,
+  observationVisibility: number | undefined,
+  units: Units,
+): CurrentWeather {
+  const cap = visibilityCapKm(current.condition, units);
+  if (cap === undefined) return current;
+  if (observationVisibility !== undefined && Number.isFinite(observationVisibility) && observationVisibility <= cap) {
+    if (current.visibility === undefined || current.visibility > cap) {
+      return { ...current, visibility: observationVisibility };
+    }
+  }
+  return current;
+}
+
+function localDateKey(iso: string, tz: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(iso));
+}
+
+/** 日最高覆盖实况与当日逐时；至少 6 小时且 ≥60% 同现象时，日现象跟逐时走。 */
+export function reconcileDayBounds(
+  days: DayPoint[],
+  hours: HourPoint[],
+  current: CurrentWeather,
+  tz: string,
+): DayPoint[] {
+  const today = localDateKey(current.observedAt, tz);
+  return days.map((day) => {
+    const dayHours = hours.filter((hour) => localDateKey(hour.at, tz) === day.date);
+    const temps = [
+      ...dayHours.map((hour) => hour.temperature).filter(Number.isFinite),
+      ...(day.date === today && Number.isFinite(current.temperature) ? [current.temperature] : []),
+    ];
+    const next = { ...day };
+    if (temps.length) next.max = Math.max(day.max, ...temps);
+    if (dayHours.length >= 6) {
+      const counts = new Map<WeatherCode, number>();
+      for (const hour of dayHours) counts.set(hour.condition, (counts.get(hour.condition) ?? 0) + 1);
+      const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+      const winner = ranked[0];
+      if (winner && winner[1] / dayHours.length >= 0.6) {
+        next.condition = winner[0];
+        next.text = WeatherText[winner[0]];
+      }
+    }
+    return next;
+  });
 }

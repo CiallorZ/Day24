@@ -288,3 +288,23 @@ test('融合日预报：主源干现象遇到高降水概率时升级为降水�
   assert.equal(zeroToday.condition, 'drizzle');
   assert.equal('pop' in zeroToday, false);
 });
+
+test('彩云本站气压按 Open-Meteo 海平面/地面气压比订正，融合湿度保留三位小数', async () => {
+  const primary = await mockProvider.getScreen({ place: { id: 'ls', name: '拉萨', lat: 29.65, lon: 91.13, tz: 'Asia/Shanghai' }, hours: 48, days: 7, units: 'metric', aqiScale: 'cn' });
+  primary.current.pressure = 652;
+  primary.current.temperature = 4;
+  primary.current.humidity = 0.1124;
+  primary.hours = primary.hours.map((hour) => ({ ...hour, pressure: 652, humidity: 0.1124 }));
+  const lhasa: OpenMeteoData = {
+    ...data,
+    forecast: {
+      ...data.forecast,
+      elevation: 3650,
+      current: { ...data.forecast.current, temperature_2m: 4, surface_pressure: 653, pressure_msl: 1014.6, relative_humidity_2m: 11.24, cloud_cover: 0.4 },
+      hourly: { ...data.forecast.hourly, surface_pressure: [653], pressure_msl: [1014.6], relative_humidity_2m: [11.24], cloud_cover: [0.4] },
+    },
+  };
+  const fused = fuseBundles(primary, buildOpenMeteoBundle(lhasa, { ...query, lat: 29.65, lon: 91.13, aqiScale: 'cn' }, '拉萨'), lhasa);
+  assert.ok((fused.current.pressure ?? 0) > 1000);
+  assert.equal(fused.current.humidity, 0.112);
+});

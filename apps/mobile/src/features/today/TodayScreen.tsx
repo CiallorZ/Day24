@@ -92,6 +92,7 @@ export function TodayScreen() {
   const heroLine = buildHeroLine({
     feelsLike: data.current.feelsLike, temperature: data.current.temperature,
     summary: data.insights?.summary, placeName: data.place.name, conditionText: data.current.text,
+    windCompass: data.current.wind.compass, windScale: data.current.wind.scale,
   });
   const statement = heroLine.text;
   const temperature = Math.round(data.current.temperature);
@@ -186,7 +187,7 @@ export function TodayScreen() {
             </View>
           </View>
           <T role="statement" numberOfLines={1} style={{ marginTop: 6 }}>{statement}</T>
-          {heroLine.detail ? <T role="note" numberOfLines={1} style={{ marginTop: 3 }}>{heroLine.detail}</T> : null}
+          <T role="note" numberOfLines={1} style={{ marginTop: 3 }}>{heroLine.detail}</T>
         </View>
 
         {/* 温度面板：96–104pt 高的曲线 + 两枚 stamp，无坐标轴 */}

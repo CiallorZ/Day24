@@ -4,9 +4,12 @@ import { WeatherText, type CurrentWeather, type WeatherCode } from '@day24/contr
 import {
   PRECIP_THRESHOLD_MM_H,
   precipThresholdForUnits,
+  dropModelVisibility,
   reconcileCurrentWeather,
+  reconcileDayBounds,
   reconcileDayForecast,
   reconcileMinutelyWithCurrent,
+  reconcileObservedVisibility,
   type MinutelyForecast,
 } from './weather-semantics.js';
 
@@ -206,4 +209,45 @@ test('日级预报：高概率或达到阈值的降水强度会把主源干现�
   assert.equal(reconcileDayForecast(day({ condition: 'partlyCloudy', text: '少云', pop: 0.1 }), rows, undefined, 0.1).condition, 'partlyCloudy');
   assert.equal(reconcileDayForecast(day({ condition: 'partlyCloudy', text: '少云', pop: 0.1 }), rows, undefined, 0.2).condition, 'snow');
   assert.equal(reconcileDayForecast(day({ condition: 'partlyCloudy', text: '少云', pop: 0.8 }), [], 0.8, 0.1).condition, 'partlyCloudy');
+});
+
+test('霾观测落入 10 km、雾落入 1 km 时丢掉偏高的模式能见度', () => {
+  assert.equal(dropModelVisibility('haze', 6, 24, 'metric'), undefined);
+  assert.equal(dropModelVisibility('haze', 6, 8, 'metric'), 8);
+  assert.equal(dropModelVisibility('haze', 12, 24, 'metric'), 24);
+  assert.equal(dropModelVisibility('fog', 0.6, 8, 'metric'), undefined);
+  assert.equal(dropModelVisibility('fog', 0.6, 0.8, 'metric'), 0.8);
+  assert.equal(dropModelVisibility('clear', 6, 24, 'metric'), 24);
+
+  const haze = reconcileObservedVisibility({ ...current('haze'), visibility: 22 }, 6, 'metric');
+  assert.equal(haze.visibility, 6);
+  const fog = reconcileObservedVisibility({ ...current('fog'), visibility: 4 }, 0.4, 'metric');
+  assert.equal(fog.visibility, 0.4);
+});
+
+test('日最高覆盖实况与逐时，且至少 6 小时里六成同现象时对齐日现象', () => {
+  const hours = Array.from({ length: 8 }, (_, index) => ({
+    at: `2026-12-24T${String(index + 8).padStart(2, '0')}:00:00+08:00`,
+    condition: (index < 6 ? 'haze' : 'overcast') as 'haze' | 'overcast',
+    temperature: index === 3 ? 16.4 : 10,
+    feelsLike: 10,
+    windSpeed: 4,
+  }));
+  const days = reconcileDayBounds(
+    [day({ date: '2026-12-24', condition: 'overcast', text: '阴', max: 12, min: 4 })],
+    hours,
+    { ...current('haze'), observedAt: '2026-12-24T04:00:00.000Z', temperature: 15.2 },
+    'Asia/Shanghai',
+  );
+  assert.equal(days[0]?.max, 16.4);
+  assert.equal(days[0]?.condition, 'haze');
+  assert.equal(days[0]?.text, '霾');
+
+  const mixed = reconcileDayBounds(
+    [day({ date: '2026-12-24', condition: 'overcast', text: '阴', max: 12 })],
+    hours.map((hour, index) => ({ ...hour, condition: (index < 4 ? 'haze' : 'overcast') as 'haze' | 'overcast' })),
+    { ...current('haze'), observedAt: '2026-12-24T04:00:00.000Z', temperature: 11 },
+    'Asia/Shanghai',
+  );
+  assert.equal(mixed[0]?.condition, 'overcast');
 });

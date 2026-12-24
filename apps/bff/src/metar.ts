@@ -13,6 +13,7 @@ export type MetarObs = {
   windDegree?: number;
   pressureHpa?: number;
   visibility?: number;
+  elevationM?: number;
 };
 
 type RawMetar = {
@@ -26,6 +27,7 @@ type RawMetar = {
   obsTime?: number;
   lat?: number;
   lon?: number;
+  elev?: number;
 };
 
 const MAX_AGE_MS = 90 * 60 * 1000;
@@ -66,6 +68,7 @@ export function selectMetar(body: unknown, lat: number, lon: number, units: Unit
     ...(windDegree !== undefined ? { windDegree } : {}),
     ...(Number.isFinite(raw.altim) ? { pressureHpa: raw.altim! < 200 ? raw.altim! * 33.8639 : raw.altim } : {}),
     ...(visibility !== undefined ? { visibility } : {}),
+    ...(Number.isFinite(raw.elev) ? { elevationM: raw.elev } : {}),
   };
 }
 
@@ -77,7 +80,7 @@ export async function fetchNearestMetar(lat: number, lon: number, units: Units, 
   const maxLon = (lon + 0.55).toFixed(2);
   const url = `https://aviationweather.gov/api/data/metar?format=json&bbox=${minLat},${minLon},${maxLat},${maxLon}`;
   try {
-    const response = await fetch(url, { headers: publicApiHeaders(contact), signal: AbortSignal.timeout(3500) });
+    const response = await fetch(url, { headers: publicApiHeaders(contact), signal: AbortSignal.timeout(6500) });
     if (!response.ok) return null;
     return selectMetar(await response.json(), lat, lon, units, Date.now());
   } catch {

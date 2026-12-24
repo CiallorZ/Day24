@@ -155,14 +155,16 @@ export function toWeatherCode(raw: string | undefined, isNight = false): Weather
   return 'unknown';
 }
 
+export const roundFraction = (value: number): number => Math.round(Math.max(0, Math.min(1, value)) * 1000) / 1000;
+
 const fraction = (value: number | undefined): number | undefined => {
   if (value === undefined || !Number.isFinite(value)) return undefined;
-  return Math.max(0, Math.min(1, value > 1 ? value / 100 : value));
+  return roundFraction(value > 1 ? value / 100 : value);
 };
 
 const unitProbability = (value: number | undefined): number | undefined => {
   if (value === undefined || !Number.isFinite(value)) return undefined;
-  return Math.max(0, Math.min(1, value > 1 ? value / 100 : value));
+  return roundFraction(value > 1 ? value / 100 : value);
 };
 
 function clock(value: string | undefined, tz: string): string {
