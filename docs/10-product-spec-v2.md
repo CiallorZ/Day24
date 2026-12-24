@@ -4,14 +4,14 @@
 
 ## 当前基线
 
-- `v1.1.0`（build 10）已发布，arm64 Release 优化 APK 使用 debug 签名并默认连接生产 HTTPS BFF；新增远程降雨与预警推送。
-- `v1.0.0`（build 9）为上一稳定版本，保留在 GitHub Releases 历史记录中。
+- `v1.2.0`（build 11）已完成版本升级、自检与 arm64 Release 体验包构建，待创建 Git tag / GitHub Release；构建使用 debug 签名并默认连接生产 HTTPS BFF。
+- `v1.1.0`（build 10）为最近已发布版本，保留在 GitHub Releases 历史记录中；`v1.0.0`（build 9）为上一稳定版本。
 - 176 项仓库测试与 38 项移动端 Jest 测试通过，设计令牌、类型、设计约束与性能预算门禁全绿。
 - 彩云、和风（配置 JWT 时）、Open-Meteo、MET Norway、NOAA NWS 与 CAMS 统一接入真实多源融合，生产 Worker 已部署；缺失字段明确标注，不填零、不用 mock 代替生产数据。
-- 当前 `quiet-today` 分支（未发布）加入和风 JWT 辅锚与 5 分钟降水、METAR 当前观测校正、首页 96pt 与统一推送联盟服务端通道；生产 Worker 仍为 v1.1.0 的 `860ed427`。
+- 当前 `main` 已合并 `quiet-today`（PR #2）并升级到 `1.2.0 (11)`，包含和风 JWT 辅锚与 5 分钟降水、METAR 当前观测校正、首页 96pt 与统一推送联盟服务端通道；生产 Worker 仍为 v1.1.0 的 `860ed427`，上述 BFF 改动尚未部署。
 - x86_64 Android 模拟器在真实生产数据下通过首页、空气卡、逐时、预报、日出页与深色设置/主屏 Maestro 走查；原型亮暗主题控制台 0 error。
 - 今日长页面、三主屏、逐时和日出页已完成模块去重与文案统一；底栏使用半透明玻璃、高光描边、选中滑块与底部渐隐衬底。
-- 远程降雨/预警推送的客户端、契约、BFF 订阅、5 分钟 cron、Expo 投递与深链已完成并部署生产 Worker；彩云套餐缺少分钟降水时由 Open-Meteo `minutely_15` 真实 15 分钟粒度兜底。真实系统送达尚未验收，因为当前缺少 EAS projectId、FCM / APNs 凭据与 Worker `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN`，详见 [`22-push-notifications.md`](22-push-notifications.md)。
+- 远程降雨/预警推送的客户端、契约、BFF 订阅、5 分钟 cron、Expo 投递与深链已在 v1.1.0 部署生产 Worker；彩云套餐缺少分钟降水时由 Open-Meteo `minutely_15` 真实 15 分钟粒度兜底；1.2.0 代码新增统一推送联盟服务端通道但尚未部署。真实系统送达尚未验收，因为当前缺少 EAS projectId、FCM / APNs 凭据与 Worker `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN`，详见 [`22-push-notifications.md`](22-push-notifications.md)。
 - ARM 实体机当前离线，长时帧率、内存预算、HyperOS 4 权限回归与 iOS 真机仍未验收。
 
 ## 本轮实施

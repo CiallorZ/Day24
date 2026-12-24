@@ -1,6 +1,6 @@
 # 22 · 远程降雨与预警推送
 
-> 对应基线：`1.1.0 (10)` 发布版本；`quiet-today` 分支（未发布）新增和风 JWT 与统一推送联盟服务端通道。
+> 对应基线：`1.2.0 (11)` 客户端构建包；生产 Worker 仍部署 `1.1.0 (10)`，`1.2.0` 代码中的和风 JWT 与统一推送联盟服务端通道尚未部署生产。
 > 范围：远程降雨开始/停止提醒、官方天气预警与升级提醒、订阅与退订、定时扫描、通知深链、设置入口与隐私说明。  
 > 结论：代码与单测已覆盖 Expo 与统一推送联盟两条下发路径；**真实系统推送送达尚未验收**。当前缺少 EAS projectId、Android FCM `google-services.json`、iOS APNs、个推原生 SDK / 厂商参数，以及 Worker 的 `PUSH_ADMIN_KEY`、`EXPO_PUSH_ACCESS_TOKEN`、`UPA_*` 与和风 JWT。
 
@@ -260,9 +260,10 @@ cd apps/mobile/android
 
 ---
 
-## 8. 验证记录（2026-12-24，quiet-today 对齐）
+## 8. 验证记录（2026-12-24，v1.2.0 构建）
 
-- 合并 `main` 的 `v1.1.0` 发布提交（`82cf570`），解决 `CHANGELOG.md` 冲突；本分支改动单列「未发布」，`1.1.0` 发布记录保持原样。
+- `main` 已合并 `quiet-today`（PR #2），版本升级为 `1.2.0 (11)`；生产 Worker 仍部署 `1.1.0` 的 `860ed427-dea7-49d4-aeb5-0562851e0f84`。
 - `npm run ci` 全绿：令牌同步、TypeScript、176 项仓库测试、0 条 lint 警告、一屏 17.0 KB 原始 / 3.30 KB gzip（预算 6 KB）、路由 6 个（推送 3）、首屏请求数 1。
 - 移动端 `npx tsc -p tsconfig.json --noEmit` 与 `npm test -- --runInBand`（9 suites / 38 tests）通过。
-- 尚未执行：本分支 Worker 部署、APK 打包与真机验收；真实推送仍待 EAS / FCM / APNs / UPA / 和风 JWT 凭据。
+- 已构建 `Day24-v1.2.0-build11-production-arm64.apk`（30,569,632 字节 / 29.15 MiB，SHA-256 `6B8063935E46C19FF4951B7E2CB758251DA48C1A3AB2B03214E1B91BD49E0097`）；`aapt2` 确认包名、`1.2.0 (11)`、minSdk 24 / targetSdk 36 与仅 arm64-v8a，`apksigner` 确认 v2 debug 签名，APK 内容确认包含 Hermes bundle 与生产 BFF 域名、禁用明文流量。
+- 尚未执行：本版本 Worker 部署、Git tag / GitHub Release 与真机验收；真实推送仍待 EAS / FCM / APNs / UPA / 和风 JWT 凭据。

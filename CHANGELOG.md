@@ -1,14 +1,16 @@
 # 更新记录
 
-## 未发布
+## 1.2.0 · 2026-12-24
 
+- 应用版本统一为 `1.2.0 (11)`，覆盖根包、移动端、`app.json`、iOS `buildNumber` 与 Android `versionCode` / `versionName`。
 - 今日首屏减法：主温度回到设计规范的 96pt / 单位 38pt；天气图形不再可点击重播；快捷区去掉分享，保留空气、降水与日出日落；没有带伞、添衣或显著温差等动作时不渲染关注卡。日出页的系统分享保留。
 - 天气图形在所有档位都保留完整粒子和雷光，只在离开前台、打开弹层或系统要求减少动态效果时暂停。短时降水若粗于 1 分钟，来源说明写明实际粒度。
 - 融合改为彩云主锚、和风辅锚：短时仍以彩云、和风为主，12 小时后 Open-Meteo 逐渐拿到与局地源相当的票，避免把临近实况外推到后两天。35 km 内的新鲜 METAR 只校正当前温度、露点和风，不进入来源列表，也不改逐时。区外 MET 不再和 Open-Meteo 重复升权。缓存键升到 `screen:v8`。
 - 新增和风天气 JWT 取数：配置 `QWEATHER_API_HOST`、`QWEATHER_DEVELOPER_ID`（iss）、`QWEATHER_PROJECT_ID`（sub）、`QWEATHER_KEY_ID`（kid）与 `QWEATHER_PRIVATE_KEY_PEM` 后参与融合；中国大陆提供 5 分钟短时降水。未配置时不发请求，来源状态标记 `not-configured`。
 - 下拉刷新绕过 5 分钟整屏缓存；整屏缓存按语言隔离；未配置来源静默；今日温度区间与曲线一致；逐时缺测保留空点，不再由相邻点补成连续数值。
 - Android 远程通知增加统一推送联盟通道：服务端按个推 REST v2 鉴权并调用 `/push/single/cid`，在线消息和厂商离线通道各带一条，点击载荷仍是现有 `day24://` 深链。订阅可带 `channel=upa` 与 16–64 位设备 CID。未配置 `UPA_APP_ID` / `UPA_APP_KEY` / `UPA_MASTER_SECRET` 时该订阅失败并保留，不会改投 Expo。客户端只在 Android 已有 CID（`EXPO_PUBLIC_UPA_CID` 或本地 `day24.push.upa.v1`）时走这条通道，否则仍用 Expo。个推原生 SDK、厂商参数和真实送达尚未接入。
-- 发布边界：EAS projectId、Android `google-services.json`、iOS APNs 凭据、和风 JWT、统一推送联盟密钥与 Worker `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN` 尚未配置，因此真实系统推送送达、点击深链与系统渠道展示尚未验收；本分支尚未打包 APK 或创建 Release。
+- 已构建 `Day24-v1.2.0-build11-production-arm64.apk`（30,569,632 字节 / 29.15 MiB，SHA-256 `6B8063935E46C19FF4951B7E2CB758251DA48C1A3AB2B03214E1B91BD49E0097`）：仅含 arm64-v8a，minSdk 24 / targetSdk 36，Release 变体（Hermes 字节码，关闭 R8 压缩），默认连接生产 HTTPS BFF 且禁用明文流量；构建使用 debug 签名，不用于应用商店上架。
+- 发布边界：本版本 APK 已打包但尚未创建 Git tag / GitHub Release；生产 Worker 仍为 v1.1.0 的 `860ed427-dea7-49d4-aeb5-0562851e0f84`，本版本的和风 JWT、统一推送联盟服务端通道、METAR 校正与融合调权尚未部署；EAS projectId、Android `google-services.json`、iOS APNs 凭据、和风 JWT、统一推送联盟密钥与 Worker `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN` 尚未配置，因此真实系统推送送达、点击深链与系统渠道展示尚未验收。
 - 验证：`npm run ci` 全绿（176 项仓库测试，令牌同步、类型检查、0 条 lint 警告、一屏 17.0 KB 原始 / 3.30 KB gzip）；移动端 TypeScript 与 9 套 38 项 Jest 通过。
 
 ## 1.1.0 · 2026-12-24

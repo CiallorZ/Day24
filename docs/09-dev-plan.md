@@ -12,7 +12,7 @@
 
 远程推送进展（v1.1.0）：合约、BFF 订阅/退订/5 分钟 cron、分钟级降雨状态机、官方预警去重与升级、Expo 投递/回执清理、设置页开关和通知深链已完成；彩云套餐缺少分钟降水时改用 Open-Meteo `minutely_15` 真实 15 分钟粒度兜底，生产 Worker 已部署（`860ed427-dea7-49d4-aeb5-0562851e0f84`）；真实系统送达尚待外部 EAS/FCM/APNs 配置，详见 [`22-push-notifications.md`](22-push-notifications.md)。
 
-当前分支：`quiet-today`（PR #2，未发布），已合入 `main` 的 v1.1.0 发布记录并补齐令牌与文档；生产 Worker 仍为 v1.1.0 的 `860ed427`，本分支的和风 JWT、统一推送联盟服务端通道与融合调权尚未部署。
+当前分支：`main`，已合并 `quiet-today`（PR #2）并升级到 `1.2.0 (11)`；本版本 APK 已打包，尚未创建 Git tag / GitHub Release。生产 Worker 仍为 v1.1.0 的 `860ed427`，本版本的和风 JWT、统一推送联盟服务端通道与融合调权尚未部署。
 
 ---
 
@@ -48,6 +48,13 @@
 ---
 
 ## 2. 已验证 / 未验证
+
+**v1.2.0 版本升级与 APK 构建（2026-12-24，已打包待发布）**
+
+- 应用版本统一为 `1.2.0 (11)`，覆盖根包、移动端、`app.json`、iOS `buildNumber` 与 Android `versionCode` / `versionName`。
+- 构建 `Day24-v1.2.0-build11-production-arm64.apk`（30,569,632 字节 / 29.15 MiB，SHA-256 `6B8063935E46C19FF4951B7E2CB758251DA48C1A3AB2B03214E1B91BD49E0097`）：仅含 arm64-v8a，minSdk 24 / targetSdk 36，Release 变体（Hermes 字节码，关闭 R8 压缩），默认连接生产 HTTPS BFF 且禁用明文流量；构建使用 debug 签名，不用于应用商店上架。
+- 验证：`npm run ci` 全绿（176 项仓库测试、38 项移动端 Jest、令牌同步、类型检查、0 条 lint 警告、一屏 17.0 KB 原始 / 3.30 KB gzip）；`aapt2` 确认包名与版本号，`apksigner` 确认 v2 debug 签名，APK 内容确认仅 arm64-v8a 且含 Hermes bundle 与生产 BFF 域名。
+- 边界：生产 Worker 尚未部署本版本 BFF 代码（线上仍为 v1.1.0 的 `860ed427`），尚未创建 Git tag / GitHub Release；真实推送送达与真机验收仍待后续。
 
 **v1.1.0 远程降雨与预警推送（2026-12-24，已发布）**
 
@@ -343,3 +350,4 @@ day24-v0.1.0/
 - 2026-12-24 日级预报口径统一：✅ `reconcileDayForecast` 收口日级 `condition / pop`：单源「小雨 + 0%」视为概率缺测并采用其他来源有效概率；融合后高降水概率或达到阈值的降水强度会按来源权重升级主源干现象；最终不再输出「小雨 0%」。162 项仓库测试通过；已部署 Worker（`860ed427-dea7-49d4-aeb5-0562851e0f84`），生产复核伦敦 12-26（小雨 0%→56%）、纽约 12-25（少云 87%→雪 87%），北京 / 上海 / 广州 / 新加坡未复现降水现象配 0%。
 - 2026-12-24 v1.1.0 代码审查与发布：✅ 复核 `v1.0.0..2f94aee` 全部 116 个文件的 BFF、客户端、Android 原生与推送链路，未发现阻塞启动/构建/天气主流程的缺陷；✅ `npm run ci` 162 项测试、移动端 9 套 38 项 Jest、移动端 TypeScript 通过；✅ 生成 `1.1.0 (10)` arm64 体验 APK 并创建正式 GitHub Release。评审记录见 [`23-v1.1.0-code-review.md`](23-v1.1.0-code-review.md)。
 - 2026-12-24 quiet-today 对齐与 v1.1.0 发布记录合并：✅ 合并 `main`（`82cf570`）并解决 `CHANGELOG.md` 冲突，保留已发布 1.1.0 记录、本分支改动单列「未发布」；✅ 重新生成令牌生成物并同步 README、架构、数据层、性能、推送与 BFF 文档中的过期版本 / Worker / 融合主次 / 测试数字；✅ `npm run ci` 全绿（176 项仓库测试、0 条 lint 警告、令牌与类型检查通过、一屏 17.0 KB 原始 / 3.30 KB gzip），移动端 TypeScript 与 9 套 38 项 Jest 通过。🚧 未部署生产 Worker、未打包 APK；真实推送与真机验收仍待后续。
+- 2026-12-24 v1.2.0 版本升级与 APK 构建：✅ 版本统一为 `1.2.0 (11)`；✅ `npm run ci` 全绿（176 项仓库测试、0 条 lint 警告），移动端 TypeScript 与 9 套 38 项 Jest 通过；✅ 构建 `Day24-v1.2.0-build11-production-arm64.apk`（30,569,632 字节，SHA-256 `6B8063935E46C19FF4951B7E2CB758251DA48C1A3AB2B03214E1B91BD49E0097`），`aapt2` / `apksigner` / APK 内容校验通过。🚧 未部署生产 Worker、未创建 Git tag / GitHub Release；真实推送与真机验收仍待后续。
