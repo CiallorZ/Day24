@@ -114,7 +114,7 @@ test('逐时融合按时间戳对齐不同时区偏移', () => {
   supplement.hours[0]!.at = '2026-12-23T07:00:00-05:00';
   supplement.hours[0]!.temperature = 12;
   const fused = fuseBundleSources({ id: 'met-norway', bundle: primary }, [{ id: 'nws', bundle: supplement }]);
-  assert.equal(fused.hours[0]?.temperature, 11.5);
+  assert.equal(fused.hours[0]?.temperature, 11.7);
 });
 
 test('彩云未配置且 Open-Meteo 失败时，MET 与 NWS 继续提供真实融合数据', async () => {

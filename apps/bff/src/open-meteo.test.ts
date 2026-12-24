@@ -48,8 +48,8 @@ test('融合在小分歧时加权，补充紫外线与阵风并保留完整预�
   secondary.days = secondary.days.slice(0, 1).map((day) => ({ ...day, date: primary.days[0]!.date }));
   secondary.days.push({ ...secondary.days[0]!, date: '2099-01-01' });
   const fused = fuseBundles(primary, secondary, data);
-  assert.equal(fused.current.temperature, 20.3);
-  assert.equal(fused.current.wind.degree, 353);
+  assert.equal(fused.current.temperature, 20.2);
+  assert.equal(fused.current.wind.degree, 352);
   assert.equal(fused.current.wind.gust, 31);
   assert.equal(fused.current.uvIndex, 6);
   assert.equal(fused.days.length, 2);

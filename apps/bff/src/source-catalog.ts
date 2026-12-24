@@ -4,8 +4,7 @@ export type SourceId = 'caiyun' | 'open-meteo' | 'cams' | 'qweather' | 'met-norw
 export type SourceStatus = NonNullable<WeatherInsights['sources']>[number];
 
 /**
- * 目录权重只是没坐标时的底稿。真正投票用 sourceWeight(lat, lon)：
- * 彩云是主锚，和风是辅锚，其余来源按用户所在区域降权。
+ * 目录权重只是没坐标时的底稿。真正投票用 leadWeight(lat, lon, leadHours)。
  */
 export const SOURCE_INFO: Record<SourceId, { name: string; url: string; weight: number }> = {
   caiyun: { name: '彩云天气', url: 'https://caiyunapp.com/', weight: 1.6 },
@@ -63,6 +62,42 @@ export function primaryRank(id: SourceId, lat: number, lon: number): number {
   if (id === 'nws' || id === 'met-norway') return 3;
   if (id === 'open-meteo') return 4;
   return 5;
+}
+
+export type SourceRole = 'local' | 'official' | 'model';
+
+/** 局地实况会随预报时效变钝；官方网格一直有票；全球模式越往后越该说话。 */
+export function sourceRole(id: SourceId, lat: number, lon: number): SourceRole {
+  if (id === 'caiyun' || id === 'qweather') return 'local';
+  if (id === 'nws' && inNwsServiceArea(lat, lon)) return 'official';
+  if (id === 'met-norway' && inNordicServiceArea(lat, lon)) return 'official';
+  return 'model';
+}
+
+function leadFactor(role: SourceRole, leadHours: number): number {
+  const hours = Math.max(0, Math.min(leadHours, 72));
+  if (role === 'official') return 1;
+  if (role === 'local') return Math.exp(-hours / 18);
+  const rise = 1 - Math.exp(-hours / 12);
+  return 0.5 + rise * 1.9;
+}
+
+/**
+ * 这个时效上该给多少票。
+ * 区外 MET Norway 是 ECMWF 后处理，不跟 Open-Meteo 一起升权，避免同一家模式投两票。
+ */
+export function leadWeight(id: SourceId, lat: number, lon: number, leadHours = 0): number {
+  const base = sourceWeight(id, lat, lon);
+  if (id === 'met-norway' && !inNordicServiceArea(lat, lon)) {
+    return base * 0.5 * Math.exp(-Math.max(0, leadHours) / 36);
+  }
+  return base * leadFactor(sourceRole(id, lat, lon), leadHours);
+}
+
+/** 机场观测只校正当前。越远票越少，超过 35 km 不参与。 */
+export function observationWeight(distanceKm: number): number {
+  if (!Number.isFinite(distanceKm) || distanceKm < 0 || distanceKm > 35) return 0;
+  return Math.max(0.15, 0.9 - (distanceKm / 35) * 0.7);
 }
 
 export function sourceStatus(id: SourceId, status: SourceStatus['status'], detail?: string, reason?: SourceStatus['reason']): SourceStatus {
