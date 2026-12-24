@@ -1,7 +1,7 @@
 /// <reference types="jest" />
 import * as Location from 'expo-location';
 import { Location as NextLocation, LocationProvider } from 'expo-location/next';
-import { getAndroidCoarsePosition, locateCurrentPlace } from './location';
+import { getAndroidCoarsePosition, locateCurrentPlace, resolvePlaceTimezone } from './location';
 
 jest.mock('expo-location', () => ({
   PermissionStatus: { GRANTED: 'granted' },
@@ -28,6 +28,7 @@ beforeEach(() => {
   jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue(granted);
   jest.mocked(Location.hasServicesEnabledAsync).mockResolvedValue(true);
   jest.mocked(Location.reverseGeocodeAsync).mockResolvedValue([]);
+  globalThis.fetch = jest.fn(async () => new Response(JSON.stringify({ tz: 'Asia/Hong_Kong' }), { status: 200 })) as typeof fetch;
 });
 
 test('已授权且没有近期缓存时使用低功耗定位，不申请高精度', async () => {
@@ -37,6 +38,25 @@ test('已授权且没有近期缓存时使用低功耗定位，不申请高精�
   expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
   expect(Location.getCurrentPositionAsync).toHaveBeenCalledWith({ accuracy: 'lowest' });
   expect(place).toMatchObject({ id: '22.32,114.17', lat: 22.32, lon: 114.17 });
+});
+
+test('系统时区在上海、坐标在加德满都时使用 Asia/Kathmandu', async () => {
+  const originalTz = Intl.DateTimeFormat;
+  jest.spyOn(Intl, 'DateTimeFormat').mockImplementation(((...args: ConstructorParameters<typeof Intl.DateTimeFormat>) => {
+    const formatter = new originalTz(...args);
+    if (!args.length) {
+      return { resolvedOptions: () => ({ timeZone: 'Asia/Shanghai' }) } as Intl.DateTimeFormat;
+    }
+    return formatter;
+  }) as typeof Intl.DateTimeFormat);
+  const tz = await resolvePlaceTimezone(27.72, 85.32, async () => new Response(JSON.stringify({ tz: 'Asia/Kathmandu' }), { status: 200 }));
+  expect(tz).toBe('Asia/Kathmandu');
+  jest.restoreAllMocks();
+});
+
+test('时区反查失败时回退到手机系统时区', async () => {
+  const tz = await resolvePlaceTimezone(27.72, 85.32, async () => new Response('nope', { status: 502 }));
+  expect(tz).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
 });
 
 test('近期缓存可用时不发起新的定位请求', async () => {

@@ -103,10 +103,35 @@ test('和风 JWT 源组装实况、逐时、逐日、空气、预警和 5 分钟
     assert.equal(bundle.insights?.minutely?.stepMinutes, 5);
     assert.equal(bundle.insights?.minutely?.source, 'qweather');
     assert.equal(bundle.insights?.minutely?.precipitation[0], 1.2);
+    assert.equal(bundle.insights?.minutely?.description, '当前有小雨，未来两小时还会持续。');
+    assert.notEqual(bundle.insights?.minutely?.description, '未来两小时有小雨。');
     assert.equal(bundle.insights?.coverage.alertsAvailable, true);
     assert.equal(bundle.attribution.text, '数据 和风天气');
     assert.ok(paths.some((path) => path.includes('/weather/v1/current/39.90/116.41')));
     assert.ok(paths.some((path) => path.includes('/v7/minutely/5m?location=116.41,39.90')));
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('和风短时标题走 describeMinutely，不沿用上游「未来两小时无降水」', async () => {
+  clearPublicApiCache();
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes('/weather/v1/current/')) return Response.json({ ...current, condition: { text: '多云', code: '101' }, precipitation: { amount: { value: 0, unit: 'mm' }, intensity: { value: 0, unit: 'mm/h' }, type: 'none' } });
+    if (url.includes('/weather/v1/hourly/')) return Response.json({ hours: [
+      { forecastTime: '2026-12-24T12:00+08:00', condition: { text: '多云', code: '101' }, temperature: { value: 8, unit: '°C' }, feelsLike: { value: 6, unit: '°C' }, wind: { speed: { value: 4, unit: 'm/s' } }, precipitation: { amount: { value: 0, unit: 'mm' }, probability: 0.1 } },
+    ] });
+    if (url.includes('/weather/v1/daily/')) return Response.json({ days: [] });
+    if (url.includes('/v7/minutely/5m')) return Response.json({ code: '200', summary: '未来两小时无降水', minutely: Array.from({ length: 8 }, () => ({ precip: '0', type: 'rain' })) });
+    if (url.includes('/airquality/') || url.includes('/weatheralert/')) return new Response('nope', { status: 404 });
+    return new Response('missing', { status: 404 });
+  };
+  try {
+    const bundle = await buildQweatherBundle(env(), query, '北京');
+    assert.equal(bundle.insights?.minutely?.description, '未来两小时没有明显降水。');
+    assert.notEqual(bundle.insights?.minutely?.description, '未来两小时无降水');
   } finally {
     globalThis.fetch = original;
   }

@@ -224,7 +224,7 @@ function wetConditionSeverity(condition: WeatherCode): number {
  * 统一日级预报口径：
  * - 单源「降水现象 + 0% 概率」是概率字段与现象字段的冲突，不把 0% 当成确定不下；
  *   该源的概率视为缺测，让其他来源的有效概率参与融合（正的低概率保留原值）。
- * - 融合后降水概率达到 50%（或概率缺测但平均降水强度达到 0.2 mm/h），
+ * - 融合后降水概率达到 50%（或概率缺测但日降水量达到 1 mm），
  *   而主源白天现象仍是晴/多云时，用给出降水现象的高权重来源升级日现象与文案。
  * - 融合结果若仍是降水现象且概率为 0，则丢弃该 0，不把「小雨 0%」展示给用户。
  */
@@ -238,7 +238,7 @@ export function reconcileDayForecast(
   let text = primary.text;
   const wetEvidence = pop !== undefined && Number.isFinite(pop)
     ? pop >= 0.5
-    : precipMm !== undefined && Number.isFinite(precipMm) && precipMm >= PRECIP_THRESHOLD_MM_H;
+    : precipMm !== undefined && Number.isFinite(precipMm) && precipMm >= 1;
   if (!isWetCondition(condition) && wetEvidence) {
     const scores = new Map<WeatherCode, number>();
     for (const row of rows) {
@@ -304,7 +304,9 @@ function localDateKey(iso: string, tz: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(iso));
 }
 
-/** 日最高覆盖实况与当日逐时；至少 6 小时且 ≥60% 同现象时，日现象跟逐时走。 */
+const DAYTIME_CONDITIONS: ReadonlySet<WeatherCode> = new Set(['haze', 'fog', 'dust', 'drizzle', 'rain', 'heavyRain', 'thunder', 'snow', 'heavySnow', 'sleet']);
+
+/** 日最高覆盖实况与当日逐时；至少 6 小时且 ≥60% 同现象时，日现象跟逐时走。晚上只剩几小时时，用实况避免「少云」盖住白天的霾或雨。 */
 export function reconcileDayBounds(
   days: DayPoint[],
   hours: HourPoint[],
@@ -329,7 +331,16 @@ export function reconcileDayBounds(
         next.condition = winner[0];
         next.text = WeatherText[winner[0]];
       }
+    } else if (day.date === today && DAYTIME_CONDITIONS.has(current.condition) && DRY_SKY.has(next.condition)) {
+      next.condition = current.condition;
+      next.text = current.text || WeatherText[current.condition];
     }
     return next;
   });
+}
+
+export function clampGust(speed: number, gust: number | undefined): number | undefined {
+  if (gust === undefined || !Number.isFinite(gust)) return gust;
+  if (!Number.isFinite(speed)) return gust;
+  return Math.max(gust, speed);
 }

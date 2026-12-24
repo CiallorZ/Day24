@@ -101,6 +101,7 @@ export async function fetchOpenMeteo(query: ScreenQuery): Promise<OpenMeteoData>
   forecastQuery.set('minutely_15', 'precipitation,precipitation_probability');
   forecastQuery.set('forecast_minutely_15', '12');
   forecastQuery.set('forecast_hours', String(query.hours));
+  forecastQuery.set('past_hours', '24');
   forecastQuery.set('forecast_days', String(Math.max(1, query.days)));
   const airQuery = new URLSearchParams(shared);
   airQuery.set('current', 'us_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,uv_index');
@@ -181,12 +182,12 @@ function mapDays(data: OpenMeteoData, query: ScreenQuery): DayPoint[] {
       min: temperature(number(daily.temperature_2m_min, index), query.units),
       max: temperature(number(daily.temperature_2m_max, index), query.units),
       pop: ratio(optionalNumber(daily.precipitation_probability_max, index)),
-      precipMm: optionalNumber(daily.precipitation_sum, index) === undefined ? undefined : amount(daily.precipitation_sum[index]! / 24, query.units),
+      precipMm: optionalNumber(daily.precipitation_sum, index) === undefined ? undefined : amount(daily.precipitation_sum[index]!, query.units),
       uvIndexMax: optionalNumber(daily.uv_index_max, index) === undefined ? undefined : Math.max(0, Math.min(15, daily.uv_index_max[index]!)),
       sunrise: localTime(daily.sunrise[index] ?? time, data.forecast.timezone),
       sunset: localTime(daily.sunset[index] ?? time, data.forecast.timezone),
       windSpeed: speed(number(daily.wind_speed_10m_max, index), query.units),
-      windGust: speed(number(daily.wind_gusts_10m_max, index), query.units),
+      windGust: Math.max(speed(number(daily.wind_gusts_10m_max, index), query.units), speed(number(daily.wind_speed_10m_max, index), query.units)),
       windDirection: direction(number(daily.wind_direction_10m_dominant, index)),
     };
   });
@@ -250,9 +251,11 @@ function mapAir(data: OpenMeteoData): AirQuality | null {
 export function buildOpenMeteoBundle(data: OpenMeteoData, query: ScreenQuery, name: string): ScreenBundle {
   const { forecast } = data;
   const current = forecast.current;
-  const hours = mapHours(data, query);
-  const days = mapDays(data, query);
+  const allHours = mapHours(data, query);
   const observedAt = at(current.time);
+  const observedMs = current.time * 1000;
+  const hours = allHours.filter((hour) => Date.parse(hour.at) >= observedMs - 30 * 60 * 1000).slice(0, query.hours);
+  const days = mapDays(data, query);
   const condition = openMeteoWeatherCode(current.weather_code, current.is_day === 1);
   const today = days[0];
   const sun = sunTimes(new Date(observedAt), query.lat, query.lon, forecast.timezone);
@@ -264,14 +267,14 @@ export function buildOpenMeteoBundle(data: OpenMeteoData, query: ScreenQuery, na
     humidity: Math.round(Math.max(0, Math.min(1, current.relative_humidity_2m / 100)) * 1000) / 1000, dewPoint: temperature(current.dew_point_2m, query.units),
     pressure: round(current.pressure_msl ?? current.surface_pressure), visibility: hours[0]?.visibility,
     uvIndex: data.air?.current?.uv_index == null ? undefined : Math.max(0, Math.min(15, data.air.current.uv_index)), cloudCover: Math.round(Math.max(0, Math.min(1, current.cloud_cover / 100)) * 1000) / 1000,
-    wind: { speed: speed(current.wind_speed_10m, query.units), gust: speed(current.wind_gusts_10m, query.units), scale: windScale(current.wind_speed_10m), degree: direction(current.wind_direction_10m), compass: compassZh(current.wind_direction_10m) },
+    wind: { speed: speed(current.wind_speed_10m, query.units), gust: Math.max(speed(current.wind_gusts_10m, query.units), speed(current.wind_speed_10m, query.units)), scale: windScale(current.wind_speed_10m), degree: direction(current.wind_direction_10m), compass: compassZh(current.wind_direction_10m) },
     precip: { mmPerHour: amount(current.precipitation, query.units), type: 'none' },
   }, query.units, rawMinutely?.precipitation[0]);
   const minutely = reconcileMinutelyWithCurrent(rawMinutely, currentWeather, query.units);
   return {
     place: { name, tz: forecast.timezone, lat: query.lat, lon: query.lon }, units: query.units,
     current: currentWeather,
-    hours, todayHours: hours.filter((hour) => localDate(Date.parse(hour.at) / 1000, forecast.timezone) === localDate(current.time, forecast.timezone)),
+    hours, todayHours: allHours.filter((hour) => localDate(Date.parse(hour.at) / 1000, forecast.timezone) === localDate(current.time, forecast.timezone)).slice(0, 25),
     days, air: mapAir(data), alerts: [],
     sun: today ? { ...sun, sunrise: today.sunrise, sunset: today.sunset } : sun,
     updatedAt: observedAt,

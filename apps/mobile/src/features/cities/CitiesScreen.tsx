@@ -52,7 +52,7 @@ export function CitiesScreen() {
   const reduced = useReducedMotion();
   const reduceTransparency = useReduceTransparency();
   const sceneTarget = useSceneCaptureTarget();
-  const { places, place, addPlace, setPlace, removePlace } = useSettings();
+  const { places, place, addPlace, setPlace, removePlace, movePlace } = useSettings();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [message, setMessage] = useState('');
@@ -243,39 +243,58 @@ export function CitiesScreen() {
                 {message ? <T role="note" style={{ marginTop: 8 }}>{message}</T> : null}
                 {visiblePlaces.length ? <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
                   {visiblePlaces.map((p, i) => (
-                    <Row
-                      key={p.id}
-                      first={i === 0}
-                      title={p.name}
-                      sub={placeSubtitle(p)}
-                      current={p.id === place.id}
-                      icon="pin"
-                      value={p.id === place.id ? '当前' : undefined}
-                      chevron={p.id !== place.id}
-                      onPress={() => {
-                        if (searching) {
-                          if (!addPlace(p)) {
-                            setMessage('常用城市已经有 12 个了。先移除一个不常看的，再添加这里吧。');
-                            return;
-                          }
-                        } else setPlace(p);
-                        close();
-                      }}
-                    />
+                    <View key={p.id}>
+                      <Row
+                        first={i === 0}
+                        title={p.name}
+                        sub={placeSubtitle(p)}
+                        current={p.id === place.id}
+                        icon="pin"
+                        value={p.id === place.id ? '当前' : undefined}
+                        chevron={p.id !== place.id}
+                        onPress={() => {
+                          if (searching) {
+                            if (!addPlace(p)) {
+                              setMessage('常用城市已经有 12 个了。先移除一个不常看的，再添加这里吧。');
+                              return;
+                            }
+                          } else setPlace(p);
+                          close();
+                        }}
+                      />
+                      {!searching && places.length > 1 ? (
+                        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 18, paddingBottom: 8, gap: 12 }}>
+                          <Pressable
+                            onPress={() => movePlace(p.id, -1)}
+                            disabled={i === 0}
+                            accessibilityRole="button"
+                            accessibilityLabel={`上移 ${p.name}`}
+                            style={{ minHeight: layout.controlMinTarget, justifyContent: 'center', opacity: i === 0 ? 0.35 : 1 }}
+                          >
+                            <T role="caption" color={c.ink2}>上移</T>
+                          </Pressable>
+                          <Pressable
+                            onPress={() => movePlace(p.id, 1)}
+                            disabled={i === places.length - 1}
+                            accessibilityRole="button"
+                            accessibilityLabel={`下移 ${p.name}`}
+                            style={{ minHeight: layout.controlMinTarget, justifyContent: 'center', opacity: i === places.length - 1 ? 0.35 : 1 }}
+                          >
+                            <T role="caption" color={c.ink2}>下移</T>
+                          </Pressable>
+                          <Pressable
+                            onPress={() => removePlace(p.id)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`从常用城市中移除 ${p.name}`}
+                            style={{ minHeight: layout.controlMinTarget, justifyContent: 'center' }}
+                          >
+                            <T role="caption" color={c.ink2}>移除</T>
+                          </Pressable>
+                        </View>
+                      ) : null}
+                    </View>
                   ))}
                 </Panel> : null}
-                {!searching && places.length > 1 ? (
-                  <View style={{ marginTop: 12, alignItems: 'center' }}>
-                    <Pressable
-                      onPress={() => removePlace(place.id)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`从常用城市中移除 ${place.name}`}
-                      style={{ minHeight: layout.controlMinTarget, justifyContent: 'center', paddingHorizontal: 12 }}
-                    >
-                      <T role="note" color={c.ink2}>从常用城市中移除「{place.name}」</T>
-                    </Pressable>
-                  </View>
-                ) : null}
               </View>
 
               {!searching ? (

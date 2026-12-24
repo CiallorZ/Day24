@@ -4,7 +4,7 @@ import type { Env } from './types.js';
 import { isNightAt, mapAir, mapCurrent, mapDay, mapHour, mapWarning, type QwAir, type QwCurrent, type QwDay, type QwHour, type QwWarning } from './mappers.js';
 import { createUpstream, PATHS } from './qweather.js';
 import { sourceStatus } from './source-catalog.js';
-import { reconcileCurrentWeather, reconcileMinutelyWithCurrent } from './weather-semantics.js';
+import { describeMinutely, reconcileCurrentWeather, reconcileMinutelyWithCurrent } from './weather-semantics.js';
 
 export const QWEATHER_ATTRIBUTION = { text: '数据 和风天气', url: 'https://www.qweather.com/' };
 
@@ -30,7 +30,7 @@ function minutelyRates(body: MinutelyBody): { precipitation: number[]; descripti
     return Number.isFinite(amount) ? [Math.round(amount * 12 * 10) / 10] : [];
   });
   if (precipitation.length < 4) return null;
-  return { precipitation, ...(body.summary ? { description: body.summary } : {}) };
+  return { precipitation, description: describeMinutely(precipitation, 5) };
 }
 
 export async function buildQweatherBundle(env: Env, query: ScreenQuery, name: string): Promise<Bundle> {

@@ -2,8 +2,9 @@ import { ScreenBundle, gridKey, type ScreenBundle as Bundle, type ScreenQuery } 
 import type { Env } from './types.js';
 import { buildFusedBundle } from './weather-fusion.js';
 
-export const SCREEN_CACHE_PREFIX = 'screen:v11:multi-source:';
+export const SCREEN_CACHE_PREFIX = 'screen:v12:multi-source:';
 export const SCREEN_CACHE_TTL = 300;
+export const SCREEN_CACHE_STALE_TTL = 900;
 
 const inflight = new Map<string, Promise<Bundle>>();
 
@@ -12,30 +13,133 @@ export function screenCacheKey(query: ScreenQuery): string {
 }
 
 type ScreenLoader = (env: Env, query: ScreenQuery, name: string) => Promise<Bundle>;
+type CacheStatus = 'hit' | 'miss' | 'refresh' | 'stale';
+type CacheEnvelope = { storedAt: number; bundle: Bundle };
+type WaitUntil = (promise: Promise<unknown>) => void;
 
-/** 同一网格并发请求合并成一次上游调用。fresh 跳过已有缓存，仍复用进行中的实取。 */
+type CacheOptions = {
+  fresh?: boolean;
+  load?: ScreenLoader;
+  waitUntil?: WaitUntil;
+  now?: () => number;
+  cacheApi?: CacheLike | null;
+};
+
+type CacheLike = {
+  match(request: Request): Promise<Response | undefined>;
+  put(request: Request, response: Response): Promise<void>;
+};
+
+function cacheRequest(key: string): Request {
+  return new Request(`https://day24.cache/${encodeURIComponent(key)}`);
+}
+
+function edgeCache(override?: CacheLike | null): CacheLike | undefined {
+  if (override === null) return undefined;
+  if (override) return override;
+  try {
+    return typeof caches !== 'undefined' ? (caches as CacheStorage & { default: CacheLike }).default : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function parseEnvelope(raw: unknown): CacheEnvelope | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const record = raw as { storedAt?: unknown; bundle?: unknown };
+  if (typeof record.storedAt === 'number' && record.bundle) {
+    const parsed = ScreenBundle.safeParse(record.bundle);
+    return parsed.success ? { storedAt: record.storedAt, bundle: parsed.data } : null;
+  }
+  const legacy = ScreenBundle.safeParse(raw);
+  return legacy.success ? { storedAt: Date.now(), bundle: legacy.data } : null;
+}
+
+async function readKv(env: Env, key: string): Promise<CacheEnvelope | null> {
+  const cached = await env.DAY24_CACHE.get(key, 'json');
+  return cached ? parseEnvelope(cached) : null;
+}
+
+async function readEdge(cache: CacheLike | undefined, key: string): Promise<CacheEnvelope | null> {
+  if (!cache) return null;
+  try {
+    const hit = await cache.match(cacheRequest(key));
+    if (!hit) return null;
+    return parseEnvelope(await hit.json());
+  } catch {
+    return null;
+  }
+}
+
+async function writeCaches(env: Env, key: string, envelope: CacheEnvelope, cache: CacheLike | undefined): Promise<void> {
+  const payload = JSON.stringify(envelope);
+  await env.DAY24_CACHE.put(key, payload, { expirationTtl: SCREEN_CACHE_STALE_TTL });
+  if (!cache) return;
+  try {
+    await cache.put(cacheRequest(key), new Response(payload, {
+      headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${SCREEN_CACHE_STALE_TTL}` },
+    }));
+  } catch {
+    /* Cache API 在测试或未启用时可以缺席，KV 仍是真源。 */
+  }
+}
+
+function rebuild(
+  env: Env,
+  query: ScreenQuery,
+  name: string,
+  key: string,
+  load: ScreenLoader,
+  cache: CacheLike | undefined,
+  now: () => number,
+): Promise<Bundle> {
+  let flight = inflight.get(key);
+  if (!flight) {
+    flight = load(env, query, name)
+      .then(async (bundle) => {
+        const parsed = ScreenBundle.parse(bundle);
+        await writeCaches(env, key, { storedAt: now(), bundle: parsed }, cache);
+        return parsed;
+      })
+      .finally(() => inflight.delete(key));
+    inflight.set(key, flight);
+  }
+  return flight;
+}
+
+/**
+ * 同一网格并发请求合并成一次上游调用。
+ * 新鲜窗口 300s；过期后若仍在 900s 陈旧窗口内，先返回旧包，再用 waitUntil 后台刷新。
+ * Cache API 只做同 colo 加速，不新增 KV / Durable Object 绑定。
+ * 若以后需要跨 isolate 严格单飞，再单独加 Durable Object，而不是现在改生产绑定。
+ */
 export async function getScreenBundle(
   env: Env,
   query: ScreenQuery,
   name: string,
-  options: { fresh?: boolean; load?: ScreenLoader } = {},
-): Promise<{ bundle: Bundle; cache: 'hit' | 'miss' | 'refresh' }> {
+  options: CacheOptions = {},
+): Promise<{ bundle: Bundle; cache: CacheStatus }> {
   const key = screenCacheKey(query);
+  const now = options.now ?? Date.now;
+  const cache = edgeCache(options.cacheApi);
+  const load = options.load ?? buildFusedBundle;
+
   if (!options.fresh) {
-    const cached = await env.DAY24_CACHE.get(key, 'json');
-    if (cached) {
-      const parsed = ScreenBundle.safeParse(cached);
-      if (parsed.success) return { bundle: parsed.data, cache: 'hit' };
+    const envelope = await readEdge(cache, key) ?? await readKv(env, key);
+    if (envelope) {
+      const ageMs = now() - envelope.storedAt;
+      if (ageMs <= SCREEN_CACHE_TTL * 1000) return { bundle: envelope.bundle, cache: 'hit' };
+      if (ageMs <= SCREEN_CACHE_STALE_TTL * 1000) {
+        const refresh = rebuild(env, query, name, key, load, cache, now).catch((error) => {
+          console.warn('screen cache refresh failed', error instanceof Error ? error.message : String(error));
+        });
+        if (options.waitUntil) options.waitUntil(refresh);
+        else void refresh;
+        return { bundle: envelope.bundle, cache: 'stale' };
+      }
     }
   }
 
-  let flight = inflight.get(key);
-  if (!flight) {
-    const load = options.load ?? buildFusedBundle;
-    flight = load(env, query, name).finally(() => inflight.delete(key));
-    inflight.set(key, flight);
-  }
-  const bundle = ScreenBundle.parse(await flight);
-  await env.DAY24_CACHE.put(key, JSON.stringify(bundle), { expirationTtl: SCREEN_CACHE_TTL });
+  const bundle = await rebuild(env, query, name, key, load, cache, now);
   return { bundle, cache: options.fresh ? 'refresh' : 'miss' };
 }

@@ -46,6 +46,7 @@ export function TodayScreen() {
   const heroToPanel = tightFold ? layout.heroToPanelTight : layout.heroToPanel;
   const { c } = useTheme();
   const hour12 = useSettings((state) => state.hour12);
+  const aqiScale = useSettings((state) => state.aqiScale);
   const placeName = useSettings((state) => state.place.name);
   const now = useNow();
   const { data, isLoading, isError, refetch, fromSnapshot } = useScreen();
@@ -146,7 +147,7 @@ export function TodayScreen() {
         maxItemsInRecyclePool={0}
         keyExtractor={(item) => item}
         getItemType={(item) => item}
-        renderItem={({ item }) => <WeatherDetailCard kind={item} data={data} width={width} hour12={hour12} />}
+        renderItem={({ item }) => <WeatherDetailCard kind={item} data={data} width={width} hour12={hour12} aqiScale={aqiScale} />}
         style={{ flex: 1 }}
         contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: layout.scrollBottomInset + insets.bottom }}
         showsVerticalScrollIndicator={false}

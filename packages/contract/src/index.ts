@@ -7,6 +7,7 @@ export const ROUTES = {
   screen: '/v1/screen',
   alert: '/v1/alert',
   search: '/v1/place/search',
+  timezone: '/v1/place/tz',
   health: '/healthz',
   pushSubscribe: '/v1/push/subscribe',
   pushUnsubscribe: '/v1/push/unsubscribe',

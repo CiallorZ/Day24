@@ -20,10 +20,10 @@
 `1.2.0 (11)` 已完成版本升级、自检、APK 打包，并已发布 GitHub tag 与 Release。本版本重点是首屏减法、彩云主锚 + 和风辅锚融合、METAR 当前观测校正、缓存刷新策略与统一推送联盟服务端通道。
 
 - **首屏与动效**。主温度回到 96pt / 单位 38pt；天气图形不再点击重播；没有带伞、添衣或显著温差等动作时不渲染关注卡；天气图形在全部画质档位保留粒子与雷光，离开前台、打开弹层或系统要求减少动态效果时暂停。
-- **多源融合**。彩云作为主锚，和风配置 JWT 后作为辅锚并提供中国大陆 5 分钟短时降水；12 小时后 Open-Meteo 逐步获得与局地源相当的权重；35 km 内新鲜 METAR 只校正当前温度、露点和风；彩云本站气压订正到海平面后参与融合。`main` 缓存键为 `screen:v10`；Wave 1 分支升至 `screen:v11`。
+- **多源融合**。彩云作为主锚，和风配置 JWT 后作为辅锚并提供中国大陆 5 分钟短时降水；12 小时后 Open-Meteo 逐步获得与局地源相当的权重；35 km 内新鲜 METAR 只校正当前温度、露点和风；彩云本站气压订正到海平面后参与融合。`main` 缓存键为 `screen:v11`；Wave 2 分支升至 `screen:v12`，并加上过期先返回旧包再后台刷新。
 - **刷新与缓存**。下拉刷新绕过 5 分钟整屏缓存，整屏缓存按语言隔离；未配置来源静默，今日温度区间与曲线一致，逐时缺测保留空点。
 - **统一推送联盟**。服务端新增个推 REST v2 鉴权与 `/push/single/cid` 下发路径，客户端仅在已有设备 CID 时选用 UPA，否则继续使用 Expo；个推原生 SDK、厂商参数与真实送达尚未接入。
-- **构建与验证**。`1.2.0` 发布时 `npm run ci` 为 176 项仓库测试；当前 Wave 1 分支为 210 项仓库测试、38 项移动端 Jest。1.2.0 arm64 Release 体验包已完成版本、签名、ABI 与生产 BFF 校验。
+- **构建与验证**。`1.2.0` 发布时 `npm run ci` 为 176 项仓库测试；当前 Wave 2 分支为 219 项仓库测试、47 项移动端 Jest。1.2.0 arm64 Release 体验包已完成版本、签名、ABI 与生产 BFF 校验。
 
 ## 1.1 版本
 
@@ -99,7 +99,7 @@ npx tsc -p tsconfig.json --noEmit
 npm test -- --runInBand
 ```
 
-当前基线包含 210 项仓库测试和 38 项移动端 Jest 测试，以及设计令牌、类型、设计约束和性能预算检查。
+当前基线包含 219 项仓库测试和 47 项移动端 Jest 测试，以及设计令牌、类型、设计约束和性能预算检查。
 
 ### 接入真实天气
 
@@ -126,7 +126,7 @@ EXPO_PUBLIC_BFF_URL=https://day24-bff.io2oul.workers.dev
 | 响应体积 | 示例聚合响应 17.0 KB 原始 / 3.35 KB gzip；纽约 9 预警夹具压缩后 5.21 KB gzip，预算 6 KB |
 | 真实上游 | 北京、香港、佛山、新加坡彩云响应通过共享契约，48 小时与当前套餐 3 日数据完整 |
 | 远程推送 | 契约、BFF 订阅/退订/5 分钟 cron、按步长换算的降雨与预警状态机、设置页双开关、Android 通知渠道与深链完成；Open-Meteo 15 分钟短时降水兜底已上线；本分支增加和风 5 分钟降水与统一推送联盟服务端通道；真实系统送达待外部 EAS/FCM/APNs 与 UPA 凭据 |
-| 自动化检查 | 210 项仓库测试、38 项移动端 Jest 测试及 CI 门禁通过；Debug/Release Manifest 合并、Android Hermes 导出与 Worker dry-run 通过 |
+| 自动化检查 | 219 项仓库测试、47 项移动端 Jest 测试及 CI 门禁通过；Debug/Release Manifest 合并、Android Hermes 导出与 Worker dry-run 通过 |
 
 测量口径和限制见 [`docs/06-performance.md`](docs/06-performance.md)，原始摘要见 [`reports/perf/2026-12-22-2509FPN0BC-caiyun.json`](reports/perf/2026-12-22-2509FPN0BC-caiyun.json) 与 [`reports/perf/2026-12-22-2509FPN0BC-weather-v2.json`](reports/perf/2026-12-22-2509FPN0BC-weather-v2.json)。彩云版实测 PSS 487244KB，内存尚未达标。当前数据不替代 Hermes JS 采样，也不代表低端 Android 或 iOS 的表现。
 

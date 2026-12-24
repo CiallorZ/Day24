@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { searchGlobalPlaces } from './geocoding.js';
+import { resolveCoordinateTimezone, searchGlobalPlaces } from './geocoding.js';
 
 const london = {
   id: 2643743, name: '伦敦', latitude: 51.50853, longitude: -0.12574,
@@ -26,6 +26,13 @@ test('远端失败时保留本地结果，空白和单字符不调用远端', as
   assert.deepEqual((await searchGlobalPlaces('香港', fetcher)).map(place => place.id), ['hongkong']);
   assert.deepEqual(await searchGlobalPlaces('  ', fetcher), []);
   assert.equal(calls, 1);
+});
+
+test('坐标反查返回 IANA 时区，失败时不编造时区', async () => {
+  const kathmandu = await resolveCoordinateTimezone(27.72, 85.32, async () => jsonResponse({ timezone: 'Asia/Kathmandu' }));
+  assert.equal(kathmandu, 'Asia/Kathmandu');
+  assert.equal(await resolveCoordinateTimezone(27.72, 85.32, async () => jsonResponse({}, 503)), null);
+  assert.equal(await resolveCoordinateTimezone(Number.NaN, 85.32, async () => jsonResponse({ timezone: 'Asia/Kathmandu' })), null);
 });
 
 test('无效上游记录被过滤，不污染城市契约', async () => {

@@ -24,6 +24,7 @@ import { figureScale, font, tabular, type FigureSize, type TypeRole } from '@/de
 import { chipShadow, glassShadow } from '@/design/elevation';
 import { Icon, type IconName } from '@/design/icons';
 import { withAlpha } from '@/lib/color';
+import { FIGURE_MAX_FONT_SCALE, shouldAnimateCountUp } from '@/lib/figureA11y';
 import { GlassPressable, GlassSurface } from './glass';
 
 /* ============================ Text ============================ */
@@ -149,23 +150,41 @@ type AnimatedTextInputProps = {
   editable: false;
   underlineColorAndroid?: string;
   allowFontScaling?: boolean;
+  maxFontSizeMultiplier?: number;
   style: StyleProp<TextStyle>;
 };
 const AnimatedTextInput = Animated.createAnimatedComponent(TextInput) as unknown as ComponentType<AnimatedTextInputProps>;
 
 function CountUp({ value, style }: { value: number; style: TextStyle }) {
-  const progress = useSharedValue(0);
+  const reduced = useReducedMotion();
+  const progress = useSharedValue(reduced ? value : 0);
   useEffect(() => {
+    if (!shouldAnimateCountUp(reduced)) {
+      progress.value = value;
+      return;
+    }
     progress.value = 0;
     progress.value = withTiming(value, { duration: motion.duration.count });
-  }, [value, progress]);
+  }, [value, progress, reduced]);
 
   const props = useAnimatedProps(() => ({ text: String(Math.round(progress.value)) }) as never);
+  if (!shouldAnimateCountUp(reduced)) {
+    return (
+      <Text
+        allowFontScaling
+        maxFontSizeMultiplier={FIGURE_MAX_FONT_SCALE}
+        style={[style, { padding: 0 }]}
+      >
+        {Math.round(value)}
+      </Text>
+    );
+  }
   return (
     <AnimatedTextInput
       editable={false}
       underlineColorAndroid="transparent"
-      allowFontScaling={false}
+      allowFontScaling
+      maxFontSizeMultiplier={FIGURE_MAX_FONT_SCALE}
       animatedProps={props}
       defaultValue="0"
       style={[style, { padding: 0 }]}
@@ -209,7 +228,8 @@ export function Figure({
             />
           ) : (
             <Text
-              allowFontScaling={false}
+              allowFontScaling
+              maxFontSizeMultiplier={FIGURE_MAX_FONT_SCALE}
               style={{
                 fontSize: s.size,
                 fontWeight: s.weight,
@@ -224,7 +244,8 @@ export function Figure({
           )}
           {p.u ? (
             <Text
-              allowFontScaling={false}
+              allowFontScaling
+              maxFontSizeMultiplier={FIGURE_MAX_FONT_SCALE}
               style={{
                 fontSize: s.unit,
                 fontWeight: s.weight,

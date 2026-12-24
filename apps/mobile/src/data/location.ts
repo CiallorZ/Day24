@@ -1,7 +1,8 @@
 import * as Location from 'expo-location';
 import { Location as NextLocation, LocationProfile, LocationProvider } from 'expo-location/next';
 import { Platform } from 'react-native';
-import type { Place } from '@day24/contract';
+import { ROUTES, type Place } from '@day24/contract';
+import { BFF_BASE_URL, BFF_CLIENT_KEY } from './bffConfig';
 
 const LOCATION_MAX_AGE_MS = 10 * 60 * 1000;
 
@@ -53,6 +54,32 @@ export async function locateCurrentPlace(requestPermission: boolean): Promise<Pl
     name: address?.city ?? address?.district ?? '当前位置',
     admin: address?.region ?? undefined,
     lat, lon,
-    tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    tz: await resolvePlaceTimezone(lat, lon),
   };
+}
+
+export function deviceTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+/** 定位城市用坐标对应的 IANA 时区；BFF 不可用时才回退到手机系统时区。 */
+export async function resolvePlaceTimezone(lat: number, lon: number, fetcher: typeof fetch = fetch): Promise<string> {
+  const fallback = deviceTimeZone();
+  if (!BFF_BASE_URL) return fallback;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 4500);
+  try {
+    const query = new URLSearchParams({ lat: String(lat), lon: String(lon) });
+    const response = await fetcher(`${BFF_BASE_URL}${ROUTES.timezone}?${query}`, {
+      headers: BFF_CLIENT_KEY ? { 'x-day24-client': BFF_CLIENT_KEY } : undefined,
+      signal: ctrl.signal,
+    });
+    if (!response.ok) return fallback;
+    const body = await response.json() as { tz?: unknown };
+    return typeof body.tz === 'string' && body.tz.length > 0 ? body.tz : fallback;
+  } catch {
+    return fallback;
+  } finally {
+    clearTimeout(timer);
+  }
 }

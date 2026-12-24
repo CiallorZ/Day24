@@ -53,6 +53,10 @@ export const Curve = memo(function Curve({
     return `${smoothPath(geo.points)}L${plotWidth} ${baseY}L0 ${baseY}Z`;
   }, [geo.points, showArea, plotWidth, baseY]);
 
+  if (!focused && deviceTier() !== 'high') {
+    return <View style={{ width: width + 28, height: height + 12, marginHorizontal: -14, marginVertical: -6 }} />;
+  }
+
   return (
     <Canvas style={{ width: width + 28, height: height + 12, marginHorizontal: -14, marginVertical: -6 }} accessible={Boolean(accessibilityLabel)} accessibilityLabel={accessibilityLabel}>
       <Group transform={[{ translateX: inset + 14 }, { translateY: 6 }]}>

@@ -36,6 +36,8 @@ export type SettingsState = {
   setPlace: (p: Place) => void;
   addPlace: (p: Place) => boolean;
   removePlace: (id: string) => void;
+  movePlace: (id: string, direction: -1 | 1) => void;
+  reorderPlaces: (ids: string[]) => void;
   setUnits: (u: Units) => void;
   setHour12: (v: boolean) => void;
   setAqiScale: (s: AqiScale) => void;
@@ -79,6 +81,26 @@ export const useSettings = create<SettingsState>()(
         const remaining = places.filter(item => item.id !== id);
         if (!remaining.length) return;
         set({ places: remaining, place: place.id === id ? remaining[0]! : place });
+      },
+      movePlace: (id, direction) => {
+        const { places } = get();
+        const index = places.findIndex((item) => item.id === id);
+        const next = index + direction;
+        if (index < 0 || next < 0 || next >= places.length) return;
+        const reordered = [...places];
+        const [picked] = reordered.splice(index, 1);
+        reordered.splice(next, 0, picked!);
+        set({ places: reordered });
+      },
+      reorderPlaces: (ids) => {
+        const { places } = get();
+        const byId = new Map(places.map((item) => [item.id, item]));
+        const next = ids.flatMap((id) => {
+          const item = byId.get(id);
+          return item ? [item] : [];
+        });
+        if (next.length !== places.length) return;
+        set({ places: next });
       },
       setUnits: (units) => set({ units }),
       setHour12: (hour12) => set({ hour12 }),

@@ -1,6 +1,6 @@
 # apps/bff · Day24 聚合层（Cloudflare Worker）
 
-客户端只请求一次 `GET /v1/screen?lat&lon&tz&hours&days&units&aqiScale&name`。Worker 持有天气源凭据，聚合数据、换算单位、校验共享契约，并按 0.01° 网格缓存五分钟。
+客户端只请求一次 `GET /v1/screen?lat&lon&tz&hours&days&units&aqiScale&name`。Worker 持有天气源凭据，聚合数据、换算单位、校验共享契约，并按 0.01° 网格缓存。新鲜窗口 300 秒；过期后若仍在 900 秒陈旧窗口内，先返回旧包，再用 `waitUntil` 后台刷新。同 colo 另用 Cache API 加速，不新增 KV 或 Durable Object 绑定。若以后需要跨 isolate 严格单飞，再单独加 Durable Object。
 
 ## 当前数据源
 
@@ -69,7 +69,7 @@ npx wrangler secret put UPA_MASTER_SECRET
 
 ## 已部署环境
 
-生产地址为 `https://day24-bff.io2oul.workers.dev`。`DAY24_CACHE` 使用正式 KV。生产 Worker 已运行多源 + 和风 5 分钟短时降水 + 海平面气压构建。GitHub `main`（`ac0b523`）缓存键为 `screen:v10:multi-source:*`；本 Wave 1 分支升至 `screen:v11:multi-source:*`（按语言隔离），需合并并重新部署后才在线上生效。彩云凭据和认证模式保存在 Worker secrets，客户端只接收聚合后的天气数据。
+生产地址为 `https://day24-bff.io2oul.workers.dev`。`DAY24_CACHE` 使用正式 KV。生产 Worker 已运行多源 + 和风 5 分钟短时降水 + 海平面气压构建。GitHub `main` 在 Wave 1 合并后缓存键为 `screen:v11:multi-source:*`；本 Wave 2 分支升至 `screen:v12:multi-source:*`，需合并并重新部署后才在线上生效。定位时区走 `GET /v1/place/tz?lat&lon`。彩云凭据和认证模式保存在 Worker secrets，客户端只接收聚合后的天气数据。
 
 2026-12-24 只读复核：健康检查 200；拉萨气压约 1016 hPa（海平面订正）；北京短时降水为和风 5 分钟粒度；纽约 9 条 NWS 预警时整包约 35 KB 原始 / 6.6 KB gzip，超过 6 KB 预算。Wave 1 在一屏响应里截断过长预警正文，全文改由 `GET /v1/alert` 按需读取。
 

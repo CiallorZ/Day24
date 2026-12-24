@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { ScreenBundle, type ScreenQuery } from '@day24/contract';
 import { mockProvider } from '../../../apps/mobile/src/data/providers/mock.js';
 import { buildOpenMeteoBundle, mapOpenMeteoMinutely, openMeteoWeatherCode, type OpenMeteoData } from './open-meteo.js';
-import { buildFusedBundle, fuseBundles } from './weather-fusion.js';
+import { buildFusedBundle, fuseBundleSources, fuseBundles } from './weather-fusion.js';
 
 const query: ScreenQuery = { lat: 23.02, lon: 113.12, tz: 'Asia/Shanghai', hours: 1, days: 1, units: 'metric', aqiScale: 'us', lang: 'zh' };
 const data: OpenMeteoData = {
@@ -33,6 +33,7 @@ test('Open-Meteo 独立兜底通过契约，CAMS 补充紫外线、美标 AQI �
   assert.equal(bundle.air?.pollutants.find((item) => item.key === 'co')?.value, 0.7);
   assert.equal(bundle.insights?.airTrend[0]?.aqi, 58);
   assert.equal(buildOpenMeteoBundle(data, { ...query, aqiScale: 'cn' }, '佛山').air?.scale, 'us');
+  assert.equal(buildOpenMeteoBundle({ ...data, forecast: { ...data.forecast, daily: { ...data.forecast.daily, precipitation_sum: [12] } } }, query, '佛山').days[0]?.precipMm, 12);
   assert.equal(bundle.insights?.fusion?.confidence, 'fallback');
   assert.equal(openMeteoWeatherCode(0, false), 'clearNight');
   assert.equal(openMeteoWeatherCode(82), 'heavyRain');
@@ -307,4 +308,32 @@ test('彩云本站气压按 Open-Meteo 海平面/地面气压比订正，融合�
   const fused = fuseBundles(primary, buildOpenMeteoBundle(lhasa, { ...query, lat: 29.65, lon: 91.13, aqiScale: 'cn' }, '拉萨'), lhasa);
   assert.ok((fused.current.pressure ?? 0) > 1000);
   assert.equal(fused.current.humidity, 0.112);
+});
+
+test('融合后阵风不低于风速，辅源降水现象达到六成权重时才改写小时现象', async () => {
+  const primary = await mockProvider.getScreen({ place: { id: 'sg', name: '新加坡', lat: 1.3, lon: 103.8, tz: 'Asia/Singapore' }, hours: 48, days: 7, units: 'metric', aqiScale: 'us' });
+  primary.current.wind.speed = 9.7;
+  primary.current.wind.gust = 8.6;
+  primary.hours[0] = { ...primary.hours[0]!, condition: 'partlyCloudy' };
+  const secondary = buildOpenMeteoBundle(data, { ...query, lat: 1.3, lon: 103.8, tz: 'Asia/Singapore' }, '新加坡');
+  secondary.current.wind.speed = 9.7;
+  secondary.current.wind.gust = 8.6;
+  secondary.hours[0] = { ...secondary.hours[0]!, at: primary.hours[0]!.at, condition: 'rain' };
+  const fused = fuseBundles(primary, secondary, data);
+  assert.ok((fused.current.wind.gust ?? 0) >= fused.current.wind.speed);
+
+  const rainy = fuseBundleSources(
+    { id: 'open-meteo', bundle: { ...primary, hours: [{ ...primary.hours[0]!, condition: 'overcast' }] } },
+    [
+      { id: 'met-norway', bundle: { ...secondary, hours: [{ ...secondary.hours[0]!, condition: 'rain' }] } },
+      { id: 'nws', bundle: { ...secondary, hours: [{ ...secondary.hours[0]!, condition: 'rain' }] } },
+    ],
+  );
+  assert.equal(rainy.hours[0]?.condition, 'rain');
+
+  const quiet = fuseBundleSources(
+    { id: 'caiyun', bundle: { ...primary, hours: [{ ...primary.hours[0]!, condition: 'overcast' }] } },
+    [{ id: 'open-meteo', bundle: { ...secondary, hours: [{ ...secondary.hours[0]!, condition: 'rain' }] } }],
+  );
+  assert.equal(quiet.hours[0]?.condition, 'overcast');
 });
