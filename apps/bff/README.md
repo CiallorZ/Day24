@@ -4,7 +4,7 @@
 
 ## 当前数据源
 
-主源在和风 JWT 已配置时为和风天气 v1，否则为彩云天气 v2.6。Open-Meteo、MET Norway 提供全球补充与独立兜底，NOAA NWS 在美国覆盖地区补充官方观测和预警，CAMS 补充紫外线、美标空气和趋势。短时降水按彩云 1 分钟、和风中国大陆 5 分钟、Open-Meteo 15 分钟的顺序取第一条真实数据。和风私钥与统一推送密钥都只放在 Worker，未配置时不发对应请求。Android 统一推送走个推 REST v2，把通知转给厂商通道；没有 CID 的设备仍走 Expo。
+主源为彩云天气 v2.6；配置了和风 JWT 时，和风作为辅锚参与融合并在彩云缺席时接主上下文。Open-Meteo、MET Norway 提供全球补充与独立兜底，NOAA NWS 在美国覆盖地区补充官方观测和预警，CAMS 补充紫外线、美标空气和趋势；35 km 内新鲜 METAR 只校正当前温度、露点与风。短时降水按彩云 1 分钟、和风中国大陆 5 分钟、Open-Meteo 15 分钟的顺序取第一条真实数据。和风私钥与统一推送密钥都只放在 Worker，未配置时不发对应请求。Android 统一推送走个推 REST v2，把通知转给厂商通道；没有 CID 的设备仍走 Expo。
 
 来源覆盖、额度、字段、许可和算法详见 [`docs/18-weather-sources-fusion.md`](../../docs/18-weather-sources-fusion.md)。
 
@@ -60,17 +60,20 @@ BFF 同时承担推送订阅与扫描，客户端不持有任何推送密钥：
 ```bash
 npx wrangler secret put EXPO_PUSH_ACCESS_TOKEN   # 可选；Expo 开启 Enhanced Push Security 时配置
 npx wrangler secret put PUSH_ADMIN_KEY           # 可选；允许手动触发 /v1/push/run
+npx wrangler secret put UPA_APP_ID               # 统一推送联盟 / 个推
+npx wrangler secret put UPA_APP_KEY
+npx wrangler secret put UPA_MASTER_SECRET
 ```
 
-`EXPO_PUSH_URL`、`EXPO_PUSH_RECEIPTS_URL` 仅用于测试代理。完整载荷、降级、配置与验收步骤见 [`docs/22-push-notifications.md`](../../docs/22-push-notifications.md)。
+`UPA_BASE_URL` 可选，缺省 `https://restapi.getui.com/v2/{appId}`。和风 JWT 凭据见 `wrangler.toml` 与 [`docs/18-weather-sources-fusion.md`](../../docs/18-weather-sources-fusion.md)。`EXPO_PUSH_URL`、`EXPO_PUSH_RECEIPTS_URL` 仅用于测试代理。完整载荷、降级、配置与验收步骤见 [`docs/22-push-notifications.md`](../../docs/22-push-notifications.md)。
 
 ## 已部署环境
 
-生产地址为 `https://day24-bff.io2oul.workers.dev`。`DAY24_CACHE` 使用正式 KV，缓存键为 `screen:v8:multi-source:*`。彩云凭据和认证模式保存在 Worker secrets，客户端只接收聚合后的天气数据。
+生产地址为 `https://day24-bff.io2oul.workers.dev`。`DAY24_CACHE` 使用正式 KV；v1.1.0 线上 Worker 使用 `screen:v7:multi-source:*`，本分支代码为 `screen:v8:multi-source:*`（按语言隔离，尚未部署生产）。彩云凭据和认证模式保存在 Worker secrets，客户端只接收聚合后的天气数据。
 
 2026-12-23 生产验收：健康检查 200；北京、纽约、新加坡均返回 48 小时、7 日并通过契约；北京返回 `minutelyAvailable=true`、`stepMinutes=15`、9 个短时降水点与 Open-Meteo 兜底说明；纽约返回 CAMS 美标空气与 3 条 NWS 预警；新加坡真实降雨响应生成「当前有小雨，预计约 90 分钟后转停。」。上游短时失败时保留来源状态并由其他真实来源接管。
 
-当前线上 Worker 已部署 `1.1.0` 开发版（Version ID `d35cfb14-a665-4d35-b92a-eaa5d03b05ac`），远程推送路由与 `*/5 * * * *` cron 已生效；`PUSH_ADMIN_KEY` 与 `EXPO_PUSH_ACCESS_TOKEN` 尚未配置，配置后可手动触发 `/v1/push/run` 并启用 Expo 安全模式。
+当前线上 Worker 已部署 `1.1.0` 发布版（Version ID `860ed427-dea7-49d4-aeb5-0562851e0f84`），远程推送路由与 `*/5 * * * *` cron 已生效；本分支的和风 JWT、统一推送联盟服务端通道、METAR 校正与融合调权尚未部署。`PUSH_ADMIN_KEY`、`EXPO_PUSH_ACCESS_TOKEN`、`UPA_*` 与和风 JWT 尚未配置，配置后可手动触发 `/v1/push/run`、启用 Expo 安全模式并参与融合。
 
 App 禁止明文 HTTP。生产默认连接 `https://day24-bff.io2oul.workers.dev`，也可用 `EXPO_PUBLIC_BFF_URL` 覆盖。局域网 HTTP 仅限临时测试构建，在仓库外的构建副本单独开启，不把该网络配置带回主工程。
 

@@ -10,7 +10,7 @@
 | 文档旧稿 | 代码现状 |
 |---|---|
 | `qweather` provider，按今日 / 逐时 / 七日各发一次请求 | `WeatherProvider.id` 只有 `bff` 与 `mock`。三主屏共用 `useScreen()`，一次 `GET /v1/screen` 得到 `ScreenBundle` |
-| 上游是和风 | Worker 融合和风（配置 JWT 后作为主上下文）、彩云、Open-Meteo、MET Norway、NOAA NWS 与 CAMS。换算仍只在 BFF。未配置和风私钥时不发请求 |
+| 上游是和风 | Worker 融合彩云（主上下文）、和风（配置 JWT 时作为辅锚，并在彩云缺席时接主上下文）、Open-Meteo、MET Norway、NOAA NWS 与 CAMS；35 km 内新鲜 METAR 只校正当前温度、露点与风。换算仍只在 BFF。未配置和风私钥时不发请求 |
 | 城市左右滑分页，`?place=` 在 URL | 城市在独立栈页，当前城市在 Zustand。底栏三页用手势切换，不是城市分页 |
 | 组件里禁止 `Date.now()` | 仍然成立。时钟只走 `src/lib/now.ts` |
 | 离线快照 SQLite，最近 8 城 | `expo-sqlite/kv-store`，键 `day24.snapshots.v2`，最近 3 城 |

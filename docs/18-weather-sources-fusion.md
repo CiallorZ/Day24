@@ -1,6 +1,6 @@
 # 18 · 真实天气数据源与融合
 
-更新日期：2026-12-23。生产 App 只请求 BFF 的真实聚合响应。`mockProvider` 仅用于开发环境显式指定的天气动效预览，生产构建选择它时会直接报配置错误。
+更新日期：2026-12-24。生产 App 只请求 BFF 的真实聚合响应。`mockProvider` 仅用于开发环境显式指定的天气动效预览，生产构建选择它时会直接报配置错误。
 
 ## 1. 已接入来源
 
@@ -68,7 +68,7 @@ Open-Meteo 与 MET Norway 数据按 CC BY 4.0 署名，本应用进行了单位�
 
 ## 5. 候选源边界
 
-- 和风天气 v1 已进入生产融合。只有四件 JWT 凭据都在 Worker 上才发请求；私钥不到客户端，也不写入仓库。
+- 和风天气 v1 已接入融合代码路径。需在 Worker 配置 `QWEATHER_API_HOST`、`QWEATHER_DEVELOPER_ID`、`QWEATHER_PROJECT_ID`、`QWEATHER_KEY_ID` 与 `QWEATHER_PRIVATE_KEY_PEM` 后才发请求；未配置时来源状态为 `not-configured`，私钥不到客户端，也不写入仓库。
 - Bright Sky/DWD、ECMWF AIFS、GFS、ICON 都不另开一路。Open-Meteo 的 best match 已经在这些公开模式里选了当前更优的一条；再把相关模式拆开计票，会让同一大气状态投好几票，融合反而变差。METAR 只提供当前观测，不提供可以替代逐时预报的独立时间轴。
 
 ## 6. 验证

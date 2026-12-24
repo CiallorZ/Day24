@@ -1,6 +1,6 @@
 # 22 · 远程降雨与预警推送
 
-> 对应基线：`1.1.0 (10)` 发布版本。
+> 对应基线：`1.1.0 (10)` 发布版本；`quiet-today` 分支（未发布）新增和风 JWT 与统一推送联盟服务端通道。
 > 范围：远程降雨开始/停止提醒、官方天气预警与升级提醒、订阅与退订、定时扫描、通知深链、设置入口与隐私说明。  
 > 结论：代码与单测已覆盖 Expo 与统一推送联盟两条下发路径；**真实系统推送送达尚未验收**。当前缺少 EAS projectId、Android FCM `google-services.json`、iOS APNs、个推原生 SDK / 厂商参数，以及 Worker 的 `PUSH_ADMIN_KEY`、`EXPO_PUSH_ACCESS_TOKEN`、`UPA_*` 与和风 JWT。
 
@@ -153,7 +153,7 @@ App 在前台时由 `setNotificationHandler` 展示通知，只有 `alert` / `al
 
 ### 6.1 Worker
 
-生产 Worker 已部署（Version ID `860ed427-dea7-49d4-aeb5-0562851e0f84`），当前仅配置彩云密钥；以下推送 secrets 待配置，配置时会由 Wrangler 自动生成新的 Worker 版本：
+生产 Worker 已部署（Version ID `860ed427-dea7-49d4-aeb5-0562851e0f84`），当前仅配置彩云密钥；以下推送与和风 JWT secrets 待配置，配置并部署本分支代码时会由 Wrangler 自动生成新的 Worker 版本：
 
 ```bash
 cd apps/bff
@@ -165,9 +165,23 @@ npx wrangler secret put EXPO_PUSH_ACCESS_TOKEN
 # 推荐：用于手动触发 /v1/push/run；不配置则自动扫描仍可运行
 npx wrangler secret put PUSH_ADMIN_KEY
 
+# 本分支新增：统一推送联盟 / 个推（未配置时该通道订阅失败并保留，不会改投 Expo）
+npx wrangler secret put UPA_APP_ID
+npx wrangler secret put UPA_APP_KEY
+npx wrangler secret put UPA_MASTER_SECRET
+
+# 本分支新增：和风天气 JWT（配置后才发请求并参与融合）
+npx wrangler secret put QWEATHER_API_HOST
+npx wrangler secret put QWEATHER_DEVELOPER_ID
+npx wrangler secret put QWEATHER_PROJECT_ID
+npx wrangler secret put QWEATHER_KEY_ID
+npx wrangler secret put QWEATHER_PRIVATE_KEY_PEM
+
 # 可选：已有 CLIENT_KEY 时，App 构建需带 EXPO_PUBLIC_CLIENT_KEY
 npx wrangler secret put CLIENT_KEY
 ```
+
+`UPA_BASE_URL` 可选，缺省 `https://restapi.getui.com/v2/{appId}`；`QWEATHER_JWT_ALG` 可选，缺省 EdDSA，P-256 项目填 ES256。
 
 `wrangler.toml` 已配置：
 
@@ -196,6 +210,7 @@ curl -X POST "https://day24-bff.io2oul.workers.dev/v1/push/run" \
 4. `app.json` 的 `expo-notifications` 已开启 `enableRemoteNotifications: true`，并配置通知图标与品牌强调色 `#B4791F`。
 5. Android 清单已包含 `POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`、Expo Firebase Messaging Service 与默认通知图标/颜色元数据；定位仍只保留 `ACCESS_COARSE_LOCATION`，不申请后台定位。
 6. 用户主动开启任一远程开关时才申请通知权限并获取 Expo Token；启动或回到前台只同步已有授权状态，不重复弹权限。缺少项目 ID、Android FCM 配置、权限被拒或令牌失败时，设置页展示明确状态并关闭本地偏好。
+7. 本分支 Android 若已有统一推送 CID（`EXPO_PUBLIC_UPA_CID` 或本地 `day24.push.upa.v1`）则登记 `channel=upa` 并走个推；否则仍走 Expo。个推原生 SDK 与厂商通道参数尚未接入，真实厂商送达待验收。
 
 ---
 
@@ -242,3 +257,12 @@ cd apps/mobile/android
 - iOS 真机、HyperOS 4 / 小米推送通道行为与长时间 5 分钟扫描的稳定性。
 
 验收顺序建议：先配置 EAS/FCM/APNs，构建含 `google-services.json` 的 Android 包并安装；再配置 `PUSH_ADMIN_KEY`（及可选的 `EXPO_PUSH_ACCESS_TOKEN`）；开启开关后确认 KV 出现对应哈希订阅，手动调用 `/v1/push/run` 检查票据与回执，最后用真实降雨/预警样本验证深链、静默与预算。
+
+---
+
+## 8. 验证记录（2026-12-24，quiet-today 对齐）
+
+- 合并 `main` 的 `v1.1.0` 发布提交（`82cf570`），解决 `CHANGELOG.md` 冲突；本分支改动单列「未发布」，`1.1.0` 发布记录保持原样。
+- `npm run ci` 全绿：令牌同步、TypeScript、176 项仓库测试、0 条 lint 警告、一屏 17.0 KB 原始 / 3.30 KB gzip（预算 6 KB）、路由 6 个（推送 3）、首屏请求数 1。
+- 移动端 `npx tsc -p tsconfig.json --noEmit` 与 `npm test -- --runInBand`（9 suites / 38 tests）通过。
+- 尚未执行：本分支 Worker 部署、APK 打包与真机验收；真实推送仍待 EAS / FCM / APNs / UPA / 和风 JWT 凭据。

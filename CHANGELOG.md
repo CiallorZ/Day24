@@ -9,6 +9,7 @@
 - 下拉刷新绕过 5 分钟整屏缓存；整屏缓存按语言隔离；未配置来源静默；今日温度区间与曲线一致；逐时缺测保留空点，不再由相邻点补成连续数值。
 - Android 远程通知增加统一推送联盟通道：服务端按个推 REST v2 鉴权并调用 `/push/single/cid`，在线消息和厂商离线通道各带一条，点击载荷仍是现有 `day24://` 深链。订阅可带 `channel=upa` 与 16–64 位设备 CID。未配置 `UPA_APP_ID` / `UPA_APP_KEY` / `UPA_MASTER_SECRET` 时该订阅失败并保留，不会改投 Expo。客户端只在 Android 已有 CID（`EXPO_PUBLIC_UPA_CID` 或本地 `day24.push.upa.v1`）时走这条通道，否则仍用 Expo。个推原生 SDK、厂商参数和真实送达尚未接入。
 - 发布边界：EAS projectId、Android `google-services.json`、iOS APNs 凭据、和风 JWT、统一推送联盟密钥与 Worker `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN` 尚未配置，因此真实系统推送送达、点击深链与系统渠道展示尚未验收；本分支尚未打包 APK 或创建 Release。
+- 验证：`npm run ci` 全绿（176 项仓库测试，令牌同步、类型检查、0 条 lint 警告、一屏 17.0 KB 原始 / 3.30 KB gzip）；移动端 TypeScript 与 9 套 38 项 Jest 通过。
 
 ## 1.1.0 · 2026-12-24
 
