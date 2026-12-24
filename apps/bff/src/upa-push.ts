@@ -1,5 +1,6 @@
 import type { PushMessageDraft } from './push-events.js';
 import type { Env } from './types.js';
+import { fetchWithTimeout } from './timeout.js';
 
 const DEFAULT_HOST = 'https://restapi.getui.com/v2';
 
@@ -35,7 +36,7 @@ async function authToken(env: Env, force = false): Promise<string> {
   const key = `${env.UPA_APP_ID}:${appKey}:${baseUrl(env)}`;
   if (!force && cached && cached.key === key && cached.expiresAt - Date.now() > 60_000) return cached.token;
   const timestamp = String(Date.now());
-  const response = await fetch(`${baseUrl(env)}/auth`, {
+  const response = await fetchWithTimeout(`${baseUrl(env)}/auth`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ sign: await upaSign(appKey, timestamp, secret), timestamp, appkey: appKey }),
@@ -70,7 +71,7 @@ export async function sendUpaPush(env: Env, cid: string, drafts: PushMessageDraf
       push_message: { notification },
       push_channel: { android: { ups: { notification } } },
     };
-    let response = await fetch(`${baseUrl(env)}/push/single/cid`, {
+    let response = await fetchWithTimeout(`${baseUrl(env)}/push/single/cid`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', token },
       body: JSON.stringify(request),
@@ -78,7 +79,7 @@ export async function sendUpaPush(env: Env, cid: string, drafts: PushMessageDraf
     let body = await response.json().catch(() => null) as PushBody | null;
     if (body && (body.code === 10001 || body.code === '10001')) {
       token = await authToken(env, true);
-      response = await fetch(`${baseUrl(env)}/push/single/cid`, {
+      response = await fetchWithTimeout(`${baseUrl(env)}/push/single/cid`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', token },
         body: JSON.stringify(request),

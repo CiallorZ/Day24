@@ -1,4 +1,4 @@
-# HANDOFF · 廿四时 Day24 当前状态（2026-12-20）
+# HANDOFF · 廿四时 Day24 当前状态（2026-12-24）
 
 > 这份文件就是「接手入口」。上一位工程师停在哪里、什么验证过了、下一步该动哪个文件，都在这里。
 > 设计规范看 [`DESIGN.md`](DESIGN.md)，架构看 [`docs/02`](docs/02-architecture.md)，排期看 [`docs/07`](docs/07-roadmap.md)。
@@ -8,9 +8,7 @@
 
 ## 1. 一句话现状
 
-**设计侧全部完成，工程侧 M0 骨架已丰满**：单文件可交互原型 + 7 张效果图 + 8 篇开发文档 + 单一真源的令牌流水线；
-monorepo 四个包（contract / core / bff / mobile）代码齐全，类型检查、40 个单测、设计门禁、性能门禁在这台机器上全绿。
-**唯一没做的**：完成 Android debug APK 原生构建并装进真机。当前无线真机已连接，构建卡在 Windows CMake 启动 `prefab_command.bat` 的工具链问题。
+**设计侧完成，工程侧已可运行**：`main` 为 `ac0b523`（PR #2 / PR #3 已合并），版本 `1.2.0 (11)`，GitHub Release 已发布。Android 独立 APK 曾在模拟器与实体机 `2509FPN0BC` 运行；iOS 真机仍未验收。生产 BFF 已提供多源融合、和风 5 分钟短时降水与海平面气压。Wave 1 整改在本分支，尚未合并或部署。推送凭据与生产 `CLIENT_KEY` 仍未配置。
 
 ---
 
@@ -23,10 +21,10 @@ monorepo 四个包（contract / core / bff / mobile）代码齐全，类型检�
 | 可交互原型 | ✅ 三 Tab、城市与空气弹层、亮暗切换、窄屏 autoFit、零外链 | `prototype/index.html` |
 | 效果图 | ✅ 7 张（4 屏亮 + 1 屏暗 + 2 张画廊） | `mockups/` |
 | 开发文档 | ✅ 8 篇（技术路线/架构/设计系统/页面/数据层/性能/排期/发布） | `docs/` |
-| 契约 | ✅ zod，含 40 条断言的测试 | `packages/contract` |
+| 契约 | ✅ zod，屏幕 / 推送契约均有单测 | `packages/contract` |
 | 核心算法 | ✅ 太阳位置、日出日落（含极昼极夜）、曲线数学，均有单测 | `packages/core` |
-| BFF | ✅ 聚合 + KV 缓存 + single-flight + 部分失败降级 + 单位换算 | `apps/bff` |
-| App | ⚠️ 代码完整（9 个路由、6 个屏幕、11 个组件、数据层全套），已通过本机 tsc / Expo Doctor / Android bundle，已识别无线真机但 APK 尚未生成 | `apps/mobile` |
+| BFF | ✅ 多源聚合 + KV 缓存 + single-flight + 降级 + 换算 + 推送骨架；缓存键 `screen:v11` | `apps/bff` |
+| App | ✅ 代码完整；Android 模拟器与实体机曾安装运行。iOS 真机与本轮真机复测未做 | `apps/mobile` |
 | CI / 门禁 | ✅ tokens → typecheck → test → lint → perf:gate | `.github/workflows/ci.yml`、`scripts/` |
 
 ---
@@ -38,14 +36,12 @@ monorepo 四个包（contract / core / bff / mobile）代码齐全，类型检�
 ```bash
 npm run tokens:check    # ✓ tokens 与 tokens.json 同步（含 apps/mobile/src/design/tokens.ts）
 npm run typecheck       # ✓ packages/core · packages/contract · apps/bff 三个 tsc 全绿
-npm run test            # ✓ 40 passed（core 32 + bff 8）；0 failed
+npm run test            # ✓ 210 passed；0 failed
 npm run lint            # ✓ 设计门禁通过（颜色/圆角/字号/氛围层/零外链）
-npm run perf:gate       # ✓ 一屏 7.3 KB 原始 / 2.00 KB gzip（预算 6 KB）；首屏请求数 1
+npm run perf:gate       # ✓ 一屏 17.0 KB 原始 / 3.35 KB gzip；纽约 9 预警夹具 5.21 KB gzip（预算 6 KB）
 cd apps/mobile && pnpm exec tsc -p tsconfig.json --noEmit  # ✓ 移动端类型检查
-cd apps/mobile && npx expo-doctor@latest                  # ✓ 20/20 checks passed
-cd apps/mobile && npx expo export --platform android       # ✓ Android Hermes bundle 导出
-# 无线设备已发现：10.0.0.75:40351 / 2509FPN0BC
-# expo run:android 已进入 Gradle 原生编译，CMake prefab_command.bat 启动失败，待切换 Android 构建工具链后重试
+cd apps/mobile && npm test -- --runInBand                  # ✓ 9 suites / 38 tests
+# 历史：Android 模拟器与实体机 2509FPN0BC 曾安装运行。本轮 Wave 1 未复测真机，也未跑 Maestro。
 ```
 
 写测试时抓出的真 bug（都已修，值得记住）：
@@ -59,6 +55,8 @@ cd apps/mobile && npx expo export --platform android       # ✓ Android Hermes 
 ---
 
 ## 4. 下一步（按这个顺序做，不要跳）
+
+Wave 1 之后仍待：配置生产 `CLIENT_KEY` 前先发出带 `EXPO_PUBLIC_CLIENT_KEY` 的安装包；部署 Worker 后纽约多预警包才会落到 6 KB 预算内；推送凭据、Wave 2/3 算法与体验项见审计 backlog。
 
 ### 第一步：让 App 真的跑起来（半天）
 
@@ -114,9 +112,9 @@ npx expo run:android                       # Windows 先走 Android，Skia / Rea
 npm run tokens          # 改完 tokens.json 后重新生成（CSS + TS + 原型注入）
 npm run tokens:check    # CI 用：生成物是否过期 / 是否越出调色板
 npm run typecheck       # core + contract + bff
-npm run test            # 40 个单测
+npm run test            # 210 个单测
 npm run lint            # 设计约束门禁
-npm run perf:gate       # 一屏体积 + 请求数 + 真机基准报告（若有）
+npm run perf:gate       # 一屏体积 + 纽约 9 预警最坏夹具 + 请求数 + 真机基准报告（若有）
 python3 design/shoot.py # 重出 7 张效果图（需 playwright chromium）
 cd apps/bff && npx wrangler dev     # 本地 BFF（凭据放 .dev.vars）
 cd apps/mobile && EXPO_PUBLIC_PROVIDER=bff EXPO_PUBLIC_BFF_URL=https://day24-bff.io2oul.workers.dev npx expo run:ios

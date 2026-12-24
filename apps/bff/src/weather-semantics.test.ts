@@ -84,7 +84,7 @@ test('分钟级临近降水与当前强度共用证据，统一「现在」与�
   assert.equal(nowcastWet.condition, 'drizzle');
   assert.equal(nowcastWet.text, '小雨');
   assert.equal(nowcastWet.precip.type, 'rain');
-  assert.equal(nowcastWet.precip.mmPerHour, 0);
+  assert.equal(nowcastWet.precip.mmPerHour, 0.3);
 
   const observedWet = reconcileCurrentWeather(current('overcast', 0.2), 'metric', 0.1);
   assert.equal(observedWet.condition, 'drizzle');
@@ -96,6 +96,43 @@ test('雾、霾、沙尘等特殊现象不被降水覆盖，但降水类型仍�
   assert.equal(fog.condition, 'fog');
   assert.equal(fog.text, '雾');
   assert.equal(fog.precip.type, 'rain');
+  assert.equal(fog.precip.mmPerHour, 0.5);
+});
+
+test('雾或霾遇上微量降水时，现象、强度、类型与短时标题保持同一口径', () => {
+  const fogTrace = reconcileCurrentWeather(current('fog', 0), 'metric', 0.3);
+  assert.equal(fogTrace.condition, 'fog');
+  assert.equal(fogTrace.text, '雾');
+  assert.equal(fogTrace.precip.type, 'rain');
+  assert.equal(fogTrace.precip.mmPerHour, 0.3);
+
+  const hazeDry = reconcileCurrentWeather(current('haze', 0), 'metric', 0.1);
+  assert.equal(hazeDry.condition, 'haze');
+  assert.equal(hazeDry.precip.type, 'none');
+  assert.equal(hazeDry.precip.mmPerHour, 0);
+
+  const fogMinutely = reconcileMinutelyWithCurrent(
+    { ...dryMinutely, precipitation: [0.3, 0.3, 0.1, 0, 0, 0, 0, 0], description: '当前有小雨，预计约 15 分钟后转停。' },
+    fogTrace,
+    'metric',
+  );
+  assert.match(fogMinutely?.description ?? '', /当前有雾，伴有小雨/);
+  assert.doesNotMatch(fogMinutely?.description ?? '', /^当前有小雨/);
+
+  const hazeMinutely = reconcileMinutelyWithCurrent(
+    { ...dryMinutely, precipitation: [0.2, 0.2, 0, 0, 0, 0, 0, 0] },
+    reconcileCurrentWeather(current('haze', 0), 'metric', 0.2),
+    'metric',
+  );
+  assert.match(hazeMinutely?.description ?? '', /当前有霾，伴有小雨/);
+
+  const snowMinutely = reconcileMinutelyWithCurrent(
+    { ...dryMinutely, precipitation: [0.6, 0.6, 0.4, 0, 0, 0, 0, 0] },
+    current('snow', 0.6),
+    'metric',
+  );
+  assert.match(snowMinutely?.description ?? '', /当前有雪/);
+  assert.doesNotMatch(snowMinutely?.description ?? '', /小雨/);
 });
 
 const dryMinutely: MinutelyForecast = {
@@ -149,10 +186,13 @@ test('英制实况按同一物理量回填短时「现在」点；非降雨现�
   assert.equal(dry, dryMinutely);
 
   const snow = reconcileMinutelyWithCurrent(dryMinutely, current('snow', 0.5), 'metric');
-  assert.equal(snow, dryMinutely);
+  assert.equal(snow?.precipitation[0], 0.5);
+  assert.match(snow?.description ?? '', /当前有雪/);
 
   const alreadyWet: MinutelyForecast = { ...dryMinutely, precipitation: [0.4, ...Array(7).fill(0)] };
-  assert.equal(reconcileMinutelyWithCurrent(alreadyWet, current('drizzle', 0.9), 'metric'), alreadyWet);
+  const aligned = reconcileMinutelyWithCurrent(alreadyWet, current('drizzle', 0.9), 'metric');
+  assert.equal(aligned?.precipitation[0], 0.4);
+  assert.match(aligned?.description ?? '', /当前有小雨/);
 });
 
 function day(overrides: Partial<Parameters<typeof reconcileDayForecast>[0]> = {}) {

@@ -37,10 +37,29 @@ test('metric:v2 实况与空气质量：气压 Pa 转 hPa、风速已为 km/h、
   assert.equal(current.condition, 'drizzle');
   assert.equal(current.text, '小雨');
   assert.equal(current.precip.type, 'rain');
+  assert.equal(current.uvIndex, undefined);
   const air = mapCaiyunAir(realtime.air_quality, 'cn', '2026-12-22T00:00:00Z');
   assert.equal(air?.aqi, 42);
+  assert.equal(air?.primary, null);
   assert.equal(mapCaiyunAir(realtime.air_quality, 'us', '2026-12-22T00:00:00Z')?.aqi, 58);
   assert.equal(air?.pollutants.find((item) => item.key === 'co')?.unit, 'mg/m³');
+});
+
+test('彩云生活指数紫外线只留在 lifeIndices，不冒充 UVI', () => {
+  const current = mapCaiyunCurrent(realtime, 'metric', '2026-12-22T00:00:00Z');
+  assert.equal(current.uvIndex, undefined);
+  const days = mapCaiyunDays({
+    astro: [{ date: '2026-12-22', sunrise: { time: '07:30' }, sunset: { time: '16:55' } }],
+    temperature: [{ date: '2026-12-22', min: 10, max: 20, avg: 15 }],
+    precipitation: [{ date: '2026-12-22', min: 0, max: 0, avg: 0, probability: 0 }],
+    skycon: [{ date: '2026-12-22', value: 'CLEAR_DAY' }],
+    wind: [{ date: '2026-12-22', avg: { speed: 8, direction: 90 }, max: { speed: 12, direction: 90 } }],
+    humidity: [{ date: '2026-12-22', min: 0.4, max: 0.6, avg: 0.5 }],
+    cloudrate: [{ date: '2026-12-22', min: 0.2, max: 0.4, avg: 0.3 }],
+    visibility: [{ date: '2026-12-22', min: 10, max: 16, avg: 16 }],
+    life_index: { ultraviolet: [{ date: '2026-12-22', index: '3', desc: '中等' }] },
+  }, 'metric', 'cn');
+  assert.equal(days[0]?.uvIndexMax, undefined);
 });
 
 test('彩云明确返回缺数据时不把全零占位当成清洁空气', () => {

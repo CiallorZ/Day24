@@ -13,12 +13,15 @@ import type { Env } from './types.js';
 import { searchGlobalPlaces } from './geocoding.js';
 import { getScreenBundle } from './screen-cache.js';
 import { runPushSweep, subscribePush, unsubscribePush } from './push.js';
+import { clientKeyAccepted, sameSecret } from './auth.js';
+import { allowRefresh, requestIp } from './refresh-limit.js';
+import { compactScreenBundle, findAlert } from './alert-payload.js';
 
 /* ---------------- 小工具 ---------------- */
 
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'content-type,x-day24-client,authorization',
+  'access-control-allow-headers': 'content-type,x-day24-client,x-day24-refresh,authorization',
   'access-control-allow-methods': 'GET,POST,OPTIONS',
 } as const;
 
@@ -34,25 +37,23 @@ function fail(code: ApiError['code'], status: number, message: string): Response
   return json({ code, message, requestId } satisfies ApiError, { status });
 }
 
-function sameSecret(offered: string, expected: string): boolean {
-  if (offered.length !== expected.length) return false;
-  let diff = 0;
-  for (let index = 0; index < expected.length; index += 1) {
-    diff |= offered.charCodeAt(index) ^ expected.charCodeAt(index);
-  }
-  return diff === 0;
-}
-
 async function handlePushRun(req: Request, env: Env): Promise<Response> {
   if (req.method !== 'POST') return fail('bad_request', 405, 'method not allowed');
   if (!env.PUSH_ADMIN_KEY) return fail('unauthorized', 403, 'push admin is not configured');
   const header = req.headers.get('authorization') ?? '';
   const offered = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-  if (!offered || !sameSecret(offered, env.PUSH_ADMIN_KEY)) {
+  if (!offered || !(await sameSecret(offered, env.PUSH_ADMIN_KEY))) {
     return fail('unauthorized', 401, 'push admin key required');
   }
   const summary = await runPushSweep(env);
   return json(summary, { headers: { 'cache-control': 'no-store' } });
+}
+
+async function resolveFresh(req: Request, env: Env, query: ScreenQuery): Promise<boolean> {
+  if (req.headers.get('x-day24-refresh') !== '1') return false;
+  // CLIENT_KEY 未配置时，已安装的 v1.2.0 仍可下拉刷新，但按 IP+网格限流。
+  // CLIENT_KEY 配置后，全局客户端校验已经挡住无密钥请求；这里再限一次，避免密钥泄漏后刷穿上游。
+  return allowRefresh(env, requestIp(req), query);
 }
 
 /* ---------------- 路由 ---------------- */
@@ -69,16 +70,27 @@ export default {
     try {
       if (url.pathname === ROUTES.pushRun) return await handlePushRun(req, env);
 
-      // 极轻的客户端鉴权：只用来挡掉扫描器，不承担安全职责（真正的安全是私钥不在客户端）
-      if (env.CLIENT_KEY && req.headers.get('x-day24-client') !== env.CLIENT_KEY) {
+      // 极轻的客户端鉴权：只用来挡掉扫描器。生产尚未配置 CLIENT_KEY 时保持普通读开放，
+      // 避免已安装且未内置密钥的 v1.2.0 在 /v1/screen 上被 401。完整强制校验见 README 的上线步骤。
+      if (!(await clientKeyAccepted(req.headers.get('x-day24-client'), env.CLIENT_KEY))) {
         return fail('unauthorized', 401, 'client key required');
       }
 
       if (url.pathname === ROUTES.screen) {
         const query = ScreenQuery.parse(Object.fromEntries(url.searchParams));
-        const fresh = req.headers.get('x-day24-refresh') === '1';
+        const fresh = await resolveFresh(req, env, query);
         const { bundle, cache } = await getScreenBundle(env, query, url.searchParams.get('name') ?? '当前位置', { fresh });
-        return json(bundle, { headers: { 'x-cache': cache, 'cache-control': fresh ? 'no-store' : 'public, max-age=60' } });
+        return json(compactScreenBundle(bundle), { headers: { 'x-cache': cache, 'cache-control': fresh ? 'no-store' : 'public, max-age=60' } });
+      }
+
+      if (url.pathname === ROUTES.alert) {
+        const query = ScreenQuery.parse(Object.fromEntries(url.searchParams));
+        const id = url.searchParams.get('id');
+        if (!id) return fail('bad_request', 400, 'id is required');
+        const { bundle } = await getScreenBundle(env, query, url.searchParams.get('name') ?? '当前位置');
+        const alert = findAlert(bundle, id);
+        if (!alert) return fail('bad_request', 404, 'alert not found');
+        return json(alert, { headers: { 'cache-control': 'public, max-age=60' } });
       }
 
       if (url.pathname === ROUTES.search) {

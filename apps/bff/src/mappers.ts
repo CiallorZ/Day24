@@ -7,6 +7,7 @@
 import type { AirQuality, CurrentWeather, DayPoint, HourPoint, Units, WeatherCode, Alert } from '@day24/contract';
 import { WeatherText } from '@day24/contract';
 import { compassZh } from '@day24/core';
+import { withPrimaryPollutant } from './hj633.js';
 
 /* ---------------- 上游 DTO（仅声明用到的字段） ---------------- */
 
@@ -23,8 +24,8 @@ export type QwCurrent = {
   pressure: QwValue;
   visibility: QwValue;
   dewPoint: QwValue;
-  cloudCover: number;
-  uvIndex: number;
+  cloudCover?: number;
+  uvIndex?: number;
 };
 export type QwHour = {
   forecastTime: string;
@@ -198,8 +199,8 @@ export function mapCurrent(dto: QwCurrent, units: Units, isNight: boolean): Curr
     dewPoint: temp(dto.dewPoint, units),
     pressure: dto.pressure.value,
     visibility: dist(dto.visibility, units),
-    uvIndex: Math.max(0, Math.min(15, Math.round(dto.uvIndex ?? 0))),
-    cloudCover: fraction(dto.cloudCover) ?? 0,
+    ...(dto.uvIndex === undefined || !Number.isFinite(dto.uvIndex) ? {} : { uvIndex: Math.max(0, Math.min(15, Math.round(dto.uvIndex))) }),
+    ...(fraction(dto.cloudCover) === undefined ? {} : { cloudCover: fraction(dto.cloudCover) }),
     wind: {
       speed: speed(dto.wind.speed, units),
       gust: speed(dto.windGust ?? dto.wind.speed, units),
@@ -283,15 +284,17 @@ export function mapAir(dto: QwAir, scale: 'cn' | 'us'): AirQuality {
     })
     .filter((p): p is NonNullable<typeof p> => p !== null);
 
-  return {
+  return withPrimaryPollutant({
     at: new Date().toISOString(),
     aqi: idx?.aqi ?? 0,
     scale,
     category: idx?.category ?? '—',
     primary: idx?.primaryPollutant?.name ?? null,
     pollutants,
-  };
+  })!;
 }
+
+
 
 const LEVELS: Record<string, Alert['level']> = {
   // 上游可能给「Yellow」「黄色」「黄」，三种都要认

@@ -1,4 +1,4 @@
-import type { AqiScale, Place, ScreenBundle, Units, WeatherCode } from '@day24/contract';
+import type { Alert, AqiScale, Place, ScreenBundle, Units, WeatherCode } from '@day24/contract';
 
 export type ScreenRequest = {
   place: Place;
@@ -21,4 +21,5 @@ export interface WeatherProvider {
   readonly id: 'mock' | 'bff';
   getScreen(req: ScreenRequest): Promise<ScreenBundle>;
   search(query: string, signal?: AbortSignal): Promise<Place[]>;
+  getAlert?(req: ScreenRequest & { id: string }): Promise<Alert>;
 }

@@ -6,13 +6,13 @@
 
 最后更新：2026-12-24 · 接手人：CodeX
 
-产品规格 v2.0 实施进度见 [`10-product-spec-v2.md`](10-product-spec-v2.md)。当前开展彩云真实数据与长页面打磨：48 小时、3 日、空气趋势、六种污染物和五项生活指数已通过真实北京、香港、佛山、新加坡响应验证，今日页下方信息可自然滑动。分钟级降水和预警按套餐实际覆盖显示。生产 Worker 已部署更新构建；彩云签名认证与正式商店签名仍待完成。
+产品规格 v2.0 实施进度见 [`10-product-spec-v2.md`](10-product-spec-v2.md)。`main` 当前为 `ac0b523`（已合并 PR #2 `quiet-today` 与 PR #3 海平面气压 / 观测口径）。GitHub `v1.2.0` tag 与 Release 已发布。生产 Worker `https://day24-bff.io2oul.workers.dev` 已运行多源融合、和风中国大陆 5 分钟短时降水与海平面气压订正：2026-12-24 只读复核拉萨气压约 1016 hPa、北京短时为和风 5 分钟粒度。彩云签名认证与正式商店签名仍待完成。
 
 多源实时进展：彩云、和风（配置 JWT 时作为辅锚）、Open-Meteo、MET Norway、NOAA NWS 与 CAMS 已接入融合链路，35 km 内新鲜 METAR 只校正当前温度、露点与风；字段级缺测、稳健融合、来源状态和降级说明见 [`18-weather-sources-fusion.md`](18-weather-sources-fusion.md)。生产 App 默认真实 BFF，Mock 仅限开发预览。
 
-远程推送进展（v1.1.0）：合约、BFF 订阅/退订/5 分钟 cron、分钟级降雨状态机、官方预警去重与升级、Expo 投递/回执清理、设置页开关和通知深链已完成；彩云套餐缺少分钟降水时改用 Open-Meteo `minutely_15` 真实 15 分钟粒度兜底，生产 Worker 已部署（`860ed427-dea7-49d4-aeb5-0562851e0f84`）；真实系统送达尚待外部 EAS/FCM/APNs 配置，详见 [`22-push-notifications.md`](22-push-notifications.md)。
+远程推送进展（v1.1.0）：合约、BFF 订阅/退订/5 分钟 cron、分钟级降雨状态机、官方预警去重与升级、Expo 投递/回执清理、设置页开关和通知深链已完成；彩云套餐缺少分钟降水时由和风 5 分钟或 Open-Meteo `minutely_15` 兜底。真实系统送达仍待 EAS projectId、FCM/APNs、`EXPO_PUSH_ACCESS_TOKEN` / `PUSH_ADMIN_KEY` / `UPA_*`，详见 [`22-push-notifications.md`](22-push-notifications.md)。生产 `CLIENT_KEY` 尚未配置。
 
-当前分支：从 `main`（`c69419c`，`v1.2.0 (11)`）拉出的修复分支。GitHub `v1.2.0` Release 与 tag 已发布。生产 Worker `https://day24-bff.io2oul.workers.dev` 已运行更新的多源 + 和风 5 分钟短时降水 + 海平面气压构建（拉萨实况返回海平面气压约 1015 hPa、湿度/云量三位小数、和风 5 分钟短时降水），GitHub `main` 仍停在 `screen:v8` 且缺少 `pressure-reference.ts`。本 PR 把这些缺口补回仓库；本轮不合并、不部署生产 Worker。
+当前分支：Wave 1 审计整改（R-01 / R-03 / R-04 / R-05 / R-08 / R-09 / R-10 / R-18）。本轮不合并、不部署生产 Worker。Wave 2 / Wave 3 事项仍待后续。
 
 ---
 
@@ -27,9 +27,9 @@
 | 5 | 开发文档 01–08 | ✅ | `docs/` |
 | 6 | 契约 `@day24/contract` | ✅ | `npm run typecheck` + 15 个契约单测 |
 | 7 | 核心算法 `@day24/core` | ✅ | 25 个单测：日出日落对天文台 ±6 min、极昼/极夜、曲线切分 |
-| 8 | BFF `apps/bff`（聚合 / 缓存 / 降级 / 换算 / 推送） | ✅ 彩云/和风/Open-Meteo/MET/NWS 与 CAMS 已接入；生产 Worker 已跑多源 + 和风 5 分钟 + 海平面气压，本 PR 把对应源码补回 `main` | 生产拉萨 `/v1/screen` 已核对海平面气压、三位小数湿度/云量与和风 5 分钟短时降水 |
-| 9 | App `apps/mobile`（9 路由 / 6 屏 / 11 组件 / 数据与通知层） | 🚧 Android 独立 APK 已在模拟器与实体机运行；x86_64 生产/深色 Maestro 通过；推送设置与深链已实现 | `mockups/device/weather/`，`reports/perf/2026-12-21-2509FPN0BC.json` |
-| 10 | 门禁：令牌 / 类型 / 单测 / 设计约束 / 性能 | ✅ | `npm run ci` 全绿（192 tests），一屏约 3.35 KB gzip |
+| 8 | BFF `apps/bff`（聚合 / 缓存 / 降级 / 换算 / 推送） | ✅ 彩云/和风/Open-Meteo/MET/NWS 与 CAMS 已接入；生产已跑多源 + 和风 5 分钟 + 海平面气压。Wave 1 源码尚未部署 | 生产拉萨海平面气压、和风 5 分钟短时降水已核对；`CLIENT_KEY` 与推送凭据仍待配置 |
+| 9 | App `apps/mobile`（9 路由 / 6 屏 / 11 组件 / 数据与通知层） | 🚧 Android 独立 APK 已在模拟器与实体机运行；x86_64 生产/深色 Maestro 通过；推送设置与深链已实现。本轮未复测真机 | `mockups/device/weather/`，`reports/perf/2026-12-21-2509FPN0BC.json` |
+| 10 | 门禁：令牌 / 类型 / 单测 / 设计约束 / 性能 | ✅ | `npm run ci` 全绿（210 tests），一屏约 3.35 KB gzip；纽约 9 预警夹具压缩后约 5.21 KB gzip |
 | 11 | App 图标与启动图 | ✅ 占位版 | `python3 design/make-app-icons.py` 可复现，建议发布前由设计替换 |
 | 12 | E2E 冒烟（Maestro） | 🚧 Android Maestro 已通过，iOS 真机待运行 | 首次启动、三主屏、降水切换、日出日落、城市、深色；`apps/mobile/e2e/smoke.yaml` |
 | 13 | Sentry / EAS Update / 商店素材 | ⏳ | 需账号，见 P6 |
@@ -38,10 +38,11 @@
 
 ```
 ✓ tokens up to date
-# tests 192  # pass 192  # fail 0
+# tests 210  # pass 210  # fail 0
 ✓ 设计门禁通过（0 条警告）
 ✓ 一屏响应：17.0 KB 原始 / 3.35 KB gzip（预算 6 KB）
-✓ 路由 6 个（推送 3），首屏请求数 = 1
+✓ 路由 7 个（推送 3），首屏请求数 = 1
+✓ 最坏多预警响应：28.5 KB 原始 / 5.21 KB gzip（预算 6 KB）
 ✓ 性能门禁通过
 ```
 
@@ -52,9 +53,9 @@
 **v1.2.0 版本升级与 APK 构建（2026-12-24，Release 已发布）**
 
 - 应用版本统一为 `1.2.0 (11)`，覆盖根包、移动端、`app.json`、iOS `buildNumber` 与 Android `versionCode` / `versionName`。
-- 构建 `Day24-v1.2.0-build11-production-arm64.apk`（30,569,632 字节 / 29.15 MiB，SHA-256 `6B8063935E46C19FF4951B7E2CB758251DA48C1A3AB2B03214E1B91BD49E0097`）：仅含 arm64-v8a，minSdk 24 / targetSdk 36，Release 变体（Hermes 字节码，关闭 R8 压缩），默认连接生产 HTTPS BFF 且禁用明文流量；构建使用 debug 签名，不用于应用商店上架。
-- 验证：`npm run ci` 全绿（176 项仓库测试、38 项移动端 Jest、令牌同步、类型检查、0 条 lint 警告、一屏 17.0 KB 原始 / 3.30 KB gzip）；`aapt2` 确认包名与版本号，`apksigner` 确认 v2 debug 签名，APK 内容确认仅 arm64-v8a 且含 Hermes bundle 与生产 BFF 域名。
-- 边界：GitHub `v1.2.0` tag 与 Release 已发布。其后生产 Worker 已部署更新构建（多源、和风 5 分钟短时降水、海平面气压），但对应源码未回到 GitHub `main`。真实推送送达与真机验收仍待后续。
+- 构建 `Day24-v1.2.0-build11-production-arm64.apk`（30,569,632 字节 / 29.15 MiB，SHA-256 `6B8063935E46C19FF4951B7E2CB758251DA48C1A3AB2B03214E1B91BD49E0097`）：仅含 arm64-v8a，minSdk 24 / targetSdk 36，该次 Release 构建关闭了 R8 压缩（当前仓库 `apps/mobile/android/gradle.properties` 已是 `android.enableMinifyInReleaseBuilds=true`），默认连接生产 HTTPS BFF 且禁用明文流量；构建使用 debug 签名，不用于应用商店上架。
+- 验证：当时 `npm run ci` 全绿（176 项仓库测试、38 项移动端 Jest）；`aapt2` 确认包名与版本号，`apksigner` 确认 v2 debug 签名。其后 PR #3 把缓存键升至 `screen:v10` 并合入 `main`（`ac0b523`）。
+- 边界：GitHub `v1.2.0` tag 与 Release 已发布。生产 Worker 已运行多源 + 和风 5 分钟 + 海平面气压构建。真实推送送达仍待凭据；本轮 Wave 1 未再做真机验收。
 
 **v1.1.0 远程降雨与预警推送（2026-12-24，已发布）**
 
@@ -351,4 +352,5 @@ day24-v0.1.0/
 - 2026-12-24 v1.1.0 代码审查与发布：✅ 复核 `v1.0.0..2f94aee` 全部 116 个文件的 BFF、客户端、Android 原生与推送链路，未发现阻塞启动/构建/天气主流程的缺陷；✅ `npm run ci` 162 项测试、移动端 9 套 38 项 Jest、移动端 TypeScript 通过；✅ 生成 `1.1.0 (10)` arm64 体验 APK 并创建正式 GitHub Release。评审记录见 [`23-v1.1.0-code-review.md`](23-v1.1.0-code-review.md)。
 - 2026-12-24 quiet-today 对齐与 v1.1.0 发布记录合并：✅ 合并 `main`（`82cf570`）并解决 `CHANGELOG.md` 冲突，保留已发布 1.1.0 记录、本分支改动单列「未发布」；✅ 重新生成令牌生成物并同步 README、架构、数据层、性能、推送与 BFF 文档中的过期版本 / Worker / 融合主次 / 测试数字；✅ `npm run ci` 全绿（176 项仓库测试、0 条 lint 警告、令牌与类型检查通过、一屏 17.0 KB 原始 / 3.30 KB gzip），移动端 TypeScript 与 9 套 38 项 Jest 通过。🚧 未部署生产 Worker、未打包 APK；真实推送与真机验收仍待后续。
 - 2026-12-24 v1.2.0 版本升级与 APK 构建：✅ 版本统一为 `1.2.0 (11)`；✅ `npm run ci` 全绿（176 项仓库测试、0 条 lint 警告），移动端 TypeScript 与 9 套 38 项 Jest 通过；✅ 构建 `Day24-v1.2.0-build11-production-arm64.apk`（30,569,632 字节，SHA-256 `6B8063935E46C19FF4951B7E2CB758251DA48C1A3AB2B03214E1B91BD49E0097`），`aapt2` / `apksigner` / APK 内容校验通过。✅ GitHub tag `v1.2.0` 与 Release 已发布。
-- 2026-12-24 补回生产已跑、main 缺失的观测与气压口径：✅ 霾/雾在观测能见度落入上限时丢掉偏高的模式能见度；日最高覆盖实况与逐时，至少 6 小时且六成同现象时对齐日现象；按 HJ 633 补齐首要污染物；METAR 超时从 3.5 s 提到 6.5 s。✅ 新增 `pressure-reference.ts`：彩云本站气压按 Open-Meteo 海平面/地面比或静力学公式订正，METAR QNH 仅在海拔已知且低于 800 m 时投票，NWS 优先海平面气压，Open-Meteo 只贡献 `pressure_msl`；缓存键升至 `screen:v10`。✅ 主温度下始终显示「体感 · 风向风速」；逐时轴改为 `现在 / 12h / 24h / 36h / 48h`；降水柱按可见峰值缩放并在当前柱顶显示概率；曲线补 1pt 基线；日出时长 400 ms 从 0 计数；生活建议行尾恢复上游短指数；湿度/云量/降水概率保留三位小数。✅ `prototype/index.html` 已同步今日体感行与逐时轴。本环境无 Playwright / `design/shoot.py` 截图链路，`mockups/*.png` 未重出。🚧 未合并、未部署生产 Worker；视觉项仍待真机核对。
+- 2026-12-24 补回生产已跑、main 缺失的观测与气压口径：✅ 已合并 PR #3（`ac0b523`）。霾/雾能见度上限、日最高与日现象对齐、HJ 633 补齐首要污染物、海平面气压订正与 `screen:v10` 已进入 `main`。生产拉萨气压与和风 5 分钟短时降水此前已在线上运行。
+- 2026-12-24 Wave 1 审计整改：✅ R-01 刷新限流、恒时密钥比较、和风/Expo/UPA 8s 超时；✅ R-03 雾/霾与微量降水口径统一；✅ R-05 纽约 9 预警夹具纳入 6 KB gzip 门禁，详情走 `/v1/alert`；✅ R-08 国标 AQI≤50 清除首要污染物；✅ R-09/R-10 缺测 UV/云量与彩云生活指数不再冒充 UVI；✅ R-18 详情标注「海平面气压」。缓存键升至 `screen:v11`。`npm run ci` 210 项通过。🚧 未合并、未部署生产 Worker；`CLIENT_KEY` 与推送凭据仍待配置；Wave 2/3 未做。

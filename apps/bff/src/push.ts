@@ -10,6 +10,7 @@ import { planPushNotifications, type PushMessageDraft, type PushState, type Push
 import { getScreenBundle, screenCacheKey } from './screen-cache.js';
 import type { Env, KVNamespace } from './types.js';
 import { sendUpaPush, upaConfigured } from './upa-push.js';
+import { fetchWithTimeout } from './timeout.js';
 import { EXPO_PUSH_TOKEN_PATTERN } from '@day24/contract';
 
 const PUSH_SUB_PREFIX = 'push:sub:';
@@ -163,7 +164,7 @@ async function sendExpoPush(env: Env, payloads: ExpoPushPayload[]): Promise<Expo
   const url = env.EXPO_PUSH_URL || DEFAULT_EXPO_PUSH_URL;
   for (let offset = 0; offset < payloads.length; offset += EXPO_BATCH_SIZE) {
     const batch = payloads.slice(offset, offset + EXPO_BATCH_SIZE);
-    const response = await fetch(url, {
+    const response = await fetchWithTimeout(url, {
       method: 'POST',
       headers: await expoHeaders(env),
       body: JSON.stringify(batch),
@@ -180,7 +181,7 @@ async function sendExpoPush(env: Env, payloads: ExpoPushPayload[]): Promise<Expo
 
 async function fetchReceipts(env: Env, ids: string[]): Promise<Record<string, ExpoReceipt>> {
   if (!ids.length) return {};
-  const response = await fetch(env.EXPO_PUSH_RECEIPTS_URL || DEFAULT_EXPO_RECEIPTS_URL, {
+  const response = await fetchWithTimeout(env.EXPO_PUSH_RECEIPTS_URL || DEFAULT_EXPO_RECEIPTS_URL, {
     method: 'POST',
     headers: await expoHeaders(env),
     body: JSON.stringify({ ids }),

@@ -39,3 +39,22 @@ test('已有上游首要污染物时保持原值，缺测时按 HJ 633 补齐', 
   assert.equal(withPrimaryPollutant(air)?.primary, 'PM2.5');
   assert.equal(withPrimaryPollutant({ ...air, primary: 'PM10' })?.primary, 'PM10');
 });
+
+test('国标 AQI 不超过 50 时清除上游首要污染物，拉萨与新加坡优级夹具为空', () => {
+  const lhasa = {
+    at: '2026-12-24T13:46:56.000Z',
+    aqi: 30,
+    scale: 'cn' as const,
+    category: '优',
+    primary: 'O₃',
+    pollutants: [
+      { key: 'pm2_5' as const, value: 12, unit: 'µg/m³' },
+      { key: 'pm10' as const, value: 18, unit: 'µg/m³' },
+      { key: 'o3' as const, value: 76, unit: 'µg/m³' },
+    ],
+  };
+  const singapore = { ...lhasa, aqi: 18, primary: 'PM10' };
+  assert.equal(withPrimaryPollutant(lhasa)?.primary, null);
+  assert.equal(withPrimaryPollutant(singapore)?.primary, null);
+  assert.equal(withPrimaryPollutant({ ...lhasa, aqi: 24, primary: 'O₃' })?.primary, null);
+});
