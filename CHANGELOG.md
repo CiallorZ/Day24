@@ -1,6 +1,16 @@
 # 更新记录
 
-## 1.1.0 · 开发中（尚未发布，2026-12-23）
+## 未发布
+
+- 今日首屏减法：主温度回到设计规范的 96pt / 单位 38pt；天气图形不再可点击重播；快捷区去掉分享，保留空气、降水与日出日落；没有带伞、添衣或显著温差等动作时不渲染关注卡。日出页的系统分享保留。
+- 天气图形在所有档位都保留完整粒子和雷光，只在离开前台、打开弹层或系统要求减少动态效果时暂停。短时降水若粗于 1 分钟，来源说明写明实际粒度。
+- 融合改为彩云主锚、和风辅锚：短时仍以彩云、和风为主，12 小时后 Open-Meteo 逐渐拿到与局地源相当的票，避免把临近实况外推到后两天。35 km 内的新鲜 METAR 只校正当前温度、露点和风，不进入来源列表，也不改逐时。区外 MET 不再和 Open-Meteo 重复升权。缓存键升到 `screen:v8`。
+- 新增和风天气 JWT 取数：配置 `QWEATHER_API_HOST`、`QWEATHER_DEVELOPER_ID`（iss）、`QWEATHER_PROJECT_ID`（sub）、`QWEATHER_KEY_ID`（kid）与 `QWEATHER_PRIVATE_KEY_PEM` 后参与融合；中国大陆提供 5 分钟短时降水。未配置时不发请求，来源状态标记 `not-configured`。
+- 下拉刷新绕过 5 分钟整屏缓存；整屏缓存按语言隔离；未配置来源静默；今日温度区间与曲线一致；逐时缺测保留空点，不再由相邻点补成连续数值。
+- Android 远程通知增加统一推送联盟通道：服务端按个推 REST v2 鉴权并调用 `/push/single/cid`，在线消息和厂商离线通道各带一条，点击载荷仍是现有 `day24://` 深链。订阅可带 `channel=upa` 与 16–64 位设备 CID。未配置 `UPA_APP_ID` / `UPA_APP_KEY` / `UPA_MASTER_SECRET` 时该订阅失败并保留，不会改投 Expo。客户端只在 Android 已有 CID（`EXPO_PUBLIC_UPA_CID` 或本地 `day24.push.upa.v1`）时走这条通道，否则仍用 Expo。个推原生 SDK、厂商参数和真实送达尚未接入。
+- 发布边界：EAS projectId、Android `google-services.json`、iOS APNs 凭据、和风 JWT、统一推送联盟密钥与 Worker `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN` 尚未配置，因此真实系统推送送达、点击深链与系统渠道展示尚未验收；本分支尚未打包 APK 或创建 Release。
+
+## 1.1.0 · 2026-12-24
 
 - 应用版本统一为 `1.1.0 (10)`，覆盖根包、移动端、`app.json`、iOS `buildNumber` 与 Android `versionCode` / `versionName`。
 - 新增远程降雨与官方预警推送：共享契约、BFF 订阅 / 退订 / 手动扫描路由、Cloudflare Cron `*/5 * * * *` 与 `scheduled()` 扫描。
@@ -12,13 +22,11 @@
 - Android 创建 `day24_rain`（静音、无震动）与 `day24_alerts`（高重要度、默认声音与震动）双渠道；前景处理器只对预警类播放声音，本地日出与降雨保持安静。
 - 服务端以 SHA-256 哈希作 KV 订阅键，坐标取整到 2 位小数；订阅 TTL 180 天、状态 TTL 30 天，关闭两个偏好或 Expo 回执确认令牌失效时清理。Expo 批量投递、票据回执与临时失败重试接入；天气源失败保留订阅且不写状态；KV 读取故障不再被误判为无效订阅。
 - 隐私政策补充远程推送所需数据、Expo / Apple / Google 传输链路、自动清理与去重 / 静默 / 每日节流状态说明。
-- 验证：143 项仓库测试、21 项移动端 Jest、移动端 TypeScript、Debug/Release Manifest 合并、Android Hermes 导出与 Worker dry-run 通过；一屏响应 3.29 KB gzip，路由 6 个（推送 3），首屏请求数 1。生产 Worker 已部署（Version ID `d35cfb14-a665-4d35-b92a-eaa5d03b05ac`）并注册 5 分钟 cron；北京线上返回 15 分钟短时降水兜底；新加坡真实降雨 bundle 产出 `rain_start` 草稿，纽约 3 条 NWS 预警产出最高等级 `alert` 草稿。
+- 验证：162 项仓库测试、38 项移动端 Jest、移动端 TypeScript、Debug/Release Manifest 合并、Android Hermes 导出与 Worker dry-run 通过；一屏响应 17.0 KB 原始 / 3.04 KB gzip，路由 6 个（推送 3），首屏请求数 1。生产 Worker 已部署（Version ID `860ed427-dea7-49d4-aeb5-0562851e0f84`）并注册 5 分钟 cron；北京线上返回 15 分钟短时降水兜底；新加坡真实降雨 bundle 产出 `rain_start` 草稿，纽约 3 条 NWS 预警产出最高等级 `alert` 草稿。
 - 天气现象口径统一：当前天气与短时降水在四源映射、融合层和降雨推送共用 `0.2 mm/h` 阈值（原 `0.1 mm/h`），`precip.type` 统一推导，实况下雨而短时首点为 0 时用实况强度回填并重写描述；日级预报把「降水现象 + 0%」视为概率缺测，高降水概率会按来源权重校正主源干现象，不再输出「小雨 0%」或「少云 + 87%」。162 项仓库测试、移动端类型检查与 9 套 38 项 Jest 通过；生产 Worker 更新至 `860ed427-dea7-49d4-aeb5-0562851e0f84`。
-- 今日首屏减法：主温度回到设计规范的 96pt / 单位 38pt；天气图形不再可点击重播；快捷区去掉分享，保留空气、降水与日出日落；没有带伞、添衣或显著温差等动作时不渲染关注卡。日出页的系统分享保留。
-- 天气图形在所有档位都保留完整粒子和雷光，只在离开前台、打开弹层或系统要求减少动态效果时暂停。短时降水若粗于 1 分钟，来源说明写明实际粒度。真机 260MB 内存预算与推送送达仍未验收。
-- 融合按预报时效调权：短时仍以彩云、和风为主，12 小时后 Open-Meteo 逐渐拿到与局地源相当的票，避免把临近实况外推到后两天。35 km 内的新鲜 METAR 只校正当前温度、露点和风，不进入来源列表，也不改逐时。区外 MET 不再和 Open-Meteo 重复升权。缓存键升到 `screen:v8`。
-- Android 远程通知增加统一推送联盟通道：服务端按个推 REST v2 鉴权并调用 `/push/single/cid`，在线消息和厂商离线通道各带一条，点击载荷仍是现有 `day24://` 深链。订阅可带 `channel=upa` 与 16–64 位设备 CID。未配置 `UPA_APP_ID` / `UPA_APP_KEY` / `UPA_MASTER_SECRET` 时该订阅失败并保留，不会改投 Expo。客户端只在 Android 已有 CID（`EXPO_PUBLIC_UPA_CID` 或本地 `day24.push.upa.v1`）时走这条通道，否则仍用 Expo。个推原生 SDK、厂商参数和真实送达尚未接入。
-- 发布边界：EAS projectId、Android `google-services.json`、iOS APNs 凭据、和风 JWT、统一推送联盟密钥与 Worker `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN` 尚未配置，因此真实系统推送送达、点击深链与系统渠道展示尚未验收；本版尚未打包 APK 或创建 Release。
+- 代码审查：复核 `v1.0.0..2f94aee` 的 116 个文件，BFF 推送状态机、天气现象口径、客户端权限与深链、Android 液态玻璃均未发现阻塞缺陷；详见 [`docs/23-v1.1.0-code-review.md`](docs/23-v1.1.0-code-review.md)。
+- 发布 `Day24-v1.1.0-build10-production-arm64.apk`（30,565,428 字节 / 29.15 MiB，SHA-256 `C13E0BD690E4B94FF0AC959E63FFDAE62B8B9C7AE44D931E5BB546AB566A2A8C`）：仅含 arm64-v8a，minSdk 24 / targetSdk 36，Release 变体（Hermes 字节码，关闭 R8 压缩），默认连接生产 HTTPS BFF；构建使用 debug 签名，不用于应用商店上架。
+- 发布边界：EAS projectId、Android `google-services.json`、iOS APNs 凭据与 Worker `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN` 尚未配置，因此真实系统推送送达、点击深链与系统渠道展示尚未验收。
 
 ## 1.0.0 · 2026-12-23
 
