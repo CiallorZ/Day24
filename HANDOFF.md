@@ -8,7 +8,7 @@
 
 ## 1. 一句话现状
 
-**设计侧完成，工程侧已可运行**：`main` 为 `f3a36d1`（已合并 Wave 1 PR #4），版本 `1.2.0 (11)`，GitHub Release 已发布。Android 独立 APK 曾在模拟器与实体机 `2509FPN0BC` 运行；iOS 真机仍未验收。生产 BFF 已提供多源融合、和风 5 分钟短时降水与海平面气压。Wave 2 整改在本分支，尚未合并或部署。推送凭据与生产 `CLIENT_KEY` 仍未配置。
+**设计侧完成，工程侧已可运行**：`main` 为 `8417954`（已合并 Wave 2 PR #5，缓存键 `screen:v12`），版本 `1.2.0 (11)`，GitHub Release 已发布。Android 独立 APK 曾在模拟器与实体机 `2509FPN0BC` 运行；iOS 真机仍未验收。生产 BFF 已提供多源融合、和风 5 分钟短时降水与海平面气压。Wave 3 整改在本分支，尚未合并或部署。推送凭据、`PUSH_TOKEN_ENCRYPTION_KEY` 与生产 `CLIENT_KEY` 仍未配置。
 
 ---
 
@@ -36,12 +36,12 @@
 ```bash
 npm run tokens:check    # ✓ tokens 与 tokens.json 同步（含 apps/mobile/src/design/tokens.ts）
 npm run typecheck       # ✓ packages/core · packages/contract · apps/bff 三个 tsc 全绿
-npm run test            # ✓ 219 passed；0 failed
+npm run test            # ✓ 230 passed；0 failed
 npm run lint            # ✓ 设计门禁通过（颜色/圆角/字号/氛围层/零外链）
 npm run perf:gate       # ✓ 一屏 17.0 KB 原始 / 3.38 KB gzip；纽约 9 预警夹具 5.21 KB gzip（预算 6 KB）
 cd apps/mobile && pnpm exec tsc -p tsconfig.json --noEmit  # ✓ 移动端类型检查
 cd apps/mobile && npm test -- --runInBand                  # ✓ 12 suites / 47 tests
-# 历史：Android 模拟器与实体机 2509FPN0BC 曾安装运行。本轮 Wave 2 未复测真机 PSS，也未跑 Maestro。
+# 历史：Android 模拟器与实体机 2509FPN0BC 曾安装运行。本轮 Wave 3 未复测真机 PSS，也未跑 Maestro。
 ```
 
 写测试时抓出的真 bug（都已修，值得记住）：
@@ -56,7 +56,7 @@ cd apps/mobile && npm test -- --runInBand                  # ✓ 12 suites / 47 
 
 ## 4. 下一步（按这个顺序做，不要跳）
 
-Wave 1 之后仍待：配置生产 `CLIENT_KEY` 前先发出带 `EXPO_PUBLIC_CLIENT_KEY` 的安装包；部署 Worker 后纽约多预警包才会落到 6 KB 预算内；推送凭据、Wave 2/3 算法与体验项见审计 backlog。
+仍待：配置生产 `CLIENT_KEY` 前先发出带 `EXPO_PUBLIC_CLIENT_KEY` 的安装包；生产开启真实推送前配置 `PUSH_TOKEN_ENCRYPTION_KEY`；部署 Wave 2/3 Worker。R-02、R-12 真机浸泡、R-25、R-26 独立 preview KV、R-27、R-29、R-30 仍待外部条件。
 
 ### 第一步：让 App 真的跑起来（半天）
 
@@ -112,7 +112,7 @@ npx expo run:android                       # Windows 先走 Android，Skia / Rea
 npm run tokens          # 改完 tokens.json 后重新生成（CSS + TS + 原型注入）
 npm run tokens:check    # CI 用：生成物是否过期 / 是否越出调色板
 npm run typecheck       # core + contract + bff
-npm run test            # 219 个单测
+npm run test            # 230 个单测
 npm run lint            # 设计约束门禁
 npm run perf:gate       # 一屏体积 + 纽约 9 预警最坏夹具 + 请求数 + 真机基准报告（若有）
 python3 design/shoot.py # 重出 7 张效果图（需 playwright chromium）

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildHeroLine, buildSmartInsights, buildUvPlan, tidyNarrative, uvGuidance, type InsightInput } from '../apps/mobile/src/lib/insights.js';
+import { buildHeroLine, buildSmartInsights, buildUvPlan, quietAirSuggestion, tidyNarrative, uvGuidance, type InsightInput } from '../apps/mobile/src/lib/insights.js';
 
 const base: InsightInput = {
   now: new Date('2026-12-22T02:00:00Z'), timezone: 'Asia/Shanghai', minTemp: 10, maxTemp: 17,
@@ -20,9 +20,40 @@ test('明日高概率降水只生成一张带伞卡，不再复制气温与天�
   assert.match(items[0]?.detail ?? '', /60%/);
 });
 
-test('紫外线与空气质量由各自模块承担，不再进入轮播', () => {
+test('紫外线不进入轮播；空气建议只在 AQI≥100 时出现一句', () => {
   const items = buildSmartInsights({ ...base, nextDayPop: 0, peakPop: 0, uvIndex: 9 });
   assert.equal(items.length, 0);
+  const haze = buildSmartInsights({ ...base, nextDayPop: 0, peakPop: 0, uvIndex: 1, aqi: 113 });
+  assert.equal(haze.filter((item) => item.id === 'air').length, 1);
+  assert.match(haze.find((item) => item.id === 'air')?.detail ?? '', /口罩|户外|开窗/);
+  assert.equal(quietAirSuggestion(113)?.includes('口罩'), true);
+  assert.equal(buildSmartInsights({ ...base, nextDayPop: 0, peakPop: 0, aqi: 40 }).some((item) => item.id === 'air'), false);
+  assert.equal(quietAirSuggestion(40), null);
+});
+
+test('通勤建议按地点时区判断周末，而不是设备时区', () => {
+  const upcoming = hoursFrom('2026-12-26T00:00:00Z', [0.1, 0.2, 0.4, 0.8, 0.3, 0.1]);
+  const shanghaiSaturdayMorning = buildSmartInsights({
+    ...base,
+    now: new Date('2026-12-26T00:10:00Z'),
+    timezone: 'Asia/Shanghai',
+    nextDayPop: 0.1,
+    peakPop: 0.1,
+    upcoming,
+  }).find((item) => item.id === 'commute');
+  assert.equal(shanghaiSaturdayMorning?.eyebrow, '出门前');
+  assert.match(shanghaiSaturdayMorning?.title ?? '', /出门可以带上/);
+
+  const newYorkFridayEvening = buildSmartInsights({
+    ...base,
+    now: new Date('2026-12-26T00:10:00Z'),
+    timezone: 'America/New_York',
+    nextDayPop: 0.1,
+    peakPop: 0.1,
+    upcoming,
+  }).find((item) => item.id === 'commute');
+  assert.equal(newYorkFridayEvening?.eyebrow, '下班前');
+  assert.equal(newYorkFridayEvening?.title, '出门带上：雨伞');
 });
 
 test('缺测降水不生成零概率或明日无雨卡', () => {

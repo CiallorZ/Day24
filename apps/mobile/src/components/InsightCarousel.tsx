@@ -48,7 +48,7 @@ export function InsightCarousel({ items, onAction }: { items: SmartInsight[]; on
   });
   const style = useAnimatedStyle(() => ({ opacity: progress.value, transform: [{ translateX: (1 - progress.value) * 12 }] }));
   if (!active) return null;
-  const icon = active.id === 'commute' ? 'layers' : active.id === 'rain' ? 'umbrella' : 'thermometer';
+  const icon = active.id === 'commute' ? 'layers' : active.id === 'rain' ? 'umbrella' : active.id === 'air' ? 'air' : 'thermometer';
 
   return (
     <View>

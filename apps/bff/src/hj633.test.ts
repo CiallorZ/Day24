@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { iaqiHj633, primaryPollutantHj633, withPrimaryPollutant } from './hj633.js';
+import { iaqiHj633, primaryPollutantHj633, so2SlidingAverage24h, withPrimaryPollutant } from './hj633.js';
 
 test('HJ 633 IAQI 在分档端点上对齐国标指数', () => {
   assert.equal(iaqiHj633('pm2_5', 35), 50);
@@ -8,6 +8,17 @@ test('HJ 633 IAQI 在分档端点上对齐国标指数', () => {
   assert.equal(iaqiHj633('o3', 160), 50);
   assert.equal(iaqiHj633('o3', 200), 100);
   assert.equal(iaqiHj633('co', 5), 50);
+});
+
+test('SO₂ 24 小时分档延伸到 IAQI 500，1000 µg/m³ 插值为 225 而不是封顶 200', () => {
+  assert.equal(iaqiHj633('so2', 800, '24h'), 200);
+  assert.equal(iaqiHj633('so2', 1000, '24h'), 225);
+  assert.equal(iaqiHj633('so2', 1600, '24h'), 300);
+  assert.equal(iaqiHj633('so2', 2100, '24h'), 400);
+  assert.equal(iaqiHj633('so2', 2620, '24h'), 500);
+  assert.equal(iaqiHj633('so2', 1000, '1h'), 200);
+  assert.equal(so2SlidingAverage24h(Array(24).fill(1000)), 1000);
+  assert.equal(so2SlidingAverage24h(Array(12).fill(1000)), undefined);
 });
 
 test('AQI 不超过 50 时不标识首要污染物，超过后取 IAQI 最大项', () => {

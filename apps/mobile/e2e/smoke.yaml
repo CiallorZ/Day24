@@ -17,11 +17,11 @@ appId: app.day24.mobile
 
 # 空气详情：快捷入口只负责滚到下方数据卡，不复制一份 AQI 弹层
 - tapOn: "空气质量，查看详情"
+- assertVisible: "空气质量"
 - assertVisible: "监测数据.*"
 - assertVisible: "SO2"
 - assertVisible: "CO"
 - takeScreenshot: e2e/screens/01-air-detail
-- tapOn: "好"
 
 # 逐时：曲线 + 风向盘
 - tapOn: "逐时"

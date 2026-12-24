@@ -15,6 +15,41 @@ export const SOURCE_INFO: Record<SourceId, { name: string; url: string; weight: 
   cams: { name: 'Copernicus CAMS', url: 'https://atmosphere.copernicus.eu/', weight: 0.4 },
 };
 
+/** 区域权重在框缘做 1.5° 线性过渡，框内保持原权重，过渡带外回到区外底权。 */
+export const REGION_WEIGHT_RAMP_DEG = 1.5;
+
+function edgeMembership(value: number, min: number, max: number, ramp = REGION_WEIGHT_RAMP_DEG): number {
+  if (!Number.isFinite(value)) return 0;
+  if (value >= min && value <= max) return 1;
+  if (value <= min - ramp || value >= max + ramp) return 0;
+  if (value < min) return (value - (min - ramp)) / ramp;
+  return (max + ramp - value) / ramp;
+}
+
+function boxMembership(
+  lat: number,
+  lon: number,
+  box: { latMin: number; latMax: number; lonMin: number; lonMax: number },
+): number {
+  return Math.min(
+    edgeMembership(lat, box.latMin, box.latMax),
+    edgeMembership(lon, box.lonMin, box.lonMax),
+  );
+}
+
+const EAST_ASIA_BOX = { latMin: 17, latMax: 54.5, lonMin: 73, lonMax: 135.1 };
+const NORDIC_BOX = { latMin: 54, latMax: 81.5, lonMin: -25, lonMax: 32 };
+
+/** 彩云 / 和风的局地优势区，与和风分钟降水覆盖同一框。框内为 1，框缘 1.5° 内线性下降。 */
+export function eastAsiaMembership(lat: number, lon: number): number {
+  return boxMembership(lat, lon, EAST_ASIA_BOX);
+}
+
+/** 挪威气象局区域模式优势区。框内为 1，框缘 1.5° 内线性下降。 */
+export function nordicMembership(lat: number, lon: number): number {
+  return boxMembership(lat, lon, NORDIC_BOX);
+}
+
 /** 彩云 / 和风的局地优势区，与和风分钟降水覆盖同一框。 */
 export function inEastAsiaServiceArea(lat: number, lon: number): boolean {
   return lat >= 17 && lat <= 54.5 && lon >= 73 && lon <= 135.1;
@@ -36,16 +71,16 @@ export function inNwsServiceArea(lat: number, lon: number): boolean {
 
 /** 这个点上，该来源有多少票。主锚始终高于辅锚，辅锚高于区外模式。 */
 export function sourceWeight(id: SourceId, lat: number, lon: number): number {
-  const eastAsia = inEastAsiaServiceArea(lat, lon);
+  const eastAsia = eastAsiaMembership(lat, lon);
   switch (id) {
     case 'caiyun':
-      return eastAsia ? 1.6 : 1.2;
+      return 1.2 + eastAsia * (1.6 - 1.2);
     case 'qweather':
-      return eastAsia ? 1.05 : 0.72;
+      return 0.72 + eastAsia * (1.05 - 0.72);
     case 'nws':
       return inNwsServiceArea(lat, lon) ? 1 : 0.25;
     case 'met-norway':
-      return inNordicServiceArea(lat, lon) ? 1 : 0.35;
+      return 0.35 + nordicMembership(lat, lon) * (1 - 0.35);
     case 'open-meteo':
       return 0.3;
     case 'cams':
@@ -88,8 +123,11 @@ function leadFactor(role: SourceRole, leadHours: number): number {
  */
 export function leadWeight(id: SourceId, lat: number, lon: number, leadHours = 0): number {
   const base = sourceWeight(id, lat, lon);
-  if (id === 'met-norway' && !inNordicServiceArea(lat, lon)) {
-    return base * 0.5 * Math.exp(-Math.max(0, leadHours) / 36);
+  if (id === 'met-norway') {
+    const nordic = nordicMembership(lat, lon);
+    const official = base * leadFactor('official', leadHours);
+    const model = base * 0.5 * Math.exp(-Math.max(0, leadHours) / 36);
+    return official * nordic + model * (1 - nordic);
   }
   return base * leadFactor(sourceRole(id, lat, lon), leadHours);
 }

@@ -50,7 +50,10 @@ BFF 同时承担推送订阅与扫描，客户端不持有任何推送密钥：
 | `POST /v1/push/run` | 手动扫描一次，需 `Authorization: Bearer <PUSH_ADMIN_KEY>` |
 
 - `wrangler.toml` 已配置 `*/5 * * * *` cron，`scheduled()` 调用 `runPushSweep()`。
-- 订阅与状态以 `push:sub:<sha256(token)>`、`push:state:<sha256(token)>` 存入 KV；订阅 180 天、状态 30 天，关闭两个偏好或回执确认令牌失效时清理。
+- 订阅与状态以 `push:sub:<sha256(token)>`、`push:state:<sha256(token)>` 存入 KV，键名不含原始 Expo/UPA 令牌；订阅 180 天、状态 30 天，关闭两个偏好或回执确认令牌失效时清理。
+- 配置 `PUSH_TOKEN_ENCRYPTION_KEY` 后，订阅值里的令牌以 AES-256-GCM 写成 `enc:v1:<iv>:<ciphertext>`。密钥可以是 32 字节标准 Base64，或任意字符串（服务端取其 SHA-256 作为 32 字节密钥）。解密失败或密文被篡改时丢弃该订阅，不回退明文。未配置该密钥时本地/测试仍可写入明文令牌；**生产开启真实推送前必须配置**。
+- 订阅/退订在 `PUSH_AUTH_REQUIRED=1`，或已配置 `CLIENT_KEY` / `PUSH_SIGNING_SECRET` 时，要求请求头 `x-day24-client` 与密钥恒时匹配。本地与单测未配置这些项时保持开放，避免打断现有客户端。`CLIENT_KEY` 未配置时普通 `/v1/screen` 仍保持开放。
+- 定时扫描按 KV `list` 游标完整翻页，不再在约 1 万条处截断。扫描前用 KV 租约锁避免同 colo 重叠执行；KV 是最终一致的，若以后需要全球严格单飞，再单独接入 Durable Object，当前不添加未开通的 DO 绑定。Expo / 统一推送 / 天气取数均带超时，单次失败记入摘要后继续。扫描结束返回 `scanned` / `sent` / `skipped` / `failed` / `deadLetterCount`，永久失效令牌计入死信并清理，日志不写原始令牌。
 - 扫描复用 `getScreenBundle()` 的 0.01° 网格缓存与同轮请求合并；天气全部失败时保留订阅、不写状态、不发推测内容。
 - 规则：按 `stepMinutes` 换算真实短时降水，降雨持续 5 分钟且在未来 15 分钟内提前提醒，雨停需连续 10 分钟干燥；15 分钟粒度文案带「约」；预警按 ID 去重、升级合并、过期忽略；每日最多 4 条、同类冷却 30 分钟、22:30–07:00 静默，仅红色预警绕过静默。
 - Expo 发送支持最多 100 条批量、临时错误重试、票据回执查询及 `DeviceNotRegistered` / `MismatchSenderId` / `InvalidPushToken` 清理。
@@ -60,6 +63,8 @@ BFF 同时承担推送订阅与扫描，客户端不持有任何推送密钥：
 ```bash
 npx wrangler secret put EXPO_PUSH_ACCESS_TOKEN   # 可选；Expo 开启 Enhanced Push Security 时配置
 npx wrangler secret put PUSH_ADMIN_KEY           # 可选；允许手动触发 /v1/push/run
+npx wrangler secret put PUSH_TOKEN_ENCRYPTION_KEY  # 生产开启真实推送前必须配置
+npx wrangler secret put PUSH_SIGNING_SECRET        # 可选；订阅接口专用密钥
 npx wrangler secret put UPA_APP_ID               # 统一推送联盟 / 个推
 npx wrangler secret put UPA_APP_KEY
 npx wrangler secret put UPA_MASTER_SECRET
@@ -69,13 +74,13 @@ npx wrangler secret put UPA_MASTER_SECRET
 
 ## 已部署环境
 
-生产地址为 `https://day24-bff.io2oul.workers.dev`。`DAY24_CACHE` 使用正式 KV。生产 Worker 已运行多源 + 和风 5 分钟短时降水 + 海平面气压构建。GitHub `main` 在 Wave 1 合并后缓存键为 `screen:v11:multi-source:*`；本 Wave 2 分支升至 `screen:v12:multi-source:*`，需合并并重新部署后才在线上生效。定位时区走 `GET /v1/place/tz?lat&lon`。彩云凭据和认证模式保存在 Worker secrets，客户端只接收聚合后的天气数据。
+生产地址为 `https://day24-bff.io2oul.workers.dev`。`DAY24_CACHE` 使用正式 KV。生产 Worker 已运行多源 + 和风 5 分钟短时降水 + 海平面气压构建。GitHub `main` 已合并 Wave 2 PR #5（`8417954`），缓存键为 `screen:v12:multi-source:*`。Wave 3 源码尚未部署。定位时区走 `GET /v1/place/tz?lat&lon`。彩云凭据和认证模式保存在 Worker secrets，客户端只接收聚合后的天气数据。
 
 2026-12-24 只读复核：健康检查 200；拉萨气压约 1016 hPa（海平面订正）；北京短时降水为和风 5 分钟粒度；纽约 9 条 NWS 预警时整包约 35 KB 原始 / 6.6 KB gzip，超过 6 KB 预算。Wave 1 在一屏响应里截断过长预警正文，全文改由 `GET /v1/alert` 按需读取。
 
 `CLIENT_KEY` 目前仍是可选：未配置时普通 `/v1/screen` 保持开放，避免已安装且未内置密钥的 `v1.2.0` APK 被 401。匿名 `x-day24-refresh: 1` 按 IP + 0.01° 网格限流（每分钟 3 次），超额后忽略 bypass、改走缓存。完整强制 `CLIENT_KEY` 的上线顺序：先发布带 `EXPO_PUBLIC_CLIENT_KEY` 的安装包，再执行 `wrangler secret put CLIENT_KEY`，然后部署 Worker。在那之前不要单独打开生产 `CLIENT_KEY`。
 
-`PUSH_ADMIN_KEY`、`EXPO_PUSH_ACCESS_TOKEN`、`UPA_*` 仍待配置；真实系统推送送达尚未验收。和风 JWT 已能在生产参与融合与 5 分钟短时降水。Wave 1 的超时、刷新限流与预警压缩需合并并部署后才改变线上行为。
+`PUSH_ADMIN_KEY`、`EXPO_PUSH_ACCESS_TOKEN`、`UPA_*`、`PUSH_TOKEN_ENCRYPTION_KEY` 仍待配置；真实系统推送送达尚未验收。和风 JWT 已能在生产参与融合与 5 分钟短时降水。Wave 3 的推送加密、扫描翻页与锁需合并并部署后才改变线上行为。生产 Worker 部署仍待进行。
 
 App 禁止明文 HTTP。生产默认连接 `https://day24-bff.io2oul.workers.dev`，也可用 `EXPO_PUBLIC_BFF_URL` 覆盖。局域网 HTTP 仅限临时测试构建，在仓库外的构建副本单独开启，不把该网络配置带回主工程。
 

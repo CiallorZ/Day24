@@ -38,6 +38,15 @@ export interface Env {
   EXPO_PUSH_RECEIPTS_URL?: string;
   EXPO_PUSH_ACCESS_TOKEN?: string;
   PUSH_ADMIN_KEY?: string;
+  /** 为 `1` 时，即使未配置 CLIENT_KEY 也强制校验订阅/退订。 */
+  PUSH_AUTH_REQUIRED?: string;
+  /** 可选的订阅专用密钥；未配置时回退到 CLIENT_KEY。 */
+  PUSH_SIGNING_SECRET?: string;
+  /**
+   * 推送令牌静态加密密钥。接受 32 字节标准 Base64，或任意字符串（内部做 SHA-256）。
+   * 生产开启真实推送前必须配置；未配置时本地/测试仍可写明文令牌。
+   */
+  PUSH_TOKEN_ENCRYPTION_KEY?: string;
   /** 统一推送联盟成员通道。默认走个推 REST v2，由个推转发到厂商统一推送。 */
   UPA_APP_ID?: string;
   UPA_APP_KEY?: string;

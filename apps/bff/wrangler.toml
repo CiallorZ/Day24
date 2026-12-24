@@ -25,6 +25,10 @@ preview_id = "7f2ac6bcf80f45838093966a88ffed61"
 #     完整强制校验前，先发布带 EXPO_PUBLIC_CLIENT_KEY 的安装包。）
 #   wrangler secret put EXPO_PUSH_ACCESS_TOKEN（可选，Expo 推送安全模式）
 #   wrangler secret put PUSH_ADMIN_KEY（可选，手动触发 /v1/push/run）
+#   wrangler secret put PUSH_TOKEN_ENCRYPTION_KEY（生产开启真实推送前必须配置；
+#     32 字节标准 Base64，或任意字符串并由服务端 SHA-256 成 32 字节 AES 密钥）
+#   wrangler secret put PUSH_SIGNING_SECRET（可选；订阅/退订专用密钥，未配置时回退 CLIENT_KEY）
+#   PUSH_AUTH_REQUIRED=1 时即使未配置 CLIENT_KEY 也强制校验订阅接口
 #   wrangler secret put UPA_APP_ID（统一推送联盟 / 个推）
 #   wrangler secret put UPA_APP_KEY
 #   wrangler secret put UPA_MASTER_SECRET
