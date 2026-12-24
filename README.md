@@ -4,26 +4,26 @@
 
 廿四时是一款克制、安静的天气 App。它用大数字、柔和光影和随天气变化的动效，回答今天、逐时、多日与日出日落这四个问题。
 
-[![Version](https://img.shields.io/badge/version-1.1.0%20dev-B4791F)](docs/22-push-notifications.md)
-[![Release](https://img.shields.io/badge/release-v1.0.0-B4791F)](https://github.com/CiallorZ/Day24/releases/tag/v1.0.0)
+[![Version](https://img.shields.io/badge/version-1.1.0-B4791F)](docs/22-push-notifications.md)
+[![Release](https://img.shields.io/badge/release-v1.1.0-B4791F)](https://github.com/CiallorZ/Day24/releases/tag/v1.1.0)
 [![CI](https://github.com/CiallorZ/Day24/actions/workflows/ci.yml/badge.svg)](https://github.com/CiallorZ/Day24/actions/workflows/ci.yml)
 [![Expo SDK 58](https://img.shields.io/badge/Expo-SDK_58-1B1B1B)](https://expo.dev/)
 
-[下载 Android 体验版 v1.0.0](https://github.com/CiallorZ/Day24/releases/tag/v1.0.0) · [远程推送开发进展](docs/22-push-notifications.md) · [查看开发进度](docs/09-dev-plan.md) · [阅读设计规范](DESIGN.md)
+[下载 Android 体验版 v1.1.0](https://github.com/CiallorZ/Day24/releases/tag/v1.1.0) · [远程推送开发进展](docs/22-push-notifications.md) · [查看开发进度](docs/09-dev-plan.md) · [阅读设计规范](DESIGN.md)
 
 产品规格 v2.0 已归档，当前实施对照见 [`docs/10-product-spec-v2.md`](docs/10-product-spec-v2.md)。
 
 ![廿四时产品界面](mockups/gallery-light.png)
 
-## 1.1 开发进展（未发布）
+## 1.1 版本
 
-当前开发分支已升级为 `1.1.0 (10)`，重点是远程降雨与天气预警推送。该版本尚未打包 APK 或创建 Release，下方仍可下载已发布的 `1.0.0 (9)`。
+`1.1.0 (10)` 已发布，重点是远程降雨与天气预警推送、当前天气现象口径统一与液态玻璃细节打磨。Android 体验包见 [v1.1.0 Release](https://github.com/CiallorZ/Day24/releases/tag/v1.1.0)。
 
 - **远程降雨提醒**。BFF 每 5 分钟读取真实短时降水：优先彩云分钟级，当前套餐未返回时由 Open-Meteo `minutely_15` 提供 15 分钟粒度兜底（换算为 mm/h，文案用「约 N 分钟后」）；未来 15 分钟内持续至少 5 分钟降雨时提前提醒，连续 10 分钟干燥时提醒雨快停 / 已停，短暂阵雨和短暂放晴不误报。
 - **官方预警推送**。按预警 ID 去重、等级升级合并、过期忽略；红色预警绕过 22:30–07:00 静默，其余预警与降雨遵守静默、每日最多 4 条、同类 30 分钟冷却。
 - **设置与深链**。设置页新增「消息推送」中的降雨提醒与天气预警开关，仅主动开启时申请权限；点击通知可直达 `/hourly`、`/alert/[id]` 或 `/sun`，URL 经白名单校验。
 - **隐私与容错**。服务端以 SHA-256 哈希作订阅键、坐标取整到约 1 公里；Expo 回执自动清理失效令牌，天气源失败保留订阅不推送推测内容，KV 读取故障不误删订阅。
-- **验证与边界**。143 项仓库测试、21 项移动端 Jest、TypeScript、Debug/Release Manifest 合并、Android Hermes 导出与 Worker dry-run 通过；生产 Worker 已部署并注册 5 分钟 cron，北京返回 15 分钟短时降水兜底，新加坡真实降雨与纽约 3 条 NWS 预警均通过线上 bundle 研判。真实系统推送送达尚待配置 EAS projectId、Android `google-services.json`、iOS APNs 凭据与 Worker `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN`，详见 [`docs/22-push-notifications.md`](docs/22-push-notifications.md)。
+- **验证与边界**。162 项仓库测试、38 项移动端 Jest、TypeScript、Debug/Release Manifest 合并、Android Hermes 导出与 Worker dry-run 通过；生产 Worker 已部署（`860ed427-dea7-49d4-aeb5-0562851e0f84`）并注册 5 分钟 cron，北京返回 15 分钟短时降水兜底，新加坡真实降雨与纽约 3 条 NWS 预警均通过线上 bundle 研判。真实系统推送送达尚待配置 EAS projectId、Android `google-services.json`、iOS APNs 凭据与 Worker `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN`，详见 [`docs/22-push-notifications.md`](docs/22-push-notifications.md)。
 
 ## 1.0 版本
 
@@ -48,9 +48,7 @@ v1.0.0（build 9）是一次面向正式体验的模块级整理：首页只保�
 
 ### Android 预览包
 
-`1.1.0` 远程推送版本尚未打包；当前可下载的是已发布的 `1.0.0 (9)` 稳定体验包，不包含远程降雨 / 预警推送。
-
-在 [v1.0.0 Release](https://github.com/CiallorZ/Day24/releases/tag/v1.0.0) 下载 `Day24-v1.0.0-build9-production-arm64.apk`。这是 Release 构建（Hermes 字节码，关闭 R8 压缩以与已走查候选包保持一致），仅含 arm64-v8a，使用 debug 签名，适合真机体验与产品走查。
+在 [v1.1.0 Release](https://github.com/CiallorZ/Day24/releases/tag/v1.1.0) 下载 `Day24-v1.1.0-build10-production-arm64.apk`（30,565,428 字节 / 29.15 MiB，SHA-256 `C13E0BD690E4B94FF0AC959E63FFDAE62B8B9C7AE44D931E5BB546AB566A2A8C`）。这是 Release 构建（Hermes 字节码，关闭 R8 压缩以与已走查候选包保持一致），仅含 arm64-v8a，使用 debug 签名，适合真机体验与产品走查。
 
 该包适用于 arm64 Android 设备，默认连接生产 BFF `https://day24-bff.io2oul.workers.dev` 获取彩云、Open-Meteo、MET Norway、NOAA NWS 与 CAMS 的真实融合天气，断网时回退最近真实快照。它用于产品体验和开发验收，不是应用商店生产包。历史本地示例包见 [v0.2.2 Release](https://github.com/CiallorZ/Day24/releases/tag/v0.2.2)。
 
@@ -89,7 +87,7 @@ npx tsc -p tsconfig.json --noEmit
 npm test -- --runInBand
 ```
 
-当前基线包含 143 项仓库测试和 21 项移动端 Jest 测试，以及设计令牌、类型、设计约束和性能预算检查。
+当前基线包含 162 项仓库测试和 38 项移动端 Jest 测试，以及设计令牌、类型、设计约束和性能预算检查。
 
 ### 接入真实天气
 
@@ -113,10 +111,10 @@ EXPO_PUBLIC_BFF_URL=https://day24-bff.io2oul.workers.dev
 | 今日长页面滚动 | 彩云真实数据版 8 次手势无超过 20ms 的帧完成耗时，最大 16.37ms |
 | 标签切换 | 仍有转场慢帧，彩云版最大帧完成耗时 68.36ms，继续优化 |
 | Android 生产走查 | x86_64 API 36 模拟器连接生产 BFF 通过 `production.yaml`，深色全屏通过 `release.yaml`；ARM 实体机待连接 |
-| 响应体积 | 示例聚合响应 17.0 KB 原始 / 3.29 KB gzip，预算 6 KB |
+| 响应体积 | 示例聚合响应 17.0 KB 原始 / 3.04 KB gzip，预算 6 KB |
 | 真实上游 | 北京、香港、佛山、新加坡彩云响应通过共享契约，48 小时与当前套餐 3 日数据完整 |
 | 远程推送 | 契约、BFF 订阅/退订/5 分钟 cron、按步长换算的降雨与预警状态机、设置页双开关、Android 通知渠道与深链完成；Open-Meteo 15 分钟短时降水兜底已上线；真实系统送达待外部 EAS/FCM/APNs 凭据 |
-| 自动化检查 | 143 项仓库测试、21 项移动端 Jest 测试及 CI 门禁通过；Debug/Release Manifest 合并、Android Hermes 导出与 Worker dry-run 通过 |
+| 自动化检查 | 162 项仓库测试、38 项移动端 Jest 测试及 CI 门禁通过；Debug/Release Manifest 合并、Android Hermes 导出与 Worker dry-run 通过 |
 
 测量口径和限制见 [`docs/06-performance.md`](docs/06-performance.md)，原始摘要见 [`reports/perf/2026-12-22-2509FPN0BC-caiyun.json`](reports/perf/2026-12-22-2509FPN0BC-caiyun.json) 与 [`reports/perf/2026-12-22-2509FPN0BC-weather-v2.json`](reports/perf/2026-12-22-2509FPN0BC-weather-v2.json)。彩云版实测 PSS 487244KB，内存尚未达标。当前数据不替代 Hermes JS 采样，也不代表低端 Android 或 iOS 的表现。
 
@@ -136,12 +134,12 @@ scripts/              设计约束和性能门禁
 
 ## 发布状态与边界
 
-- 生产 BFF 已部署至 `https://day24-bff.io2oul.workers.dev`，使用 KV 缓存和 Worker secrets。当前线上为 `1.1.0` 开发版（Version ID `d35cfb14-a665-4d35-b92a-eaa5d03b05ac`），推送路由与 5 分钟 cron 已生效；`PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN` 与 EAS / FCM / APNs 配置待补齐后验收真实送达。
-- `1.0.0 (9)` arm64 发布包连接生产 HTTPS 域名，关闭明文流量与 localhost 测试例外。
-- v1.0.0 为 Release 构建（关闭 R8 压缩，保留 Hermes 字节码），但仍使用 debug 签名；正式应用商店签名尚未配置。
+- 生产 BFF 已部署至 `https://day24-bff.io2oul.workers.dev`，使用 KV 缓存和 Worker secrets。当前线上为 `1.1.0`（Version ID `860ed427-dea7-49d4-aeb5-0562851e0f84`），推送路由与 5 分钟 cron 已生效；`PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN` 与 EAS / FCM / APNs 配置待补齐后验收真实送达。
+- `1.1.0 (10)` arm64 发布包连接生产 HTTPS 域名，关闭明文流量与 localhost 测试例外。
+- v1.1.0 为 Release 构建（关闭 R8 压缩，保留 Hermes 字节码），但仍使用 debug 签名；正式应用商店签名尚未配置。
 - iOS 工程代码已具备，但尚未进行真机构建与验收。
 - 像素级视觉回归、Maestro、Hermes JS 采样和更多设备覆盖仍在任务队列中。
-- 1.1.0 远程推送代码、单测与 Worker 部署已完成，线上真实 bundle 已验证降雨与预警研判；真实送达、点击深链与系统渠道展示仍需配置 EAS projectId、Android `google-services.json`、iOS APNs 凭据与 Worker 推送 secrets 后验收。
+- 1.1.0 远程推送代码、单测与 Worker 部署已完成，线上真实 bundle 已验证降雨与预警研判；真实送达、点击深链与系统渠道展示仍需配置 EAS projectId、Android `google-services.json`、iOS APNs 凭据与 Worker 推送 secrets 后验收。代码审查记录见 [`docs/23-v1.1.0-code-review.md`](docs/23-v1.1.0-code-review.md)。
 - 生产发布仍需配置正式签名、商店素材、Sentry / EAS Update 等账号能力。
 
 版本记录见 [`CHANGELOG.md`](CHANGELOG.md)，后续计划见 [`docs/07-roadmap.md`](docs/07-roadmap.md)。贡献或继续开发前，请先阅读 [`AGENTS.md`](AGENTS.md)。

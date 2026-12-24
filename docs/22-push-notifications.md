@@ -1,6 +1,6 @@
 # 22 · 远程降雨与预警推送
 
-> 对应基线：`1.1.0 (10)` 开发分支。  
+> 对应基线：`1.1.0 (10)` 发布版本。
 > 范围：远程降雨开始/停止提醒、官方天气预警与升级提醒、订阅与退订、定时扫描、通知深链、设置入口与隐私说明。  
 > 结论：代码、单测、Android Manifest 合并、Hermes 导出与生产 Worker 部署已完成，短时降水与预警研判已用生产真实 bundle 验证；**真实系统推送送达尚未验收**，因为当前缺少 EAS projectId、Android FCM `google-services.json`、iOS APNs 凭据，Worker 的 `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN` 也尚未配置。
 
@@ -146,7 +146,7 @@ App 在前台时由 `setNotificationHandler` 展示通知，只有 `alert` / `al
 
 ### 6.1 Worker
 
-生产 Worker 已于 2026-12-23 部署（Version ID `d35cfb14-a665-4d35-b92a-eaa5d03b05ac`），当前仅配置彩云密钥；以下推送 secrets 待配置，配置时会由 Wrangler 自动生成新的 Worker 版本：
+生产 Worker 已部署（Version ID `860ed427-dea7-49d4-aeb5-0562851e0f84`），当前仅配置彩云密钥；以下推送 secrets 待配置，配置时会由 Wrangler 自动生成新的 Worker 版本：
 
 ```bash
 cd apps/bff
@@ -197,10 +197,10 @@ curl -X POST "https://day24-bff.io2oul.workers.dev/v1/push/run" \
 已执行并通过：
 
 ```bash
-npm run ci                         # tokens / typecheck / 143 tests / lint / perf gate
+npm run ci                         # tokens / typecheck / 162 tests / lint / perf gate
 cd apps/mobile
 npx tsc -p tsconfig.json --noEmit
-npm test -- --runInBand            # 4 suites, 21 tests
+npm test -- --runInBand            # 9 suites, 38 tests
 npx expo export --platform android --output-dir D:\Codex\day24-push-export-check
 cd ..\bff
 npx wrangler deploy --dry-run --outdir D:\Codex\day24-push-worker-check
@@ -215,14 +215,14 @@ cd apps/mobile/android
 
 结果：
 
-- 根工程 143 项测试通过（新增 15 分钟降水映射、融合兜底与推送步长用例）；移动端 21 项 Jest 通过；TypeScript 通过。
-- 一屏响应 17.0 KB 原始 / 3.29 KB gzip，路由 6 个（推送 3），首屏请求数 1。
+- 根工程 162 项测试通过（新增 15 分钟降水映射、融合兜底、推送步长与现象口径用例）；移动端 38 项 Jest 通过；TypeScript 通过。
+- 一屏响应 17.0 KB 原始 / 3.04 KB gzip，路由 6 个（推送 3），首屏请求数 1。
 - Debug / Release 合并 Manifest 均包含 `POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`、`ExpoFirebaseMessagingService`、Firebase icon/color 元数据，版本为 `1.1.0 (10)`；未引入精确定位或后台定位权限。
 - Android Hermes 导出成功（bundle 5.6 MB）；Debug / Release 资源处理通过；Worker dry-run 成功（263.30 KiB / gzip 54.78 KiB）。
 
 2026-12-23 生产部署与真实数据研判：
 
-- Worker 已部署 `day24-bff`（Version ID `d35cfb14-a665-4d35-b92a-eaa5d03b05ac`），`*/5 * * * *` cron 已注册；生产健康检查 200。
+- Worker 已部署 `day24-bff`（Version ID `860ed427-dea7-49d4-aeb5-0562851e0f84`），`*/5 * * * *` cron 已注册；生产健康检查 200。
 - 生产 `/v1/screen` 北京响应：`minutelyAvailable=true`、`stepMinutes=15`、`source=open-meteo`、9 个点、描述「未来两小时没有明显降水。」，Open-Meteo 来源 detail 为「短时降水按 15 分钟粒度兜底」；`alertsAvailable=true`。
 - 生产 `/v1/screen` 新加坡响应（真实降雨中）：`minutely.description="当前有小雨，预计约 90 分钟后转停。"`，`planPushNotifications` 产出 `rain_start`「开始下雨了」，正文含地点、强度、90 分钟持续时长与签名。
 - 生产 `/v1/screen` 纽约响应返回 3 条官方 NWS 预警；用白天时间调用 `planPushNotifications` 产出最高等级 `alert` 草稿（橙色 Flood Watch），深链为按编码 ID 的 `day24://alert/...`。
