@@ -73,3 +73,5 @@ npm test -- --runInBand
 ## 构建产物
 
 Android 开发预览由 `assembleRelease` 产出。当前 Gradle release 配置使用 debug 签名，适合内部体验，正式发布需配置独立签名密钥。Android 13+ 的局部 AGSL 玻璃在 `modules/day24-glass` 中实现；API 31–32 及低内存设备沿用原有降级。远程通知配置要求在构建前放入 `google-services.json` 并设置 Expo projectId。
+
+手动打 arm64 体验包：在 GitHub Actions 运行 `.github/workflows/android-apk.yml`（仅 `workflow_dispatch`）。默认连接生产 HTTPS BFF，产物为 debug 签名的 `arm64-v8a` Release APK，可从该次运行的 Artifacts 下载。
