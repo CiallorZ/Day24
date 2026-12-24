@@ -30,6 +30,15 @@ test('正常多源分歧按可靠性加权', () => {
   assert.deepEqual(result.rejected, []);
 });
 
+test('高权重离群值不能把自己设成中心', () => {
+  const result = robustEstimate([
+    { source: 'local-a', value: 10, weight: 0.35 },
+    { source: 'local-b', value: 11, weight: 0.3 },
+    { source: 'official-wild', value: 40, weight: 1 },
+  ], 3)!;
+  assert.deepEqual(result.rejected, ['official-wild']);
+  assert.ok(result.value > 10 && result.value < 11);
+});
 test('非法数值不参与估计，空输入没有伪造回退值', () => {
   assert.equal(robustEstimate([{ source: 'bad', value: Number.NaN, weight: 1 }], 3), null);
   assert.equal(robustEstimate([], 3), null);

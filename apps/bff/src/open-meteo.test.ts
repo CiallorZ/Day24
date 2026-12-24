@@ -48,8 +48,8 @@ test('融合在小分歧时加权，补充紫外线与阵风并保留完整预�
   secondary.days = secondary.days.slice(0, 1).map((day) => ({ ...day, date: primary.days[0]!.date }));
   secondary.days.push({ ...secondary.days[0]!, date: '2099-01-01' });
   const fused = fuseBundles(primary, secondary, data);
-  assert.equal(fused.current.temperature, 20.5);
-  assert.equal(fused.current.wind.degree, 355);
+  assert.equal(fused.current.temperature, 20.3);
+  assert.equal(fused.current.wind.degree, 353);
   assert.equal(fused.current.wind.gust, 31);
   assert.equal(fused.current.uvIndex, 6);
   assert.equal(fused.days.length, 2);
@@ -227,8 +227,8 @@ test('融合时实况小雨会校正另一来源的短时序列首点，避免�
   dryData.forecast.minutely_15 = { time: times, precipitation: Array(9).fill(0) };
   const fused = fuseBundles(primary, buildOpenMeteoBundle(dryData, query, '佛山'), dryData);
   assert.equal(fused.current.condition, 'drizzle');
-  assert.equal(fused.current.precip.mmPerHour, 0.7);
-  assert.equal(fused.insights?.minutely?.precipitation[0], 0.7);
+  assert.equal(fused.current.precip.mmPerHour, 0.8);
+  assert.equal(fused.insights?.minutely?.precipitation[0], 0.8);
   assert.equal(fused.insights?.minutely?.description, '当前有小雨，预计约 15 分钟后转停。');
   assert.equal(ScreenBundle.safeParse(fused).success, true);
 });
