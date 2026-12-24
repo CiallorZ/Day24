@@ -84,7 +84,7 @@ export function SunScreen() {
             {polar ? (
               <T role="statement">{data.sun.polar === 'midnightSun' ? '太阳不会落下' : '太阳不会升起'}</T>
             ) : (
-              <Figure size="hero" pairs={[{ n: parts.h, u: 'h' }, { n: parts.m, u: 'm' }]} />
+              <Figure size="hero" pairs={[{ n: Number(parts.h), u: 'h', animate: true }, { n: Number(parts.m), u: 'm', animate: true }]} />
             )}
           </View>
           <T role="statement" style={{ marginTop: 6 }}>{polar ? '这一纬度今天没有日出日落' : detail?.statement}</T>

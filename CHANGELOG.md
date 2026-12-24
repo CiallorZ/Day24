@@ -1,5 +1,11 @@
 # 更新记录
 
+## 未发布
+
+- 补回生产 Worker 已运行、GitHub `main` 尚未收录的观测与气压口径：霾/雾在观测能见度落入上限时丢掉偏高的模式能见度；日最高覆盖实况与逐时；至少 6 小时且六成同现象时对齐日现象；按 HJ 633 补齐首要污染物；METAR 超时改为 6.5 s。
+- 新增海平面气压订正：和风与 MET Norway 保持原值；彩云本站气压按 Open-Meteo `pressure_msl / surface_pressure` 或静力学公式订正；METAR QNH 仅在海拔已知且低于 800 m 时投票；NWS 优先自带海平面气压；Open-Meteo 只贡献 `pressure_msl`。缓存键升至 `screen:v10`。
+- 今日主温度下始终显示「体感 · 风向风速」；逐时轴改为 `现在 / 12h / 24h / 36h / 48h`；降水柱按可见峰值缩放；曲线补 1pt 基线；日出时长 400 ms 从 0 计数；生活建议行尾恢复上游短指数；湿度、云量与降水概率保留三位小数。原型已同步，效果图待有 Playwright 的环境重出。
+
 ## 1.2.0 · 2026-12-24
 
 - 应用版本统一为 `1.2.0 (11)`，覆盖根包、移动端、`app.json`、iOS `buildNumber` 与 Android `versionCode` / `versionName`。
@@ -10,7 +16,7 @@
 - 下拉刷新绕过 5 分钟整屏缓存；整屏缓存按语言隔离；未配置来源静默；今日温度区间与曲线一致；逐时缺测保留空点，不再由相邻点补成连续数值。
 - Android 远程通知增加统一推送联盟通道：服务端按个推 REST v2 鉴权并调用 `/push/single/cid`，在线消息和厂商离线通道各带一条，点击载荷仍是现有 `day24://` 深链。订阅可带 `channel=upa` 与 16–64 位设备 CID。未配置 `UPA_APP_ID` / `UPA_APP_KEY` / `UPA_MASTER_SECRET` 时该订阅失败并保留，不会改投 Expo。客户端只在 Android 已有 CID（`EXPO_PUBLIC_UPA_CID` 或本地 `day24.push.upa.v1`）时走这条通道，否则仍用 Expo。个推原生 SDK、厂商参数和真实送达尚未接入。
 - 已构建 `Day24-v1.2.0-build11-production-arm64.apk`（30,569,632 字节 / 29.15 MiB，SHA-256 `6B8063935E46C19FF4951B7E2CB758251DA48C1A3AB2B03214E1B91BD49E0097`）：仅含 arm64-v8a，minSdk 24 / targetSdk 36，Release 变体（Hermes 字节码，关闭 R8 压缩），默认连接生产 HTTPS BFF 且禁用明文流量；构建使用 debug 签名，不用于应用商店上架。
-- 发布边界：本版本 APK 已打包但尚未创建 Git tag / GitHub Release；生产 Worker 仍为 v1.1.0 的 `860ed427-dea7-49d4-aeb5-0562851e0f84`，本版本的和风 JWT、统一推送联盟服务端通道、METAR 校正与融合调权尚未部署；EAS projectId、Android `google-services.json`、iOS APNs 凭据、和风 JWT、统一推送联盟密钥与 Worker `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN` 尚未配置，因此真实系统推送送达、点击深链与系统渠道展示尚未验收。
+- 发布边界：GitHub tag `v1.2.0` 与 Release 已发布。其后生产 Worker 已部署更新的多源 + 和风 5 分钟 + 海平面气压构建；EAS projectId、Android `google-services.json`、iOS APNs 凭据、统一推送联盟密钥与 Worker `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN` 尚未配置，因此真实系统推送送达、点击深链与系统渠道展示尚未验收。
 - 验证：`npm run ci` 全绿（176 项仓库测试，令牌同步、类型检查、0 条 lint 警告、一屏 17.0 KB 原始 / 3.30 KB gzip）；移动端 TypeScript 与 9 套 38 项 Jest 通过。
 
 ## 1.1.0 · 2026-12-24

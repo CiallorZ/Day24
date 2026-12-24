@@ -154,8 +154,9 @@ type AnimatedTextInputProps = {
 const AnimatedTextInput = Animated.createAnimatedComponent(TextInput) as unknown as ComponentType<AnimatedTextInputProps>;
 
 function CountUp({ value, style }: { value: number; style: TextStyle }) {
-  const progress = useSharedValue(value);
+  const progress = useSharedValue(0);
   useEffect(() => {
+    progress.value = 0;
     progress.value = withTiming(value, { duration: motion.duration.count });
   }, [value, progress]);
 
@@ -166,7 +167,7 @@ function CountUp({ value, style }: { value: number; style: TextStyle }) {
       underlineColorAndroid="transparent"
       allowFontScaling={false}
       animatedProps={props}
-      defaultValue={String(value)}
+      defaultValue="0"
       style={[style, { padding: 0 }]}
     />
   );

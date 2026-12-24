@@ -2,7 +2,7 @@ import { ScreenBundle, gridKey, type ScreenBundle as Bundle, type ScreenQuery } 
 import type { Env } from './types.js';
 import { buildFusedBundle } from './weather-fusion.js';
 
-export const SCREEN_CACHE_PREFIX = 'screen:v8:multi-source:';
+export const SCREEN_CACHE_PREFIX = 'screen:v10:multi-source:';
 export const SCREEN_CACHE_TTL = 300;
 
 const inflight = new Map<string, Promise<Bundle>>();

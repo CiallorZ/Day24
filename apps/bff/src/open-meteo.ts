@@ -23,6 +23,7 @@ export type OpenMeteoAir = {
 
 export type OpenMeteoForecast = {
   timezone: string;
+  elevation?: number;
   current: {
     time: number;
     temperature_2m: number;
@@ -34,6 +35,7 @@ export type OpenMeteoForecast = {
     weather_code: number;
     cloud_cover: number;
     surface_pressure: number;
+    pressure_msl?: number;
     wind_speed_10m: number;
     wind_direction_10m: number;
     wind_gusts_10m: number;
@@ -50,6 +52,7 @@ export type OpenMeteoForecast = {
     cloud_cover: Values;
     visibility: Values;
     surface_pressure: Values;
+    pressure_msl?: Values;
     wind_speed_10m: Values;
     wind_direction_10m: Values;
   };
@@ -76,8 +79,8 @@ export type OpenMeteoForecast = {
 
 export type OpenMeteoData = { forecast: OpenMeteoForecast; air?: OpenMeteoAir };
 
-const CURRENT = 'temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,is_day,precipitation,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m';
-const HOURLY = 'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,precipitation,weather_code,is_day,cloud_cover,visibility,surface_pressure,wind_speed_10m,wind_direction_10m';
+const CURRENT = 'temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,is_day,precipitation,weather_code,cloud_cover,surface_pressure,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m';
+const HOURLY = 'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,precipitation,weather_code,is_day,cloud_cover,visibility,surface_pressure,pressure_msl,wind_speed_10m,wind_direction_10m';
 const DAILY = 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant';
 const MINUTELY_STEP_MINUTES = 15;
 const MINUTELY_POINTS = 9;
@@ -116,7 +119,7 @@ const round = (value: number) => Math.round(value * 10) / 10;
 const at = (seconds: number) => new Date(seconds * 1000).toISOString();
 const number = (values: Values | undefined, index: number, fallback = 0) => values?.[index] ?? fallback;
 const optionalNumber = (values: Values | undefined, index: number) => values?.[index] ?? undefined;
-const ratio = (value: number | undefined) => value === undefined ? undefined : Math.max(0, Math.min(1, value / 100));
+const ratio = (value: number | undefined) => value === undefined ? undefined : Math.round(Math.max(0, Math.min(1, value / 100)) * 1000) / 1000;
 const temperature = (value: number, units: ScreenQuery['units']) => round(units === 'metric' ? value : value * 1.8 + 32);
 const speed = (value: number, units: ScreenQuery['units']) => round(units === 'metric' ? value : value * 0.621371);
 const amount = (value: number, units: ScreenQuery['units']) => round(units === 'metric' ? value : value / 25.4);
@@ -163,7 +166,7 @@ function mapHours(data: OpenMeteoData, query: ScreenQuery): HourPoint[] {
       humidity: ratio(optionalNumber(hourly.relative_humidity_2m, index)),
       cloudCover: ratio(optionalNumber(hourly.cloud_cover, index)),
       visibility: visibility === undefined ? undefined : distance(visibility, query.units),
-      pressure: optionalNumber(hourly.surface_pressure, index),
+      pressure: optionalNumber(hourly.pressure_msl, index) ?? optionalNumber(hourly.surface_pressure, index),
     };
   });
 }
@@ -258,9 +261,9 @@ export function buildOpenMeteoBundle(data: OpenMeteoData, query: ScreenQuery, na
   const currentWeather = reconcileCurrentWeather({
     observedAt, condition, text: WeatherText[condition],
     temperature: temperature(current.temperature_2m, query.units), feelsLike: temperature(current.apparent_temperature, query.units),
-    humidity: Math.max(0, Math.min(1, current.relative_humidity_2m / 100)), dewPoint: temperature(current.dew_point_2m, query.units),
-    pressure: round(current.surface_pressure), visibility: hours[0]?.visibility,
-    uvIndex: data.air?.current?.uv_index == null ? undefined : Math.max(0, Math.min(15, data.air.current.uv_index)), cloudCover: Math.max(0, Math.min(1, current.cloud_cover / 100)),
+    humidity: Math.round(Math.max(0, Math.min(1, current.relative_humidity_2m / 100)) * 1000) / 1000, dewPoint: temperature(current.dew_point_2m, query.units),
+    pressure: round(current.pressure_msl ?? current.surface_pressure), visibility: hours[0]?.visibility,
+    uvIndex: data.air?.current?.uv_index == null ? undefined : Math.max(0, Math.min(15, data.air.current.uv_index)), cloudCover: Math.round(Math.max(0, Math.min(1, current.cloud_cover / 100)) * 1000) / 1000,
     wind: { speed: speed(current.wind_speed_10m, query.units), gust: speed(current.wind_gusts_10m, query.units), scale: windScale(current.wind_speed_10m), degree: direction(current.wind_direction_10m), compass: compassZh(current.wind_direction_10m) },
     precip: { mmPerHour: amount(current.precipitation, query.units), type: 'none' },
   }, query.units, rawMinutely?.precipitation[0]);

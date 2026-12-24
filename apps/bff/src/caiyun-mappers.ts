@@ -1,6 +1,7 @@
 import { WeatherText, type AirQuality, type Alert, type CurrentWeather, type DayPoint, type HourPoint, type LifeIndex, type Units, type WeatherCode, type WeatherInsights } from '@day24/contract';
 import { compassZh } from '@day24/core';
 import type { CaiyunResponse, CaiyunValue } from './caiyun.js';
+import { withPrimaryPollutant } from './hj633.js';
 import { reconcileCurrentWeather } from './weather-semantics.js';
 
 const round = (value: number) => Math.round(value * 10) / 10;
@@ -29,9 +30,9 @@ export function mapCaiyunCurrent(dto: CaiyunResponse['result']['realtime'], unit
   return reconcileCurrentWeather({
     observedAt, condition, text: WeatherText[condition],
     temperature: temperature(dto.temperature, units), feelsLike: temperature(dto.apparent_temperature, units),
-    humidity: clamp(dto.humidity), dewPoint: temperature(dto.temperature - (100 - dto.humidity * 100) / 5, units),
+    humidity: Math.round(clamp(dto.humidity) * 1000) / 1000, dewPoint: temperature(dto.temperature - (100 - dto.humidity * 100) / 5, units),
     pressure: round(dto.pressure / 100), visibility: distance(dto.visibility, units),
-    uvIndex: dto.life_index?.ultraviolet?.index === undefined ? undefined : clamp(Math.round(dto.life_index.ultraviolet.index), 15), cloudCover: clamp(dto.cloudrate),
+    uvIndex: dto.life_index?.ultraviolet?.index === undefined ? undefined : clamp(Math.round(dto.life_index.ultraviolet.index), 15), cloudCover: Math.round(clamp(dto.cloudrate) * 1000) / 1000,
     wind: { speed: speed(dto.wind.speed, units), scale: windScale(dto.wind.speed), degree: direction(dto.wind.direction), compass: compassZh(dto.wind.direction) },
     precip: { mmPerHour: amount(dto.precipitation.local.intensity, units), type: 'none' },
   }, units);
@@ -43,14 +44,14 @@ export function mapCaiyunAir(dto: CaiyunResponse['result']['realtime']['air_qual
   const category = dto.description[standard];
   const pollutantValues = [dto.pm25, dto.pm10, dto.o3, dto.no2, dto.so2, dto.co];
   if (category.includes('缺数据') || (!category && dto.aqi[standard] === 0 && pollutantValues.every((value) => value === 0))) return null;
-  return {
+  return withPrimaryPollutant({
     at, aqi: Math.round(dto.aqi[standard]), scale, category, primary: null,
     pollutants: [
       { key: 'pm2_5' as const, value: dto.pm25 }, { key: 'pm10' as const, value: dto.pm10 },
       { key: 'o3' as const, value: dto.o3 }, { key: 'no2' as const, value: dto.no2 },
       { key: 'so2' as const, value: dto.so2 }, { key: 'co' as const, value: dto.co },
     ].map((item) => ({ ...item, unit: item.key === 'co' ? 'mg/m³' : 'µg/m³' })),
-  };
+  });
 }
 
 const at = (value: { datetime?: string; date?: string }) => value.datetime ?? value.date ?? '';
@@ -63,9 +64,9 @@ export function mapCaiyunHours(dto: CaiyunResponse['result']['hourly'], units: U
     return {
       at: at(value), condition, temperature: temperature(value.value, units),
       feelsLike: temperature(dto.apparent_temperature[index]?.value ?? value.value, units),
-      pop: rain?.probability === undefined ? undefined : clamp(rain.probability / 100), precipMm: rain?.value === undefined ? undefined : amount(rain.value, units),
+      pop: rain?.probability === undefined ? undefined : Math.round(clamp(rain.probability / 100) * 1000) / 1000, precipMm: rain?.value === undefined ? undefined : amount(rain.value, units),
       windSpeed: speed(dto.wind[index]?.speed ?? 0, units), windDirection: dto.wind[index] ? direction(dto.wind[index].direction) : undefined,
-      uvIndex: dto.dswrf?.[index]?.value === undefined ? undefined : clamp(dto.dswrf[index]!.value / 25, 15), humidity: dto.humidity[index]?.value, cloudCover: dto.cloudrate[index]?.value,
+      uvIndex: dto.dswrf?.[index]?.value === undefined ? undefined : clamp(dto.dswrf[index]!.value / 25, 15), humidity: dto.humidity[index]?.value === undefined ? undefined : Math.round(clamp(dto.humidity[index]!.value) * 1000) / 1000, cloudCover: dto.cloudrate[index]?.value === undefined ? undefined : Math.round(clamp(dto.cloudrate[index]!.value) * 1000) / 1000,
       visibility: dto.visibility[index]?.value === undefined ? undefined : distance(dto.visibility[index]!.value, units), pressure: dto.pressure[index]?.value === undefined ? undefined : round(dto.pressure[index]!.value / 100),
       aqi: aqi[index]?.value[scale === 'cn' ? 'chn' : 'usa'],
     };
@@ -81,10 +82,10 @@ export function mapCaiyunDays(dto: CaiyunResponse['result']['daily'], units: Uni
     return {
       date: value.date.slice(0, 10), condition, text: WeatherText[condition],
       min: temperature(value.min, units), max: temperature(value.max, units),
-      pop: dto.precipitation[index]?.probability === undefined ? undefined : clamp(dto.precipitation[index]!.probability! / 100), precipMm: dto.precipitation[index]?.avg === undefined ? undefined : amount(dto.precipitation[index]!.avg, units),
+      pop: dto.precipitation[index]?.probability === undefined ? undefined : Math.round(clamp(dto.precipitation[index]!.probability! / 100) * 1000) / 1000, precipMm: dto.precipitation[index]?.avg === undefined ? undefined : amount(dto.precipitation[index]!.avg, units),
       uvIndexMax: dto.life_index?.ultraviolet?.[index]?.index === undefined ? undefined : clamp(Number(dto.life_index.ultraviolet[index]!.index), 15),
       sunrise: astro?.sunrise.time ?? '--:--', sunset: astro?.sunset.time ?? '--:--',
-      humidity: dto.humidity[index]?.avg, cloudCover: dto.cloudrate[index]?.avg, visibility: dto.visibility[index]?.avg === undefined ? undefined : distance(dto.visibility[index]!.avg, units),
+      humidity: dto.humidity[index]?.avg === undefined ? undefined : Math.round(clamp(dto.humidity[index]!.avg) * 1000) / 1000, cloudCover: dto.cloudrate[index]?.avg === undefined ? undefined : Math.round(clamp(dto.cloudrate[index]!.avg) * 1000) / 1000, visibility: dto.visibility[index]?.avg === undefined ? undefined : distance(dto.visibility[index]!.avg, units),
       windSpeed: speed(dto.wind[index]?.avg.speed ?? 0, units), windGust: speed(dto.wind[index]?.max.speed ?? 0, units),
       windDirection: dto.wind[index] ? direction(dto.wind[index].avg.direction) : undefined,
       aqi: dto.air_quality?.aqi[index]?.avg[standard], aqiMax: dto.air_quality?.aqi[index]?.max[standard],

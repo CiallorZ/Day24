@@ -49,12 +49,13 @@ export function HourlyScreen() {
   if (isLoading || !data) return <QuietSkeleton insets={insets.top} safeBottom={layout.scrollBottomInset + insets.bottom} />;
 
   const chartW = width - layout.pageMarginList * 2 - layout.panelPadX * 2;
-  const labels = [0, 12, 24, 36, hours.length - 1].map((i) => (hours[i] ? formatClock(hours[i]!.at, data.place.tz, hour12) : ''));
+  const labels = ['现在', '12h', '24h', '36h', `${Math.max(hours.length, 1)}h`];
   const temperaturePeak = hours.reduce<(typeof hours)[number] | undefined>((best, hour) => !best || hour.temperature > best.temperature ? hour : best, undefined);
   const probabilities = hours.flatMap((hour) => hour.pop === undefined ? [] : [hour.pop]);
   const peakPop = probabilities.length ? Math.max(...probabilities) : undefined;
   const peakAt = peakPop === undefined ? undefined : hours.find((h) => h.pop === peakPop);
-  const rainSamples = hours.filter((_, index) => index % 4 === 0);
+  const rainStart = Math.max(0, nowIndex);
+  const rainSamples = hours.filter((_, index) => index >= rainStart && (index - rainStart) % 4 === 0);
   const knownRainSamples = rainSamples.filter((hour) => hour.pop !== undefined).length;
   const windWindow = hours.slice(Math.max(0, nowIndex), Math.max(0, nowIndex) + 12);
   const windPeak = windWindow.reduce<(typeof hours)[number] | undefined>((best, hour) => {
@@ -91,13 +92,13 @@ export function HourlyScreen() {
             <PanelHead title={`未来 ${hours.length} 小时气温`} summary={temperaturePeak ? `${Math.round(temperaturePeak.temperature)}° 最高 · ${formatClock(temperaturePeak.at, data.place.tz, hour12)}` : undefined} />
             {summary ? <T role="note" style={{ marginBottom: 10 }}>{summary}</T> : null}
             {hours.length ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={96} accessibilityLabel={`未来${hours.length}小时温度，最低 ${Math.round(Math.min(...temperatures))} 度，最高 ${Math.round(Math.max(...temperatures))} 度`} /> : <T role="note">逐时气温还没回来，先看看降水和风的变化。</T>}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{labels.map((label, i) => <T key={i} role="axis">{label}</T>)}</View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{labels.map((label, i) => <T key={i} role={i === 0 ? 'axisCurrent' : 'axis'}>{label}</T>)}</View>
           </Panel>
         </View>
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <Panel>
             <PanelHead title="降水概率" summary={peakAt && peakPop !== undefined ? `${formatClock(peakAt.at, data.place.tz, hour12)} 前后 ${formatPercent(peakPop)}` : undefined} />
-            {knownRainSamples >= 2 ? <Bars values={rainSamples.map((hour) => hour.pop === undefined ? null : Math.round(hour.pop * 100))} width={chartW} height={74} nowIndex={nowIndex / 4} labels={labels} nowLabel={0} /> : <T role="note">{hours.length ? '降水概率还不够完整，带伞前再看一眼最新预报。' : '降水概率还没回来，先按天气现象安排出行。'}</T>}
+            {knownRainSamples >= 2 ? <Bars values={rainSamples.map((hour) => hour.pop === undefined ? null : Math.round(hour.pop * 100))} width={chartW} height={74} nowIndex={0} labels={labels} nowLabel={0} /> : <T role="note">{hours.length ? '降水概率还不够完整，带伞前再看一眼最新预报。' : '降水概率还没回来，先按天气现象安排出行。'}</T>}
             {knownRainSamples >= 2 && knownRainSamples < rainSamples.length ? <T role="note" style={{ marginTop: 8 }}>有的时段没有概率，空着的格子先不画。</T> : null}
           </Panel>
         </View>

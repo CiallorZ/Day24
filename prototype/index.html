@@ -2912,7 +2912,7 @@ function screenToday(weather = 'partlyCloudy') {
           '<div class="eyebrow">' + icon(WEATHER_SCENES[weather][1], 18) + ' 现在 · ' + WEATHER_SCENES[weather][0] + '</div>' +
           figure([[String(nowTemp), '°']], weather==='thunder'?'panel':'hero') + '</div>' + weatherScene(weather) + '</div>' +
           '<div class="hero-line" style="margin-top:6px">' + heroLine + '</div>' +
-          '<div class="note">体感 ' + (N.feels+offset) + '°</div>' +
+          '<div class="note">体感 ' + (N.feels+offset) + '° · ' + N.windDir + '风 ' + N.windScale + ' 级</div>' +
         '</div>' +
         '<div class="stack" style="margin-top:var(--layout-hero-to-panel-tight)">' +
           '<div class="p p--hero">' +
@@ -2966,7 +2966,7 @@ function screenHourly() {
           '</div>' +
           '<div class="p">' +
             '<div class="p-head"><span class="p-title">降水概率</span><span class="p-sub">最高 ' + peakPop + '%</span></div>' +
-            popBars(pops, 5, ['00', '06', '12', '18', '24'], 2, 74) +
+            popBars(pops, 0, ['现在', '12h', '24h', '36h', temps.length + 'h'], 0, 74) +
           '</div>' +
           '<div class="p">' +
             '<div class="p-head"><span class="p-title">' + (windPeak ? '接下来的风' : '当前的风') + '</span><span class="p-sub">' + (windPeak ? clock(windPeak.at) + ' 前后最强' : '当前 ' + Math.round(windSpeed) + ' km/h') + '</span></div>' +

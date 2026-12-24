@@ -85,17 +85,19 @@ export function tidyNarrative(text: string | undefined, placeName?: string, cond
 export function buildHeroLine(input: {
   feelsLike: number; temperature: number; summary?: string;
   placeName?: string; conditionText?: string;
-}): { text: string; detail?: string } {
+  windCompass?: string; windScale?: number;
+}): { text: string; detail: string } {
   const feelsDelta = input.feelsLike - input.temperature;
-  const detail = Math.abs(feelsDelta) >= 2 ? `体感 ${Math.round(input.feelsLike)}°` : undefined;
+  const wind = input.windCompass && input.windScale !== undefined ? `${input.windCompass}风 ${input.windScale} 级` : undefined;
+  const detail = wind ? `体感 ${Math.round(input.feelsLike)}° · ${wind}` : `体感 ${Math.round(input.feelsLike)}°`;
 
   const summary = tidyNarrative(input.summary, input.placeName, input.conditionText);
-  if (summary) return { text: summary, ...(detail ? { detail } : {}) };
+  if (summary) return { text: summary, detail };
   if (Math.abs(feelsDelta) >= 2) return {
     text: feelsDelta < 0 ? '体感比温度低一些，出门多穿一点' : '体感比温度高一点，穿轻薄些更舒服',
     detail,
   };
-  return { text: '天气平稳，按自己的节奏出门就好' };
+  return { text: '天气平稳，按自己的节奏出门就好', detail };
 }
 
 /** 紫外线分档沿用世界卫生组织的五档，指数缺测时不按 0 处理。 */

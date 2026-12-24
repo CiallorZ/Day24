@@ -81,6 +81,7 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
         icon={lifeIcons[item.key] ?? 'sun'}
         title={item.title}
         sub={lifeAdvice(item)}
+        value={item.index}
       />)}
     </Panel></View>;
   }

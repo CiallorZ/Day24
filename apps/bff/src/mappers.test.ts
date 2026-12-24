@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isNightAt, mapAir, mapCurrent, mapHour, mapWarning, toWeatherCode, type QwCurrent, type QwHour } from './mappers.js';
+import { isNightAt, mapAir, mapCurrent, mapHour, mapWarning, roundFraction, toWeatherCode, type QwCurrent, type QwHour } from './mappers.js';
 
 const cur: QwCurrent = {
   validTime: '2026-12-20T12:00+08:00',
@@ -28,6 +28,14 @@ test('metric 直通：不做任何数学', () => {
   assert.equal(m.wind.speed, 14);
   assert.equal(m.visibility, 18);
   assert.equal(m.feelsLike, 34);
+});
+
+test('湿度、云量与降水概率保留三位小数', () => {
+  assert.equal(roundFraction(0.1124), 0.112);
+  assert.equal(roundFraction(0.0044), 0.004);
+  const m = mapCurrent({ ...cur, humidity: 0.1124, cloudCover: 0.0044 }, 'metric', false);
+  assert.equal(m.humidity, 0.112);
+  assert.equal(m.cloudCover, 0.004);
 });
 
 test('imperial 换算：℉ / mph / mi 各留一位精度', () => {

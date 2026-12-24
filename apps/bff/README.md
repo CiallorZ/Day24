@@ -69,7 +69,7 @@ npx wrangler secret put UPA_MASTER_SECRET
 
 ## 已部署环境
 
-生产地址为 `https://day24-bff.io2oul.workers.dev`。`DAY24_CACHE` 使用正式 KV；v1.1.0 线上 Worker 使用 `screen:v7:multi-source:*`，1.2.0 代码为 `screen:v8:multi-source:*`（按语言隔离，尚未部署生产）。彩云凭据和认证模式保存在 Worker secrets，客户端只接收聚合后的天气数据。
+生产地址为 `https://day24-bff.io2oul.workers.dev`。`DAY24_CACHE` 使用正式 KV。生产 Worker 已运行多源 + 和风 5 分钟短时降水 + 海平面气压构建；本仓库缓存键为 `screen:v10:multi-source:*`（按语言隔离）。彩云凭据和认证模式保存在 Worker secrets，客户端只接收聚合后的天气数据。
 
 2026-12-23 生产验收：健康检查 200；北京、纽约、新加坡均返回 48 小时、7 日并通过契约；北京返回 `minutelyAvailable=true`、`stepMinutes=15`、9 个短时降水点与 Open-Meteo 兜底说明；纽约返回 CAMS 美标空气与 3 条 NWS 预警；新加坡真实降雨响应生成「当前有小雨，预计约 90 分钟后转停。」。上游短时失败时保留来源状态并由其他真实来源接管。
 

@@ -67,6 +67,7 @@ export const Curve = memo(function Curve({
         </Path>
       ) : null}
 
+      <Path path={`M0 ${baseY}L${plotWidth} ${baseY}`} style="stroke" strokeWidth={stroke.chartBaseline} color={c.hairline} />
       <Path path={pastPath} style="stroke" strokeWidth={stroke.chartLine} strokeCap="round" color={c.tint} strokeJoin="round" />
       <Path
         path={futurePath}
@@ -153,20 +154,39 @@ export function Bars({
   const n = values.length;
   const gap = 7;
   const bw = (width - gap * (n - 1)) / n;
-  const max = 100;
+  const peak = Math.max(10, ...values.flatMap((value) => value == null ? [] : [value]));
+  const currentIndex = values.findIndex((_, i) => Math.abs(i - nowIndex) < 0.6);
+  const currentValue = currentIndex >= 0 ? values[currentIndex] : null;
 
   return (
     <View>
       <Canvas style={{ width, height }}>
         {values.map((v, i) => {
           if (v == null) return null;
-          const bh = Math.max(3, (v / max) * (height - 18));
+          const bh = Math.max(3, (v / peak) * (height - 18));
           const x = i * (bw + gap);
           const y = height - bh - 14;
           const current = Math.abs(i - nowIndex) < 0.6;
           return <RoundedRect key={i} x={x} y={y} width={bw} height={bh} r={4} color={current ? c.tint : c.well} />;
         })}
       </Canvas>
+      {currentValue != null && currentIndex >= 0 ? (
+        <Text
+          style={[
+            font('axisCurrent'),
+            {
+              position: 'absolute',
+              top: 0,
+              left: currentIndex * (bw + gap),
+              width: bw,
+              textAlign: 'center',
+              color: c.ink,
+            },
+          ]}
+        >
+          {Math.round(currentValue)}%
+        </Text>
+      ) : null}
       <View style={styles.axis}>
         {labels.map((l, i) => (
           <Text key={l + i} style={[font(i === nowLabel ? 'axisCurrent' : 'axis'), { color: i === nowLabel ? c.ink : c.ink2 }]}>
