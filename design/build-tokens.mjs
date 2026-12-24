@@ -224,10 +224,11 @@ if (errors.length) {
 }
 
 if (CHECK) {
+  const readNormalized = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
   const stale =
-    readFileSync(OUT_CSS, 'utf8') !== cssText ||
-    readFileSync(OUT_TS, 'utf8') !== ts ||
-    (existsSync(OUT_TS_APP) && readFileSync(OUT_TS_APP, 'utf8') !== ts);
+    readNormalized(OUT_CSS) !== cssText ||
+    readNormalized(OUT_TS) !== ts ||
+    (existsSync(OUT_TS_APP) && readNormalized(OUT_TS_APP) !== ts);
   if (stale) {
     console.error('✗ generated token files are stale — run `node design/build-tokens.mjs`');
     process.exit(1);
