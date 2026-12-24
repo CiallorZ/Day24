@@ -9,13 +9,17 @@ const valid = {
   preferences: { rain: true, alerts: true },
 };
 
-test('推送订阅只接受 Expo Push 令牌与有效时区', () => {
+test('推送订阅接受 Expo 令牌，也接受统一推送联盟的设备标识', () => {
   const parsed = PushSubscribeRequest.parse(valid);
   assert.equal(parsed.place.name, '北京');
   assert.equal(parsed.preferences.rain, true);
   assert.equal(PushSubscribeRequest.safeParse({ ...valid, token: 'not-a-token' }).success, false);
   assert.equal(PushSubscribeRequest.safeParse({ ...valid, place: { ...valid.place, tz: 'Mars/Olympus' } }).success, false);
   assert.equal(PushSubscribeRequest.safeParse({ ...valid, platform: 'web' }).success, false);
+  const cid = PushSubscribeRequest.parse({ ...valid, token: 'cid1234567890abcd', channel: 'upa' });
+  assert.equal(cid.channel, 'upa');
+  assert.equal(PushSubscribeRequest.safeParse({ ...valid, token: valid.token, channel: 'upa' }).success, false);
+  assert.equal(PushSubscribeRequest.safeParse({ ...valid, token: 'cid1234567890abcd', channel: 'expo' }).success, false);
 });
 
 test('推送退订与通道、节流常量保持稳定', () => {

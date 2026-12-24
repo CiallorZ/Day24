@@ -22,6 +22,8 @@ export interface Env {
   QWEATHER_PROJECT_ID: string;
   QWEATHER_KEY_ID: string;
   QWEATHER_PRIVATE_KEY_PEM: string;
+  /** 控制台密钥算法。缺省 Ed25519；P-256 项目设为 ES256。 */
+  QWEATHER_JWT_ALG?: 'EdDSA' | 'ES256';
   CLIENT_KEY?: string;
   CAIYUN_TOKEN?: string;
   CAIYUN_APP_KEY?: string;
@@ -32,4 +34,9 @@ export interface Env {
   EXPO_PUSH_RECEIPTS_URL?: string;
   EXPO_PUSH_ACCESS_TOKEN?: string;
   PUSH_ADMIN_KEY?: string;
+  /** 统一推送联盟成员通道。默认走个推 REST v2，由个推转发到厂商统一推送。 */
+  UPA_APP_ID?: string;
+  UPA_APP_KEY?: string;
+  UPA_MASTER_SECRET?: string;
+  UPA_BASE_URL?: string;
 }

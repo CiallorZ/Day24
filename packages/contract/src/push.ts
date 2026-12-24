@@ -4,14 +4,19 @@ import { Place } from './screen.js';
 /** Expo Push Service 令牌；不接受任意字符串，避免把无效登记带进 Worker。 */
 export const EXPO_PUSH_TOKEN_PATTERN = /^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]{16,64}\]$/;
 
+/** 统一推送联盟成员下发的设备标识，个推 CID 为常见形态。 */
+export const UPA_CID_PATTERN = /^[A-Za-z0-9]{16,64}$/;
+
 export const PushPlatform = z.enum(['ios', 'android']);
+export const PushChannel = z.enum(['expo', 'upa']);
 export const PushPreferences = z.object({
   rain: z.boolean(),
   alerts: z.boolean(),
 });
 
 export const PushSubscribeRequest = z.object({
-  token: z.string().regex(EXPO_PUSH_TOKEN_PATTERN, 'invalid push token'),
+  token: z.string().min(16).max(256),
+  channel: PushChannel.optional(),
   platform: PushPlatform,
   place: Place.extend({
     id: z.string().min(1).max(80),
@@ -20,6 +25,13 @@ export const PushSubscribeRequest = z.object({
   }),
   preferences: PushPreferences,
 }).superRefine((value, ctx) => {
+  const channel = value.channel ?? (EXPO_PUSH_TOKEN_PATTERN.test(value.token) ? 'expo' : 'upa');
+  if (channel === 'expo' && !EXPO_PUSH_TOKEN_PATTERN.test(value.token)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['token'], message: 'invalid push token' });
+  }
+  if (channel === 'upa' && !UPA_CID_PATTERN.test(value.token)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['token'], message: 'invalid unified push cid' });
+  }
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: value.place.tz }).format(0);
   } catch {

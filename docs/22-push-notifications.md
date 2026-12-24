@@ -2,7 +2,7 @@
 
 > 对应基线：`1.1.0 (10)` 开发分支。  
 > 范围：远程降雨开始/停止提醒、官方天气预警与升级提醒、订阅与退订、定时扫描、通知深链、设置入口与隐私说明。  
-> 结论：代码、单测、Android Manifest 合并、Hermes 导出与生产 Worker 部署已完成，短时降水与预警研判已用生产真实 bundle 验证；**真实系统推送送达尚未验收**，因为当前缺少 EAS projectId、Android FCM `google-services.json`、iOS APNs 凭据，Worker 的 `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN` 也尚未配置。
+> 结论：代码与单测已覆盖 Expo 与统一推送联盟两条下发路径；**真实系统推送送达尚未验收**。当前缺少 EAS projectId、Android FCM `google-services.json`、iOS APNs、个推原生 SDK / 厂商参数，以及 Worker 的 `PUSH_ADMIN_KEY`、`EXPO_PUSH_ACCESS_TOKEN`、`UPA_*` 与和风 JWT。
 
 ---
 
@@ -17,13 +17,14 @@ Cloudflare Worker BFF
   │  Cron：*/5 * * * * → runPushSweep()
   │  复用 getScreenBundle()：0.01° 网格缓存 + 同轮请求合并
   ▼
-planPushNotifications()  ← 真实 ScreenBundle（彩云分钟降水 / Open-Meteo 15 分钟兜底、官方预警）
-  │  Expo Push Service（批量 ≤ 100，可选 Bearer access token）
+planPushNotifications()  ← 真实 ScreenBundle（彩云 1 分钟 / 和风 5 分钟 / Open-Meteo 15 分钟、官方预警）
+  │  channel=expo → Expo Push Service（批量 ≤ 100，可选 Bearer access token）
+  │  channel=upa  → 个推 REST v2 /push/single/cid（统一推送联盟厂商通道）
   ▼
-APNs / FCM → 系统通知 → 点击深链回到 App
+APNs / FCM 或华为 / 小米 / OPPO / vivo 等厂商通道 → 系统通知 → 点击深链回到 App
 ```
 
-推送与天气主链路共用同一个生产 BFF 地址（`BFF_BASE_URL`）。客户端不持有 Expo、FCM、APNs 或天气源密钥。
+推送与天气主链路共用同一个生产 BFF 地址（`BFF_BASE_URL`）。客户端不持有 Expo、FCM、APNs、个推或天气源密钥。Android 只有已经拿到统一推送 CID 时才登记 `channel=upa`；否则仍用 Expo。两条通道不会对同一个令牌各发一次。
 
 ---
 
@@ -37,15 +38,20 @@ APNs / FCM → 系统通知 → 点击深链回到 App
 
 订阅请求由共享契约 `PushSubscribeRequest` 校验：
 
-- `token`：只接受 `ExponentPushToken[...]` / `ExpoPushToken[...]` 格式。
+- `token`：Expo 形态，或统一推送联盟设备标识（16–64 位字母数字，个推 CID）。
+- `channel`：可选 `expo` / `upa`。缺省时按令牌形态判断。Expo 通道必须匹配 Expo 令牌；`upa` 通道必须匹配 CID。CID 不会发给 Expo。
 - `platform`：`ios` / `android`。
 - `place`：`id`、`name`、可选 `admin`、经纬度、IANA 时区；服务端保存前把坐标取整到 2 位小数（约 1.1 km）。
 - `preferences`：`rain`、`alerts` 两个独立开关。
 
+统一推送的服务端密钥是 `UPA_APP_ID`、`UPA_APP_KEY`、`UPA_MASTER_SECRET`，可选 `UPA_BASE_URL`（缺省 `https://restapi.getui.com/v2/{appId}`）。鉴权为 `SHA-256(appKey + 毫秒时间戳 + masterSecret)`。未配置时该订阅本轮失败并保留，下一轮再试，不改投 Expo。个推返回目标无效时才删除订阅。厂商通道目前没有回执可对账，因此不写 Expo ticket。
+
+设备侧还没有接入个推原生 SDK。CID 只能来自 `EXPO_PUBLIC_UPA_CID` 或应用内已写入的 `day24.push.upa.v1`。没有 CID 的 Android 手机继续走 Expo，真实厂商送达尚未验收。
+
 存储约定：
 
-- KV key 为 `push:<sha256(token)>`，不用原始令牌作 key；为调用 Expo，KV value 中仍需保存原始令牌。
-- 订阅 TTL 180 天，事件状态 TTL 30 天；两个开关都关闭、显式退订或 Expo 确认令牌失效时删除两者。
+- KV key 为 `push:sub:<sha256(token)>`，不用原始令牌作 key；为调用 Expo 或个推，KV value 中仍需保存原始令牌，并保存 `channel`。
+- 订阅 TTL 180 天，事件状态 TTL 30 天；两个开关都关闭、显式退订、Expo 确认令牌失效或个推确认 CID 无效时删除两者。
 - 状态保存本地日期、当日已发数、最近发送记录、降雨相位、已通知预警 ID/等级与待查询回执，仅用于去重、静默、冷却与每日节流。
 
 ---
@@ -57,9 +63,10 @@ APNs / FCM → 系统通知 → 点击深链回到 App
 短时降水只使用真实来源：
 
 - 彩云综合接口返回 `minutely.precipitation_2h` 时，按 1 分钟粒度（`stepMinutes=1`、`source=caiyun`）优先使用。
-- 生产实测当前彩云套餐不返回分钟级降水（独立 `/minutely` 接口返回 `primary: 0`）。此时由 Open-Meteo `minutely_15` 兜底：真实模型 15 分钟累计降水按 `×4` 换算为 mm/h，取严格晚于 `current.time` 的最多 9 个点（约 2 小时），标记 `stepMinutes=15`、`source=open-meteo`；`insights.sources` 同时记录「短时降水按 15 分钟粒度兜底」。
-- 中国大陆区域的 Open-Meteo 15 分钟降水为全球模式数据（非雷达外推），精度低于彩云雷达分钟级外推，定位为趋势兜底；推送文案对 15 分钟粒度加「约」字，避免伪造分钟级精度。
-- 只有 `precipitation.length >= 4` 且 `length × stepMinutes >= 30` 时才研判；两条来源都缺测时不推断、不补 mock、不发提醒。
+- 和风 JWT 已配置且地点在中国大陆时，使用 `/v7/minutely/5m`：5 分钟累计换算为 mm/h，最多 24 点，`stepMinutes=5`、`source=qweather`。
+- 前两者都没有时，由 Open-Meteo `minutely_15` 兜底：真实模型 15 分钟累计降水按 `×4` 换算为 mm/h，取严格晚于 `current.time` 的最多 9 个点（约 2 小时），标记 `stepMinutes=15`、`source=open-meteo`。
+- 中国大陆区域的 Open-Meteo 15 分钟降水为全球模式数据（非雷达外推），精度低于彩云雷达分钟级外推和和风 5 分钟临近预报，定位为趋势兜底；推送文案对粗于 1 分钟的粒度加「约」字。
+- 只有 `precipitation.length >= 4` 且 `length × stepMinutes >= 30` 时才研判；来源都缺测时不推断、不补 mock、不发提醒。
 
 状态机按 `stepMinutes` 把索引换算为分钟；以下分钟阈值保持与 1 分钟粒度一致：
 

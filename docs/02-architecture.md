@@ -10,11 +10,11 @@
 | 文档旧稿 | 代码现状 |
 |---|---|
 | `qweather` provider，按今日 / 逐时 / 七日各发一次请求 | `WeatherProvider.id` 只有 `bff` 与 `mock`。三主屏共用 `useScreen()`，一次 `GET /v1/screen` 得到 `ScreenBundle` |
-| 上游是和风 | Worker 融合彩云、Open-Meteo、MET Norway、NOAA NWS 与 CAMS。换算仍只在 BFF |
+| 上游是和风 | Worker 融合和风（配置 JWT 后作为主上下文）、彩云、Open-Meteo、MET Norway、NOAA NWS 与 CAMS。换算仍只在 BFF。未配置和风私钥时不发请求 |
 | 城市左右滑分页，`?place=` 在 URL | 城市在独立栈页，当前城市在 Zustand。底栏三页用手势切换，不是城市分页 |
 | 组件里禁止 `Date.now()` | 仍然成立。时钟只走 `src/lib/now.ts` |
 | 离线快照 SQLite，最近 8 城 | `expo-sqlite/kv-store`，键 `day24.snapshots.v2`，最近 3 城 |
-| 首屏主数字 116pt，天气可点击重播，快捷含分享 | 主数字 96pt / 单位 38pt。天气图形不可点。中低档为静帧，粒子只在高档机挂载。快捷为空气、降水、日出日落。关注卡无动作时不渲染。短时降水粗于 1 分钟时，来源说明写出实际粒度 |
+| 首屏主数字 116pt，天气可点击重播，快捷含分享 | 主数字 96pt / 单位 38pt。天气图形不可点，各档位都保留粒子，离开前台或打开弹层时暂停。快捷为空气、降水、日出日落。关注卡无动作时不渲染。短时降水粗于 1 分钟时，来源说明写出实际粒度 |
 
 界面只读 `ScreenBundle`。新增天气源只改 `apps/bff`，不改 `features/`。
 

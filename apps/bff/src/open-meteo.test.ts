@@ -107,7 +107,7 @@ test('彩云不可用时 Open-Meteo 接管整屏并保留来源诊断', async ()
     }, query, '佛山');
     assert.equal(bundle.current.temperature, 22);
     assert.equal(bundle.insights?.fusion?.confidence, 'fallback');
-    assert.equal(bundle.insights?.sources?.find((item) => item.id === 'open-meteo')?.status, 'fallback');
+    assert.equal(bundle.insights?.sources?.find((item) => item.id === 'open-meteo')?.status, 'used');
     assert.equal(ScreenBundle.safeParse(bundle).success, true);
   } finally {
     globalThis.fetch = original;

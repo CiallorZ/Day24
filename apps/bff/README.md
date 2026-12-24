@@ -4,7 +4,7 @@
 
 ## 当前数据源
 
-主源为彩云天气 v2.6 综合天气接口，Open-Meteo、MET Norway 提供全球补充与独立兜底，NOAA NWS 在美国覆盖地区补充官方观测和预警，CAMS 补充紫外线、美标空气和趋势。当前彩云套餐不返回分钟级降水时，Open-Meteo `minutely_15` 提供 15 分钟粒度短时降水兜底。和风天气 v1 代码保留，但没有凭据时不会进入生产请求路径。
+主源在和风 JWT 已配置时为和风天气 v1，否则为彩云天气 v2.6。Open-Meteo、MET Norway 提供全球补充与独立兜底，NOAA NWS 在美国覆盖地区补充官方观测和预警，CAMS 补充紫外线、美标空气和趋势。短时降水按彩云 1 分钟、和风中国大陆 5 分钟、Open-Meteo 15 分钟的顺序取第一条真实数据。和风私钥与统一推送密钥都只放在 Worker，未配置时不发对应请求。Android 统一推送走个推 REST v2，把通知转给厂商通道；没有 CID 的设备仍走 Expo。
 
 来源覆盖、额度、字段、许可和算法详见 [`docs/18-weather-sources-fusion.md`](../../docs/18-weather-sources-fusion.md)。
 
@@ -90,7 +90,7 @@ weather-fusion.ts    多源对齐、融合、状态与降级
 public-api.ts        公共源 UA、超时与 HTTP 缓存
 source-catalog.ts    来源署名与可信度权重
 catalog.ts           本地城市目录与搜索
-qweather.ts          备用源取数与重试
+qweather.ts          和风 JWT 取数与重试
 mappers.ts           共享单位换算与备用源映射
 push.ts              推送订阅、Expo 批量投递、回执与定时扫描
 push-events.ts       降雨/预警事件研判、静默、冷却与每日预算
