@@ -15,7 +15,7 @@ type MinutelyBody = {
 };
 
 export function qweatherConfigured(env: Env): boolean {
-  return Boolean(env.QWEATHER_API_HOST?.trim() && env.QWEATHER_PROJECT_ID?.trim() && env.QWEATHER_KEY_ID?.trim() && env.QWEATHER_PRIVATE_KEY_PEM?.includes('PRIVATE KEY'));
+  return Boolean(env.QWEATHER_API_HOST?.trim() && env.QWEATHER_DEVELOPER_ID?.trim() && env.QWEATHER_PROJECT_ID?.trim() && env.QWEATHER_KEY_ID?.trim() && env.QWEATHER_PRIVATE_KEY_PEM?.includes('PRIVATE KEY'));
 }
 
 /** 分钟降水只覆盖中国。框外不发请求，避免把「无数据」记成源故障。 */

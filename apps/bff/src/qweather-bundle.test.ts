@@ -30,6 +30,7 @@ function env(extra: Partial<Env> = {}): Env {
   return {
     DAY24_CACHE: { get: async () => null, put: async () => {} },
     QWEATHER_API_HOST: 'dev.example.qweatherapi.com',
+    QWEATHER_DEVELOPER_ID: 'QTESTDEV01',
     QWEATHER_PROJECT_ID: 'project',
     QWEATHER_KEY_ID: 'key',
     QWEATHER_PRIVATE_KEY_PEM: pem,

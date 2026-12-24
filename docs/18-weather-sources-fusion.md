@@ -6,7 +6,7 @@
 
 | 来源 | 可靠性与覆盖 | 限制与免费额度 | 当前使用字段 |
 |---|---|---|---|
-| 和风天气 v1 | 商业气象服务。配置 JWT 后作为融合主上下文；中国大陆另有 5 分钟降水 | 凭据只在 Worker：`QWEATHER_API_HOST`、`QWEATHER_PROJECT_ID`、`QWEATHER_KEY_ID`、`QWEATHER_PRIVATE_KEY_PEM`，算法缺省 Ed25519。未配置不发请求 | 实况、逐时、逐日、国标/美标空气、官方预警；中国大陆 `/v7/minutely/5m`（5 分钟累计换算为 mm/h） |
+| 和风天气 v1 | 商业气象服务。配置 JWT 后作为融合主上下文；中国大陆另有 5 分钟降水 | 凭据只在 Worker：`QWEATHER_API_HOST`、`QWEATHER_DEVELOPER_ID`（iss）、`QWEATHER_PROJECT_ID`（sub）、`QWEATHER_KEY_ID`（kid）、`QWEATHER_PRIVATE_KEY_PEM`，算法缺省 Ed25519。未配置不发请求 | 实况、逐时、逐日、国标/美标空气、官方预警；中国大陆 `/v7/minutely/5m`（5 分钟累计换算为 mm/h） |
 | 彩云天气 v2.6 | 商业气象服务，作为中国局地实况、分钟降水和生活指数来源；和风不可用时升为主上下文 | 需服务端 AppKey/Token；额度与并发按账号套餐，不在代码中假定固定免费量 | 温度、体感、湿度、云量、能见度、气压、风、降水强度、逐时/逐日、六种污染物、AQI 趋势、生活指数、分钟降水、预警 |
 | Open-Meteo | 聚合 NOAA、ECMWF、DWD 等公开模型，全球覆盖；作为多模型补充和独立兜底，不把一个聚合器的多个模型冒充多家独立机构 | 公共 API 仅非商业使用，少于每日 10,000、每小时 5,000、每分钟 600 次；商业使用需订阅 | 温度、体感、露点、湿度、降水概率与强度、天气码、云量、能见度、气压、风向风速、阵风、逐时/逐日、日出日落、UV、15 分钟降水（`minutely_15`） |
 | Copernicus CAMS，经 Open-Meteo | 欧洲哥白尼大气监测服务，全球空气成分与 UV 模型 | 随 Open-Meteo 公共端点额度与许可 | 美标 AQI、PM2.5、PM10、O₃、NO₂、SO₂、CO、UV 与逐时 AQI 趋势；无国标 AQI 时保留美标并明确标识 |

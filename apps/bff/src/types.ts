@@ -19,7 +19,11 @@ export interface KVNamespace {
 export interface Env {
   DAY24_CACHE: KVNamespace;
   QWEATHER_API_HOST: string;
+  /** 控制台设置页的开发者 ID，JWT 的 iss。 */
+  QWEATHER_DEVELOPER_ID?: string;
+  /** 控制台项目 ID，JWT 的 sub。 */
   QWEATHER_PROJECT_ID: string;
+  /** 凭据 ID，JWT header 的 kid。 */
   QWEATHER_KEY_ID: string;
   QWEATHER_PRIVATE_KEY_PEM: string;
   /** 控制台密钥算法。缺省 Ed25519；P-256 项目设为 ES256。 */

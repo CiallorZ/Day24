@@ -13,6 +13,7 @@ preview_id = "7f2ac6bcf80f45838093966a88ffed61"
 
 # secrets（不要写进这里）：
 #   wrangler secret put QWEATHER_API_HOST
+#   wrangler secret put QWEATHER_DEVELOPER_ID
 #   wrangler secret put QWEATHER_PROJECT_ID
 #   wrangler secret put QWEATHER_KEY_ID
 #   wrangler secret put QWEATHER_PRIVATE_KEY_PEM

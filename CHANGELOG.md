@@ -16,7 +16,7 @@
 - 天气现象口径统一：当前天气与短时降水在四源映射、融合层和降雨推送共用 `0.2 mm/h` 阈值（原 `0.1 mm/h`），`precip.type` 统一推导，实况下雨而短时首点为 0 时用实况强度回填并重写描述；日级预报把「降水现象 + 0%」视为概率缺测，高降水概率会按来源权重校正主源干现象，不再输出「小雨 0%」或「少云 + 87%」。162 项仓库测试、移动端类型检查与 9 套 38 项 Jest 通过；生产 Worker 更新至 `860ed427-dea7-49d4-aeb5-0562851e0f84`。
 - 今日首屏减法：主温度回到设计规范的 96pt / 单位 38pt；天气图形不再可点击重播；快捷区去掉分享，保留空气、降水与日出日落；没有带伞、添衣或显著温差等动作时不渲染关注卡。日出页的系统分享保留。
 - 天气图形在所有档位都保留完整粒子和雷光，只在离开前台、打开弹层或系统要求减少动态效果时暂停。短时降水若粗于 1 分钟，来源说明写明实际粒度。真机 260MB 内存预算与推送送达仍未验收。
-- 和风天气 v1 在配置 JWT 后进入融合，并作为主上下文：实况、逐时、逐日、空气和官方预警走独立 API Host 的 Bearer JWT（默认 Ed25519，`QWEATHER_JWT_ALG=ES256` 可切换）。未配置私钥时不发请求，来源状态为 `not-configured`。中国大陆额外请求 `/v7/minutely/5m`，5 分钟累计换算成 mm/h，粒度标记 `stepMinutes=5`；彩云 1 分钟仍优先，和风其次，Open-Meteo 15 分钟最后。
+- 和风 JWT 对齐控制台：Payload 增加开发者 ID（`iss`），Header 去掉 `typ`，`iat` 提前 30 秒。401 重试会强制重签，不再复用缓存里的同一枚令牌。缺 API Host 或任一凭据字段时仍不请求和风。
 - Android 远程通知增加统一推送联盟通道：服务端按个推 REST v2 鉴权并调用 `/push/single/cid`，在线消息和厂商离线通道各带一条，点击载荷仍是现有 `day24://` 深链。订阅可带 `channel=upa` 与 16–64 位设备 CID。未配置 `UPA_APP_ID` / `UPA_APP_KEY` / `UPA_MASTER_SECRET` 时该订阅失败并保留，不会改投 Expo。客户端只在 Android 已有 CID（`EXPO_PUBLIC_UPA_CID` 或本地 `day24.push.upa.v1`）时走这条通道，否则仍用 Expo。个推原生 SDK、厂商参数和真实送达尚未接入。
 - 发布边界：EAS projectId、Android `google-services.json`、iOS APNs 凭据、和风 JWT、统一推送联盟密钥与 Worker `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN` 尚未配置，因此真实系统推送送达、点击深链与系统渠道展示尚未验收；本版尚未打包 APK 或创建 Release。
 

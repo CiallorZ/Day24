@@ -52,7 +52,7 @@ export function createUpstream(env: Env) {
   const host = env.QWEATHER_API_HOST.replace(/^https?:\/\//, '').replace(/\/$/, '');
 
   async function getJson<T>(path: string, attempt = 0): Promise<T> {
-    const token = await getJwt(env, env.QWEATHER_JWT_ALG === 'ES256' ? 'ES256' : 'EdDSA');
+    const token = await getJwt(env, env.QWEATHER_JWT_ALG === 'ES256' ? 'ES256' : 'EdDSA', attempt > 0);
     const res = await fetch(`https://${host}${path}`, {
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
     });
