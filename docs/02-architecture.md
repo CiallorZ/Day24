@@ -3,6 +3,21 @@
 > 目标：**分层清晰到「换数据源不用改界面、换界面不用改数据」**，并且让性能问题在架构上无处藏身。
 > 依赖关系只允许自上而下：`features → components → design`、`features → data → platform`。反向引用一律 code review 拒绝。
 
+## 0. 现行实现（2026-12-24）
+
+下文第 1–11 节保留 M0 时的设计意图。和代码冲突时，以本节为准，不要按旧草稿重写。
+
+| 文档旧稿 | 代码现状 |
+|---|---|
+| `qweather` provider，按今日 / 逐时 / 七日各发一次请求 | `WeatherProvider.id` 只有 `bff` 与 `mock`。三主屏共用 `useScreen()`，一次 `GET /v1/screen` 得到 `ScreenBundle` |
+| 上游是和风 | Worker 融合彩云、Open-Meteo、MET Norway、NOAA NWS 与 CAMS。换算仍只在 BFF |
+| 城市左右滑分页，`?place=` 在 URL | 城市在独立栈页，当前城市在 Zustand。底栏三页用手势切换，不是城市分页 |
+| 组件里禁止 `Date.now()` | 仍然成立。时钟只走 `src/lib/now.ts` |
+| 离线快照 SQLite，最近 8 城 | `expo-sqlite/kv-store`，键 `day24.snapshots.v2`，最近 3 城 |
+| 首屏主数字 116pt，天气可点击重播，快捷含分享 | 主数字 96pt / 单位 38pt。天气图形不可点。快捷为空气、降水、日出日落。关注卡无动作时不渲染 |
+
+界面只读 `ScreenBundle`。新增天气源只改 `apps/bff`，不改 `features/`。
+
 ---
 
 ## 1. 分层与职责
