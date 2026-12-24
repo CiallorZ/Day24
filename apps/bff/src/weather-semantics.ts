@@ -14,6 +14,8 @@ const SNOW: ReadonlySet<WeatherCode> = new Set(['snow', 'heavySnow']);
 const MIXED: ReadonlySet<WeatherCode> = new Set(['sleet']);
 const DRY_SKY: ReadonlySet<WeatherCode> = new Set(['clear', 'clearNight', 'partlyCloudy', 'cloudy', 'overcast', 'unknown']);
 const WET_CONDITIONS: ReadonlySet<WeatherCode> = new Set([...RAIN, ...SNOW, ...MIXED]);
+/** 雾、霾、沙尘、大风不是降水现象：可以并存微量降水，但不能改写成「正在下雨」。 */
+const NON_PRECIP: ReadonlySet<WeatherCode> = new Set(['fog', 'haze', 'dust', 'windy']);
 
 export type MinutelyForecast = NonNullable<WeatherInsights['minutely']>;
 
@@ -22,6 +24,30 @@ function rainIntensityLabel(rateMmPerHour: number): string {
   if (rateMmPerHour >= 8) return '大雨';
   if (rateMmPerHour >= 2.5) return '中雨';
   return '小雨';
+}
+
+function snowIntensityLabel(condition: WeatherCode): string {
+  return condition === 'heavySnow' ? '强降雪' : condition === 'sleet' ? '雨夹雪' : '雪';
+}
+
+function roundRate(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function toBundleRate(metricMmH: number, units: Units): number {
+  return units === 'metric' ? roundRate(metricMmH) : roundRate(metricMmH / 25.4);
+}
+
+/** 短时「现在」点的现象名：雾霾与微量降水并存时两边都说清楚。 */
+export function minutelyNowLabel(current: CurrentWeather, rateMmPerHour: number): string {
+  if (current.condition === 'thunder') return current.text;
+  if (SNOW.has(current.condition) || MIXED.has(current.condition)) return snowIntensityLabel(current.condition);
+  const intensity = rainIntensityLabel(rateMmPerHour);
+  if (current.condition === 'fog') return `雾，伴有${intensity}`;
+  if (current.condition === 'haze') return `霾，伴有${intensity}`;
+  if (current.condition === 'dust') return `沙尘，伴有${intensity}`;
+  if (current.condition === 'windy') return `大风，伴有${intensity}`;
+  return intensity;
 }
 
 export function isRainCode(condition: WeatherCode): boolean {
@@ -65,6 +91,7 @@ export function reconcileCurrentWeather(
   const evidence = [observedMetric, nowcast].filter((value): value is number => value !== undefined);
   const peak = evidence.length ? Math.max(...evidence) : undefined;
   const wetNow = peak !== undefined && peak >= PRECIP_THRESHOLD_MM_H;
+  const observedWet = observedMetric !== undefined && observedMetric >= PRECIP_THRESHOLD_MM_H;
 
   let condition = current.condition;
   let text = current.text;
@@ -76,10 +103,19 @@ export function reconcileCurrentWeather(
   let type: CurrentWeather['precip']['type'] = 'none';
   if (SNOW.has(condition)) type = 'snow';
   else if (MIXED.has(condition)) type = 'mixed';
-  else if (RAIN.has(condition) || wetNow) type = 'rain';
+  else if (RAIN.has(condition) || (wetNow && !NON_PRECIP.has(condition))) type = 'rain';
+  else if (wetNow && NON_PRECIP.has(condition)) type = 'rain';
 
-  if (condition === current.condition && text === current.text && type === current.precip.type) return current;
-  return { ...current, condition, text, precip: { ...current.precip, type } };
+  let mmPerHour = current.precip.mmPerHour;
+  if (wetNow && peak !== undefined && !observedWet) mmPerHour = toBundleRate(peak, units);
+
+  if (
+    condition === current.condition
+    && text === current.text
+    && type === current.precip.type
+    && mmPerHour === current.precip.mmPerHour
+  ) return current;
+  return { ...current, condition, text, precip: { ...current.precip, mmPerHour, type } };
 }
 
 /**
@@ -148,21 +184,31 @@ export function reconcileMinutelyWithCurrent(
   units: Units,
 ): MinutelyForecast | undefined {
   if (!minutely || minutely.precipitation.length < 4) return minutely;
-  if ((minutely.precipitation[0] ?? 0) >= PRECIP_THRESHOLD_MM_H) return minutely;
-  if (!RAIN.has(current.condition)) return minutely;
 
   const observed = current.precip.mmPerHour;
   const observedMetric = observed === undefined || !Number.isFinite(observed)
     ? undefined
     : units === 'metric' ? observed : observed * 25.4;
   const observedWet = observedMetric !== undefined && observedMetric >= PRECIP_THRESHOLD_MM_H;
-  const nowRate = observedWet ? observedMetric : PRECIP_THRESHOLD_MM_H;
-  const precipitation = [Math.round(nowRate * 10) / 10, ...minutely.precipitation.slice(1)];
+  const seriesWet = (minutely.precipitation[0] ?? 0) >= PRECIP_THRESHOLD_MM_H;
+  const wetCondition = RAIN.has(current.condition) || SNOW.has(current.condition) || MIXED.has(current.condition);
+  const obscuringWet = NON_PRECIP.has(current.condition) && (seriesWet || observedWet);
+
+  let precipitation = minutely.precipitation;
+  if (!seriesWet && (wetCondition || obscuringWet)) {
+    const nowRate = observedWet ? observedMetric : PRECIP_THRESHOLD_MM_H;
+    precipitation = [roundRate(nowRate), ...minutely.precipitation.slice(1)];
+  }
+
   const step = Math.max(1, Math.round(minutely.stepMinutes ?? 1));
-  const label = current.condition === 'thunder'
-    ? current.text
-    : observedWet ? rainIntensityLabel(observedMetric) : current.text;
-  return { ...minutely, precipitation, description: describeMinutely(precipitation, step, label) };
+  const nowRate = precipitation[0] ?? 0;
+  const shouldRewrite = nowRate >= PRECIP_THRESHOLD_MM_H || wetCondition || obscuringWet || precipitation !== minutely.precipitation;
+  if (!shouldRewrite) return minutely;
+
+  const label = nowRate >= PRECIP_THRESHOLD_MM_H ? minutelyNowLabel(current, nowRate) : undefined;
+  const description = describeMinutely(precipitation, step, label);
+  if (precipitation === minutely.precipitation && description === minutely.description) return minutely;
+  return { ...minutely, precipitation, description };
 }
 
 export type DayForecastRow = { id: string; weight: number; value: DayPoint };

@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { Alert } from '@day24/contract';
 import { layout } from '@/design/tokens';
 import { Atmosphere } from '@/components/Atmosphere';
 import { PrimaryButton, Toolbar } from '@/components/chrome';
@@ -11,6 +13,7 @@ import { alertGuidance, alertLevelText } from '@/lib/alertGuidance';
 import { useSettings } from '@/data/store';
 import { WeatherDataState } from '@/components/WeatherDataState';
 import { BottomSafeVeil, StatusBarVeil } from '@/components/Immersive';
+import { provider } from '@/data/providers';
 
 export default function AlertPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -19,8 +22,23 @@ export default function AlertPage() {
   const router = useRouter();
   const { data, isLoading, isError, refetch, fromSnapshot } = useScreen();
   const hour12 = useSettings((state) => state.hour12);
-  const alert = data?.alerts.find((item) => item.id === id);
+  const place = useSettings((state) => state.place);
+  const units = useSettings((state) => state.units);
+  const aqiScale = useSettings((state) => state.aqiScale);
+  const summary = data?.alerts.find((item) => item.id === id);
+  const [detail, setDetail] = useState<Alert | null>(null);
+  const alert = detail ?? summary;
   const width = Math.min(windowWidth - insets.left - insets.right, layout.contentMaxWidthTablet);
+
+  useEffect(() => {
+    setDetail(null);
+    if (!id || !provider.getAlert) return;
+    const ctrl = new AbortController();
+    void provider.getAlert({
+      place, hours: 48, days: 7, units, aqiScale, id, signal: ctrl.signal,
+    }).then(setDetail).catch(() => undefined);
+    return () => ctrl.abort();
+  }, [id, place, units, aqiScale]);
 
   return (
     <View style={{ flex: 1 }}>

@@ -55,16 +55,27 @@ try {
   const bffIndex = readFileSync(join(ROOT, 'apps/bff/src/index.ts'), 'utf8');
   const routeRefs = [...new Set([...bffIndex.matchAll(/url\.pathname === ROUTES\.(\w+)/g)].map((match) => match[1]))];
   const pushRoutes = new Set(['pushSubscribe', 'pushUnsubscribe', 'pushRun']);
-  const screenRoutes = new Set(['screen', 'search', 'health']);
+  const screenRoutes = new Set(['screen', 'search', 'health', 'alert']);
   const unknownRoutes = routeRefs.filter((name) => !screenRoutes.has(name) && !pushRoutes.has(name));
   const missingRoutes = [...screenRoutes].filter((name) => !routeRefs.includes(name));
   const screenCount = (bffIndex.match(/url\.pathname === ROUTES\.screen\b/g) ?? []).length;
   if (screenCount !== 1 || missingRoutes.length > 0 || unknownRoutes.length > 0) {
-    failures.push(`BFF 路由异常：${routeRefs.join(', ') || '无'}（首屏只应有 screen / search / health）`);
+    failures.push(`BFF 路由异常：${routeRefs.join(', ') || '无'}（首屏只应有 screen / search / health，预警详情为按需请求）`);
   } else {
     const pushCount = routeRefs.filter((name) => pushRoutes.has(name)).length;
     notes.push(`✓ 路由 ${routeRefs.length} 个（推送 ${pushCount}），首屏请求数 = ${Math.min(reqBudget, 1)}`);
   }
+
+  const worst = execFileSync(process.execPath, [require.resolve('tsx/cli'), join(ROOT, 'scripts/bundle-worst-case.ts')], {
+    cwd: ROOT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  const worstGz = gzipSync(worst).length;
+  const worstKb = worstGz / 1024;
+  const worstLine = `最坏多预警响应：${(worst.length / 1024).toFixed(1)} KB 原始 / ${worstKb.toFixed(2)} KB gzip（预算 ${kbBudget} KB）`;
+  if (worstKb > kbBudget) failures.push(`${worstLine} —— 超预算`);
+  else notes.push(`✓ ${worstLine}`);
 } catch (e) {
   failures.push(`无法生成响应样本（需要 tsx）：${String(e.message).split('\n')[0]}`);
 }

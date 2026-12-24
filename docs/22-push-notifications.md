@@ -1,8 +1,8 @@
 # 22 · 远程降雨与预警推送
 
-> 对应基线：`1.2.0 (11)` 客户端构建包；生产 Worker 仍部署 `1.1.0 (10)`，`1.2.0` 代码中的和风 JWT 与统一推送联盟服务端通道尚未部署生产。
+> 对应基线：`1.2.0 (11)` 客户端构建包；生产 Worker 已运行多源融合与和风 5 分钟短时降水。统一推送联盟服务端通道是否已在线上启用，取决于当时部署，不以过期的 `860ed427` 口径为准。
 > 范围：远程降雨开始/停止提醒、官方天气预警与升级提醒、订阅与退订、定时扫描、通知深链、设置入口与隐私说明。  
-> 结论：代码与单测已覆盖 Expo 与统一推送联盟两条下发路径；**真实系统推送送达尚未验收**。当前缺少 EAS projectId、Android FCM `google-services.json`、iOS APNs、个推原生 SDK / 厂商参数，以及 Worker 的 `PUSH_ADMIN_KEY`、`EXPO_PUSH_ACCESS_TOKEN`、`UPA_*` 与和风 JWT。
+> 结论：代码与单测已覆盖 Expo 与统一推送联盟两条下发路径；**真实系统推送送达尚未验收**。当前缺少 EAS projectId、Android FCM `google-services.json`、iOS APNs、个推原生 SDK / 厂商参数，以及 Worker 的 `PUSH_ADMIN_KEY`、`EXPO_PUSH_ACCESS_TOKEN`、`UPA_*`。和风 JWT 已能参与生产融合。
 
 ---
 

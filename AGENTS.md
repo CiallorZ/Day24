@@ -7,9 +7,9 @@
 
 ## 1. 一句话现状
 
-设计侧（规范 / 令牌 / 效果图 / 可交互原型 / 8 篇文档）全部完成；
-工程侧 M0 骨架齐全——**契约、核心算法、BFF 聚合层、App 全部屏幕、四道 CI 门禁都已在仓库里，且 `npm run ci` 全绿**。
-**唯独 App 还没有在任何真机上跑过**（生成它的环境是 Node 20，装不了 Expo SDK 58 的依赖）。你的第一优先级就是把这件事做成。
+设计侧（规范 / 令牌 / 效果图 / 可交互原型 / 文档）全部完成。
+工程侧已超过 M0：契约、核心算法、多源 BFF、App 全部屏幕与 CI 门禁都在仓库里，`npm run ci` 全绿。
+Android 独立 APK 曾在模拟器与实体机运行；iOS 真机仍未验收。当前进度以 [`docs/09-dev-plan.md`](docs/09-dev-plan.md) 为准。生产 `CLIENT_KEY`、推送凭据与 Wave 2/3 事项仍待后续。
 
 ---
 
@@ -80,23 +80,19 @@ npm run ci        # = tokens:check → typecheck → test → lint → perf:gate
 |---|---|
 | `npm run tokens:check` | 令牌生成物是否过期（含 `apps/mobile/src/design/tokens.ts`） |
 | `npm run typecheck` | `packages/core`、`packages/contract`、`apps/bff` 三个 tsc |
-| `npm run test` | 40 个单测：太阳算法 / 曲线数学 / 契约 / 单位换算 |
+| `npm run test` | 210 个单测：太阳算法 / 曲线数学 / 契约 / 映射 / 融合 / 推送 / 刷新限流 |
 | `npm run lint` | 设计约束门禁 |
-| `npm run perf:gate` | 令牌同步 + 一屏响应体积（预算 6 KB gzip）+ 首屏请求数 |
+| `npm run perf:gate` | 令牌同步 + 一屏与纽约 9 预警最坏响应体积（预算 6 KB gzip）+ 首屏请求数 |
 
 App 与移动端的类型检查需要装完依赖：`cd apps/mobile && npx tsc -p tsconfig.json --noEmit`。
 
 ---
 
-## 6. 第一个任务（P0）
+## 6. 当前优先事项
 
-1. `pnpm i` + `npx expo install --fix` + `npx expo run:ios`，把 App 装上真机。
-2. 首次运行最可能报错的三处（都是本环境无法验证的类型/API 细节），改法与位置写在 `HANDOFF.md §4` 与 `docs/09-dev-plan.md` 的 P0-2：
-   - `app/(tabs)/_layout.tsx` 的自绘 tabBar 与 `state.index` 映射
-   - `src/data/storage.ts` 里 `expo-sqlite/kv-store` 的导出形状
-   - `src/components/charts.tsx` 里 Skia 2.14 的渐变 props 名
-3. 跑 `maestro test e2e`（`apps/mobile/e2e/smoke.yaml`）冒烟。
-4. 把结果写回 `docs/09-dev-plan.md` 的进度表，再进入 P1。
+1. 先读 [`docs/09-dev-plan.md`](docs/09-dev-plan.md) 的进度表，不要按 2026-12-20 的「真机未跑起来」行动。
+2. Wave 1 之后：合并并部署 Worker 前，确认生产仍未配置 `CLIENT_KEY` 时普通 `/v1/screen` 保持开放；完整强制客户端密钥需要先发布带 `EXPO_PUBLIC_CLIENT_KEY` 的安装包。
+3. 真机 / Maestro / iOS 验收仍按 `docs/09` 任务队列继续，不要把未跑过的步骤写成已完成。
 
 ---
 

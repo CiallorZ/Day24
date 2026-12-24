@@ -2873,7 +2873,7 @@ function weatherDetails() {
     ['相对湿度', Math.round(sample.current.humidity * 100) + '%'],
     ['风', sample.current.wind.compass + ' ' + sample.current.wind.scale + ' 级 · ' + sample.current.wind.speed + ' km/h'],
     ['阵风', sample.current.wind.gust + ' km/h'],
-    ['气压', Math.round(sample.current.pressure) + ' hPa'], ['能见度', Number(sample.current.visibility).toFixed(1) + '\u00a0km'],
+    ['海平面气压', Math.round(sample.current.pressure) + ' hPa'], ['能见度', Number(sample.current.visibility).toFixed(1) + '\u00a0km'],
     ['云量', Math.round(sample.current.cloudCover * 100) + '%'], ['露点', Math.round(sample.current.dewPoint) + '°'],
     ...(Number(sample.current.precip.mmPerHour) > 0 ? [['降水强度', Number(sample.current.precip.mmPerHour).toFixed(1) + ' mm/h']] : [])
   ].map(([label, value]) => '<div class="detail-cell"><span class="l">' + label + '</span><span class="v">' + value + '</span></div>').join('');

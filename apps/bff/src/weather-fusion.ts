@@ -95,6 +95,11 @@ function fuseCurrent(primary: SourcedBundle, supplements: SourcedBundle[], nowca
 
   const openMeteo = supplements.find((source) => source.id === 'open-meteo');
   if (openMeteo?.openMeteo?.air?.current?.uv_index != null) current.uvIndex = openMeteo.bundle.current.uvIndex;
+  else if (primary.id === 'caiyun') delete current.uvIndex;
+  else if (current.uvIndex === undefined) {
+    const realUv = supplements.find((source) => source.id !== 'caiyun' && source.bundle.current.uvIndex !== undefined);
+    if (realUv?.bundle.current.uvIndex !== undefined) current.uvIndex = realUv.bundle.current.uvIndex;
+  }
   const rejectedCount = Object.values(results).reduce((sum, result) => sum + (result?.rejected.length ?? 0), 0);
   return { current: reconcileCurrentWeather(current, units, nowcastRateMmH), temperature: results.temperature, rejectedCount };
 }
@@ -161,15 +166,18 @@ function fuseDays(primary: SourcedBundle, supplements: SourcedBundle[]): DayPoin
     const dailyIndex = openMeteo?.openMeteo?.forecast.daily.time.findIndex((time) => dayFormat.format(new Date(time * 1000)) === day.date);
     const gustMissing = dailyIndex !== undefined && dailyIndex >= 0 && openMeteo?.openMeteo?.forecast.daily.wind_gusts_10m_max[dailyIndex] == null;
     const windGust = vote((point) => point.windGust, 15, 'speed', gustMissing ? new Set<SourceId>(['open-meteo']) : undefined);
-    const uvIndexMax = openMeteo?.days.get(day.date)?.uvIndexMax;
+    const uvIndexMax = openMeteo?.days.get(day.date)?.uvIndexMax
+      ?? (primary.id === 'caiyun' ? undefined : day.uvIndexMax)
+      ?? supplements.find((source) => source.id !== 'caiyun')?.bundle.days.find((item) => item.date === day.date)?.uvIndexMax;
     const fused = reconcileDayForecast(
       day,
       rows.map((row) => ({ id: row.id, weight: leadWeight(row.id, lat, lon, lead), value: row.value })),
       pop?.value,
       precipitation?.value,
     );
+    const { uvIndexMax: _ignoredUv, ...fusedRest } = fused;
     return {
-      ...fused,
+      ...fusedRest,
       ...(min ? { min: roundEstimate(min.value) } : {}),
       ...(max ? { max: roundEstimate(max.value) } : {}),
       ...(precipitation ? { precipMm: roundEstimate(precipitation.value) } : {}),

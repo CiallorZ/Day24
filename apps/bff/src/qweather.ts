@@ -4,6 +4,7 @@
  */
 import type { Env } from './types.js';
 import { getJwt } from './jwt.js';
+import { isTimeoutError, timeoutSignal } from './timeout.js';
 
 const coord = (value: number) => (Math.round(value * 100) / 100).toFixed(2);
 
@@ -53,9 +54,16 @@ export function createUpstream(env: Env) {
 
   async function getJson<T>(path: string, attempt = 0): Promise<T> {
     const token = await getJwt(env, env.QWEATHER_JWT_ALG === 'ES256' ? 'ES256' : 'EdDSA', attempt > 0);
-    const res = await fetch(`https://${host}${path}`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-    });
+    let res: Response;
+    try {
+      res = await fetch(`https://${host}${path}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        signal: timeoutSignal(),
+      });
+    } catch (error) {
+      if (isTimeoutError(error)) throw new UpstreamError(504, path, 'timeout');
+      throw error;
+    }
 
     if (res.ok) return qweatherPayload((await res.json()) as T);
 

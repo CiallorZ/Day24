@@ -93,7 +93,7 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
         ['相对湿度', data.current.humidity === undefined ? '暂缺' : formatPercent(data.current.humidity)],
         ['风', `${formatWindFull(data.current.wind.compass, data.current.wind.scale)} · ${formatWind(data.current.wind.speed, data.units)}`],
         ['阵风', data.current.wind.gust === undefined ? '暂缺' : formatWind(data.current.wind.gust, data.units)],
-        ['气压', data.current.pressure === undefined ? '暂缺' : `${Math.round(data.current.pressure)} hPa`],
+        ['海平面气压', data.current.pressure === undefined ? '暂缺' : `${Math.round(data.current.pressure)} hPa`],
         ['能见度', data.current.visibility === undefined ? '暂缺' : formatVisibility(data.current.visibility, data.units)],
         ['云量', data.current.cloudCover === undefined ? '暂缺' : formatPercent(data.current.cloudCover)],
         ['露点', data.current.dewPoint === undefined ? '暂缺' : `${Math.round(data.current.dewPoint)}°`],

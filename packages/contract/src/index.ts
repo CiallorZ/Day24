@@ -5,6 +5,7 @@ export * from './push.js';
 /** BFF 路由 */
 export const ROUTES = {
   screen: '/v1/screen',
+  alert: '/v1/alert',
   search: '/v1/place/search',
   health: '/healthz',
   pushSubscribe: '/v1/push/subscribe',

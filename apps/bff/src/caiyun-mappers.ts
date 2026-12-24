@@ -32,7 +32,7 @@ export function mapCaiyunCurrent(dto: CaiyunResponse['result']['realtime'], unit
     temperature: temperature(dto.temperature, units), feelsLike: temperature(dto.apparent_temperature, units),
     humidity: Math.round(clamp(dto.humidity) * 1000) / 1000, dewPoint: temperature(dto.temperature - (100 - dto.humidity * 100) / 5, units),
     pressure: round(dto.pressure / 100), visibility: distance(dto.visibility, units),
-    uvIndex: dto.life_index?.ultraviolet?.index === undefined ? undefined : clamp(Math.round(dto.life_index.ultraviolet.index), 15), cloudCover: Math.round(clamp(dto.cloudrate) * 1000) / 1000,
+    cloudCover: Math.round(clamp(dto.cloudrate) * 1000) / 1000,
     wind: { speed: speed(dto.wind.speed, units), scale: windScale(dto.wind.speed), degree: direction(dto.wind.direction), compass: compassZh(dto.wind.direction) },
     precip: { mmPerHour: amount(dto.precipitation.local.intensity, units), type: 'none' },
   }, units);
@@ -83,7 +83,6 @@ export function mapCaiyunDays(dto: CaiyunResponse['result']['daily'], units: Uni
       date: value.date.slice(0, 10), condition, text: WeatherText[condition],
       min: temperature(value.min, units), max: temperature(value.max, units),
       pop: dto.precipitation[index]?.probability === undefined ? undefined : Math.round(clamp(dto.precipitation[index]!.probability! / 100) * 1000) / 1000, precipMm: dto.precipitation[index]?.avg === undefined ? undefined : amount(dto.precipitation[index]!.avg, units),
-      uvIndexMax: dto.life_index?.ultraviolet?.[index]?.index === undefined ? undefined : clamp(Number(dto.life_index.ultraviolet[index]!.index), 15),
       sunrise: astro?.sunrise.time ?? '--:--', sunset: astro?.sunset.time ?? '--:--',
       humidity: dto.humidity[index]?.avg === undefined ? undefined : Math.round(clamp(dto.humidity[index]!.avg) * 1000) / 1000, cloudCover: dto.cloudrate[index]?.avg === undefined ? undefined : Math.round(clamp(dto.cloudrate[index]!.avg) * 1000) / 1000, visibility: dto.visibility[index]?.avg === undefined ? undefined : distance(dto.visibility[index]!.avg, units),
       windSpeed: speed(dto.wind[index]?.avg.speed ?? 0, units), windGust: speed(dto.wind[index]?.max.speed ?? 0, units),

@@ -54,6 +54,7 @@ export function primaryPollutantHj633(air: Pick<AirQuality, 'aqi' | 'pollutants'
 
 export function withPrimaryPollutant(air: AirQuality | null): AirQuality | null {
   if (!air) return null;
+  if (air.scale === 'cn' && air.aqi <= 50) return { ...air, primary: null };
   if (air.primary) return air;
   return { ...air, primary: primaryPollutantHj633(air) };
 }

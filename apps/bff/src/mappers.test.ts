@@ -38,6 +38,18 @@ test('湿度、云量与降水概率保留三位小数', () => {
   assert.equal(m.cloudCover, 0.004);
 });
 
+test('和风缺测紫外线与云量保持缺测，不写成 0', () => {
+  const missing = { ...cur };
+  delete missing.uvIndex;
+  delete missing.cloudCover;
+  const m = mapCurrent(missing, 'metric', false);
+  assert.equal(m.uvIndex, undefined);
+  assert.equal(m.cloudCover, undefined);
+  const zero = mapCurrent({ ...cur, uvIndex: 0, cloudCover: 0 }, 'metric', false);
+  assert.equal(zero.uvIndex, 0);
+  assert.equal(zero.cloudCover, 0);
+});
+
 test('imperial 换算：℉ / mph / mi 各留一位精度', () => {
   const m = mapCurrent(cur, 'imperial', false);
   assert.equal(m.temperature, 86); // 30℃ = 86℉

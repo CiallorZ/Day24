@@ -69,11 +69,13 @@ npx wrangler secret put UPA_MASTER_SECRET
 
 ## 已部署环境
 
-生产地址为 `https://day24-bff.io2oul.workers.dev`。`DAY24_CACHE` 使用正式 KV。生产 Worker 已运行多源 + 和风 5 分钟短时降水 + 海平面气压构建；本仓库缓存键为 `screen:v10:multi-source:*`（按语言隔离）。彩云凭据和认证模式保存在 Worker secrets，客户端只接收聚合后的天气数据。
+生产地址为 `https://day24-bff.io2oul.workers.dev`。`DAY24_CACHE` 使用正式 KV。生产 Worker 已运行多源 + 和风 5 分钟短时降水 + 海平面气压构建。GitHub `main`（`ac0b523`）缓存键为 `screen:v10:multi-source:*`；本 Wave 1 分支升至 `screen:v11:multi-source:*`（按语言隔离），需合并并重新部署后才在线上生效。彩云凭据和认证模式保存在 Worker secrets，客户端只接收聚合后的天气数据。
 
-2026-12-23 生产验收：健康检查 200；北京、纽约、新加坡均返回 48 小时、7 日并通过契约；北京返回 `minutelyAvailable=true`、`stepMinutes=15`、9 个短时降水点与 Open-Meteo 兜底说明；纽约返回 CAMS 美标空气与 3 条 NWS 预警；新加坡真实降雨响应生成「当前有小雨，预计约 90 分钟后转停。」。上游短时失败时保留来源状态并由其他真实来源接管。
+2026-12-24 只读复核：健康检查 200；拉萨气压约 1016 hPa（海平面订正）；北京短时降水为和风 5 分钟粒度；纽约 9 条 NWS 预警时整包约 35 KB 原始 / 6.6 KB gzip，超过 6 KB 预算。Wave 1 在一屏响应里截断过长预警正文，全文改由 `GET /v1/alert` 按需读取。
 
-当前线上 Worker 已部署 `1.1.0` 发布版（Version ID `860ed427-dea7-49d4-aeb5-0562851e0f84`），远程推送路由与 `*/5 * * * *` cron 已生效；1.2.0 代码中的和风 JWT、统一推送联盟服务端通道、METAR 校正与融合调权尚未部署。`PUSH_ADMIN_KEY`、`EXPO_PUSH_ACCESS_TOKEN`、`UPA_*` 与和风 JWT 尚未配置，配置后可手动触发 `/v1/push/run`、启用 Expo 安全模式并参与融合。
+`CLIENT_KEY` 目前仍是可选：未配置时普通 `/v1/screen` 保持开放，避免已安装且未内置密钥的 `v1.2.0` APK 被 401。匿名 `x-day24-refresh: 1` 按 IP + 0.01° 网格限流（每分钟 3 次），超额后忽略 bypass、改走缓存。完整强制 `CLIENT_KEY` 的上线顺序：先发布带 `EXPO_PUBLIC_CLIENT_KEY` 的安装包，再执行 `wrangler secret put CLIENT_KEY`，然后部署 Worker。在那之前不要单独打开生产 `CLIENT_KEY`。
+
+`PUSH_ADMIN_KEY`、`EXPO_PUSH_ACCESS_TOKEN`、`UPA_*` 仍待配置；真实系统推送送达尚未验收。和风 JWT 已能在生产参与融合与 5 分钟短时降水。Wave 1 的超时、刷新限流与预警压缩需合并并部署后才改变线上行为。
 
 App 禁止明文 HTTP。生产默认连接 `https://day24-bff.io2oul.workers.dev`，也可用 `EXPO_PUBLIC_BFF_URL` 覆盖。局域网 HTTP 仅限临时测试构建，在仓库外的构建副本单独开启，不把该网络配置带回主工程。
 
@@ -104,7 +106,7 @@ screen-cache.ts      屏幕缓存校验、5 分钟缓存与并发合并
 
 ## 缓存与降级
 
-- `screen:*` 缓存 300 秒，响应头 `x-cache: hit|miss` 可用于检查命中。
+- `screen:*` 缓存 300 秒，响应头 `x-cache: hit|miss|refresh` 可用于检查命中。强制刷新受 IP+网格限流保护。
 - 同一网格的并发请求由 `inflight` 合并，避免重复消耗上游配额。
 - 彩云分钟级降水缺失时由 Open-Meteo `minutely_15` 兜底（最多 9 点、15 分钟步长），两条来源都缺失才标记 `minutelyAvailable=false`；覆盖信息通过 `insights.coverage` 传给 UI。
 - 四个天气源独立降级，NWS 非覆盖地区不请求；全部失败才返回错误，客户端使用此前的真实快照兜底。
