@@ -50,8 +50,9 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
   const phase = useSharedValue(0);
   const cloudPhase = useSharedValue(0);
   const low = deviceTier() === 'low';
+  const still = deviceTier() !== 'high';
   const [settled, setSettled] = useState(false);
-  const animate = focused && active && settled && foreground && !reduced && condition !== 'unknown';
+  const animate = focused && active && settled && foreground && !reduced && !still && condition !== 'unknown';
 
   useEffect(() => {
     if (!focused || !active || !foreground || reduced) {
@@ -81,7 +82,7 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
   }, [animate, phase, cloudPhase, profile.duration, profile.precipitation]);
 
   const density = condition === 'drizzle' ? 14 : condition === 'thunder' || condition === 'heavyRain' ? 30 : condition === 'heavySnow' ? 32 : condition === 'snow' ? 20 : 24;
-  const particles = useMemo(() => weatherParticles(low ? Math.ceil(density / 2) : density, 2026), [low, density]);
+  const particles = useMemo(() => still || profile.precipitation === 'none' ? [] : weatherParticles(low ? Math.ceil(density / 2) : density, 2026), [still, low, density, profile.precipitation]);
   const dustParticles = useMemo(() => weatherParticles(low ? 8 : 16, 731), [low]);
   const stars = useMemo(() => weatherParticles(low ? 6 : 12, 24), [low]);
   const skyStyle = useAnimatedStyle(() => {
@@ -172,13 +173,13 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
                 <Path d="M154 104 Q244 82 344 94 Q394 101 384 124" />
                 <Path d="M202 145 Q260 131 318 143 Q362 155 398 140" />
               </G>
-              {dustParticles.map((particle, i) => <Circle key={i} cx={184 + particle.x * 210} cy={35 + particle.y * 140} r={0.8 + particle.size * 1.4} fill={i % 3 === 0 ? c.glow : shadeColor} opacity={0.24 + particle.size * 0.34} />)}
+              {dustParticles.map((particle, i) => still ? null : <Circle key={i} cx={184 + particle.x * 210} cy={35 + particle.y * 140} r={0.8 + particle.size * 1.4} fill={i % 3 === 0 ? c.glow : shadeColor} opacity={0.24 + particle.size * 0.34} />)}
             </G>
           ) : null}
         </Svg>
       </Animated.View>
 
-      {profile.precipitation !== 'none' ? (
+      {profile.precipitation !== 'none' && !still ? (
         <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width, height: (SCENE_HEIGHT + TILE_HEIGHT) * scale }, fallStyle]}>
           <Svg width={width} height={(SCENE_HEIGHT + TILE_HEIGHT) * scale} viewBox={`${SCENE_X} 0 ${SCENE_WIDTH} ${SCENE_HEIGHT + TILE_HEIGHT}`}>
             {[0, 1, 2].map((tile) => (
@@ -197,7 +198,7 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
         </Animated.View>
       ) : null}
 
-      {condition === 'thunder' && !reduced ? <Animated.View style={[StyleSheet.absoluteFill, stormStyle]}><Svg width={width} height={height} viewBox={`${SCENE_X} 0 ${SCENE_WIDTH} ${SCENE_HEIGHT}`}><Defs><RadialGradient id="stormGlow"><Stop offset="0" stopColor={c.glow} stopOpacity={0.44} /><Stop offset="1" stopColor={c.glow} stopOpacity={0} /></RadialGradient></Defs><Ellipse cx={326} cy={111} rx={54} ry={40} fill="url(#stormGlow)" /><Path d="M330 88 L313 116 L327 124 L307 154 M313 116 L294 138 M327 124 L346 137" fill="none" stroke={c.glow} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" /></Svg></Animated.View> : null}
+      {condition === 'thunder' && !reduced && !still ? <Animated.View style={[StyleSheet.absoluteFill, stormStyle]}><Svg width={width} height={height} viewBox={`${SCENE_X} 0 ${SCENE_WIDTH} ${SCENE_HEIGHT}`}><Defs><RadialGradient id="stormGlow"><Stop offset="0" stopColor={c.glow} stopOpacity={0.44} /><Stop offset="1" stopColor={c.glow} stopOpacity={0} /></RadialGradient></Defs><Ellipse cx={326} cy={111} rx={54} ry={40} fill="url(#stormGlow)" /><Path d="M330 88 L313 116 L327 124 L307 154 M313 116 L294 138 M327 124 L346 137" fill="none" stroke={c.glow} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" /></Svg></Animated.View> : null}
     </View>
   );
 });
