@@ -20,6 +20,7 @@ import { nowIndexAt, useNow } from '@/lib/now';
 import { formatClock, formatPercent, formatTemp, formatWind } from '@/lib/format';
 import { tidyNarrative } from '@/lib/insights';
 import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataState';
+import { QuietSkeleton } from '@/features/today/Skeleton';
 import { TabHeading } from '@/components/TabHeading';
 import { SourceAttribution } from '@/components/SourceAttribution';
 import { weatherIcon } from '@/design/icons';
@@ -45,7 +46,7 @@ export function HourlyScreen() {
   const hours = useMemo(() => data?.hours ?? [], [data?.hours]);
   const temperatures = useMemo(() => hours.map((hour) => hour.temperature), [hours]);
   if (isError && !data) return <WeatherErrorState city={placeName} onCityPress={() => router.push('/cities')} onRetry={() => void refetch()} />;
-  if (isLoading || !data) return <View style={{ flex: 1 }}><Atmosphere variant="quiet" /></View>;
+  if (isLoading || !data) return <QuietSkeleton insets={insets.top} safeBottom={layout.scrollBottomInset + insets.bottom} />;
 
   const chartW = width - layout.pageMarginList * 2 - layout.panelPadX * 2;
   const labels = [0, 12, 24, 36, hours.length - 1].map((i) => (hours[i] ? formatClock(hours[i]!.at, data.place.tz, hour12) : ''));
@@ -53,7 +54,8 @@ export function HourlyScreen() {
   const probabilities = hours.flatMap((hour) => hour.pop === undefined ? [] : [hour.pop]);
   const peakPop = probabilities.length ? Math.max(...probabilities) : undefined;
   const peakAt = peakPop === undefined ? undefined : hours.find((h) => h.pop === peakPop);
-  const hasCompleteProbabilities = hours.length > 0 && probabilities.length === hours.length;
+  const rainSamples = hours.filter((_, index) => index % 4 === 0);
+  const knownRainSamples = rainSamples.filter((hour) => hour.pop !== undefined).length;
   const windWindow = hours.slice(Math.max(0, nowIndex), Math.max(0, nowIndex) + 12);
   const windPeak = windWindow.reduce<(typeof hours)[number] | undefined>((best, hour) => {
     if (hour.windDirection === undefined || !Number.isFinite(hour.windSpeed)) return best;
@@ -95,7 +97,8 @@ export function HourlyScreen() {
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <Panel>
             <PanelHead title="降水概率" summary={peakAt && peakPop !== undefined ? `${formatClock(peakAt.at, data.place.tz, hour12)} 前后 ${formatPercent(peakPop)}` : undefined} />
-            {hasCompleteProbabilities ? <Bars values={hours.filter((_, i) => i % 4 === 0).map((h) => Math.round(h.pop! * 100))} width={chartW} height={74} nowIndex={nowIndex / 4} labels={labels} nowLabel={0} /> : <T role="note">{hours.length ? '部分时段没有降水概率，带伞前再看一眼最新预报。' : '降水概率还没回来，先按天气现象安排出行。'}</T>}
+            {knownRainSamples >= 2 ? <Bars values={rainSamples.map((hour) => hour.pop === undefined ? null : Math.round(hour.pop * 100))} width={chartW} height={74} nowIndex={nowIndex / 4} labels={labels} nowLabel={0} /> : <T role="note">{hours.length ? '降水概率还不够完整，带伞前再看一眼最新预报。' : '降水概率还没回来，先按天气现象安排出行。'}</T>}
+            {knownRainSamples >= 2 && knownRainSamples < rainSamples.length ? <T role="note" style={{ marginTop: 8 }}>有的时段没有概率，空着的格子先不画。</T> : null}
           </Panel>
         </View>
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>

@@ -10,7 +10,7 @@ export function SourceAttribution({ data, prefix, coverage }: {
 }) {
   const { c } = useTheme();
   const sources = data.insights?.sources?.filter((source) => source.status !== 'unavailable') ?? [{ name: data.attribution.text, url: data.attribution.url }];
-  const failed = data.insights?.sources?.filter((source) => source.status === 'unavailable' && (source.reason === 'request-failed' || source.reason === 'not-configured')) ?? [];
+  const failed = data.insights?.sources?.filter((source) => source.status === 'unavailable' && source.reason === 'request-failed') ?? [];
   const review = data.insights?.fusion?.confidence === 'review';
   const singleSource = (data.insights?.sources?.length ?? 0) > 1 && sources.length === 1;
   const effectiveCoverage = coverage ?? data.insights?.coverage;

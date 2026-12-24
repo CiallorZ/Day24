@@ -18,6 +18,7 @@ import { useSettings } from '@/data/store';
 import { dayLabel, formatPercent, formatUpdatedAt } from '@/lib/format';
 import { Icon, weatherIcon } from '@/design/icons';
 import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataState';
+import { QuietSkeleton } from '@/features/today/Skeleton';
 import { TabHeading } from '@/components/TabHeading';
 import { SourceAttribution } from '@/components/SourceAttribution';
 import { buildWeekOutlook } from '@/lib/weekOutlook';
@@ -39,7 +40,7 @@ export function WeekScreen() {
   };
 
   if (isError && !data) return <WeatherErrorState city={placeName} onCityPress={() => router.push('/cities')} onRetry={() => void refetch()} />;
-  if (isLoading || !data) return <View style={{ flex: 1 }}><Atmosphere variant="quiet" /></View>;
+  if (isLoading || !data) return <QuietSkeleton insets={insets.top} safeBottom={layout.scrollBottomInset + insets.bottom} />;
 
   const minTemp = Math.min(...data.days.map((d) => d.min));
   const maxTemp = Math.max(...data.days.map((d) => d.max));

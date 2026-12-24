@@ -37,8 +37,8 @@ export function CloudySkeleton({ insets, safeBottom }: { insets: number; safeBot
           <Block h={184} r={radius.heroPanel} />
         </View>
         <View style={[styles.qa, { paddingHorizontal: layout.pageMarginList }]}>
-          {[0, 1, 2, 3].map((i) => (
-            <Block key={i} h={76} w={'23%'} r={radius.tile} />
+          {[0, 1, 2].map((i) => (
+            <Block key={i} h={76} w={'31%'} r={radius.tile} />
           ))}
         </View>
         <View style={{ paddingHorizontal: layout.pageMarginList }}>
@@ -46,6 +46,27 @@ export function CloudySkeleton({ insets, safeBottom }: { insets: number; safeBot
         </View>
         <View style={{ alignItems: 'center', marginTop: 14 }}>
           <Block h={10} w={160} r={5} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** 逐时 / 预报还没有数据时的安静占位，结构跟面板一致，不做呼吸动画。 */
+export function QuietSkeleton({ insets, safeBottom }: { insets: number; safeBottom: number }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <Atmosphere variant="quiet" />
+      <View style={[styles.body, { paddingTop: insets + 8, paddingBottom: safeBottom }]}>
+        <View style={styles.toolbar}>
+          <Block h={44} w={150} r={radius.capsule} />
+          <Block h={44} w={44} r={radius.circle} />
+        </View>
+        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 22 }}>
+          <Block h={28} w={96} r={8} />
+          <View style={{ marginTop: 16 }}><Block h={168} r={radius.heroPanel} /></View>
+          <View style={{ marginTop: layout.panelGap }}><Block h={132} r={radius.tile} /></View>
+          <View style={{ marginTop: layout.panelGap }}><Block h={220} r={radius.tile} /></View>
         </View>
       </View>
     </View>

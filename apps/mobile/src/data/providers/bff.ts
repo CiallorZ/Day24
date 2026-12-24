@@ -8,7 +8,7 @@ import { BFF_BASE_URL, BFF_CLIENT_KEY } from '../bffConfig';
 
 const TIMEOUT_MS = 15_000;
 
-async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {
+async function getJson(path: string, signal?: AbortSignal, headers?: Record<string, string>): Promise<unknown> {
   if (!BFF_BASE_URL) throw new Error('missing EXPO_PUBLIC_BFF_URL');
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -16,7 +16,10 @@ async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {
   signal?.addEventListener('abort', onAbort);
   try {
     const res = await fetch(`${BFF_BASE_URL}${path}`, {
-      headers: BFF_CLIENT_KEY ? { 'x-day24-client': BFF_CLIENT_KEY } : undefined,
+      headers: {
+        ...(BFF_CLIENT_KEY ? { 'x-day24-client': BFF_CLIENT_KEY } : {}),
+        ...headers,
+      },
       signal: ctrl.signal,
     });
     if (!res.ok) throw new Error(`bff ${res.status}`);
@@ -29,7 +32,7 @@ async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {
 
 export const bffProvider: WeatherProvider = {
   id: 'bff',
-  async getScreen({ place, hours, days, units, aqiScale, signal }: ScreenRequest) {
+  async getScreen({ place, hours, days, units, aqiScale, signal, fresh }: ScreenRequest) {
     const q = new URLSearchParams({
       lat: String(place.lat),
       lon: String(place.lon),
@@ -40,7 +43,7 @@ export const bffProvider: WeatherProvider = {
       aqiScale,
       name: place.name,
     });
-    return ScreenBundle.parse(await getJson(`${ROUTES.screen}?${q}`, signal));
+    return ScreenBundle.parse(await getJson(`${ROUTES.screen}?${q}`, signal, fresh ? { 'x-day24-refresh': '1', 'cache-control': 'no-cache' } : undefined));
   },
   async search(query: string, signal?: AbortSignal) {
     const res = (await getJson(`${ROUTES.search}?q=${encodeURIComponent(query)}`, signal)) as { places?: Place[] };

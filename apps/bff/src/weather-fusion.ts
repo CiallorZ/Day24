@@ -14,7 +14,9 @@ type SourcedBundle = { id: SourceId; bundle: Bundle; openMeteo?: OpenMeteoData }
 type Row<T> = { id: SourceId; value: T };
 type ToleranceKind = 'temperature' | 'speed' | 'precipitation' | 'other';
 
-const localDate = (iso: string, timezone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date(iso));
+function localDate(iso: string, format: Intl.DateTimeFormat): string {
+  return format.format(new Date(iso));
+}
 
 function toleranceFor(kind: ToleranceKind, value: number, units: Units): number {
   if (units === 'metric') return value;
@@ -121,6 +123,7 @@ function fuseHours(primary: SourcedBundle, supplements: SourcedBundle[]): HourPo
 
 function fuseDays(primary: SourcedBundle, supplements: SourcedBundle[]): DayPoint[] {
   const units = primary.bundle.units;
+  const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: primary.bundle.place.tz });
   const available = supplements.map((source) => ({ ...source, days: new Map(source.bundle.days.map((day) => [day.date, day])) }));
   const days = primary.bundle.days.map((day) => {
     const rows = [{ id: primary.id, value: day }, ...available.flatMap((source) => {
@@ -133,7 +136,7 @@ function fuseDays(primary: SourcedBundle, supplements: SourcedBundle[]): DayPoin
     const precipitation = estimate(rows, (point) => point.precipMm, 2, units, 'precipitation');
     const windSpeed = estimate(rows, (point) => point.windSpeed, 12, units, 'speed');
     const openMeteo = available.find((source) => source.id === 'open-meteo');
-    const dailyIndex = openMeteo?.openMeteo?.forecast.daily.time.findIndex((time) => new Intl.DateTimeFormat('en-CA', { timeZone: primary.bundle.place.tz }).format(new Date(time * 1000)) === day.date);
+    const dailyIndex = openMeteo?.openMeteo?.forecast.daily.time.findIndex((time) => dayFormat.format(new Date(time * 1000)) === day.date);
     const gustMissing = dailyIndex !== undefined && dailyIndex >= 0 && openMeteo?.openMeteo?.forecast.daily.wind_gusts_10m_max[dailyIndex] == null;
     const windGust = estimate(rows, (point) => point.windGust, 15, units, 'speed', gustMissing ? new Set<SourceId>(['open-meteo']) : undefined);
     const uvIndexMax = openMeteo?.days.get(day.date)?.uvIndexMax;
@@ -176,6 +179,8 @@ function minutelyRank(source: SourcedBundle): number {
 
 export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBundle[]): Bundle {
   const sources = [primary, ...supplements];
+  const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: primary.bundle.place.tz });
+  const observedDay = localDate(primary.bundle.current.observedAt, dayFormat);
   const minutelySource = [...sources].sort((left, right) => minutelyRank(left) - minutelyRank(right)).find((source) => minutelyRank(source) < 9);
   const rawMinutely = minutelySource?.bundle.insights?.minutely;
   const current = fuseCurrent(primary, supplements, rawMinutely?.precipitation[0]);
@@ -199,7 +204,7 @@ export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBu
     : supplements.find((source) => source.bundle.insights?.lifeIndices?.length)?.bundle.insights?.lifeIndices ?? [];
   return ScreenBundle.parse({
     ...primary.bundle, current: current.current, hours, days, alerts,
-    todayHours: hours.filter((hour) => localDate(hour.at, primary.bundle.place.tz) === localDate(primary.bundle.current.observedAt, primary.bundle.place.tz)),
+    todayHours: hours.filter((hour) => localDate(hour.at, dayFormat) === observedDay),
     air,
     attribution: { text: sources.map((source) => SOURCE_INFO[source.id].name).join(' · '), url: SOURCE_INFO[primary.id].url },
     insights: {

@@ -76,8 +76,9 @@ export default {
 
       if (url.pathname === ROUTES.screen) {
         const query = ScreenQuery.parse(Object.fromEntries(url.searchParams));
-        const { bundle, cache } = await getScreenBundle(env, query, url.searchParams.get('name') ?? '当前位置');
-        return json(bundle, { headers: { 'x-cache': cache, 'cache-control': 'public, max-age=60' } });
+        const fresh = req.headers.get('x-day24-refresh') === '1';
+        const { bundle, cache } = await getScreenBundle(env, query, url.searchParams.get('name') ?? '当前位置', { fresh });
+        return json(bundle, { headers: { 'x-cache': cache, 'cache-control': fresh ? 'no-store' : 'public, max-age=60' } });
       }
 
       if (url.pathname === ROUTES.search) {

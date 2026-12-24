@@ -78,6 +78,7 @@ export function TodayScreen() {
     currentTemperature: data.current.temperature,
     hours: todayHours,
   });
+  const todayLow = todayHours.length ? Math.min(...todayHours.map((hour) => hour.temperature)) : today?.min;
   const peak = data.hours.reduce<(typeof data.hours)[number] | undefined>((best, hour) => hour.pop !== undefined && (!best || hour.pop > (best.pop ?? -1)) ? hour : best, undefined);
   const alert = data.alerts[0];
   const openAlert = (id: string) => {
@@ -191,8 +192,8 @@ export function TodayScreen() {
         {/* 温度面板：96–104pt 高的曲线 + 两枚 stamp，无坐标轴 */}
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: heroToPanel }}>
           <Panel variant="hero">
-            <PanelHead title="今日气温" summary={today ? `${Math.round(today.min)}° – ${Math.round(today.max)}°` : undefined} />
-            {todayHours.length > 0 ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={tightFold ? 82 : 96} accessibilityLabel={`今日温度曲线，最低 ${Math.round(Math.min(...todayHours.map((hour) => hour.temperature)))} 度，最高 ${Math.round(todayHigh.value)} 度，现在 ${Math.round(data.current.temperature)} 度。`} /> : <T role="note">今天的逐时气温还没回来，先看下面的天气细节。</T>}
+            <PanelHead title="今日气温" summary={todayLow !== undefined ? `${Math.round(todayLow)}° – ${Math.round(todayHigh.value)}°` : undefined} />
+            {todayHours.length > 0 ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={tightFold ? 82 : 96} accessibilityLabel={`今日温度曲线，最低 ${Math.round(todayLow ?? todayHigh.value)} 度，最高 ${Math.round(todayHigh.value)} 度，现在 ${Math.round(data.current.temperature)} 度。`} /> : <T role="note">今天的逐时气温还没回来，先看下面的天气细节。</T>}
             <Stamps
               items={[
                 { label: uvPlan.stampLabel, value: uvPlan.value === undefined ? '暂缺' : String(Math.round(uvPlan.value)), accent: planUvValue !== undefined && planUvValue >= 6, onPress: () => setUvOpen(true), accessibilityHint: '查看防晒建议' },
