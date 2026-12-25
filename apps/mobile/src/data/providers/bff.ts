@@ -4,30 +4,58 @@
  */
 import { Alert, ScreenBundle, ROUTES, type Place } from '@day24/contract';
 import type { ScreenRequest, WeatherProvider } from './types';
-import { BFF_BASE_URL, BFF_CLIENT_KEY } from '../bffConfig';
+import { BFF_CLIENT_KEY, getBffBaseUrls } from '../bffConfig';
 
 const TIMEOUT_MS = 15_000;
 
-async function getJson(path: string, signal?: AbortSignal, headers?: Record<string, string>): Promise<unknown> {
-  if (!BFF_BASE_URL) throw new Error('missing EXPO_PUBLIC_BFF_URL');
+class BffHttpError extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super(`bff ${status}`);
+    this.status = status;
+  }
+}
+
+async function getJsonOnce(baseUrl: string, path: string, signal: AbortSignal | undefined, headers?: Record<string, string>): Promise<unknown> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   const onAbort = () => ctrl.abort();
-  signal?.addEventListener('abort', onAbort);
+  if (signal?.aborted) ctrl.abort();
+  else signal?.addEventListener('abort', onAbort);
   try {
-    const res = await fetch(`${BFF_BASE_URL}${path}`, {
+    const res = await fetch(`${baseUrl}${path}`, {
       headers: {
         ...(BFF_CLIENT_KEY ? { 'x-day24-client': BFF_CLIENT_KEY } : {}),
         ...headers,
       },
       signal: ctrl.signal,
     });
-    if (!res.ok) throw new Error(`bff ${res.status}`);
+    if (!res.ok) throw new BffHttpError(res.status);
     return await res.json();
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', onAbort);
   }
+}
+
+/**
+ * 主备地址故障转移：网络不可达（DNS/SNI/TLS 重置等 fetch 拒绝）、单请求超时或 5xx 时尝试下一个 base URL。
+ * 调用方主动 abort、4xx 参数错误不切换备用域（换地址也不会成功）。
+ */
+async function getJson(path: string, signal?: AbortSignal, headers?: Record<string, string>): Promise<unknown> {
+  const bases = getBffBaseUrls();
+  let lastError: unknown;
+  for (const baseUrl of bases) {
+    if (signal?.aborted) throw lastError ?? new Error('request aborted');
+    try {
+      return await getJsonOnce(baseUrl, path, signal, headers);
+    } catch (error) {
+      lastError = error;
+      if (signal?.aborted) throw error;
+      if (error instanceof BffHttpError && error.status < 500) throw error;
+    }
+  }
+  throw lastError;
 }
 
 export const bffProvider: WeatherProvider = {

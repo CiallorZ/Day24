@@ -141,7 +141,7 @@ export function TodayScreen() {
     now, timezone: data.place.tz, minTemp: today?.min ?? data.current.temperature, maxTemp: today?.max ?? data.current.temperature,
     feelsLike: data.current.feelsLike, upcoming: data.hours, humidity: data.current.humidity,
     nextDayPop: nextDay?.pop ?? peak?.pop, nextDayMin: nextDay?.min, nextDayMax: nextDay?.max, nextDayText: nextDay?.text,
-    peakPop: peak?.pop, uvIndex: data.current.uvIndex, aqi: data.air?.aqi,
+    peakPop: peak?.pop, uvIndex: data.current.uvIndex, aqi: data.air?.aqi, units: data.units,
   });
   const detailItems = weatherDetailItems(data);
   const scrollToAir = () => {

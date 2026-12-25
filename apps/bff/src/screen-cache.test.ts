@@ -46,7 +46,7 @@ function sampleBundle(temperature: number) {
 }
 
 test('屏幕缓存按语言分开，下拉刷新不复用旧包', async () => {
-  assert.match(screenCacheKey(query), /^screen:v12:multi-source:/);
+  assert.match(screenCacheKey(query), /^screen:v13:multi-source:/);
   assert.notEqual(screenCacheKey({ ...query, lang: 'zh' }), screenCacheKey({ ...query, lang: 'en' }));
   const kv = memoryKv();
   const env = { DAY24_CACHE: kv } as unknown as Env;

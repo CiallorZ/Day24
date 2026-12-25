@@ -27,7 +27,7 @@ function toleranceFor(kind: ToleranceKind, value: number, units: Units): number 
   if (units === 'metric') return value;
   if (kind === 'temperature') return value * 1.8;
   if (kind === 'speed') return value * 0.621371;
-  if (kind === 'precipitation') return value / 25.4;
+  // precipitation 与 tolerance 入参统一按 mm（或 mm/h）比较，所有源 bundle 的降水字段固定毫米。
   return value;
 }
 

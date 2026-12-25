@@ -1,8 +1,10 @@
-# Manual arm64 debug-signed Release APK, matching the v1.2.0 experience build:
-# assembleRelease, Hermes bytecode, R8 minify off, debug signing, production HTTPS BFF.
+# Manual arm64 Release APK with production HTTPS BFF.
+# Signing: uses the fixed upload keystore when RELEASE_KEYSTORE_BASE64 (plus password secrets)
+# is configured in GitHub Secrets, so every CI run produces the same signer certificate and
+# `adb install -r` upgrades cleanly. Without the secret it falls back to a runner-local debug
+# keystore and emits a warning (those APKs cannot upgrade each other).
 # CLIENT_KEY / EXPO_PUBLIC_CLIENT_KEY is intentionally omitted while the production
-# Worker leaves CLIENT_KEY unset. Wire a repo secret in a future PR when enforcing
-# client auth. Do not embed production secrets in this workflow.
+# Worker leaves CLIENT_KEY unset. Do not embed production secrets in this workflow.
 name: android-apk
 
 on:
@@ -13,6 +15,11 @@ on:
         type: string
         required: false
         default: "https://day24-bff.io2oul.workers.dev"
+      api_fallback_url:
+        description: Optional fallback BFF URL baked into EXPO_PUBLIC_BFF_FALLBACK_URL (used when the primary base fails at network level)
+        type: string
+        required: false
+        default: ""
       label:
         description: Optional filename suffix (empty uses production). For a pre-release this must be a tag such as v1.2.1 or v1.2.1-rc.1
         type: string
@@ -45,6 +52,8 @@ jobs:
       sha256: ${{ steps.package.outputs.sha256 }}
       commit: ${{ steps.package.outputs.commit }}
       bff_url: ${{ steps.package.outputs.bff_url }}
+      signer_sha256: ${{ steps.package.outputs.signer_sha256 }}
+      signing_mode: ${{ steps.signing.outputs.signing_mode }}
     steps:
       - uses: actions/checkout@v4
 
@@ -150,32 +159,62 @@ jobs:
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Ensure debug keystore
+      - name: Prepare signing keystore
+        id: signing
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          KEYSTORE="apps/mobile/android/app/debug.keystore"
-          # debug.keystore is gitignored (*.keystore). Release currently signs with
-          # signingConfigs.debug, so generate a runner-local debug keystore only.
-          # Never commit a keystore.
-          if [ -f "$KEYSTORE" ]; then
-            echo "debug.keystore already present"
+          # Keystore files are gitignored (*.keystore). Never write a keystore into the repo tree.
+          if [ -n "${RELEASE_KEYSTORE_BASE64}" ]; then
+            KS_FILE="${RUNNER_TEMP}/day24-upload.keystore"
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > "$KS_FILE"
+            test -s "$KS_FILE"
+            if [ -z "${RELEASE_KEYSTORE_PASSWORD}" ]; then
+              echo "::error::RELEASE_KEYSTORE_BASE64 is set but RELEASE_KEYSTORE_PASSWORD is empty"
+              exit 1
+            fi
+            ALIAS="${RELEASE_KEY_ALIAS:-day24-upload}"
+            KEY_PASS="${RELEASE_KEY_PASSWORD:-$RELEASE_KEYSTORE_PASSWORD}"
+            # Fail fast before a 15-minute build if the password or alias is wrong.
+            keytool -list -keystore "$KS_FILE" -storepass "$RELEASE_KEYSTORE_PASSWORD" -alias "$ALIAS" >/dev/null
+            {
+              echo "DAY24_UPLOAD_STORE_FILE=$KS_FILE"
+              echo "DAY24_UPLOAD_STORE_PASSWORD=$RELEASE_KEYSTORE_PASSWORD"
+              echo "DAY24_UPLOAD_KEY_ALIAS=$ALIAS"
+              echo "DAY24_UPLOAD_KEY_PASSWORD=$KEY_PASS"
+              echo "SIGNING_MODE=upload"
+            } >> "$GITHUB_ENV"
+            echo "signing_mode=upload" >> "$GITHUB_OUTPUT"
+            echo "Using fixed upload keystore from RELEASE_KEYSTORE_BASE64 (alias=${ALIAS})"
           else
-            echo "Generating runner-local debug.keystore (not committed)"
-            keytool -genkeypair -v \
-              -keystore "$KEYSTORE" \
-              -storetype PKCS12 \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+            KEYSTORE="apps/mobile/android/app/debug.keystore"
+            # Fallback only: runner-local debug keystore changes on every CI run.
+            if [ ! -f "$KEYSTORE" ]; then
+              echo "Generating runner-local debug.keystore (not committed, NOT stable across runs)"
+              keytool -genkeypair -v \
+                -keystore "$KEYSTORE" \
+                -storetype PKCS12 \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+            echo "SIGNING_MODE=debug" >> "$GITHUB_ENV"
+            echo "signing_mode=debug" >> "$GITHUB_OUTPUT"
+            echo "::warning::RELEASE_KEYSTORE_BASE64 secret is not configured; release APK is signed with a one-off debug key and CANNOT upgrade previous packages via adb install -r."
           fi
 
       - name: Validate workflow inputs
         env:
           INPUT_API_BASE_URL: ${{ inputs.api_base_url }}
+          INPUT_API_FALLBACK_URL: ${{ inputs.api_fallback_url }}
           INPUT_LABEL: ${{ inputs.label }}
           INPUT_PUBLISH_PRERELEASE: ${{ inputs.publish_prerelease }}
         run: |
@@ -184,27 +223,31 @@ jobs:
           if [ -z "$url" ]; then
             url="https://day24-bff.io2oul.workers.dev"
           fi
-          case "$url" in
-            https://*) ;;
-            *)
-              echo "api_base_url must use the https:// scheme"
+          # Strip trailing slashes so the client never builds //v1/screen URLs.
+          url="${url%"${url##*[!/]}"}"
+          fallback="${INPUT_API_FALLBACK_URL}"
+          fallback="${fallback%"${fallback##*[!/]}"}"
+          for candidate in "$url" "$fallback"; do
+            if [ -z "$candidate" ]; then continue; fi
+            case "$candidate" in
+              https://*) ;;
+              *)
+                echo "BFF URL must use the https:// scheme"
+                exit 1
+                ;;
+            esac
+            if [[ "$candidate" =~ [[:space:]] ]] || [[ "$candidate" == *$'\n'* ]]; then
+              echo "BFF URL must not contain whitespace"
               exit 1
-              ;;
-          esac
-          if [[ "$url" =~ [[:space:]] ]] || [[ "$url" == *$'\n'* ]]; then
-            echo "api_base_url must not contain whitespace"
-            exit 1
-          fi
-          if ! python3 - "$url" <<'PY'
+            fi
+            python3 - "$candidate" <<'PY'
           import sys
           from urllib.parse import urlparse
           parsed = urlparse(sys.argv[1])
           if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
-              raise SystemExit("api_base_url must be an https URL with a host and no credentials")
+              raise SystemExit("BFF URL must be an https URL with a host and no credentials")
           PY
-          then
-            exit 1
-          fi
+          done
 
           label="${INPUT_LABEL}"
           suffix="production"
@@ -225,11 +268,13 @@ jobs:
 
           {
             echo "EXPO_PUBLIC_BFF_URL=$url"
+            echo "EXPO_PUBLIC_BFF_FALLBACK_URL=$fallback"
             echo "EXPO_PUBLIC_PROVIDER=bff"
             echo "APK_SUFFIX=$suffix"
             echo "VALIDATED_LABEL=$label"
           } >> "$GITHUB_ENV"
           echo "Using EXPO_PUBLIC_BFF_URL=$url"
+          if [ -n "$fallback" ]; then echo "Using EXPO_PUBLIC_BFF_FALLBACK_URL=$fallback"; fi
           echo "Using APK suffix=$suffix"
           echo "EXPO_PUBLIC_CLIENT_KEY is intentionally unset"
 
@@ -251,7 +296,8 @@ jobs:
           # EXPO_PUBLIC_BFF_URL / EXPO_PUBLIC_PROVIDER come from the previous step via GITHUB_ENV.
           # CLIENT_KEY is intentionally omitted while production Worker leaves it unset.
           # v1.2.0 closed R8 minify even though gradle.properties currently enables it.
-          # Release signingConfig already points at signingConfigs.debug.
+          # Release signingConfig picks signingConfigs.upload when DAY24_UPLOAD_STORE_FILE is set,
+          # otherwise signingConfigs.debug (logged by build.gradle).
           bash ./gradlew :app:assembleRelease \
             -PreactNativeArchitectures=arm64-v8a \
             -Pandroid.enableMinifyInReleaseBuilds=false \
@@ -296,7 +342,19 @@ jobs:
 
           echo "=== apksigner verify --print-certs ==="
           "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/apksigner.txt
-          grep -q "CN=Android Debug" /tmp/apksigner.txt
+          CERT_SHA256="$(awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print $2; exit}' /tmp/apksigner.txt | tr -d ' \r')"
+          test -n "$CERT_SHA256"
+          if [ "${SIGNING_MODE}" = "upload" ]; then
+            if grep -q "CN=Android Debug" /tmp/apksigner.txt; then
+              echo "Expected upload signing but APK was signed with the debug key"
+              exit 1
+            fi
+            SIGNING_LABEL="upload (certificate SHA-256 ${CERT_SHA256})"
+          else
+            grep -q "CN=Android Debug" /tmp/apksigner.txt
+            SIGNING_LABEL="debug fallback — NOT fixed (certificate SHA-256 ${CERT_SHA256})"
+            echo "::warning::APK is debug-signed; upgrading an earlier APK requires uninstalling it first."
+          fi
 
           echo "=== zipalign -c -v 4 ==="
           if "$ZIPALIGN" -c -v 4 "$APK"; then
@@ -341,10 +399,11 @@ jobs:
             echo "sha256=${SHA256}"
             echo "commit=${COMMIT_SHA}"
             echo "bff_url=${EXPO_PUBLIC_BFF_URL}"
+            echo "signer_sha256=${CERT_SHA256}"
           } >> "$GITHUB_OUTPUT"
 
           {
-            echo "## Day24 arm64 debug-signed APK"
+            echo "## Day24 arm64 Release APK"
             echo
             echo "| Field | Value |"
             echo "|---|---|"
@@ -353,9 +412,10 @@ jobs:
             echo "| SHA-256 | \`${SHA256}\` |"
             echo "| Version | ${VERSION} (${BUILD}) |"
             echo "| BFF URL | ${EXPO_PUBLIC_BFF_URL} |"
+            if [ -n "${EXPO_PUBLIC_BFF_FALLBACK_URL:-}" ]; then echo "| Fallback BFF URL | ${EXPO_PUBLIC_BFF_FALLBACK_URL} |"; fi
             echo "| Commit | \`${COMMIT_SHA}\` |"
             echo "| ABI | arm64-v8a |"
-            echo "| Signing | debug (CN=Android Debug) |"
+            echo "| Signing | ${SIGNING_LABEL} |"
             echo "| R8 minify | disabled to match v1.2.0 |"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -393,6 +453,8 @@ jobs:
           SHA256: ${{ needs.build-apk.outputs.sha256 }}
           COMMIT_SHA: ${{ needs.build-apk.outputs.commit }}
           BFF_URL: ${{ needs.build-apk.outputs.bff_url }}
+          SIGNER_SHA256: ${{ needs.build-apk.outputs.signer_sha256 }}
+          SIGNING_MODE: ${{ needs.build-apk.outputs.signing_mode }}
           TARGET_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -404,17 +466,27 @@ jobs:
           SHA_FILE="${APK}.sha256"
           test -f "$APK"
           test -f "$SHA_FILE"
+          if [ "$SIGNING_MODE" = "upload" ]; then
+            SIGNING_LINE="Upload keystore (fixed signer certificate SHA-256: ${SIGNER_SHA256}) — upgrades earlier upload-signed builds via adb install -r"
+          else
+            SIGNING_LINE="WARNING: debug keystore (one-off runner key, signer SHA-256 ${SIGNER_SHA256}) — CANNOT overwrite previous packages; upgrading loses local cities unless uninstalled over a matching signature"
+          fi
           NOTES="$(cat <<EOF
-          Debug-signed arm64-v8a Release APK for Day24 ${VERSION} (${VERSION_CODE}).
+          arm64-v8a Release APK for Day24 ${VERSION} (${VERSION_CODE}).
 
           - File: ${APK_NAME}
           - SHA-256: ${SHA256}
           - BFF URL: ${BFF_URL}
           - Commit: ${COMMIT_SHA}
-          - Signing: Android debug keystore (experience build, not a store signing key)
+          - Signing: ${SIGNING_LINE}
           - R8 minify: disabled to match v1.2.0
           EOF
           )"
+          if [[ "$BFF_URL" == *.workers.dev ]]; then
+            NOTES="$NOTES
+
+          > 网络提示：本包数据源为 \`*.workers.dev\`。中国大陆普通宽带/蜂窝直连存在 SNI/TLS 重置风险（需可访问海外站点的网络）；改善方案是为 BFF 绑定自有域名后通过 workflow \`api_base_url\` 输入重打包。"
+          fi
           gh release create "$INPUT_LABEL" \
             --repo "$GITHUB_REPOSITORY" \
             --prerelease \

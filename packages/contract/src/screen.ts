@@ -30,8 +30,11 @@ export const ScreenQuery = z.object({
 export type ScreenQuery = z.infer<typeof ScreenQuery>;
 
 /**
- * 约定：所有数值的**单位由 bundle.units 决定**（metric: ℃ / km/h / km；imperial: ℉ / mph / mi）。
- * 换算只在 BFF 做一次，客户端不做数学，只做格式化。
+ * 约定：温度 / 风 / 能见度的**单位由 bundle.units 决定**（metric: ℃ / km/h / km；imperial: ℉ / mph / mi）。
+ * 唯一例外是降水量：mmPerHour（mm/h 速率）、precipMm（小时 mm 或日累计 mm）与 minutely.precipitation（mm/h）
+ * **永远以毫米存储，与 bundle.units 无关**——字段名即单位，避免英制下 0.1 in 舍入抹掉小雨。
+ * 换算只在 BFF 做一次；客户端展示降水量时用 formatPrecipRate / formatPrecipAmount 格式化为 mm 或 inch，
+ * 不在客户端对降水字段做业务阈值换算以外的加工。
  */
 const Temperature = z.number();
 
@@ -55,7 +58,7 @@ export const CurrentWeather = z.object({
     compass: z.string(),                 // 中文八方位：北/东北/东…
   }),
   precip: z.object({
-    mmPerHour: z.number().optional(),
+    mmPerHour: z.number().optional(),  // 固定 mm/h，不随 bundle.units 变化
     type: PrecipType,
   }),
 });
@@ -67,7 +70,7 @@ export const HourPoint = z.object({
   temperature: Temperature,
   feelsLike: Temperature,
   pop: z.number().min(0).max(1).optional(), // 确定性预报不提供概率时保留缺测
-  precipMm: z.number().optional(),
+  precipMm: z.number().optional(),         // 固定 mm（每小时降水量），不随 bundle.units 变化
   windSpeed: z.number(),
   windDirection: z.number().min(0).max(359).optional(),
   uvIndex: z.number().min(0).max(15).optional(),
@@ -86,7 +89,7 @@ export const DayPoint = z.object({
   min: Temperature,
   max: Temperature,
   pop: z.number().min(0).max(1).optional(),
-  precipMm: z.number().optional(),
+  precipMm: z.number().optional(),         // 固定 mm（日累计降水量），不随 bundle.units 变化
   uvIndexMax: z.number().min(0).max(15).optional(),
   sunrise: z.string(),
   sunset: z.string(),

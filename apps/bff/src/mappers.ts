@@ -120,7 +120,8 @@ const dist = (v: QwValue, u: Units) => {
 export const mapTemperature = temp;
 export const mapSpeed = speed;
 export const mapDistance = dist;
-export const mapPrecipitation = (v: QwValue, u: Units) => round1(u === 'metric' ? toMm(v) : toMm(v) / 25.4);
+/** 降水量固定返回毫米（mm 或 mm/h），与 bundle.units 无关，不提前折算成 inch 以免精度丢失。 */
+export const mapPrecipitation = (v: QwValue) => round1(toMm(v));
 export const mapPressure = (pascal: number) => round1(pascal / 100);
 export const mapWindScale = (kmh: number) => [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118].findIndex((limit) => kmh < limit) + 1 || 12;
 export const mapWindScaleValue = (value: number, u: Units) => mapWindScale(u === 'metric' ? value : value / 0.621371);

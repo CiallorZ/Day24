@@ -34,8 +34,8 @@ function roundRate(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-function toBundleRate(metricMmH: number, units: Units): number {
-  return units === 'metric' ? roundRate(metricMmH) : roundRate(metricMmH / 25.4);
+function toBundleRate(metricMmH: number): number {
+  return roundRate(metricMmH);
 }
 
 /** 短时「现在」点的现象名：雾霾与微量降水并存时两边都说清楚。 */
@@ -58,8 +58,9 @@ export function isWetCondition(condition: WeatherCode): boolean {
   return WET_CONDITIONS.has(condition);
 }
 
-export function precipThresholdForUnits(units: Units): number {
-  return units === 'metric' ? PRECIP_THRESHOLD_MM_H : PRECIP_THRESHOLD_MM_H / 25.4;
+/** 有效降水阈值固定为 0.2 mm/h；mmPerHour 与 minutely.precipitation 均固定毫米，与显示单位无关。 */
+export function precipThresholdForUnits(): number {
+  return PRECIP_THRESHOLD_MM_H;
 }
 
 /** 达到有效降水阈值时，把「晴 / 少云 / 多云 / 阴 / 未知」按强度升级成对应的降水现象。 */
@@ -80,13 +81,13 @@ export function wetConditionForRate(rateMmPerHour: number): WeatherCode {
  */
 export function reconcileCurrentWeather(
   current: CurrentWeather,
-  units: Units,
+  _units: Units,
   nowcastRateMmH?: number,
 ): CurrentWeather {
-  const observed = current.precip.mmPerHour;
-  const observedMetric = observed === undefined || !Number.isFinite(observed)
-    ? undefined
-    : units === 'metric' ? observed : observed * 25.4;
+  // mmPerHour 契约固定为 mm/h，无需按 units 乘除 25.4。
+  const observedMetric = current.precip.mmPerHour !== undefined && Number.isFinite(current.precip.mmPerHour)
+    ? current.precip.mmPerHour
+    : undefined;
   const nowcast = nowcastRateMmH !== undefined && Number.isFinite(nowcastRateMmH) ? Math.max(0, nowcastRateMmH) : undefined;
   const evidence = [observedMetric, nowcast].filter((value): value is number => value !== undefined);
   const peak = evidence.length ? Math.max(...evidence) : undefined;
@@ -107,7 +108,7 @@ export function reconcileCurrentWeather(
   else if (wetNow && NON_PRECIP.has(condition)) type = 'rain';
 
   let mmPerHour = current.precip.mmPerHour;
-  if (wetNow && peak !== undefined && !observedWet) mmPerHour = toBundleRate(peak, units);
+  if (wetNow && peak !== undefined && !observedWet) mmPerHour = toBundleRate(peak);
 
   if (
     condition === current.condition
@@ -181,14 +182,13 @@ export function describeMinutely(precipitation: number[], stepMinutes: number, c
 export function reconcileMinutelyWithCurrent(
   minutely: MinutelyForecast | undefined,
   current: CurrentWeather,
-  units: Units,
+  _units: Units,
 ): MinutelyForecast | undefined {
   if (!minutely || minutely.precipitation.length < 4) return minutely;
 
-  const observed = current.precip.mmPerHour;
-  const observedMetric = observed === undefined || !Number.isFinite(observed)
-    ? undefined
-    : units === 'metric' ? observed : observed * 25.4;
+  const observedMetric = current.precip.mmPerHour !== undefined && Number.isFinite(current.precip.mmPerHour)
+    ? current.precip.mmPerHour
+    : undefined;
   const observedWet = observedMetric !== undefined && observedMetric >= PRECIP_THRESHOLD_MM_H;
   const seriesWet = (minutely.precipitation[0] ?? 0) >= PRECIP_THRESHOLD_MM_H;
   const wetCondition = RAIN.has(current.condition) || SNOW.has(current.condition) || MIXED.has(current.condition);

@@ -74,7 +74,15 @@ npx wrangler secret put UPA_MASTER_SECRET
 
 ## 已部署环境
 
-生产地址为 `https://day24-bff.io2oul.workers.dev`。`DAY24_CACHE` 使用正式 KV。生产 Worker 已运行多源 + 和风 5 分钟短时降水 + 海平面气压构建。GitHub `main` 已合并 Wave 2 PR #5（`8417954`），缓存键为 `screen:v12:multi-source:*`。Wave 3 源码尚未部署。定位时区走 `GET /v1/place/tz?lat&lon`。彩云凭据和认证模式保存在 Worker secrets，客户端只接收聚合后的天气数据。
+生产地址为 `https://day24-bff.io2oul.workers.dev`。`DAY24_CACHE` 使用正式 KV。生产 Worker 已运行多源 + 和风 5 分钟短时降水 + 海平面气压构建。GitHub `main` 已合并 Wave 2 PR #5（`8417954`）；本地 `fix/p0` 分支将降水字段统一为固定毫米（mm），缓存键前缀升级为 `screen:v13:multi-source:*`（部署新 Worker 后客户端应同步发版，避免旧包按 inch 读 mm 值）。Wave 3 源码尚未部署。定位时区走 `GET /v1/place/tz?lat&lon`。彩云凭据和认证模式保存在 Worker secrets，客户端只接收聚合后的天气数据。
+
+### 自定义域名与大陆可达性（P0-2）
+
+实测 `day24-bff.io2oul.workers.dev` 在中国大陆普通宽带/蜂窝直连下存在 SNI/TLS 重置（非 DNS 问题，绕过 DNS 指定 CF IP 直连同样被 reset），走代理 200；`/healthz` 才是健康检查路径。要彻底改善大陆直连：
+
+1. 把一个已托管在 Cloudflare（NS 接入）的自有域名写入 `apps/bff/wrangler.toml` 的 `[[routes]]`（注释里有模板，含 `custom_domain = true` 与 `zone_name`），执行 `npx wrangler deploy`；保持 `workers_dev = true` 作为备用域。
+2. 大陆 IDC/备案与线路可达性需自行合规评估：Cloudflare 未备案自有域在大陆的解析仍可能指向境外节点，需在大陆电信/移动/联通关代理实测 `/healthz`（验收目标：冷启首屏 5s 内 200）。若达不到，需国内备案域名 + 境内加速/网关方案。
+3. App 侧已支持双地址故障转移：构建时设 `EXPO_PUBLIC_BFF_URL=https://api.<你的域名>`（首选）和 `EXPO_PUBLIC_BFF_FALLBACK_URL=https://day24-bff.io2oul.workers.dev`（备用），客户端自动去尾斜杠；网络错误、超时或 5xx 时自动尝试备用域（4xx 或用户主动取消不切换）。
 
 2026-12-24 只读复核：健康检查 200；拉萨气压约 1016 hPa（海平面订正）；北京短时降水为和风 5 分钟粒度；纽约 9 条 NWS 预警时整包约 35 KB 原始 / 6.6 KB gzip，超过 6 KB 预算。Wave 1 在一屏响应里截断过长预警正文，全文改由 `GET /v1/alert` 按需读取。
 
@@ -82,7 +90,7 @@ npx wrangler secret put UPA_MASTER_SECRET
 
 `PUSH_ADMIN_KEY`、`EXPO_PUSH_ACCESS_TOKEN`、`UPA_*`、`PUSH_TOKEN_ENCRYPTION_KEY` 仍待配置；真实系统推送送达尚未验收。和风 JWT 已能在生产参与融合与 5 分钟短时降水。Wave 3 的推送加密、扫描翻页与锁需合并并部署后才改变线上行为。生产 Worker 部署仍待进行。
 
-App 禁止明文 HTTP。生产默认连接 `https://day24-bff.io2oul.workers.dev`，也可用 `EXPO_PUBLIC_BFF_URL` 覆盖。局域网 HTTP 仅限临时测试构建，在仓库外的构建副本单独开启，不把该网络配置带回主工程。
+App 禁止明文 HTTP。生产默认连接 `https://day24-bff.io2oul.workers.dev`，也可用 `EXPO_PUBLIC_BFF_URL` 覆盖（支持 `EXPO_PUBLIC_BFF_FALLBACK_URL` 备用域）。局域网 HTTP 仅限临时测试构建，在仓库外的构建副本单独开启，不把该网络配置带回主工程。
 
 城市搜索使用本地目录优先，随后查询 Open-Meteo Geocoding（GeoNames），远端失败时回退本地目录。返回结果包含稳定 ID、坐标和 IANA 时区。公共接口用于非商业预览，商业发布前需改用 Open-Meteo 商业地理编码端点并配置凭据。
 

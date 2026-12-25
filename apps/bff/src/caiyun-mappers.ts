@@ -8,7 +8,8 @@ const round = (value: number) => Math.round(value * 10) / 10;
 const temperature = (celsius: number, units: Units) => round(units === 'metric' ? celsius : celsius * 1.8 + 32);
 const speed = (kmh: number, units: Units) => round(units === 'metric' ? kmh : kmh * 0.621371);
 const distance = (km: number, units: Units) => round(units === 'metric' ? km : km * 0.621371);
-const amount = (mm: number, units: Units) => round(units === 'metric' ? mm : mm / 25.4);
+/** 降水量固定保留毫米：彩云上游本身就是 mm，不随显示单位折算成 inch。 */
+const amount = (mm: number) => round(mm);
 const clamp = (value: number, max = 1) => Math.max(0, Math.min(max, value));
 const direction = (degrees: number) => ((Math.round(degrees) % 360) + 360) % 360;
 const windScale = (kmh: number) => [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118].findIndex((limit) => kmh < limit) + 1 || 12;
@@ -34,7 +35,7 @@ export function mapCaiyunCurrent(dto: CaiyunResponse['result']['realtime'], unit
     pressure: round(dto.pressure / 100), visibility: distance(dto.visibility, units),
     cloudCover: Math.round(clamp(dto.cloudrate) * 1000) / 1000,
     wind: { speed: speed(dto.wind.speed, units), scale: windScale(dto.wind.speed), degree: direction(dto.wind.direction), compass: compassZh(dto.wind.direction) },
-    precip: { mmPerHour: amount(dto.precipitation.local.intensity, units), type: 'none' },
+    precip: { mmPerHour: amount(dto.precipitation.local.intensity), type: 'none' },
   }, units);
 }
 
@@ -64,7 +65,7 @@ export function mapCaiyunHours(dto: CaiyunResponse['result']['hourly'], units: U
     return {
       at: at(value), condition, temperature: temperature(value.value, units),
       feelsLike: temperature(dto.apparent_temperature[index]?.value ?? value.value, units),
-      pop: rain?.probability === undefined ? undefined : Math.round(clamp(rain.probability / 100) * 1000) / 1000, precipMm: rain?.value === undefined ? undefined : amount(rain.value, units),
+      pop: rain?.probability === undefined ? undefined : Math.round(clamp(rain.probability / 100) * 1000) / 1000, precipMm: rain?.value === undefined ? undefined : amount(rain.value),
       windSpeed: speed(dto.wind[index]?.speed ?? 0, units), windDirection: dto.wind[index] ? direction(dto.wind[index].direction) : undefined,
       uvIndex: dto.dswrf?.[index]?.value === undefined ? undefined : clamp(dto.dswrf[index]!.value / 25, 15), humidity: dto.humidity[index]?.value === undefined ? undefined : Math.round(clamp(dto.humidity[index]!.value) * 1000) / 1000, cloudCover: dto.cloudrate[index]?.value === undefined ? undefined : Math.round(clamp(dto.cloudrate[index]!.value) * 1000) / 1000,
       visibility: dto.visibility[index]?.value === undefined ? undefined : distance(dto.visibility[index]!.value, units), pressure: dto.pressure[index]?.value === undefined ? undefined : round(dto.pressure[index]!.value / 100),
@@ -82,7 +83,7 @@ export function mapCaiyunDays(dto: CaiyunResponse['result']['daily'], units: Uni
     return {
       date: value.date.slice(0, 10), condition, text: WeatherText[condition],
       min: temperature(value.min, units), max: temperature(value.max, units),
-      pop: dto.precipitation[index]?.probability === undefined ? undefined : Math.round(clamp(dto.precipitation[index]!.probability! / 100) * 1000) / 1000, precipMm: dto.precipitation[index]?.avg === undefined ? undefined : amount(dto.precipitation[index]!.avg * 24, units),
+      pop: dto.precipitation[index]?.probability === undefined ? undefined : Math.round(clamp(dto.precipitation[index]!.probability! / 100) * 1000) / 1000, precipMm: dto.precipitation[index]?.avg === undefined ? undefined : amount(dto.precipitation[index]!.avg * 24),
       sunrise: astro?.sunrise.time ?? '--:--', sunset: astro?.sunset.time ?? '--:--',
       humidity: dto.humidity[index]?.avg === undefined ? undefined : Math.round(clamp(dto.humidity[index]!.avg) * 1000) / 1000, cloudCover: dto.cloudrate[index]?.avg === undefined ? undefined : Math.round(clamp(dto.cloudrate[index]!.avg) * 1000) / 1000, visibility: dto.visibility[index]?.avg === undefined ? undefined : distance(dto.visibility[index]!.avg, units),
       windSpeed: speed(dto.wind[index]?.avg.speed ?? 0, units), windGust: speed(dto.wind[index]?.max.speed ?? 0, units),

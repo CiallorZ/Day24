@@ -2,7 +2,8 @@ import { ScreenBundle, gridKey, type ScreenBundle as Bundle, type ScreenQuery } 
 import type { Env } from './types.js';
 import { buildFusedBundle } from './weather-fusion.js';
 
-export const SCREEN_CACHE_PREFIX = 'screen:v12:multi-source:';
+// v13：降水字段固定为毫米（此前 v12 在部分源 imperial 下混存 inch），升前缀避免命中旧语义缓存。
+export const SCREEN_CACHE_PREFIX = 'screen:v13:multi-source:';
 export const SCREEN_CACHE_TTL = 300;
 export const SCREEN_CACHE_STALE_TTL = 900;
 

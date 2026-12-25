@@ -18,7 +18,7 @@ export function WeatherErrorState({ city, onCityPress, onRetry }: { city: string
         <Toolbar city={city} onCityPress={onCityPress} actions={[]} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: layout.pageMarginHero }}>
           <T role="statement">天气暂时没取回来</T>
-          <T role="note" style={{ marginTop: 8, textAlign: 'center' }}>检查网络，或换个城市再试。</T>
+          <T role="note" style={{ marginTop: 8, textAlign: 'center' }}>网络连不上天气服务，请检查网络连接或稍后重试。</T>
         </View>
         <View style={{ paddingHorizontal: layout.pageMarginHero, paddingBottom: layout.scrollBottomInset + insets.bottom }}>
           <PrimaryButton label="再试一次" onPress={onRetry} />

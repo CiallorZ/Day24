@@ -17,9 +17,10 @@ export type WeatherAnalysis = {
 };
 
 function comfortLine(data: ScreenBundle): string {
-  const delta = data.current.feelsLike - data.current.temperature;
-  if (Math.abs(delta) < 2) return `体感与气温接近，现在 ${Math.round(data.current.temperature)}°。`;
-  return delta < 0
+  // 温差阈值统一按摄氏判断（imperial 温差除以 1.8），文案中的温度数值仍按用户单位展示。
+  const deltaC = (data.current.feelsLike - data.current.temperature) / (data.units === 'imperial' ? 1.8 : 1);
+  if (Math.abs(deltaC) < 2 - 1e-6) return `体感与气温接近，现在 ${Math.round(data.current.temperature)}°。`;
+  return deltaC < 0
     ? `体感 ${Math.round(data.current.feelsLike)}°，比气温低一些。`
     : `体感 ${Math.round(data.current.feelsLike)}°，比气温略高。`;
 }
@@ -32,6 +33,7 @@ function rainOutlook(data: ScreenBundle): string {
     undefined,
   );
   if (peak?.pop !== undefined && peak.pop >= 0.3) return `未来时段降水概率最高约 ${Math.round(peak.pop * 100)}%。`;
+  // mmPerHour 契约固定 mm/h，阈值 0.2 mm/h 与显示单位无关。
   if ((data.current.precip.mmPerHour ?? 0) >= 0.2) return '此刻有降水，出门记得带伞。';
   return '短时雨势平稳，暂不必特意带伞。';
 }
@@ -39,9 +41,9 @@ function rainOutlook(data: ScreenBundle): string {
 function dressingAdvice(data: ScreenBundle): string {
   const dressing = data.insights?.lifeIndices.find((item) => item.key === 'dressing');
   if (dressing) return lifeAdvice(dressing);
-  const feels = data.current.feelsLike;
-  if (feels <= 8) return '天气偏冷，外套比平时更必要。';
-  if (feels >= 28) return '体感偏热，轻便透气更舒服。';
+  const feelsC = data.units === 'imperial' ? (data.current.feelsLike - 32) / 1.8 : data.current.feelsLike;
+  if (feelsC <= 8 + 1e-6) return '天气偏冷，外套比平时更必要。';
+  if (feelsC >= 28 - 1e-6) return '体感偏热，轻便透气更舒服。';
   return '按日常穿着即可，早晚可备一件薄外套。';
 }
 

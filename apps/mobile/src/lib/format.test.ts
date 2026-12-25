@@ -1,5 +1,5 @@
 /// <reference types="jest" />
-import { aqiScaleCaption, formatClock, formatLocalClock } from './format';
+import { aqiScaleCaption, formatClock, formatLocalClock, formatPrecipAmount, formatPrecipRate } from './format';
 
 describe('formatClock', () => {
   it('24 小时制保持两位小时', () => {
@@ -32,5 +32,14 @@ describe('aqiScaleCaption', () => {
     expect(aqiScaleCaption('cn', 'us')).toBe('暂用美标');
     expect(aqiScaleCaption('cn', 'cn')).toBe('国标');
     expect(aqiScaleCaption('us', 'us')).toBe('美标');
+  });
+});
+
+describe('降水显示格式化（入参固定 mm）', () => {
+  it('英制降水保留 2 位小数，0.5 mm 小雨不显示成 0', () => {
+    expect(formatPrecipRate(0.5, 'imperial')).toBe('0.02 in/h');
+    expect(formatPrecipRate(0.5, 'metric')).toBe('0.5 mm/h');
+    expect(formatPrecipAmount(0.5, 'imperial')).toBe('0.02in');
+    expect(formatPrecipAmount(0, 'metric')).toBe('0mm');
   });
 });

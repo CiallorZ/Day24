@@ -7,7 +7,7 @@ import { useTheme } from '@/design/theme';
 import { type IconName } from '@/design/icons';
 import { Panel, PanelHead, Row, T } from '@/components/primitives';
 import { Curve } from '@/components/charts';
-import { aqiScaleCaption, formatDateTime, formatPercent, formatVisibility, formatWind, formatWindFull } from '@/lib/format';
+import { aqiScaleCaption, formatDateTime, formatPercent, formatPrecipRate, formatVisibility, formatWind, formatWindFull } from '@/lib/format';
 import { quietAirSuggestion } from '@/lib/insights';
 import type { AqiScale } from '@day24/contract';
 import { lifeAdvice } from '@/lib/lifeAdvice';
@@ -104,7 +104,7 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
         ['云量', data.current.cloudCover === undefined ? '暂缺' : formatPercent(data.current.cloudCover)],
         ['露点', data.current.dewPoint === undefined ? '暂缺' : `${Math.round(data.current.dewPoint)}°`],
         ...(data.current.precip.mmPerHour !== undefined && data.current.precip.mmPerHour > 0
-          ? [['降水强度', `${data.current.precip.mmPerHour.toFixed(1)} ${data.units === 'metric' ? 'mm/h' : 'in/h'}`]]
+          ? [['降水强度', formatPrecipRate(data.current.precip.mmPerHour, data.units)]]
           : []),
       ].map(([label, value]) => <View key={label} style={{ width: '50%', paddingVertical: 10 }}>
         <T role="caption" color={c.ink2}>{label}</T>

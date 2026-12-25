@@ -34,7 +34,8 @@ export const screenKey = (args: {
 
 type Snapshot = { key: string; cityId: string; bundle: ScreenBundle };
 type ScreenResult = { bundle: ScreenBundle; fromSnapshot: boolean };
-const snapshotKey = 'day24.snapshots.v2';
+// v3：旧 v2 快照在部分源 imperial 下混存了 inch 降水值，升级 key 避免升级后把 inch 当 mm 展示。
+const snapshotKey = 'day24.snapshots.v3';
 let pendingWrite = Promise.resolve();
 
 async function readSnapshot(key: string): Promise<ScreenBundle | undefined> {

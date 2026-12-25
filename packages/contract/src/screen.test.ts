@@ -172,3 +172,17 @@ test('短时降水可声明步长与来源，非法步长被拒绝', () => {
   };
   assert.equal(ScreenBundle.safeParse(invalid).success, false);
 });
+
+test('降水契约固定为毫米：imperial bundle 中 mmPerHour / precipMm 原样解析、绝不折算', () => {
+  const imperial = ScreenBundle.parse({
+    ...bundle,
+    units: 'imperial',
+    current: { ...bundle.current, temperature: 64.4, feelsLike: 63, precip: { mmPerHour: 0.5, type: 'rain' } },
+    hours: bundle.hours.map((hour) => ({ ...hour, temperature: 62, feelsLike: 61, precipMm: hour.precipMm })),
+    days: bundle.days.map((day) => ({ ...day, min: 57, max: 68 })),
+  });
+  assert.equal(imperial.units, 'imperial');
+  assert.equal(imperial.current.precip.mmPerHour, 0.5);
+  assert.equal(imperial.hours[1]?.precipMm, 2.4);
+  assert.equal(imperial.days[0]?.precipMm, 3.2);
+});

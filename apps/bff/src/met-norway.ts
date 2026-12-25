@@ -59,7 +59,7 @@ function mapHour(point: MetNorwayData['properties']['timeseries'][number], query
     at: point.time, condition,
     temperature: mapTemperature({ value: details.air_temperature, unit: '°C' }, query.units),
     feelsLike: mapTemperature({ value: details.apparent_air_temperature ?? details.air_temperature, unit: '°C' }, query.units),
-    precipMm: precipitation === undefined || !periodHours ? undefined : mapPrecipitation({ value: precipitation / periodHours, unit: 'mm' }, query.units),
+    precipMm: precipitation === undefined || !periodHours ? undefined : mapPrecipitation({ value: precipitation / periodHours, unit: 'mm' }),
     windSpeed: mapSpeed({ value: details.wind_speed, unit: 'm/s' }, query.units),
     windDirection: direction(details.wind_from_direction),
     uvIndex: details.ultraviolet_index_clear_sky === undefined ? undefined : Math.max(0, Math.min(15, details.ultraviolet_index_clear_sky)),
@@ -80,7 +80,7 @@ export function buildMetNorwayBundle(data: MetNorwayData, query: ScreenQuery, na
   const days = aggregateForecastDays(series.slice(0, query.days * 24).map((point) => mapHour(point, query)), query.lat, query.lon, query.tz).slice(0, query.days);
   const periodHours = first.data.next_1_hours ? 1 : first.data.next_6_hours ? 6 : 0;
   const precipitation = next?.details?.precipitation_amount;
-  const precipitationRate = precipitation === undefined || !periodHours ? undefined : mapPrecipitation({ value: precipitation / periodHours, unit: 'mm' }, query.units);
+  const precipitationRate = precipitation === undefined || !periodHours ? undefined : mapPrecipitation({ value: precipitation / periodHours, unit: 'mm' });
   const degree = direction(details.wind_from_direction) ?? 0;
   const speed = mapSpeed({ value: details.wind_speed, unit: 'm/s' }, query.units);
   const sun = sunTimes(new Date(first.time), query.lat, query.lon, query.tz);

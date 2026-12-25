@@ -5,6 +5,15 @@ compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 preview_urls = false
 
+# 自有域名接入（P0-2）：*.workers.dev 在中国大陆存在共享域 SNI/TLS 重置风险。
+# 绑定一个已托管在 Cloudflare 的自有域名作为首选域名（大陆需备案/合规评估），
+# 同时保留 workers_dev = true 作为客户端 EXPO_PUBLIC_BFF_FALLBACK_URL 的备用地址。
+# 取消下面三行注释并把 example.com 换成你自己的域名与 zone（不要把占位域名启用后直接 deploy）：
+# [[routes]]
+# pattern = "api.example.com"
+# zone_name = "example.com"
+# custom_domain = true
+
 # 边缘缓存：一屏一次请求的关键
 [[kv_namespaces]]
 binding = "DAY24_CACHE"

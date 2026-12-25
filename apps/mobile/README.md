@@ -72,6 +72,17 @@ npm test -- --runInBand
 
 ## 构建产物
 
-Android 开发预览由 `assembleRelease` 产出。当前 Gradle release 配置使用 debug 签名，适合内部体验，正式发布需配置独立签名密钥。Android 13+ 的局部 AGSL 玻璃在 `modules/day24-glass` 中实现；API 31–32 及低内存设备沿用原有降级。远程通知配置要求在构建前放入 `google-services.json` 并设置 Expo projectId。
+Android 开发预览由 `assembleRelease` 产出。Release 签名规则：`android/app/build.gradle` 在设置了 `DAY24_UPLOAD_STORE_FILE` 且文件存在时使用固定 `upload` 密钥；本地未设置时回退 `debug.keystore`（仅开发调试用，签名每次机器/重建都可能不同）。Android 13+ 的局部 AGSL 玻璃在 `modules/day24-glass` 中实现；API 31–32 及低内存设备沿用原有降级。远程通知配置要求在构建前放入 `google-services.json` 并设置 Expo projectId。
 
-手动打 arm64 体验包：在 GitHub Actions 运行 `.github/workflows/android-apk.yml`（仅 `workflow_dispatch`）。默认连接生产 HTTPS BFF，产物为 debug 签名的 `arm64-v8a` Release APK，可从该次运行的 Artifacts 下载。
+固定上传签名环境变量（keystore 与密码绝不入库）：
+
+| 环境变量 | 说明 |
+|---|---|
+| `DAY24_UPLOAD_STORE_FILE` | keystore 文件绝对路径 |
+| `DAY24_UPLOAD_STORE_PASSWORD` | keystore 密码 |
+| `DAY24_UPLOAD_KEY_ALIAS` | 别名（默认 `day24-upload`） |
+| `DAY24_UPLOAD_KEY_PASSWORD` | key 密码（默认等于 store 密码） |
+
+手动打 arm64 正式体验包：在 GitHub Actions 运行 `.github/workflows/android-apk.yml`（仅 `workflow_dispatch`）。配置好仓库 Secrets `RELEASE_KEYSTORE_BASE64`、`RELEASE_KEYSTORE_PASSWORD`（可选 `RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`）后，每次 CI run 产出的 APK 证书 SHA-256 完全一致，可互相 `adb install -r` 覆盖安装并保留常用城市；未配置 Secrets 时回退临时 debug 签名并在日志/摘要里给出 `::warning::`（此类包无法互相覆盖安装）。workflow 额外支持可选 `api_fallback_url` 输入（写入 `EXPO_PUBLIC_BFF_FALLBACK_URL`），供主域名网络不可达时自动切换备用域。
+
+> **旧 debug 签名包迁移提示**：历史 CI / 本地包各自使用不同的一次性 debug keystore，彼此之间签名已不一致。首次换用固定上传密钥包时，仍有一次 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`：请先在旧包「城市」页截图记录常用城市（或导出设置），卸载旧包后安装新包；之后所有固定密钥包都能直接覆盖升级、保留数据。

@@ -26,10 +26,9 @@ function current(condition: WeatherCode, mmPerHour?: number, units: 'metric' | '
   };
 }
 
-test('有效降水阈值统一为 0.2 mm/h，英制按同一物理量换算', () => {
+test('有效降水阈值统一为 0.2 mm/h，与显示单位无关（mmPerHour 固定毫米）', () => {
   assert.equal(PRECIP_THRESHOLD_MM_H, 0.2);
-  assert.equal(precipThresholdForUnits('metric'), 0.2);
-  assert.ok(Math.abs(precipThresholdForUnits('imperial') - 0.2 / 25.4) < 1e-12);
+  assert.equal(precipThresholdForUnits(), 0.2);
 });
 
 test('晴与多云在痕迹量下保持原现象，不生成小雨', () => {
@@ -68,12 +67,13 @@ test('雨雪与雨夹雪的降水类型由现象推导，雨夹雪不再落成 n
   assert.equal(thunder.precip.type, 'rain');
 });
 
-test('英制当前强度达到同一阈值时同样升级现象', () => {
-  const trace = reconcileCurrentWeather(current('overcast', 0.1 / 25.4, 'imperial'), 'imperial');
+test('英制显示模式下当前强度仍按同一 mm/h 阈值升级现象', () => {
+  const trace = reconcileCurrentWeather(current('overcast', 0.1, 'imperial'), 'imperial');
   assert.equal(trace.condition, 'overcast');
-  const wet = reconcileCurrentWeather(current('overcast', 0.2 / 25.4, 'imperial'), 'imperial');
+  const wet = reconcileCurrentWeather(current('overcast', 0.2, 'imperial'), 'imperial');
   assert.equal(wet.condition, 'drizzle');
   assert.equal(wet.precip.type, 'rain');
+  assert.equal(wet.precip.mmPerHour, 0.2);
 });
 
 test('分钟级临近降水与当前强度共用证据，统一「现在」与「短时降水」口径', () => {
@@ -175,10 +175,10 @@ test('实况已在下雨而短时序列首点为 0 时，用实况校正「现�
   assert.equal(thunder?.description, '当前有雷阵雨，预计约 15 分钟后转停。');
 });
 
-test('英制实况按同一物理量回填短时「现在」点；非降雨现象与未下雨实况不改序列', () => {
+test('英制显示模式下实况仍按同一 mm/h 回填短时「现在」点；非降雨现象与未下雨实况不改序列', () => {
   const imperial = reconcileMinutelyWithCurrent(
     { ...dryMinutely, precipitation: Array(8).fill(0) },
-    current('drizzle', 0.9 / 25.4, 'imperial'),
+    current('drizzle', 0.9, 'imperial'),
     'imperial',
   );
   assert.equal(imperial?.precipitation[0], 0.9);

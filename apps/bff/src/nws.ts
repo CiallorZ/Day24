@@ -115,9 +115,10 @@ const speed = (quantity: Quantity | undefined, query: ScreenQuery) => {
   return mapSpeed({ value: quantity.value, unit }, query.units);
 };
 const percentage = (quantity: Quantity | undefined) => quantity?.value == null ? undefined : Math.round(Math.max(0, Math.min(1, quantity.value / 100)) * 1000) / 1000;
-const precipitation = (quantity: Quantity | undefined, query: ScreenQuery) => {
+const precipitation = (quantity: Quantity | undefined) => {
   if (quantity?.value == null) return undefined;
-  return mapPrecipitation({ value: quantity.value, unit: quantity.unitCode.includes('in') ? 'in' : 'mm' }, query.units);
+  // NWS 上游可能给 inch，先归一成毫米再进契约（mmPerHour / precipMm 固定 mm）。
+  return mapPrecipitation({ value: quantity.value, unit: quantity.unitCode.includes('in') ? 'in' : 'mm' });
 };
 const compass = (value?: string) => {
   if (!value) return undefined;
@@ -179,7 +180,7 @@ function observationCurrent(observation: Observation, period: Period, query: Scr
     visibility: value.visibility?.value == null ? undefined : mapDistance({ value: value.visibility.value, unit: 'm' }, query.units),
     cloudCover: cloudCover(value.cloudLayers),
     wind: { speed: speed(value.windSpeed, query) ?? windString(period.windSpeed, query) ?? 0, gust: speed(value.windGust, query), scale: mapWindScaleValue(speed(value.windSpeed, query) ?? windString(period.windSpeed, query) ?? 0, query.units), degree, compass: compassZh(degree) },
-    precip: { mmPerHour: precipitation(value.precipitationLastHour, query), type: 'none' },
+    precip: { mmPerHour: precipitation(value.precipitationLastHour), type: 'none' },
   }, query.units);
 }
 

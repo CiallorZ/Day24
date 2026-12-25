@@ -7,15 +7,18 @@ export type NoticeItem = {
 
 const PRECIP_THRESHOLD = 0.2;
 
+/** 差值（°F 温差）换算回摄氏温差；1e-6 容差吸收华氏往返浮点误差，保证物理等价的阈值判定一致。 */
+const EPSILON = 1e-6;
+
 const isWetCondition = (condition: ScreenBundle['current']['condition']) =>
   ['drizzle', 'rain', 'thunder', 'snow', 'sleet', 'heavyRain', 'heavySnow'].includes(condition);
 
-function rainIntensityLabel(mmPerHour: number | undefined, units: ScreenBundle['units']): string {
+function rainIntensityLabel(mmPerHour: number | undefined): string {
+  // mmPerHour 契约固定为 mm/h，不再乘 25.4。
   if (mmPerHour === undefined) return '有降水';
-  const metric = units === 'metric' ? mmPerHour : mmPerHour * 25.4;
-  if (metric < 1) return '细雨';
-  if (metric < 4) return '小到中雨';
-  if (metric < 8) return '中雨';
+  if (mmPerHour < 1) return '细雨';
+  if (mmPerHour < 4) return '小到中雨';
+  if (mmPerHour < 8) return '中雨';
   return '雨势偏大';
 }
 
@@ -46,25 +49,30 @@ export function buildNoticeTicker(data: ScreenBundle, now: Date): NoticeItem[] {
   const items: NoticeItem[] = [];
   const today = data.days[0];
   const todayHours = data.todayHours ?? data.hours;
+  const imperial = data.units === 'imperial';
+  const toC = (value: number) => (imperial ? (value - 32) / 1.8 : value);
+  const deltaC = (value: number) => (imperial ? value / 1.8 : value);
   const low = todayHours.length ? Math.min(...todayHours.map((hour) => hour.temperature)) : today?.min;
   const high = today?.max ?? (todayHours.length ? Math.max(...todayHours.map((hour) => hour.temperature)) : data.current.temperature);
   const swing = low !== undefined ? Math.round(high) - Math.round(low) : undefined;
-  const feelsDelta = data.current.feelsLike - data.current.temperature;
+  const swingC = low !== undefined ? deltaC(high - low) : undefined;
+  const feelsDeltaC = deltaC(data.current.feelsLike - data.current.temperature);
 
   const tempBits = [
     low !== undefined ? `今日 ${Math.round(low)}°–${Math.round(high)}°` : `现在 ${Math.round(data.current.temperature)}°`,
-    swing !== undefined && swing >= 8 ? `温差 ${swing}°` : undefined,
-    Math.abs(feelsDelta) >= 2 ? `体感 ${Math.round(data.current.feelsLike)}°` : undefined,
+    swing !== undefined && swingC !== undefined && swingC >= 8 - EPSILON ? `温差 ${swing}°` : undefined,
+    Math.abs(feelsDeltaC) >= 2 - EPSILON ? `体感 ${Math.round(data.current.feelsLike)}°` : undefined,
   ].filter(Boolean);
   items.push({ id: 'temperature', text: tempBits.join(' · ') });
 
   const minutely = data.insights?.minutely;
   const step = minutely?.stepMinutes ?? 1;
-  const threshold = data.units === 'metric' ? PRECIP_THRESHOLD : PRECIP_THRESHOLD / 25.4;
+  // minutely.precipitation 与 mmPerHour 均固定 mm/h。
+  const threshold = PRECIP_THRESHOLD;
   const rainingNow = (data.current.precip.mmPerHour ?? 0) >= threshold || isWetCondition(data.current.condition);
   if (rainingNow) {
     const untilDry = minutely ? minutesUntilDry(minutely.precipitation, step, threshold) : undefined;
-    const intensity = rainIntensityLabel(data.current.precip.mmPerHour, data.units);
+    const intensity = rainIntensityLabel(data.current.precip.mmPerHour);
     const stop = untilDry === undefined
       ? undefined
       : untilDry === 0
@@ -87,10 +95,11 @@ export function buildNoticeTicker(data: ScreenBundle, now: Date): NoticeItem[] {
     if (soon) items.push({ id: 'rain', text: '接下来几小时可能有雨' });
   }
 
-  if (low !== undefined && Math.round(low) <= 0) {
+  // 用摄氏半度阈值比较（等价于 Math.round(c) <= 0 / >= 35，但避免 0.5 舍入边界跨单位抖动）。
+  if (low !== undefined && toC(low) < 0.5 - EPSILON) {
     items.push({ id: 'freeze', text: `最低 ${Math.round(low)}°，路面可能结冰` });
   }
-  if (Math.round(high) >= 35) {
+  if (toC(high) >= 34.5 - EPSILON) {
     items.push({ id: 'heat', text: `最高 ${Math.round(high)}°，午后注意防暑` });
   }
 
@@ -98,8 +107,8 @@ export function buildNoticeTicker(data: ScreenBundle, now: Date): NoticeItem[] {
   if (laterTemps.length >= 2) {
     const drop = data.current.temperature - Math.min(...laterTemps);
     const rise = Math.max(...laterTemps) - data.current.temperature;
-    if (drop >= 5) items.push({ id: 'drop', text: `几小时内降温约 ${Math.round(drop)}°` });
-    else if (rise >= 5) items.push({ id: 'rise', text: `几小时内升温约 ${Math.round(rise)}°` });
+    if (deltaC(drop) >= 5 - EPSILON) items.push({ id: 'drop', text: `几小时内降温约 ${Math.round(drop)}°` });
+    else if (deltaC(rise) >= 5 - EPSILON) items.push({ id: 'rise', text: `几小时内升温约 ${Math.round(rise)}°` });
   }
 
   if (data.current.wind.scale >= 6 || (data.current.wind.gust ?? 0) >= (data.units === 'metric' ? 39 : 24)) {

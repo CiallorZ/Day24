@@ -123,7 +123,8 @@ const optionalNumber = (values: Values | undefined, index: number) => values?.[i
 const ratio = (value: number | undefined) => value === undefined ? undefined : Math.round(Math.max(0, Math.min(1, value / 100)) * 1000) / 1000;
 const temperature = (value: number, units: ScreenQuery['units']) => round(units === 'metric' ? value : value * 1.8 + 32);
 const speed = (value: number, units: ScreenQuery['units']) => round(units === 'metric' ? value : value * 0.621371);
-const amount = (value: number, units: ScreenQuery['units']) => round(units === 'metric' ? value : value / 25.4);
+/** 降水量固定保留毫米（上游 precipitation 单位为 mm），与显示单位无关。 */
+const amount = (value: number) => round(value);
 const distance = (meters: number, units: ScreenQuery['units']) => round(units === 'metric' ? meters / 1000 : meters / 1609.344);
 const direction = (value: number) => ((Math.round(value) % 360) + 360) % 360;
 const windScale = (kmh: number) => [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118].findIndex((limit) => kmh < limit) + 1 || 12;
@@ -160,7 +161,7 @@ function mapHours(data: OpenMeteoData, query: ScreenQuery): HourPoint[] {
       temperature: temperature(number(hourly.temperature_2m, index), query.units),
       feelsLike: temperature(number(hourly.apparent_temperature, index), query.units),
       pop: ratio(optionalNumber(hourly.precipitation_probability, index)),
-      precipMm: precipitation === undefined ? undefined : amount(precipitation, query.units),
+      precipMm: precipitation === undefined ? undefined : amount(precipitation),
       windSpeed: speed(number(hourly.wind_speed_10m, index), query.units),
       windDirection: direction(number(hourly.wind_direction_10m, index)),
       uvIndex: uvIndex == null ? undefined : Math.max(0, Math.min(15, uvIndex)),
@@ -182,7 +183,7 @@ function mapDays(data: OpenMeteoData, query: ScreenQuery): DayPoint[] {
       min: temperature(number(daily.temperature_2m_min, index), query.units),
       max: temperature(number(daily.temperature_2m_max, index), query.units),
       pop: ratio(optionalNumber(daily.precipitation_probability_max, index)),
-      precipMm: optionalNumber(daily.precipitation_sum, index) === undefined ? undefined : amount(daily.precipitation_sum[index]!, query.units),
+      precipMm: optionalNumber(daily.precipitation_sum, index) === undefined ? undefined : amount(daily.precipitation_sum[index]!),
       uvIndexMax: optionalNumber(daily.uv_index_max, index) === undefined ? undefined : Math.max(0, Math.min(15, daily.uv_index_max[index]!)),
       sunrise: localTime(daily.sunrise[index] ?? time, data.forecast.timezone),
       sunset: localTime(daily.sunset[index] ?? time, data.forecast.timezone),
@@ -268,7 +269,7 @@ export function buildOpenMeteoBundle(data: OpenMeteoData, query: ScreenQuery, na
     pressure: round(current.pressure_msl ?? current.surface_pressure), visibility: hours[0]?.visibility,
     uvIndex: data.air?.current?.uv_index == null ? undefined : Math.max(0, Math.min(15, data.air.current.uv_index)), cloudCover: Math.round(Math.max(0, Math.min(1, current.cloud_cover / 100)) * 1000) / 1000,
     wind: { speed: speed(current.wind_speed_10m, query.units), gust: Math.max(speed(current.wind_gusts_10m, query.units), speed(current.wind_speed_10m, query.units)), scale: windScale(current.wind_speed_10m), degree: direction(current.wind_direction_10m), compass: compassZh(current.wind_direction_10m) },
-    precip: { mmPerHour: amount(current.precipitation, query.units), type: 'none' },
+    precip: { mmPerHour: amount(current.precipitation), type: 'none' },
   }, query.units, rawMinutely?.precipitation[0]);
   const minutely = reconcileMinutelyWithCurrent(rawMinutely, currentWeather, query.units);
   return {

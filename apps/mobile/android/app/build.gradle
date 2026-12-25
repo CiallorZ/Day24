@@ -111,6 +111,17 @@ android {
             }
         }
     }
+    // 正式上传密钥（固定签名）：由环境变量传入，keystore 与密码均不入库。
+    // DAY24_UPLOAD_STORE_FILE 指向真实存在的 keystore 时 release 使用 upload 签名；
+    // 未设置时回退 debug（仅本地开发可用，CI 未配置 secret 时也会告警）。
+    def uploadStorePath = (System.getenv('DAY24_UPLOAD_STORE_FILE') ?: '').trim()
+    def hasUploadKey = uploadStorePath.length() > 0
+    if (hasUploadKey && !file(uploadStorePath).exists()) {
+        throw new GradleException("DAY24_UPLOAD_STORE_FILE does not exist: ${uploadStorePath}")
+    }
+    project.ext.hasDay24UploadKey = hasUploadKey
+    project.ext.day24UploadStorePath = uploadStorePath
+
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
@@ -118,15 +129,26 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (hasUploadKey) {
+            upload {
+                storeFile file(uploadStorePath)
+                storePassword System.getenv('DAY24_UPLOAD_STORE_PASSWORD') ?: ''
+                keyAlias (System.getenv('DAY24_UPLOAD_KEY_ALIAS') ?: 'day24-upload')
+                keyPassword System.getenv('DAY24_UPLOAD_KEY_PASSWORD') ?: (System.getenv('DAY24_UPLOAD_STORE_PASSWORD') ?: '')
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            if (project.ext.hasDay24UploadKey) {
+                signingConfig signingConfigs.upload
+            } else {
+                logger.warn('Day24 release signing: DAY24_UPLOAD_STORE_FILE not set, falling back to debug.keystore (non-reproducible signature).')
+                signingConfig signingConfigs.debug
+            }
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds

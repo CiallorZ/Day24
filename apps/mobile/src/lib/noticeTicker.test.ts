@@ -75,3 +75,30 @@ test('只有一条时不轮播，减少动态时也停住', () => {
   expect(shouldRotateNotices(items, false)).toBe(false);
   expect(shouldRotateNotices([{ id: 'a', text: '一' }, { id: 'b', text: '二' }], true)).toBe(false);
 });
+
+const c2f = (c: number) => (c * 9) / 5 + 32;
+
+test('物理等价：香港 57°F 不防暑、北京 14°F 保留结冰，且 mmPerHour 不做二次换算', () => {
+  const hk = bundle({
+    units: 'imperial',
+    current: { ...bundle().current, condition: 'overcast', text: '阴', temperature: c2f(11), feelsLike: c2f(10.5), precip: { mmPerHour: 0, type: 'none' } },
+    todayHours: [9, 11, 13.9].map((t, i) => ({ at: `2026-12-24T0${i}:00:00Z`, condition: 'overcast' as const, temperature: c2f(t), feelsLike: c2f(t), windSpeed: 8 })),
+    days: [{ ...bundle().days[0]!, condition: 'overcast', min: c2f(9), max: c2f(13.9) }],
+    hours: [c2f(11), c2f(12)].map((t) => ({ at: '2026-12-24T08:00:00Z', condition: 'overcast' as const, temperature: t, feelsLike: t, windSpeed: 8 })),
+    insights: undefined,
+  });
+  const hkItems = buildNoticeTicker(hk, new Date('2026-12-24T08:00:00Z'));
+  expect(hkItems.some((item) => item.id === 'heat')).toBe(false);
+  expect(hkItems.find((item) => item.id === 'temperature')?.text).not.toContain('温差');
+
+  const bj = bundle({
+    units: 'imperial',
+    current: { ...bundle().current, condition: 'snow', text: '雪', temperature: c2f(-8.9), feelsLike: c2f(-14), precip: { mmPerHour: 0.5, type: 'snow' } },
+    todayHours: [{ at: '2026-12-24T08:00:00Z', condition: 'snow', temperature: c2f(-10), feelsLike: c2f(-12), windSpeed: 8 }],
+    days: [{ ...bundle().days[0]!, min: c2f(-10), max: c2f(-2) }],
+    hours: [{ at: '2026-12-24T08:00:00Z', condition: 'snow', temperature: c2f(-8.9), feelsLike: c2f(-14), windSpeed: 8 }],
+  });
+  const bjItems = buildNoticeTicker(bj, new Date('2026-12-24T08:00:00Z'));
+  expect(bjItems.find((item) => item.id === 'freeze')?.text).toContain('最低 14°');
+  expect(bjItems.find((item) => item.id === 'rain')?.text).toContain('现在细雨');
+});

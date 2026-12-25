@@ -45,3 +45,16 @@ test('分析卡片汇总气温、降水、风空气与穿衣建议', () => {
 test('主页面数据源署名保持指定短句', () => {
   expect(MAIN_PAGE_ATTRIBUTION).toBe('部分数据源来源于彩云天气、和风天气。');
 });
+
+test('穿衣建议按摄氏体感阈值判断，imperial 华氏读数不误判冷热', () => {
+  const noDressing = (units: 'metric' | 'imperial', feels: number): ScreenBundle => ({
+    ...data,
+    units,
+    current: { ...data.current, feelsLike: feels },
+    insights: data.insights ? { ...data.insights, lifeIndices: [], minutely: undefined } : undefined,
+  });
+  expect(buildWeatherAnalysis(noDressing('imperial', 46.4), '16:00').advice)
+    .toBe(buildWeatherAnalysis(noDressing('metric', 8), '16:00').advice);
+  expect(buildWeatherAnalysis(noDressing('imperial', 46.4), '16:00').advice).toContain('天气偏冷');
+  expect(buildWeatherAnalysis(noDressing('imperial', 82.4), '16:00').advice).toContain('轻便透气');
+});

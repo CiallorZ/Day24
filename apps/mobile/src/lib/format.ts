@@ -1,10 +1,27 @@
 /**
  * 格式化：所有「人看到的东西」都从这里出。
- * 单位换算已经在 BFF 做过（bundle.units），这里只负责「怎么显示」。
+ * 温度 / 风 / 能见度换算已在 BFF 按 bundle.units 完成；降水字段契约固定为毫米（mm），
+ * 只在下列两个展示函数里把 mm 格式化成用户选择的 mm 或 inch，保证内部阈值与显示精度互不污染。
  */
 import type { Units } from '@day24/contract';
 
 const PAD = (n: number) => (n < 10 ? `0${n}` : String(n));
+
+/** 降水强度显示：入参固定 mm/h，imperial 显示 in/h 并保留 2 位小数，避免小雨变成 0.0。 */
+export function formatPrecipRate(mmPerHour: number, units: Units): string {
+  if (units === 'metric') return `${mmPerHour.toFixed(1)} mm/h`;
+  const inch = mmPerHour / 25.4;
+  if (mmPerHour > 0 && inch < 0.01) return '<0.01 in/h';
+  return `${inch.toFixed(2)} in/h`;
+}
+
+/** 小时降水量显示：入参固定 mm，imperial 显示 in 并保留 2 位小数（0.5 mm → 0.02in，不再被 1 位小数抹成 0）。 */
+export function formatPrecipAmount(mm: number, units: Units): string {
+  if (units === 'metric') return `${mm === 0 ? '0' : mm.toFixed(1)}mm`;
+  const inch = mm / 25.4;
+  if (mm === 0) return '0in';
+  return inch < 0.01 ? '<0.01in' : `${inch.toFixed(2)}in`;
+}
 
 /** 「30°」——大数字里数字与单位分开渲染，这里给的是无障碍与列表用的一体化文本 */
 export const formatTemp = (v: number, units: Units) =>

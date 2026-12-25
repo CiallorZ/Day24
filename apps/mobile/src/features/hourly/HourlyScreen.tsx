@@ -17,7 +17,7 @@ import { Bars, Curve, Dial } from '@/components/charts';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
 import { nowIndexAt, useNow } from '@/lib/now';
-import { formatClock, formatDateTime, formatPercent, formatTemp, formatWind } from '@/lib/format';
+import { formatClock, formatDateTime, formatPercent, formatPrecipAmount, formatTemp, formatWind } from '@/lib/format';
 import { alertLevelText } from '@/lib/alertGuidance';
 import { activeAlerts, alertTone, highestAlertLevel, notificationCenterLabel } from '@/lib/alertCenter';
 import { tidyNarrative } from '@/lib/insights';
@@ -70,7 +70,6 @@ export function HourlyScreen() {
   const windSpeed = windPeak?.windSpeed ?? data.current.wind.speed;
   const windCompass = windPeak?.windDirection !== undefined ? compassZh(windPeak.windDirection) : data.current.wind.compass;
   const summary = tidyNarrative(data.insights?.hourlySummary, data.place.name, data.current.text);
-  const precipitationUnit = data.units === 'metric' ? 'mm' : 'in';
   const openAlert = (id: string) => {
     setAlertsOpen(false);
     router.push({ pathname: '/alert/[id]', params: { id } });
@@ -142,7 +141,7 @@ export function HourlyScreen() {
                 first={index === 0}
                 icon={weatherIcon[hour.condition]}
                 title={formatClock(hour.at, data.place.tz, hour12)}
-                sub={`${WeatherText[hour.condition]} · 降水${hour.precipMm === undefined ? '暂缺' : `${hour.precipMm === 0 ? '0' : hour.precipMm.toFixed(1)}${precipitationUnit}`} · 湿度${hour.humidity !== undefined ? formatPercent(hour.humidity) : '暂缺'} · UV ${hour.uvIndex === undefined ? '暂缺' : Math.round(hour.uvIndex)}`}
+                sub={`${WeatherText[hour.condition]} · 降水${hour.precipMm === undefined ? '暂缺' : formatPrecipAmount(hour.precipMm, data.units)} · 湿度${hour.humidity !== undefined ? formatPercent(hour.humidity) : '暂缺'} · UV ${hour.uvIndex === undefined ? '暂缺' : Math.round(hour.uvIndex)}`}
                 value={formatTemp(hour.temperature, data.units)}
               />
             ))}

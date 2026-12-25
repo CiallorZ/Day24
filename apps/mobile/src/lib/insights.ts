@@ -1,3 +1,5 @@
+import type { Units } from '@day24/contract';
+
 export type SmartInsight = {
   id: 'commute' | 'rain' | 'temperature' | 'air';
   eyebrow: '上班前' | '下班前' | '出门前' | '傍晚出门' | '带伞提醒' | '明日有雨' | '温差提醒' | '空气';
@@ -27,7 +29,12 @@ export type InsightInput = {
   uvIndex?: number;
   /** 地点空气质量指数；缺测时不生成空气建议 */
   aqi?: number;
+  /** 温度字段单位，默认 metric；温差阈值会先换算回摄氏再比较 */
+  units?: Units;
 };
+
+const EPSILON = 1e-6;
+const deltaC = (value: number, units?: Units) => (units === 'imperial' ? value / 1.8 : value);
 
 const localWeekday = (now: Date, timezone: string) => {
   const label = new Intl.DateTimeFormat('en-US', { timeZone: timezone, weekday: 'short' }).format(now);
@@ -107,14 +114,16 @@ export function buildHeroLine(input: {
   feelsLike: number; temperature: number; summary?: string;
   placeName?: string; conditionText?: string;
   windCompass?: string; windScale?: number;
+  units?: Units;
 }): { text: string; detail: string } {
   const feelsDelta = input.feelsLike - input.temperature;
+  const feelsDeltaC = deltaC(feelsDelta, input.units);
   const wind = input.windCompass && input.windScale !== undefined ? `${input.windCompass}风 ${input.windScale} 级` : undefined;
   const detail = wind ? `体感 ${Math.round(input.feelsLike)}° · ${wind}` : `体感 ${Math.round(input.feelsLike)}°`;
 
   const summary = tidyNarrative(input.summary, input.placeName, input.conditionText);
   if (summary) return { text: summary, detail };
-  if (Math.abs(feelsDelta) >= 2) return {
+  if (Math.abs(feelsDeltaC) >= 2 - EPSILON) return {
     text: feelsDelta < 0 ? '体感比温度低一些，出门多穿一点' : '体感比温度高一点，穿轻薄些更舒服',
     detail,
   };
@@ -290,13 +299,13 @@ function buildCommuteInsight(input: InsightInput, hour: number): SmartInsight | 
     reasons.push(`未来 6 小时降水概率 ${Math.round(rainPop * 100)}%`);
   }
 
-  if (morning && input.feelsLike !== undefined && input.maxTemp - input.feelsLike >= 6) {
+  if (morning && input.feelsLike !== undefined && deltaC(input.maxTemp - input.feelsLike, input.units) >= 6 - EPSILON) {
     items.push('外套');
     reasons.push(`现在体感 ${Math.round(input.feelsLike)}°，午后 ${Math.round(input.maxTemp)}°`);
   }
   const firstTemperature = window[0]?.temperature;
   const lowestTemperature = window.length ? Math.min(...window.map((hour) => hour.temperature)) : undefined;
-  if (evening && firstTemperature !== undefined && lowestTemperature !== undefined && firstTemperature - lowestTemperature >= 5) {
+  if (evening && firstTemperature !== undefined && lowestTemperature !== undefined && deltaC(firstTemperature - lowestTemperature, input.units) >= 5 - EPSILON) {
     items.push('外套');
     reasons.push(`晚间降至 ${Math.round(lowestTemperature)}°`);
   }
@@ -383,7 +392,7 @@ export function buildSmartInsights(input: InsightInput): SmartInsight[] {
     }
   }
 
-  if (input.maxTemp - input.minTemp >= 8 && !topics.has('coat')) {
+  if (deltaC(input.maxTemp - input.minTemp, input.units) >= 8 - EPSILON && !topics.has('coat')) {
     items.push({
       id: 'temperature', eyebrow: '温差提醒',
       title: '早晚温差大，出门多带一件',
