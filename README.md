@@ -1,235 +1,88 @@
-<div align="center">
-
-<sub>DAY24 · 二十四小时</sub>
-
-# 廿四时
-
-### 天气预报，不必热闹。
-
-一款克制、安静的天气 App。不做资讯流，不堆广告，不用红点催你打开——<br>
-只用大数字、柔和光影和随天气变化的动效，认真回答四个问题。
-
-<br>
-
-今天怎么样 &nbsp; 接下来几小时 &nbsp; 这一周怎么安排 &nbsp; 日出日落几点
-
-<br><br>
-
-<img src="https://img.shields.io/badge/16_种天气场景-动态呈现-B4791F?style=flat-square" alt="16 种天气场景">
-<img src="https://img.shields.io/badge/多源融合-交叉校验-111113?style=flat-square" alt="多源融合">
-<img src="https://img.shields.io/badge/无广告-无资讯流-111113?style=flat-square" alt="无广告无资讯流">
-<img src="https://img.shields.io/badge/浅色_·_深色-一套语言-B4791F?style=flat-square" alt="浅色与深色">
-
-<br><br>
-
-
-<br>
-
-<img src="mockups/promo-screens.png" width="880" alt="今日、逐时、多日、日出日落与深色模式">
-
-<sub>示例数据</sub>
-
-</div>
-
----
-
-## 设计理念
-
-> **安静，是一种功能。**
->
-> 天气是每天都要看一眼的东西，廿四时希望这一眼是舒服的：打开即是答案，看完即走，不留负担。
-
-<table>
-<tr>
-<td width="50%" valign="top">
-
-**一屏一个主角**
-
-每屏只有一个大数字——96pt 的当前温度、64pt 的日照时长。单位小一号、灰一档，视线不用找。
-
-</td>
-<td width="50%" valign="top">
-
-**暖白画布，一口天空**
-
-页面底色是带暖意的白，顶部晕开一层冷雾和一团柔和的琥珀光，像清晨推开窗。
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-**玻璃面板，浮在空气上**
-
-内容装在毛玻璃面板里，大圆角、细高光描边、宽而轻的影；导航是悬浮的玻璃胶囊，不贴边、不压人。
-
-</td>
-<td width="50%" valign="top">
-
-**只用一种颜色说话**
-
-全 App 只有一抹琥珀色，出现在「现在」该在的地方：选中的标签、曲线走过的部分、此刻的标记点。其余皆是墨色与灰。
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-**系统字体，别无其他**
-
-中文苹方、数字等宽，克制到像手机自带的应用。
-
-</td>
-<td width="50%" valign="top">
-
-**动效有分寸**
-
-16 种天气各有自己的动态场景——雨丝、雪粒、雷光、雾气——但只作气氛，不抢戏；切到后台或系统开启「减少动态效果」时自动停下。
-
-</td>
-</tr>
-<tr>
-<td colspan="2" valign="top">
-
-**浅色与深色，一套语言**
-
-深色不是简单反色，雾与光都重新调过，夜里看不刺眼。
-
-</td>
-</tr>
-</table>
-
-<div align="center">
-
-<img src="mockups/promo-weather-scenes.png" width="880" alt="16 种天气场景图册">
-
-<sub>示例数据</sub>
-
-</div>
-
----
-
-## 核心功能
-
-<table>
-<tr>
-<td width="33%" valign="top">
-
-**今日**
-
-首屏大数字温度与天气场景，向下滑动依次是空气质量趋势、污染物、生活指数与天气细节。需要带伞、添衣时才出现关注卡，没有动作就不打扰。
-
-</td>
-<td width="33%" valign="top">
-
-**逐时**
-
-48 小时温度曲线、降水概率与风向盘，已发生的时段用琥珀色标出，「现在」一目了然。
-
-</td>
-<td width="33%" valign="top">
-
-**多日预报**
-
-按实际返回天数展示温度区间，并给出一句可执行的安排建议——这段时间怎么出门，一句话说清。
-
-</td>
-</tr>
-<tr>
-<td width="33%" valign="top">
-
-**日出日落**
-
-日照时长、太阳路径、黄金时刻，可选每日日出提醒。
-
-</td>
-<td width="33%" valign="top">
-
-**空气质量**
-
-六种污染物、空气趋势与五项生活指数，国标与美标口径标明清楚。
-
-</td>
-<td width="33%" valign="top">
-
-**官方预警**
-
-生效中的天气预警以铃铛入口提示，点开是原文、台站、有效期与行动建议；没有预警时不出现。
-
-</td>
-</tr>
-<tr>
-<td width="33%" valign="top">
-
-**降雨与预警提醒**
-
-可选开启：雨将至、雨将停时提前提醒，预警按等级推送。夜间静默（红色预警除外），每日有上限，不连环轰炸。
-
-</td>
-<td width="33%" valign="top">
-
-**城市管理**
-
-定位当前城市，收藏常用城市（最多 12 个），双城通勤来回切换。
-
-</td>
-<td width="33%" valign="top">
-
-**离线可用**
-
-弱网或断网时回退最近的真实数据快照，并标明数据时间，不拿旧数据冒充实时。
-
-</td>
-</tr>
-</table>
-
----
-
-## 数据可信度
-
-天气 App 的底线是可信。廿四时把「为什么可信」做成了看得见的设计：
-
-| | 做法 |
-|---|---|
-| **多源交叉** | 彩云、和风、Open-Meteo、MET Norway、CAMS 等多个来源互相校验，美国覆盖地区还有 NOAA NWS 观测与预警；离群的样本自动剔除，不让一个坏数据带偏结论 |
-| **缺测就说缺测** | 拿不到的字段明确显示「暂缺」，不用 0 填充，不用编造的数字凑齐版面 |
-| **不合理的值不上屏** | 冬日北京的紫外线指数不可能到 15，这类超出天文可能的上游错误会被拦下，标为缺测 |
-| **数据有年龄** | 界面标明更新时间；数据变旧时主动提示，严重陈旧时说清楚，不装作新鲜 |
-| **来源可查** | App 内「数据说明」页列出来源、更新时间与可信度，反馈问题时有据可依 |
-| **隐私克制** | 定位只用粗略坐标，订阅键哈希存储；不卖数据，不做画像 |
+<p align="center">
+  <picture>
+    <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="mockups/readme/night-mobile.webp">
+    <source media="(max-width: 640px)" srcset="mockups/readme/day-mobile.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="mockups/readme/night.webp">
+    <img src="mockups/readme/day.webp" width="100%" alt="廿四时 Day24 · 天气预报，不必热闹。今日页展示当前气温、体感和气温曲线。">
+  </picture>
+</p>
+
+<p align="center">
+  <strong>廿四时 Day24</strong> 是一款安静的天气应用。<br>
+  无需注册，没有广告和资讯流。
+</p>
+
+<p align="center">
+  <a href="https://github.com/CiallorZ/Day24/releases/download/v1.2.0/Day24-v1.2.0-build11-production-arm64.apk"><img src="mockups/readme/download.png" width="234" alt="下载 Android 体验版 APK"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/CiallorZ/Day24/releases/tag/v1.2.0"><strong>v1.2.0</strong></a> &nbsp;·&nbsp; Android 7.0+ &nbsp;·&nbsp; 仅限 arm64<br>
+  <sub>29.15 MiB　调试签名　<a href="https://github.com/CiallorZ/Day24/releases/download/v1.2.0/Day24-v1.2.0-build11-production-arm64.apk.sha256">SHA-256 校验</a></sub>
+</p>
+
+## 早上少云，出门要带伞吗？
+
+拿新加坡的预报举个例子。上午 9:41，气温 30°C，降水概率只有 **15%**。点开「逐时」就能看到，下午四点的降水概率高达 **78%**。要是傍晚才回家，带上伞吧。
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 640px)" srcset="mockups/readme/forecast-mobile.webp">
+    <img src="mockups/readme/forecast.webp" width="100%" alt="新加坡示例预报。逐时降水概率最高 78%，周二和周三晴，今天 06:58 日出、19:04 日落。">
+  </picture>
+  <br>
+  <sub>48 小时逐时预报 · 7 日预报 · 太阳路径<br>产品原型 · 新加坡示例数据</sub>
+</p>
+
+**哪天适合骑车？** 「预报」把每天的气温范围和降水概率排在一起。周末两天都有雨，周二和周三放晴，骑行可以约在这两天。
+
+**几点去拍日落？** 太阳 19:04 落山，想拍暖光，18:24 就可以到场。拍完别急着走，「日出日落」里还标出了 19:24 的蓝调时刻。
+
+## 「今日」里的 16 种天气
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="mockups/readme/sky-still.webp">
+    <img src="mockups/readme/sky.webp" width="100%" alt="山脊上方从晨光过渡到夜色，依次展示少云、雨、雪和晴夜四种天气场景。">
+  </picture>
+</p>
+
+气温旁边，云缓缓飘过，雨丝斜落，雪花落得更慢。下方的气温曲线上，琥珀色圆点标出「现在」。切到后台、打开弹层或开启系统的「减少动态效果」时，天气动效会暂停。
+
+往下滑，可以看空气质量趋势、六种污染物和生活指数。当地有官方预警时，点开铃铛就能查看原文、发布台站和有效期。
+
+## 关于数据和提醒
 
 <details>
-<summary><b>为什么不用「假精确」？</b></summary>
+<summary><strong>天气数据从哪里来？</strong></summary>
 
-<br>
+廿四时对照彩云天气、和风天气、Open-Meteo 和 MET Norway 等来源的预报，剔除明显偏离的数值。空气质量还会参考 CAMS，美国部分地区可用 NOAA NWS 的观测与预警。实际来源随地区和数据项而变。
 
-天气本质上是概率。把不确定的数字写得斩钉截铁，看起来专业，实际上是在透支信任。廿四时宁可明确告诉你「暂缺」或「可能偏差 ±1℃」，也不拿一个编造的精确值糊弄你——知道边界在哪，才敢把出门带不带伞这种小事托付给它。
+「今日」底部可以查看更新时间，设置里有数据来源说明。想了解各家预报不一致时如何取舍，可以看[数据来源与融合说明](docs/18-weather-sources-fusion.md)。
 
 </details>
 
----
+<details>
+<summary><strong>断网或数据缺失时会显示什么？</strong></summary>
 
-## 适合谁
+断网时，如果手机里存有这座城市的天气，廿四时会显示上次的预报和更新时间，并提示刷新失败。如果某个时段缺少降水概率，图表会留空，避免把缺测误读成 0%。
 
-<table>
-<tr>
-<td width="50%" valign="top">每天出门前只想看一眼天气、不想被资讯和广告包围的人</td>
-<td width="50%" valign="top">双城通勤、需要同时盯两个城市天气的人</td>
-</tr>
-<tr>
-<td width="50%" valign="top">对设计有要求，喜欢原生质感与安静界面的人</td>
-<td width="50%" valign="top">在意数据来源、讨厌「假精确」数字的人</td>
-</tr>
-</table>
+</details>
 
-<br>
+<details>
+<summary><strong>可以不用定位吗？</strong></summary>
 
-<div align="center">
+可以。手动搜索城市就能看天气，最多可收藏 12 个常用城市。选择「定位到当前位置」时才会申请权限，查询时使用取整后的坐标，无需后台定位。
 
-<img src="https://img.shields.io/badge/廿四时-一天二十四小时，天气自有它的节奏-B4791F?style=flat-square" alt="廿四时">
+</details>
 
-<br><br>
+<details>
+<summary><strong>手机会收到哪些提醒？</strong></summary>
 
-<sub>DAY24 · 天气预报，不必热闹</sub>
+打开「每天日出提醒我」后，手机会按当前城市的日出时间安排本地通知。v1.2.0 体验版的降雨和预警推送尚未完成真机送达测试，请在应用内查看预警。
 
-</div>
+</details>
+
+<p align="center">
+  <a href="https://github.com/CiallorZ/Day24/issues/new">反馈问题</a> &nbsp;·&nbsp; <a href="https://github.com/CiallorZ/Day24/releases">所有版本</a>
+</p>

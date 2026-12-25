@@ -4,7 +4,9 @@
 > 视觉争议看 [`../DESIGN.md`](../DESIGN.md)；架构看 [`02-architecture.md`](02-architecture.md)；里程碑口径看 [`07-roadmap.md`](07-roadmap.md)。
 > 给 AI 代理的操作约定在 [`../AGENTS.md`](../AGENTS.md)。
 
-最后更新：2026-12-25 · 接手人：蕾姆 · rem/iterate-v1.3 第一轮整改（走查报告 P1/P2 代码项）
+最后更新：2026-12-26 · GitHub README 与 Android 体验版下载入口
+
+上轮工程记录：2026-12-25 · 接手人：蕾姆 · rem/iterate-v1.3 第一轮整改（走查报告 P1/P2 代码项）
 
 产品规格 v2.0 实施进度见 [`10-product-spec-v2.md`](10-product-spec-v2.md)。`main` 基线为 PR #13 合并后（`0a42f48`，缓存键 `screen:v12`）；本轮迭代在分支 `rem/iterate-v1.3`，未合并。GitHub `v1.2.0` tag 与 Release 已发布。生产 Worker `https://day24-bff.io2oul.workers.dev` 已运行多源融合、和风中国大陆 5 分钟短时降水与海平面气压订正：2026-12-24 只读复核拉萨气压约 1016 hPa、北京短时为和风 5 分钟粒度。彩云签名认证与正式商店签名仍待完成。Wave 3 源码尚未部署生产 Worker。
 
@@ -33,6 +35,7 @@
 | 11 | App 图标与启动图 | ✅ 占位版 | `python3 design/make-app-icons.py` 可复现，建议发布前由设计替换 |
 | 12 | E2E 冒烟（Maestro） | 🚧 Android Maestro 已通过，iOS 真机待运行 | 首次启动、三主屏、降水切换、日出日落、城市、深色；`apps/mobile/e2e/smoke.yaml` |
 | 13 | Sentry / EAS Update / 商店素材 | ⏳ | 需账号，见 P6 |
+| 14 | GitHub 项目页 | ✅ | [README](../README.md) 与 [配图](../mockups/readme/)；适配浅色、深色、窄屏和减少动态效果 |
 
 `npm run ci` 的当前输出（可直接比对）：
 
@@ -256,6 +259,8 @@
 - 小组件（iOS WidgetKit / Android Glance）与雷达图：`docs/04` 有规格，按优先级取。
 
 ### P6 · 发布（M6，3 pd）
+
+- [x] 2026-12-26 · GitHub README 改版。用产品原型和示例预报介绍逐时、多日、日出日落，标明体验包限制。经 GitHub Markdown 接口渲染后，浏览器 22 组布局检查通过，v1.2.0 APK 的 SHA-256 与发布页一致。更换下载版本时同步更新 APK、校验链接、版本号和安装条件。
 
 - `eas build --profile preview` → TestFlight / 内测分发；`eas submit` 走生产。
 - Sentry 三类 issue（stall > 200ms / frozen frame / slow start）+ 首屏 p95 看板。
