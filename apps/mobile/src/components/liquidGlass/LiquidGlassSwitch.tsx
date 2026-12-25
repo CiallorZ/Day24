@@ -1,8 +1,11 @@
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { layout, radius } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
-import { lgSpring } from '@/lib/liquidGlassMotion';
+import { finiteOr, lgSpring } from '@/lib/liquidGlassMotion';
+import { switchValueAfterDrag } from '@/lib/glassGesture';
 import { chipShadow } from '@/design/elevation';
 
 export function LiquidGlassSwitch({
@@ -20,44 +23,68 @@ export function LiquidGlassSwitch({
   const reduced = useReducedMotion();
   const progress = useSharedValue(value ? 1 : 0);
   const lift = useSharedValue(0);
-  progress.value = reduced ? (value ? 1 : 0) : withSpring(value ? 1 : 0, lgSpring('lensMove'));
   const travel = layout.lgSwitchWidth - layout.lgSwitchHeight;
+
+  useEffect(() => {
+    progress.value = reduced ? (value ? 1 : 0) : withSpring(value ? 1 : 0, lgSpring('lensMove'));
+  }, [progress, reduced, value]);
+
   const thumbStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: progress.value * travel },
-      { scale: 1 + lift.value * 0.08 },
+      { translateX: finiteOr(progress.value, 0) * travel },
+      { scale: 1 + finiteOr(lift.value, 0) * 0.08 },
     ],
   }));
   const fillStyle = useAnimatedStyle(() => ({
-    opacity: progress.value,
+    opacity: finiteOr(progress.value, 0),
   }));
 
+  const commit = (next: boolean) => {
+    if (disabled || next === value) return;
+    onValueChange(next);
+  };
+  const pan = Gesture.Pan()
+    .enabled(!disabled)
+    .activeOffsetX([-8, 8])
+    .onBegin(() => {
+      lift.value = reduced ? 0 : withSpring(1, lgSpring('held'));
+    })
+    .onEnd((event) => {
+      lift.value = reduced ? 0 : withSpring(0, lgSpring('release'));
+      runOnJS(commit)(switchValueAfterDrag(event.translationX, value));
+    })
+    .onFinalize((_event, success) => {
+      if (!success) lift.value = reduced ? 0 : withSpring(0, lgSpring('release'));
+    });
+
   return (
-    <Pressable
-      accessibilityRole="switch"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ checked: value, disabled }}
-      disabled={disabled}
-      onPress={() => onValueChange(!value)}
-      onPressIn={() => {
-        lift.value = reduced ? 0 : withSpring(1, lgSpring('held'));
-      }}
-      onPressOut={() => {
-        lift.value = reduced ? 0 : withSpring(0, lgSpring('release'));
-      }}
-      style={[styles.hit, disabled && { opacity: 0.5 }]}
-    >
-      <View style={[styles.track, { backgroundColor: c.lgSwitchOff }]}>
-        <Animated.View style={[styles.fill, { backgroundColor: c.lgSwitchOn }, fillStyle]} />
-      </View>
-      <Animated.View
-        style={[
-          styles.thumb,
-          { backgroundColor: c.markerRing, ...chipShadow(c.ink, isDark) },
-          thumbStyle,
-        ]}
-      />
-    </Pressable>
+    <GestureDetector gesture={pan}>
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ checked: value, disabled }}
+        disabled={disabled}
+        onPress={() => onValueChange(!value)}
+        onPressIn={() => {
+          lift.value = reduced ? 0 : withSpring(1, lgSpring('held'));
+        }}
+        onPressOut={() => {
+          lift.value = reduced ? 0 : withSpring(0, lgSpring('release'));
+        }}
+        style={[styles.hit, disabled && { opacity: 0.5 }]}
+      >
+        <View style={[styles.track, { backgroundColor: c.lgSwitchOff }]}>
+          <Animated.View style={[styles.fill, { backgroundColor: c.lgSwitchOn }, fillStyle]} />
+        </View>
+        <Animated.View
+          style={[
+            styles.thumb,
+            { backgroundColor: c.markerRing, ...chipShadow(c.ink, isDark) },
+            thumbStyle,
+          ]}
+        />
+      </Pressable>
+    </GestureDetector>
   );
 }
 

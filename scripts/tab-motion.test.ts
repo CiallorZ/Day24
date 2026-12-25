@@ -26,3 +26,9 @@ test('Dock 甩动不会越过首尾标签', () => {
   assert.equal(tabIndexAfterGesture(0, -2000, 80, 3), 0);
   assert.equal(tabIndexAfterGesture(2, 2000, 80, 3), 2);
 });
+
+test('Dock 在零宽或非有限输入时仍返回有限位置', () => {
+  assert.equal(Number.isFinite(tabPositionDuringGesture(0, 30, 0, 3)), true);
+  assert.equal(Number.isFinite(tabPositionDuringGesture(Number.NaN, Number.NaN, 80, 3)), true);
+  assert.equal(tabIndexAfterGesture(Number.NaN, Number.NaN, 0, 3), 0);
+});

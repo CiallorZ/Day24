@@ -1,16 +1,35 @@
 /**
- * Liquid Glass 光学层：Skia 画半透明材质、左上高光、内发光与边缘镜面。
+ * Liquid Glass 光学层：Skia 画超薄面纱、对角镜面边缘、内斜面与轻微色散。
  * 内容面板只合成、不采样背后像素；浮空 chrome 仍可在外层叠加 BlurView。
+ * Skia Canvas 的 BackdropFilter 只能模糊同一画布内容，因此这里不用不透明填充去“假装”折射。
  */
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
-import { Canvas, Circle, LinearGradient, RadialGradient, RoundedRect, vec } from '@shopify/react-native-skia';
+import {
+  Canvas,
+  Circle,
+  Fill,
+  LinearGradient,
+  RadialGradient,
+  RoundedRect,
+  Shader,
+  Skia,
+  vec,
+} from '@shopify/react-native-skia';
 import { stroke } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
-import { withAlpha } from '@/lib/color';
-import { specularRadius } from '@/lib/liquidGlassMotion';
+import { colorToRgb01, withAlpha } from '@/lib/color';
+import { finiteOr, positiveSize, specularRadius } from '@/lib/liquidGlassMotion';
+import { LIQUID_GLASS_SKSL } from './liquidGlassShader';
 
 export type LiquidGlassMaterial = 'regular' | 'clear';
+
+const glassEffect = Skia.RuntimeEffect.Make(LIQUID_GLASS_SKSL);
+
+function veilBoostFor(material: LiquidGlassMaterial, sheet: boolean): number {
+  if (sheet) return material === 'clear' ? 3.4 : 4.6;
+  return material === 'clear' ? 1.15 : 1.85;
+}
 
 export const LiquidGlassOptics = memo(function LiquidGlassOptics({
   width,
@@ -21,6 +40,7 @@ export const LiquidGlassOptics = memo(function LiquidGlassOptics({
   glow = 0,
   touchX = 0,
   touchY = 0,
+  sheet = false,
 }: {
   width: number;
   height: number;
@@ -30,55 +50,68 @@ export const LiquidGlassOptics = memo(function LiquidGlassOptics({
   glow?: number;
   touchX?: number;
   touchY?: number;
+  sheet?: boolean;
 }) {
   const { c, isDark } = useTheme();
-  if (width <= 1 || height <= 1) return null;
-  const r = Math.min(radius, width / 2, height / 2);
-  const shorter = Math.min(width, height);
+  const safeW = positiveSize(width, 0);
+  const safeH = positiveSize(height, 0);
+  const uniforms = useMemo(() => ({
+    size: [safeW, safeH],
+    radius: Math.max(0, finiteOr(radius, 0)),
+    shine: isDark ? 0.72 : 1,
+    dark: isDark ? 1 : 0,
+    veilBoost: veilBoostFor(material, sheet),
+    veilTint: colorToRgb01(isDark ? c.markerRing : c.markerRing),
+    chromaWarm: colorToRgb01(c.glow),
+    chromaCool: colorToRgb01(isDark ? c.ridge : c.mist),
+  }), [c.glow, c.markerRing, c.mist, c.ridge, isDark, material, radius, safeH, safeW, sheet]);
+
+  if (safeW <= 1 || safeH <= 1) return null;
+  const r = Math.min(Math.max(0, finiteOr(radius, 0)), safeW / 2, safeH / 2);
+  const shorter = Math.min(safeW, safeH);
   const specR = specularRadius(shorter);
-  const fill = material === 'clear' ? c.lgClear : c.lgRegular;
-  const lift = c.lgInnerLift;
-  const spec = c.lgSpecular;
-  const shade = withAlpha(c.ink, isDark ? 0.18 : 0.06);
+  const glowX = finiteOr(touchX, safeW * 0.5);
+  const glowY = finiteOr(touchY, safeH * 0.5);
+  const glowAmt = Math.max(0, finiteOr(glow, 0));
 
   return (
-    <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, { width, height }]}>
-      <RoundedRect x={0} y={0} width={width} height={height} r={r}>
-        <LinearGradient
-          start={vec(0, 0)}
-          end={vec(width * 0.18, height)}
-          colors={[lift, fill, shade]}
-        />
-      </RoundedRect>
+    <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, { width: safeW, height: safeH }]}>
+      {glassEffect ? (
+        <Fill>
+          <Shader source={glassEffect} uniforms={uniforms} />
+        </Fill>
+      ) : (
+        <>
+          <RoundedRect x={0} y={0} width={safeW} height={safeH} r={r} color={material === 'clear' ? c.lgClear : c.lgRegular} />
+          <RoundedRect
+            x={stroke.rim}
+            y={stroke.rim}
+            width={Math.max(0, safeW - stroke.rim * 2)}
+            height={Math.max(0, safeH - stroke.rim * 2)}
+            r={Math.max(0, r - stroke.rim)}
+            style="stroke"
+            strokeWidth={stroke.rim}
+          >
+            <LinearGradient
+              start={vec(0, 0)}
+              end={vec(safeW, safeH)}
+              colors={[c.lgSpecular, withAlpha(c.markerRing, 0.08), c.lgSpecular]}
+            />
+          </RoundedRect>
+        </>
+      )}
       {tint ? (
-        <RoundedRect x={0} y={0} width={width} height={height} r={r} color={tint} />
+        <RoundedRect x={0} y={0} width={safeW} height={safeH} r={r} color={tint} />
       ) : null}
-      <Circle cx={specR * 0.42} cy={specR * 0.36} r={specR}>
-        <RadialGradient
-          c={vec(specR * 0.42, specR * 0.36)}
-          r={specR}
-          colors={[spec, withAlpha(c.markerRing, 0)]}
-        />
-      </Circle>
-      {glow > 0.01 ? (
-        <Circle cx={touchX} cy={touchY} r={specR}>
+      {glowAmt > 0.01 ? (
+        <Circle cx={glowX} cy={glowY} r={specR}>
           <RadialGradient
-            c={vec(touchX, touchY)}
-            r={specR}
-            colors={[withAlpha(c.markerRing, (isDark ? 0.28 : 0.46) * glow), withAlpha(c.markerRing, 0)]}
+            c={vec(glowX, glowY)}
+            r={Math.max(1, specR)}
+            colors={[withAlpha(c.lgAccent, (isDark ? 0.22 : 0.28) * glowAmt), withAlpha(c.lgAccent, 0)]}
           />
         </Circle>
       ) : null}
-      <RoundedRect
-        x={stroke.rim}
-        y={stroke.rim}
-        width={Math.max(0, width - stroke.rim * 2)}
-        height={Math.max(0, height - stroke.rim * 2)}
-        r={Math.max(0, r - stroke.rim)}
-        style="stroke"
-        strokeWidth={stroke.rim}
-        color={isDark ? c.rim : spec}
-      />
     </Canvas>
   );
 });

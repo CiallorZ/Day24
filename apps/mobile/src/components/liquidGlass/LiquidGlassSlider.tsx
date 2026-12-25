@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { layout, radius } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
-import { lgSpring } from '@/lib/liquidGlassMotion';
+import { finiteOr, lgSpring, positiveSize } from '@/lib/liquidGlassMotion';
+import { sliderProgressFromX, sliderValueFromProgress } from '@/lib/glassGesture';
 
 export function LiquidGlassSlider({
   value,
@@ -21,30 +22,39 @@ export function LiquidGlassSlider({
 }) {
   const { c } = useTheme();
   const reduced = useReducedMotion();
-  const [width, setWidth] = useState(0);
-  const progress = useSharedValue((value - min) / Math.max(0.0001, max - min));
+  const span = Math.max(0.0001, finiteOr(max, 1) - finiteOr(min, 0));
+  const progress = useSharedValue((finiteOr(value, min) - min) / span);
   const lift = useSharedValue(0);
-  const span = Math.max(0.0001, max - min);
-  progress.value = (value - min) / span;
+  const trackWidth = useSharedValue(0);
+
+  useEffect(() => {
+    progress.value = (finiteOr(value, min) - min) / span;
+  }, [min, progress, span, value]);
+
   const thumb = layout.lgSliderHeight * 0.72;
-  const fillStyle = useAnimatedStyle(() => ({ width: `${Math.max(0, Math.min(1, progress.value)) * 100}%` }));
+  const fillStyle = useAnimatedStyle(() => ({ width: `${Math.max(0, Math.min(1, finiteOr(progress.value, 0))) * 100}%` }));
   const thumbStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: progress.value * Math.max(0, width - thumb) },
-      { scale: 1 + lift.value * 0.08 },
+      { translateX: finiteOr(progress.value, 0) * Math.max(0, finiteOr(trackWidth.value, 0) - thumb) },
+      { scale: 1 + finiteOr(lift.value, 0) * 0.08 },
     ],
   }));
+  const emitChange = (nextProgress: number) => {
+    onValueChange(sliderValueFromProgress(nextProgress, min, max));
+  };
   const pan = Gesture.Pan()
     .onBegin(() => {
       lift.value = reduced ? 0 : withSpring(1, lgSpring('held'));
     })
     .onUpdate((event) => {
-      const next = Math.max(0, Math.min(1, event.x / Math.max(1, width)));
-      progress.value = next;
+      progress.value = sliderProgressFromX(event.x, trackWidth.value);
     })
     .onEnd(() => {
       lift.value = reduced ? 0 : withSpring(0, lgSpring('release'));
-      onValueChange(min + progress.value * span);
+      runOnJS(emitChange)(progress.value);
+    })
+    .onFinalize((_event, success) => {
+      if (!success) lift.value = reduced ? 0 : withSpring(0, lgSpring('release'));
     });
 
   return (
@@ -52,7 +62,9 @@ export function LiquidGlassSlider({
       <View
         accessibilityRole="adjustable"
         accessibilityLabel={accessibilityLabel}
-        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+        onLayout={(event) => {
+          trackWidth.value = positiveSize(event.nativeEvent.layout.width, 0);
+        }}
         style={styles.host}
       >
         <View style={[styles.track, { backgroundColor: c.lgSliderTrack }]}>
