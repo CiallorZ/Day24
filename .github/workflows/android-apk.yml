@@ -359,7 +359,7 @@ jobs:
             echo "| R8 minify | disabled to match v1.2.0 |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: day24-android-apk
           path: |
