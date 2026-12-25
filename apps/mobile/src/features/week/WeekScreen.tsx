@@ -141,9 +141,16 @@ export function WeekScreen() {
 
         {outlook ? <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <Panel>
-            <PanelHead title="这一周" />
+            <PanelHead title={data.days.length >= 7 ? '这一周' : `这${data.days.length}天`} />
             <T role="statement">{outlook.title}</T>
             <T role="note" style={{ marginTop: 6 }}>{outlook.detail}</T>
+          </Panel>
+        </View> : null}
+
+        {data.days.length > 0 && data.days.length < 7 ? <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
+          <Panel>
+            <PanelHead title="逐日详情" />
+            {data.days.map((d) => <T key={d.date} role="note" style={{ marginTop: 6 }}>{dayLabel(d.date, data.updatedAt, data.place.tz)} · {d.text} · {Math.round(d.min)}°–{Math.round(d.max)}°{d.pop !== undefined ? ` · 降水概率 ${formatPercent(d.pop)}` : ''}{d.uvIndexMax !== undefined ? ` · 紫外线最高 ${Math.round(d.uvIndexMax)}` : ''}</T>)}
           </Panel>
         </View> : null}
 
