@@ -6,7 +6,7 @@ import { Atmosphere } from '@/components/Atmosphere';
 import { PrimaryButton } from '@/components/chrome';
 import { Panel, T } from '@/components/primitives';
 import { useSettings } from '@/data/store';
-import { BottomSafeVeil, StatusBarVeil } from '@/components/Immersive';
+import { BottomSafeVeil } from '@/components/Immersive';
 
 export default function OnboardingPage() {
   const insets = useSafeAreaInsets();
@@ -46,7 +46,6 @@ export default function OnboardingPage() {
         <PrimaryButton label="开始使用" icon="chevron" onPress={enter} />
         <T role="note" style={{ marginTop: 12, textAlign: 'center' }}>手动选择城市即可体验，定位只在你主动选择时申请。</T>
       </ScrollView>
-      <StatusBarVeil />
       <BottomSafeVeil />
     </View>
   );

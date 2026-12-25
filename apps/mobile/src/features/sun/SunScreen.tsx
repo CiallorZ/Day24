@@ -20,7 +20,7 @@ import { sunDetail } from '@/lib/sunDetail';
 import { useSettings } from '@/data/store';
 import { syncSunriseReminder } from '@/data/sunriseNotifications';
 import { upcomingSunrises } from '@/lib/sunriseReminders';
-import { GlassActionBar, StatusBarVeil } from '@/components/Immersive';
+import { GlassActionBar } from '@/components/Immersive';
 
 export function SunScreen() {
   const insets = useSafeAreaInsets();
@@ -113,7 +113,6 @@ export function SunScreen() {
         </View>
       </ScrollView>
 
-      <StatusBarVeil />
       <GlassActionBar>
         <PrimaryButton
           label={polar ? '这里今天没有日出提醒' : reminderBusy ? '正在设置…' : reminderEnabled ? '关闭日出提醒' : '每天日出提醒我'}

@@ -11,17 +11,9 @@ import { useTheme } from '@/design/theme';
 import { withAlpha } from '@/lib/color';
 import { GlassSurface } from './glass';
 
+/** 状态栏与天气画布融合，不再铺一层顶栏遮罩。保留空组件以免旧引用回潮。 */
 export function StatusBarVeil() {
-  const { c } = useTheme();
-  const { top } = useSafeAreaInsets();
-  return (
-    <LinearGradient
-      pointerEvents="none"
-      colors={[withAlpha(c.canvas, 1), withAlpha(c.canvas, 0.96), withAlpha(c.canvas, 0)]}
-      locations={[0, 0.72, 1]}
-      style={[styles.topVeil, { height: top + layout.panelGap + 4 }]}
-    />
-  );
+  return null;
 }
 
 export function BottomSafeVeil() {

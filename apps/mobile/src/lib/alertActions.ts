@@ -3,9 +3,8 @@ import type { ScreenBundle } from '@day24/contract';
 export function alertToolbarAction(
   alerts: ScreenBundle['alerts'],
   open: () => void,
-): { icon: 'bell'; label: string; onPress: () => void } | null {
-  if (!alerts.length) return null;
-  return { icon: 'bell', label: '天气预警', onPress: open };
+): { icon: 'bell'; label: string; onPress: () => void } {
+  return { icon: 'bell', label: alerts.length ? `通知中心，${alerts.length} 条天气预警` : '通知中心', onPress: open };
 }
 
 export function openAlertTarget(alerts: ScreenBundle['alerts']): { kind: 'list' } | { kind: 'detail'; id: string } | null {

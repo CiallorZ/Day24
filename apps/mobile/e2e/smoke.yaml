@@ -66,17 +66,18 @@ appId: app.day24.mobile
 - assertVisible: "香港"
 - assertVisible: "当前城市 香港，点按切换"
 
-# 设置：切深色，确认重绘不崩
+# 设置：从搜索进入，切深色，确认重绘不崩
 - tapOn: "预报"
+- tapOn: "城市"
 - tapOn: "设置"
 - tapOn: "深色"
 - assertVisible: "单位"
 - takeScreenshot: e2e/screens/05-settings-dark
+- tapOn: "返回"
 
 # 多预警列表与第二条预警详情
 - tapOn: "预览雷阵雨"
-- assertVisible: "查看全部 2 条天气预警"
-- tapOn: "查看全部 2 条天气预警"
+- tapOn: "通知中心.*"
 - assertVisible: "大风蓝色预警示例"
 - takeScreenshot: e2e/screens/06-alert-list
 - tapOn: "大风蓝色预警示例"

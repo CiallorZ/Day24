@@ -19,10 +19,7 @@ export function CloudySkeleton({ insets, safeBottom }: { insets: number; safeBot
       <View style={[styles.body, { paddingTop: insets + 8, paddingBottom: safeBottom }]}>
         <View style={styles.toolbar}>
           <Block h={44} w={150} r={radius.capsule} />
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Block h={44} w={44} r={radius.circle} />
-            <Block h={44} w={44} r={radius.circle} />
-          </View>
+          <Block h={44} w={44} r={radius.circle} />
         </View>
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 26 }}>
           <Block h={12} w={40} r={6} />
@@ -37,8 +34,8 @@ export function CloudySkeleton({ insets, safeBottom }: { insets: number; safeBot
           <Block h={184} r={radius.heroPanel} />
         </View>
         <View style={[styles.qa, { paddingHorizontal: layout.pageMarginList }]}>
-          {[0, 1, 2].map((i) => (
-            <Block key={i} h={76} w={'31%'} r={radius.tile} />
+          {[0, 1, 2, 3].map((i) => (
+            <Block key={i} h={76} w={'23%'} r={radius.tile} />
           ))}
         </View>
         <View style={{ paddingHorizontal: layout.pageMarginList }}>

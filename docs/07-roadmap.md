@@ -255,3 +255,5 @@ npm run perf:gate      # 一屏 2.00 KB gzip（预算 6 KB）、首屏请求数 
 **M4 v1.1.0 远程降雨与预警推送（2026-12-24，已发布）**：✅ 完成订阅/退订、5 分钟 cron、按步长换算的降雨开始/停止状态机、官方预警去重与升级合并、22:30–07:00 静默、每日 4 条与同类 30 分钟节流、Expo 票据/回执清理与深链白名单；✅ 彩云套餐缺少分钟降水时改用 Open-Meteo `minutely_15` 真实 15 分钟粒度兜底（换算 mm/h、文案带「约」），生产 Worker 已部署并注册 cron，北京/新加坡/纽约线上 bundle 完成降雨与预警研判；✅ 设置页新增降雨/预警开关与缺失配置提示，Android 补齐通知权限、Firebase 插件、双通知渠道、通知图标与品牌色；✅ 162 项仓库测试、38 项移动端 Jest、TypeScript、Debug/Release Manifest 合并、Android Hermes 导出与 Worker dry-run 通过。✅ `1.1.0 (10)` arm64 Experience APK 与 GitHub Release 已发布。🚧 真实推送送达尚未验收，缺 EAS projectId、Android `google-services.json`、iOS APNs 凭据与 Worker `PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN`；早报与自定义阈值仍属后续。详见 [`22-push-notifications.md`](22-push-notifications.md)。
 
 **M4/M5 v1.2.0（2026-12-24，已发布）**：✅ 合入 `quiet-today`（PR #2）并升级版本为 `1.2.0 (11)`；✅ 其后合并 PR #3，海平面气压与观测口径回到 `main`（`ac0b523`）；✅ GitHub tag / Release 已发布。生产 Worker 已运行多源 + 和风 5 分钟 + 海平面气压。🚧 真实推送仍待凭据；iOS 真机未验收。Wave 1 审计整改在独立分支，尚未合并或部署。
+
+**M5 v1.2.1 界面打磨（2026-12-24）**：🚧 启动页亮暗自适应与口号、预警收入通知中心、沉浸状态栏、搜索页设置入口、今日轮播提示、天气分析卡片分享、主页面短署名。真机复测仍待做。

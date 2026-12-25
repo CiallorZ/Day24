@@ -1,0 +1,77 @@
+/// <reference types="jest" />
+import type { ScreenBundle } from '@day24/contract';
+import { buildNoticeTicker, shouldRotateNotices } from './noticeTicker';
+
+const bundle = (overrides: Partial<ScreenBundle> = {}): ScreenBundle => ({
+  place: { name: '北京', tz: 'Asia/Shanghai', lat: 39.9, lon: 116.4 },
+  units: 'metric',
+  current: {
+    observedAt: '2026-12-24T08:00:00Z',
+    condition: 'rain',
+    text: '小雨',
+    temperature: 4,
+    feelsLike: 1,
+    humidity: 0.8,
+    uvIndex: 1,
+    wind: { speed: 12, scale: 3, degree: 20, compass: '北' },
+    precip: { mmPerHour: 1.2, type: 'rain' },
+  },
+  hours: [
+    { at: '2026-12-24T08:00:00Z', condition: 'rain', temperature: 4, feelsLike: 1, pop: 0.7, precipMm: 1.2, windSpeed: 12 },
+    { at: '2026-12-24T09:00:00Z', condition: 'rain', temperature: 3, feelsLike: 0, pop: 0.6, precipMm: 0.8, windSpeed: 14 },
+  ],
+  todayHours: [
+    { at: '2026-12-24T00:00:00Z', condition: 'cloudy', temperature: -1, feelsLike: -3, windSpeed: 10 },
+    { at: '2026-12-24T08:00:00Z', condition: 'rain', temperature: 4, feelsLike: 1, windSpeed: 12 },
+    { at: '2026-12-24T14:00:00Z', condition: 'cloudy', temperature: 6, feelsLike: 3, windSpeed: 11 },
+  ],
+  days: [{ date: '2026-12-24', condition: 'rain', text: '小雨', min: -1, max: 6, sunrise: '07:30', sunset: '16:50' }],
+  air: null,
+  alerts: [],
+  sun: { sunrise: '07:30', solarNoon: '12:10', sunset: '16:50', goldenHour: '16:20', blueHour: '17:10', dayLengthMinutes: 560, polar: 'none' },
+  updatedAt: '2026-12-24T08:00:00Z',
+  attribution: { text: '彩云天气', url: 'https://www.caiyunapp.com' },
+  insights: {
+    lifeIndices: [],
+    airTrend: [],
+    coverage: { hourlyCount: 2, dailyCount: 1, minutelyAvailable: true, alertsAvailable: true },
+    minutely: { precipitation: [1.2, 0.8, 0.4, 0, 0], probability: [0.7], accumulation: [1.2], stepMinutes: 5 },
+  },
+  ...overrides,
+});
+
+test('轮播条目覆盖气温、降水和冰点提醒', () => {
+  const items = buildNoticeTicker(bundle(), new Date('2026-12-24T08:00:00Z'));
+  expect(items[0]?.text).toContain('今日');
+  expect(items.some((item) => item.id === 'rain' && item.text.includes('现在'))).toBe(true);
+  expect(items.some((item) => item.id === 'freeze')).toBe(true);
+  expect(shouldRotateNotices(items, false)).toBe(true);
+});
+
+test('只有一条时不轮播，减少动态时也停住', () => {
+  const calm = bundle({
+    current: {
+      ...bundle().current,
+      condition: 'clear',
+      text: '晴',
+      temperature: 18,
+      feelsLike: 18,
+      precip: { mmPerHour: 0, type: 'none' },
+      uvIndex: 2,
+    },
+    todayHours: [
+      { at: '2026-12-24T08:00:00Z', condition: 'clear', temperature: 16, feelsLike: 16, windSpeed: 8 },
+      { at: '2026-12-24T14:00:00Z', condition: 'clear', temperature: 20, feelsLike: 20, windSpeed: 8 },
+    ],
+    days: [{ date: '2026-12-24', condition: 'clear', text: '晴', min: 16, max: 20, sunrise: '07:30', sunset: '16:50' }],
+    hours: [
+      { at: '2026-12-24T08:00:00Z', condition: 'clear', temperature: 18, feelsLike: 18, pop: 0.05, precipMm: 0, windSpeed: 8 },
+      { at: '2026-12-24T14:00:00Z', condition: 'clear', temperature: 20, feelsLike: 20, pop: 0.05, precipMm: 0, windSpeed: 8 },
+    ],
+    insights: { lifeIndices: [], airTrend: [], coverage: { hourlyCount: 2, dailyCount: 1, minutelyAvailable: false, alertsAvailable: false } },
+  });
+  const items = buildNoticeTicker(calm, new Date('2026-12-24T08:00:00Z'));
+  expect(items).toHaveLength(1);
+  expect(shouldRotateNotices(items, false)).toBe(false);
+  expect(shouldRotateNotices([{ id: 'a', text: '一' }, { id: 'b', text: '二' }], true)).toBe(false);
+});

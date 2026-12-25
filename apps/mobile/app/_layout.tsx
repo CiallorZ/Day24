@@ -21,6 +21,7 @@ import { notificationDeepLink, syncRemotePush } from '@/data/pushNotifications';
 import { SceneCaptureProvider } from '@/components/SceneCapture';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+SplashScreen.setOptions({ duration: 280, fade: true });
 
 function StatusBarSync() {
   const { isDark } = useTheme();
@@ -35,6 +36,11 @@ function NavigationCanvas({ children }: { children: ReactNode }) {
   </NavigationThemeProvider>;
 }
 
+function ThemedRoot({ children }: { children: ReactNode }) {
+  const { c } = useTheme();
+  return <View style={{ flex: 1, backgroundColor: c.canvas }}>{children}</View>;
+}
+
 export default function RootLayout() {
   const appearance = useSettings((s) => s.appearance);
   const onboardingComplete = useSettings((s) => s.onboardingComplete);
@@ -44,14 +50,17 @@ export default function RootLayout() {
   const [hydrated, setHydrated] = useState(() => useSettings.persist.hasHydrated());
   const [startupReady, setStartupReady] = useState(false);
   const [bootVisible, setBootVisible] = useState(true);
+  const [bootPainted, setBootPainted] = useState(false);
   const [pendingDeepLink, setPendingDeepLink] = useState<string | null>(null);
   const lastNotificationId = useRef<string | null>(null);
   const finishBoot = useCallback(() => setBootVisible(false), []);
+  const markBootPainted = useCallback(() => setBootPainted(true), []);
 
   useEffect(() => {
+    if (!hydrated || !bootPainted) return;
     const frame = requestAnimationFrame(() => { void SplashScreen.hideAsync().catch(() => undefined); });
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [bootPainted, hydrated]);
 
   useEffect(() => {
     if (hydrated) return;
@@ -146,6 +155,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <ThemeProvider preference={appearance}>
+          <ThemedRoot>
           <NavigationCanvas>
           <QueryClientProvider client={queryClient}>
             <SceneCaptureProvider>
@@ -180,10 +190,11 @@ export default function RootLayout() {
                 <Stack.Screen name="settings" options={{ animation: 'slide_from_right' }} />
               </Stack>
             ) : <View style={{ flex: 1 }} />}
-            {bootVisible ? <BootSplash exiting={startupReady} onFinished={finishBoot} /> : null}
+            {bootVisible ? <BootSplash exiting={startupReady} onFinished={finishBoot} onPainted={markBootPainted} /> : null}
             </SceneCaptureProvider>
           </QueryClientProvider>
           </NavigationCanvas>
+          </ThemedRoot>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

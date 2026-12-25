@@ -37,7 +37,7 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
       : ['现在', `${Math.round(spanMinutes / 2)} 分钟后`, `${spanMinutes} 分钟后`];
     return <View style={styles.item}><Panel>
       <PanelHead title="短时降水" />
-      <T role="statement">{minutely.description ?? '未来两小时的雨情已经在这里了，出门前看一眼。'}</T>
+      <T role="statement">{minutely.description ?? '未来两小时雨情'}</T>
       {minutely.precipitation.length > 4 ? <View style={{ marginTop: 10 }}>
         {focused ? <Curve
           values={minutely.precipitation}
