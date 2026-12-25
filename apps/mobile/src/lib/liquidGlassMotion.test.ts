@@ -1,0 +1,43 @@
+/// <reference types="jest" />
+import {
+  clampOverdrag,
+  concentricRadii,
+  leanTowardFinger,
+  pressGrowthPx,
+  pressScaleForSize,
+  rubberBand,
+  specularRadius,
+  springFromResponse,
+} from './liquidGlassMotion';
+
+test('response/damping 换成 Reanimated 弹簧物理量', () => {
+  const spring = springFromResponse(0.4, 0.375);
+  const omega = (2 * Math.PI) / 0.4;
+  expect(spring.mass).toBe(1);
+  expect(spring.stiffness).toBeCloseTo(omega * omega, 6);
+  expect(spring.damping).toBeCloseTo(2 * 0.375 * omega, 6);
+});
+
+test('按压缩放是放大而不是缩小', () => {
+  expect(pressScaleForSize(44)).toBeGreaterThan(1);
+  expect(pressGrowthPx(44)).toBe(12);
+  expect(pressGrowthPx(120)).toBe(4);
+});
+
+test('指尖高光半径按短边收敛', () => {
+  expect(specularRadius(40)).toBeCloseTo(30, 6);
+  expect(specularRadius(200)).toBe(80);
+});
+
+test('菜单同心圆角：内圆角 = 行高 × 0.524，外圆角 = 内圆角 + padding', () => {
+  const radii = concentricRadii(42, 10);
+  expect(radii.inner).toBeCloseTo(42 * 0.524, 6);
+  expect(radii.outer).toBeCloseTo(radii.inner + 10, 6);
+});
+
+test('过拖被夹在 12pt 以内', () => {
+  expect(clampOverdrag(40)).toBe(12);
+  expect(clampOverdrag(-40)).toBe(-12);
+  expect(Math.abs(rubberBand(40))).toBeLessThanOrEqual(24);
+  expect(Math.abs(leanTowardFinger(80))).toBeLessThanOrEqual(12);
+});

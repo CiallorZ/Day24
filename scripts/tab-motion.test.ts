@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { tabIndexAfterGesture, tabPositionDuringGesture } from '../apps/mobile/src/lib/tabMotion.js';
 
-test('Dock 拖动从当前视觉位置接续并限制首尾边界', () => {
+test('Dock 拖动从当前视觉位置接续，首尾过拖不超过 12pt', () => {
   assert.equal(tabPositionDuringGesture(0.35, 20, 80, 3), 0.6);
-  assert.equal(tabPositionDuringGesture(0, -80, 80, 3), 0);
-  assert.equal(tabPositionDuringGesture(2, 80, 80, 3), 2);
+  assert.equal(tabPositionDuringGesture(0, -80, 80, 3), -12 / 80);
+  assert.equal(tabPositionDuringGesture(2, 80, 80, 3), 2 + 12 / 80);
 });
 
 test('Dock 慢速拖动按最近标签吸附', () => {

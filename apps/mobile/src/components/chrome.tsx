@@ -18,6 +18,7 @@ import { withAlpha } from '@/lib/color';
 import { canBlurChrome, chromeBlurRadius } from '@/lib/deviceTier';
 import { select } from '@/lib/haptics';
 import { tabIndexAfterGesture, tabPositionDuringGesture } from '@/lib/tabMotion';
+import { lgSpring, pressScaleForSize } from '@/lib/liquidGlassMotion';
 import { GlassPressable, GlassSurface, useReduceTransparency } from './glass';
 import { GlassBackdrop, supportsNativeBackdrop } from './GlassBackdrop';
 
@@ -38,7 +39,7 @@ export function Toolbar({
   city?: string;
   onCityPress?: () => void;
   back?: () => void;
-  actions: Array<{ icon: IconName; onPress: () => void; label: string; color?: string; badge?: boolean }>;
+  actions: Array<{ icon: IconName; onPress: () => void; label: string; color?: string; badge?: boolean; tint?: string }>;
 }) {
   const { c } = useTheme();
   return (
@@ -48,20 +49,24 @@ export function Toolbar({
           onPress={back}
           accessibilityLabel="返回"
           accessibilityRole="button"
+          material="clear"
+          allowBlur
           style={styles.circle}
         >
-          <Icon name="back" size={layout.toolbarGlyph} color={c.ink} />
+          <Icon name="back" size={layout.toolbarGlyph} color={c.lgLabel} />
         </GlassPressable>
       ) : (
         <GlassPressable
           onPress={onCityPress}
           accessibilityRole="button"
           accessibilityLabel={`当前城市 ${city ?? ''}，点按切换`}
+          material="clear"
+          allowBlur
           containerStyle={styles.cityWrap}
           style={styles.pill}
         >
           <Icon name="pin" size={20} color={c.tint} />
-          <Text style={[font('panelTitle'), { color: c.ink, marginLeft: 8, flexShrink: 1 }]} numberOfLines={1}>
+          <Text style={[font('panelTitle'), { color: c.lgLabel, marginLeft: layout.lgButtonGap + 2, flexShrink: 1 }]} numberOfLines={1}>
             {city ?? '当前位置'}
           </Text>
         </GlassPressable>
@@ -74,9 +79,12 @@ export function Toolbar({
             onPress={a.onPress}
             accessibilityLabel={a.label}
             accessibilityRole="button"
+            material="clear"
+            allowBlur
+            tint={a.tint}
             style={styles.circle}
           >
-            <Icon name={a.icon} size={layout.toolbarGlyph} color={a.color ?? c.ink} />
+            <Icon name={a.icon} size={layout.toolbarGlyph} color={a.color ?? c.lgLabel} />
             {a.badge ? <View style={{ position: 'absolute', top: 9, right: 9, width: 7, height: 7, borderRadius: radius.circle, backgroundColor: a.color ?? c.tint }} /> : null}
           </GlassPressable>
         ))}
@@ -112,7 +120,7 @@ function TabButton({ item, itemIndex, position, selected, onPress, reducedMotion
     ],
   }));
   const labelStyle = useAnimatedStyle(() => ({
-    color: interpolateColor(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [c.ink2, c.tint, c.ink2]),
+    color: interpolateColor(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [c.ink2, c.lgAccent, c.ink2]),
   }));
   const iconStyle = useAnimatedStyle(() => ({
     opacity: interpolate(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [1, 0, 1], Extrapolation.CLAMP),
@@ -137,9 +145,9 @@ function TabButton({ item, itemIndex, position, selected, onPress, reducedMotion
       <Animated.View style={[styles.tabContent, animatedStyle]}>
         <View style={styles.tabIcon}>
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabIconLayer, iconStyle]}><Icon name={item.icon} size={layout.tabGlyph} color={c.ink2} /></Animated.View>
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabIconLayer, selectedIconStyle]}><Icon name={item.icon} size={layout.tabGlyph} color={c.tint} /></Animated.View>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabIconLayer, selectedIconStyle]}><Icon name={item.icon} size={layout.tabGlyph} color={c.lgAccent} /></Animated.View>
         </View>
-        <Animated.Text style={[font('tabLabel'), { marginTop: 3 }, labelStyle]}>{item.label}</Animated.Text>
+        <Animated.Text style={[font(selected ? 'tabLabelSelected' : 'tabLabel'), { marginTop: 1, lineHeight: 12 }, labelStyle]}>{item.label}</Animated.Text>
       </Animated.View>
     </Pressable>
   );
@@ -159,7 +167,9 @@ export function TabBar({
   const { c, isDark } = useTheme();
   const { width } = useWindowDimensions();
   const { bottom, left, right } = useSafeAreaInsets();
-  const barWidth = Math.min(216, width - left - right - layout.tabBarInsetX * 2 - layout.tabDetachedCircle - 10);
+  const idealTab = layout.lgTabBarHeight * 1.5 + 1;
+  const maxBar = width - left - right - layout.tabBarInsetX * 2 - (onSearch ? layout.tabDetachedCircle + 10 : 0);
+  const barWidth = Math.min(idealTab * TABS.length + 8, maxBar);
   const tabWidth = (barWidth - 8) / TABS.length;
   const index = Math.max(0, TABS.findIndex((t) => t.key === value));
   const x = useSharedValue(index);
@@ -188,11 +198,7 @@ export function TabBar({
   const moveTo = (next: number, velocity = 0) => {
     'worklet';
     settledIndex.value = next;
-    x.value = reducedMotion ? next : withSpring(next, {
-      duration: motion.tabPillSlide,
-      dampingRatio: motion.tabPillDampingRatio,
-      velocity,
-    });
+    x.value = reducedMotion ? next : withSpring(next, { ...lgSpring('lensMove'), velocity });
   };
   const swipe = Gesture.Pan()
     .activeOffsetX([-motion.tabGestureActivation, motion.tabGestureActivation])
@@ -238,23 +244,11 @@ export function TabBar({
       <View pointerEvents="box-none" style={[styles.dockRow, { width: dockWidth }]}>
       {sharedGlass && NativeGlassDock ? <NativeGlassDock pointerEvents="none" style={StyleSheet.absoluteFill} targetTag={targetTag!} panelWidth={barWidth} dark={isDark} tintColor={isDark ? c.well : c.markerRing} /> : null}
       <GestureDetector gesture={swipe}><View collapsable={false}>
-      <GlassSurface tone="floating" allowBlur style={[styles.tabBar, { width: barWidth }]} blurTarget={legacyBlurTarget} externalGlass={sharedGlass}>
+      <GlassSurface tone="floating" material="regular" allowBlur style={[styles.tabBar, { width: barWidth }]} blurTarget={legacyBlurTarget} externalGlass={sharedGlass}>
         <Animated.View
           pointerEvents="none"
-          style={[styles.tabPill, { width: tabWidth, borderColor: withAlpha(c.tint, isDark ? 0.32 : 0.28), borderRadius: radius.capsule }, pillStyle]}
-        >
-          <LinearGradient
-            colors={[
-              withAlpha(c.glow, isDark ? 0.24 : 0.36),
-              withAlpha(c.markerRing, isDark ? 0.07 : 0.44),
-              withAlpha(c.glow, isDark ? 0.10 : 0.16),
-            ]}
-            locations={[0, 0.52, 1]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 0, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-        </Animated.View>
+          style={[styles.tabPill, { width: tabWidth, borderColor: withAlpha(c.lgAccent, isDark ? 0.28 : 0.22), borderRadius: radius.capsule, backgroundColor: c.lgHighlight }, pillStyle]}
+        />
         {TABS.map((t) => {
           const itemIndex = TABS.indexOf(t);
           return (
@@ -291,8 +285,8 @@ export function TabBar({
           style={styles.detached}
         >
           <Animated.View style={searchStyle}>
-            <GlassSurface tone="floating" allowBlur style={styles.detachedCircle} blurTarget={legacyBlurTarget} externalGlass={sharedGlass}>
-              <Icon name="search" size={24} color={c.ink} />
+            <GlassSurface tone="floating" material="clear" allowBlur style={styles.detachedCircle} blurTarget={legacyBlurTarget} externalGlass={sharedGlass}>
+              <Icon name="search" size={24} color={c.lgLabel} />
             </GlassSurface>
           </Animated.View>
         </Pressable>
@@ -413,6 +407,7 @@ export function Sheet({
         >
           <GlassSurface
             tone="sheet"
+            material="regular"
             allowBlur
             frostedBackdrop={hasBackdrop}
             shapeRadius={radius.sheet}
@@ -470,21 +465,18 @@ export function PrimaryButton({ label, icon, onPress, disabled = false }: { labe
   const reduced = useReducedMotion();
   const press = useSharedValue(0);
   const pressIn = () => {
-    press.value = withTiming(1, {
-      duration: reduced ? 0 : motion.duration.instant,
-      easing: Easing.out(Easing.cubic),
-    });
+    press.value = reduced ? 1 : withSpring(1, lgSpring('held'));
   };
   const pressOut = () => {
-    press.value = reduced
-      ? withTiming(0, { duration: 0 })
-      : withSpring(0, { duration: motion.duration.fast, dampingRatio: motion.tabPillDampingRatio });
+    press.value = reduced ? 0 : withSpring(0, lgSpring('release'));
   };
+  const grow = pressScaleForSize(layout.primaryButtonHeight);
   const motionStyle = useAnimatedStyle(() => {
     const p = reduced ? 0 : press.value;
-    return { transform: [{ scale: 1 - (1 - motion.pressScale) * p }] };
+    return { transform: [{ scale: 1 + (grow - 1) * p }] };
   });
   const shineStyle = useAnimatedStyle(() => ({ opacity: press.value * (isDark ? 0.16 : 0.30) }));
+  const labelStyle = useAnimatedStyle(() => ({ opacity: reduced ? 1 : 1 - press.value * (1 - motion.pressOpacity) }));
   return (
     <Pressable
       onPress={onPress}
@@ -495,7 +487,7 @@ export function PrimaryButton({ label, icon, onPress, disabled = false }: { labe
       disabled={disabled}
       style={styles.primaryPress}
     >
-      <Animated.View style={[styles.primary, { backgroundColor: c.glow, borderColor: withAlpha(c.markerRing, isDark ? 0.30 : 0.58) }, disabled && { opacity: 0.55 }, motionStyle]}>
+      <Animated.View style={[styles.primary, { backgroundColor: c.glow, borderColor: withAlpha(c.markerRing, isDark ? 0.30 : 0.58) }, disabled && { opacity: motion.pressDisabledOpacity }, motionStyle]}>
         <LinearGradient
           pointerEvents="none"
           colors={[
@@ -509,10 +501,10 @@ export function PrimaryButton({ label, icon, onPress, disabled = false }: { labe
           style={StyleSheet.absoluteFill}
         />
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(c.markerRing, 0.34) }, shineStyle]} />
-        <View style={styles.primaryContent}>
+        <Animated.View style={[styles.primaryContent, labelStyle]}>
           {icon ? <Icon name={icon} size={17} color={sys.text.onGlow} /> : null}
-          <Text style={[font('button'), { color: sys.text.onGlow, marginLeft: icon ? 8 : 0 }]}>{label}</Text>
-        </View>
+          <Text style={[font('button'), { color: sys.text.onGlow, marginLeft: icon ? layout.lgButtonGap : 0 }]}>{label}</Text>
+        </Animated.View>
       </Animated.View>
     </Pressable>
   );
@@ -535,7 +527,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.capsule,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: layout.lgButtonPadding,
     maxWidth: 220,
   },
   circle: {
@@ -562,7 +554,7 @@ const styles = StyleSheet.create({
   },
   dockRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   tabBar: {
-    height: layout.tabBarHeight,
+    height: layout.lgTabBarHeight,
     borderRadius: radius.capsule,
     flexDirection: 'row',
     alignItems: 'center',

@@ -41,7 +41,7 @@ export function AlertTipCard({
       pointerEvents="box-none"
       style={[{ position: 'absolute', left: layout.pageMarginList, right: layout.pageMarginList, top: insets.top + 56, zIndex: 24 }, style]}
     >
-      <GlassSurface tone="floating" allowBlur shapeRadius={radius.panel} style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
+      <GlassSurface tone="floating" material="regular" allowBlur tint={withAlpha(accent, 0.22)} shapeRadius={radius.panel} style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
         <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${alert.title}，打开通知中心`}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ width: 8, height: 8, borderRadius: radius.circle, backgroundColor: accent }} />

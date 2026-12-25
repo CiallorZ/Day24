@@ -2,7 +2,7 @@
  * 设置：只放真正影响观感与读数的开关。规范要求「克制」—— 没有主题皮肤、没有字体选择。
  */
 import { useSyncExternalStore, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
@@ -23,6 +23,7 @@ import {
 import { WeatherText, type WeatherCode } from '@day24/contract';
 import { Icon, weatherIcon } from '@/design/icons';
 import { BottomSafeVeil } from '@/components/Immersive';
+import { LiquidGlassSwitch } from '@/components/liquidGlass';
 
 const PREVIEW_WEATHERS: Array<WeatherCode | 'auto'> = ['auto', 'clear', 'clearNight', 'partlyCloudy', 'cloudy', 'overcast', 'fog', 'drizzle', 'rain', 'thunder', 'snow', 'sleet', 'windy', 'haze', 'dust', 'heavyRain', 'heavySnow'];
 
@@ -75,7 +76,7 @@ export function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const router = useRouter();
-  const { c, isDark } = useTheme();
+  const { c } = useTheme();
   const s = useSettings();
   const pushStatus = useSyncExternalStore(subscribePushStatus, getPushStatusSnapshot, getPushStatusSnapshot);
   const [pushBusy, setPushBusy] = useState(false);
@@ -205,13 +206,7 @@ export function SettingsScreen() {
                 <T role="rowTitle">12 小时制</T>
                 <T role="note" style={{ marginTop: 2 }}>关闭则用 24 小时制</T>
               </View>
-              <Switch
-                value={s.hour12}
-                onValueChange={s.setHour12}
-                trackColor={{ false: isDark ? c.ink3 : c.ink2, true: c.tint }}
-                thumbColor={isDark ? (s.hour12 ? c.canvas : c.markerRing) : c.markerRing}
-                ios_backgroundColor={isDark ? c.ink3 : c.ink2}
-              />
+              <LiquidGlassSwitch value={s.hour12} onValueChange={s.setHour12} accessibilityLabel="12 小时制" />
             </View>
           </Panel>
         </View>
@@ -239,14 +234,11 @@ export function SettingsScreen() {
                 <T role="rowTitle">降雨提醒</T>
                 <T role="note" style={{ marginTop: 2 }}>开始下雨前和雨快停时，各提醒一次</T>
               </View>
-              <Switch
+              <LiquidGlassSwitch
                 value={s.pushRainEnabled}
                 disabled={pushBusy}
                 onValueChange={(value) => void togglePush('rain', value)}
                 accessibilityLabel="降雨提醒"
-                trackColor={{ false: isDark ? c.ink3 : c.ink2, true: c.tint }}
-                thumbColor={isDark ? (s.pushRainEnabled ? c.canvas : c.markerRing) : c.markerRing}
-                ios_backgroundColor={isDark ? c.ink3 : c.ink2}
               />
             </View>
             <View style={[styles.switchSeparator, { backgroundColor: c.hairline }]} />
@@ -255,14 +247,11 @@ export function SettingsScreen() {
                 <T role="rowTitle">天气预警</T>
                 <T role="note" style={{ marginTop: 2 }}>官方发布或升级预警时提醒，红色预警不静默</T>
               </View>
-              <Switch
+              <LiquidGlassSwitch
                 value={s.pushAlertsEnabled}
                 disabled={pushBusy}
                 onValueChange={(value) => void togglePush('alerts', value)}
                 accessibilityLabel="天气预警"
-                trackColor={{ false: isDark ? c.ink3 : c.ink2, true: c.tint }}
-                thumbColor={isDark ? (s.pushAlertsEnabled ? c.canvas : c.markerRing) : c.markerRing}
-                ios_backgroundColor={isDark ? c.ink3 : c.ink2}
               />
             </View>
           </Panel>

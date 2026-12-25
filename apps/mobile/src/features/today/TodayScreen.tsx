@@ -39,6 +39,7 @@ import { markAlertTipSeen, readSeenAlertTips } from '@/data/alertTips';
 import { WeatherAnalysisCard } from '@/components/WeatherAnalysisCard';
 import { buildWeatherAnalysis } from '@/lib/weatherAnalysis';
 import { shareAnalysisCard } from '@/lib/shareAnalysis';
+import { withAlpha } from '@/lib/color';
 
 export function TodayScreen() {
   const router = useRouter();
@@ -154,7 +155,7 @@ export function TodayScreen() {
     { key: 'analysis', icon: 'chart' as const, label: '分析天气', accessibilityLabel: '分析天气', onPress: () => setAnalysisOpen(true) },
   ];
   const toolbarActions = [
-    { icon: 'bell' as const, label: notificationCenterLabel(liveAlerts.length), onPress: openAlerts, color: liveAlerts.length ? accent : c.ink, badge: liveAlerts.length > 0 },
+    { icon: 'bell' as const, label: notificationCenterLabel(liveAlerts.length), onPress: openAlerts, color: liveAlerts.length ? accent : c.lgLabel, badge: liveAlerts.length > 0, tint: liveAlerts.length ? withAlpha(accent, 0.28) : undefined },
   ];
 
   return (
