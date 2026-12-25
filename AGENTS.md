@@ -9,7 +9,7 @@
 
 设计侧（规范 / 令牌 / 效果图 / 可交互原型 / 文档）全部完成。
 工程侧已超过 M0：契约、核心算法、多源 BFF、App 全部屏幕与 CI 门禁都在仓库里，`npm run ci` 全绿。
-Android 独立 APK 曾在模拟器与实体机运行；iOS 真机仍未验收。当前进度以 [`docs/09-dev-plan.md`](docs/09-dev-plan.md) 为准。`main` 已合并 Wave 2 PR #5（`8417954`，缓存键 `screen:v12`）。生产 `CLIENT_KEY`、推送凭据（含 `PUSH_TOKEN_ENCRYPTION_KEY`）与生产 Worker 部署仍待后续。
+Android 独立 APK 曾在模拟器与实体机运行；iOS 真机仍未验收。当前进度以 [`docs/09-dev-plan.md`](docs/09-dev-plan.md) 为准。生产 `CLIENT_KEY`、推送凭据（含 `PUSH_TOKEN_ENCRYPTION_KEY`）与生产 Worker 部署仍待后续。
 
 ---
 

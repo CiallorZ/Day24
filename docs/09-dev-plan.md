@@ -4,9 +4,9 @@
 > 视觉争议看 [`../DESIGN.md`](../DESIGN.md)；架构看 [`02-architecture.md`](02-architecture.md)；里程碑口径看 [`07-roadmap.md`](07-roadmap.md)。
 > 给 AI 代理的操作约定在 [`../AGENTS.md`](../AGENTS.md)。
 
-最后更新：2026-12-25 · 接手人：CodeX · Liquid Glass 真机问题修复（滑动闪退 / 通透 / 主题色）
+最后更新：2026-12-25 · 接手人：蕾姆 · rem/iterate-v1.3 第一轮整改（走查报告 P1/P2 代码项）
 
-产品规格 v2.0 实施进度见 [`10-product-spec-v2.md`](10-product-spec-v2.md)。`main` 当前为 `8417954`（已合并 Wave 2 PR #5，缓存键 `screen:v12`）。GitHub `v1.2.0` tag 与 Release 已发布。生产 Worker `https://day24-bff.io2oul.workers.dev` 已运行多源融合、和风中国大陆 5 分钟短时降水与海平面气压订正：2026-12-24 只读复核拉萨气压约 1016 hPa、北京短时为和风 5 分钟粒度。彩云签名认证与正式商店签名仍待完成。Wave 3 源码尚未部署生产 Worker。
+产品规格 v2.0 实施进度见 [`10-product-spec-v2.md`](10-product-spec-v2.md)。`main` 基线为 PR #13 合并后（`0a42f48`，缓存键 `screen:v12`）；本轮迭代在分支 `rem/iterate-v1.3`，未合并。GitHub `v1.2.0` tag 与 Release 已发布。生产 Worker `https://day24-bff.io2oul.workers.dev` 已运行多源融合、和风中国大陆 5 分钟短时降水与海平面气压订正：2026-12-24 只读复核拉萨气压约 1016 hPa、北京短时为和风 5 分钟粒度。彩云签名认证与正式商店签名仍待完成。Wave 3 源码尚未部署生产 Worker。
 
 多源实时进展：彩云、和风（配置 JWT 时作为辅锚）、Open-Meteo、MET Norway、NOAA NWS 与 CAMS 已接入融合链路，35 km 内新鲜 METAR 只校正当前温度、露点与风；字段级缺测、稳健融合、来源状态和降级说明见 [`18-weather-sources-fusion.md`](18-weather-sources-fusion.md)。生产 App 默认真实 BFF，Mock 仅限开发预览。
 

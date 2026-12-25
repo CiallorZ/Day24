@@ -1266,7 +1266,7 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.6,
       "windDirection": 332.03,
-      "uvIndex": 5.9393752,
+      "uvIndex": 1.2,
       "humidity": 0.62,
       "cloudCover": 0,
       "visibility": 16.7,
@@ -1282,7 +1282,7 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.3,
       "windDirection": 343.25,
-      "uvIndex": 11.7718752,
+      "uvIndex": 2.4,
       "humidity": 0.58,
       "cloudCover": 0,
       "visibility": 19.2,
@@ -1298,7 +1298,7 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 3.5,
       "windDirection": 44.58,
-      "uvIndex": 15,
+      "uvIndex": 3,
       "humidity": 0.55,
       "cloudCover": 0,
       "visibility": 19.4,
@@ -1314,7 +1314,7 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.1,
       "windDirection": 115.89,
-      "uvIndex": 15,
+      "uvIndex": 3,
       "humidity": 0.52,
       "cloudCover": 0,
       "visibility": 19.4,
@@ -1330,7 +1330,7 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.8,
       "windDirection": 127.91,
-      "uvIndex": 15,
+      "uvIndex": 3,
       "humidity": 0.51,
       "cloudCover": 0.05,
       "visibility": 19.4,
@@ -1346,7 +1346,7 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 5.5,
       "windDirection": 143.58,
-      "uvIndex": 12.8918752,
+      "uvIndex": 2.6,
       "humidity": 0.52,
       "cloudCover": 0.13,
       "visibility": 19.4,
@@ -1362,7 +1362,7 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 5.3,
       "windDirection": 154.13,
-      "uvIndex": 9.4718752,
+      "uvIndex": 1.9,
       "humidity": 0.56,
       "cloudCover": 0.58,
       "visibility": 19.4,
@@ -2036,7 +2036,7 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.6,
       "windDirection": 332.03,
-      "uvIndex": 5.9393752,
+      "uvIndex": 1.2,
       "humidity": 0.62,
       "cloudCover": 0,
       "visibility": 16.7,
@@ -2052,7 +2052,7 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.3,
       "windDirection": 343.25,
-      "uvIndex": 11.7718752,
+      "uvIndex": 2.4,
       "humidity": 0.58,
       "cloudCover": 0,
       "visibility": 19.2,
@@ -2068,7 +2068,7 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 3.5,
       "windDirection": 44.58,
-      "uvIndex": 15,
+      "uvIndex": 3,
       "humidity": 0.55,
       "cloudCover": 0,
       "visibility": 19.4,
@@ -2084,7 +2084,7 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.1,
       "windDirection": 115.89,
-      "uvIndex": 15,
+      "uvIndex": 3,
       "humidity": 0.52,
       "cloudCover": 0,
       "visibility": 19.4,
@@ -2100,7 +2100,7 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.8,
       "windDirection": 127.91,
-      "uvIndex": 15,
+      "uvIndex": 3,
       "humidity": 0.51,
       "cloudCover": 0.05,
       "visibility": 19.4,
@@ -2116,7 +2116,7 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 5.5,
       "windDirection": 143.58,
-      "uvIndex": 12.8918752,
+      "uvIndex": 2.6,
       "humidity": 0.52,
       "cloudCover": 0.13,
       "visibility": 19.4,
@@ -2132,7 +2132,7 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 5.3,
       "windDirection": 154.13,
-      "uvIndex": 9.4718752,
+      "uvIndex": 1.9,
       "humidity": 0.56,
       "cloudCover": 0.58,
       "visibility": 19.4,
@@ -2953,7 +2953,7 @@ function weekOutlook() {
     };
   }
   return {
-    title: '这一周天气起伏不大，按平常的节奏出门就好。',
+    title: '这段时间天气起伏不大，按平常的节奏出门就好。',
     detail: '没有明显降水时，记得把水杯带在身边。'
   };
 }
@@ -3061,7 +3061,7 @@ function screenToday(weather = 'partlyCloudy') {
         '<div class="hero'+(weather==='thunder'?' is-dense':'')+'"><div class="hero-row"><div class="hero-readings">' +
           '<div class="eyebrow">' + icon(WEATHER_SCENES[weather][1], 18) + ' 现在 · ' + WEATHER_SCENES[weather][0] + '</div>' +
           figure([[String(nowTemp), '°']], weather==='thunder'?'panel':'hero') + '</div>' + weatherScene(weather) + '</div>' +
-          '<div class="hero-line" style="margin-top:6px">今日 ' + (today.min+offset) + '°–' + (today.max+offset) + '° · 体感 ' + (N.feels+offset) + '°</div>' +
+          '<div class="hero-line" style="margin-top:6px">今日 ' + (today.min+offset) + '°–' + (today.max+offset) + '°</div>' +
           '<div class="note">体感 ' + (N.feels+offset) + '° · ' + N.windDir + '风 ' + N.windScale + ' 级</div>' +
         '</div>' +
         '<div class="stack" style="margin-top:var(--layout-hero-to-panel-tight)">' +
@@ -3167,7 +3167,7 @@ function screenWeek() {
               '</div>';
             }).join('') +
           '</div>' +
-          (outlook ? '<div class="p"><div class="p-head"><span class="p-title">这一周</span></div><div class="statement">' + outlook.title + '</div><div class="note" style="margin-top:6px">' + outlook.detail + '</div></div>' : '') +
+          (outlook ? '<div class="p"><div class="p-head"><span class="p-title">' + (APP.week.length >= 7 ? '这一周' : '这' + APP.week.length + '天') + '</span></div><div class="statement">' + outlook.title + '</div><div class="note" style="margin-top:6px">' + outlook.detail + '</div></div>' : '') +
         '</div>' +
       '</div>' +
     '</section>'

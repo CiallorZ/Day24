@@ -9,7 +9,7 @@ export type WeekOutlook = {
 const hasValue = (value: number | undefined): value is number => value !== undefined && Number.isFinite(value);
 
 /**
- * 七日页只负责“这一周怎么安排”，不再重复今日的空气与生活建议。
+ * 多日页只负责“这段时间怎么安排”，不再重复今日的空气与生活建议。
  * 这里只输出从逐日数据里再加工过的判断，不照抄某一行。
  */
 export function buildWeekOutlook(days: readonly DayPoint[], updatedAt: string, tz: string): WeekOutlook | null {
@@ -38,7 +38,7 @@ export function buildWeekOutlook(days: readonly DayPoint[], updatedAt: string, t
     const day = wettest && (wettest.pop ?? 0) >= 0.5 ? wettest : wetDays[0]!;
     return {
       title: `${dayLabel(day.date, updatedAt, tz)}前后雨水最明显，出门常备一把伞。`,
-      detail: '这周雨水偏多，路面湿滑时把脚步放慢一点。',
+      detail: '这段时间雨水偏多，路面湿滑时把脚步放慢一点。',
     };
   }
 
@@ -59,7 +59,7 @@ export function buildWeekOutlook(days: readonly DayPoint[], updatedAt: string, t
   }
 
   return {
-    title: '这一周天气起伏不大，按平常的节奏出门就好。',
+    title: '这段时间天气起伏不大，按平常的节奏出门就好。',
     detail: '没有明显降水时，记得把水杯带在身边。',
   };
 }
