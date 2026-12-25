@@ -31,11 +31,11 @@ export default function DebugPage() {
         showsVerticalScrollIndicator={false}
       >
         <Toolbar back={() => router.back()} actions={[]} />
-        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}><T role="largeTitle">数据状态</T><T role="note" style={{ marginTop: 4 }}>天气来源、更新时间和融合结果，方便你反馈问题时对照。</T></View>
+        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}><T role="largeTitle">数据说明</T><T role="note" style={{ marginTop: 4 }}>天气来源、更新时间和融合结果，方便你反馈问题时对照。</T></View>
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18, gap: layout.panelGap }}>
           <Panel variant="list" padded={false}>
             <Row first title="数据源" value={provider.id === 'mock' ? '本地示例' : 'BFF'} />
-            <Row title="网格" value={`${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`} />
+            <Row title="位置（取整）" value={`${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`} />
             <Row title="城市时区" value={place.tz} />
             <Row title="请求状态" value={isFetching ? '刷新中' : error ? '失败' : '正常'} />
             <Row title="本地查询时间" value={dataUpdatedAt ? new Date(dataUpdatedAt).toLocaleTimeString() : '尚无'} />
@@ -43,15 +43,15 @@ export default function DebugPage() {
           <Panel variant="list" padded={false}>
             <Row first title="数据时间" value={data?.updatedAt ?? '尚无'} />
             <Row title="数据年龄" value={freshness ? `${freshness.ageMinutes} 分钟` : '尚无'} />
-            <Row title="精度档位" value={data?.precision?.grade ?? '未提供'} />
-            <Row title="温度误差带" value={data?.precision ? `±${data.precision.sigmaC.toFixed(1)}℃` : '未提供'} />
+            <Row title="数据可信度" value={data?.precision?.grade ?? '未提供'} />
+            <Row title="温度可能偏差" value={data?.precision ? `±${data.precision.sigmaC.toFixed(1)}℃` : '未提供'} />
             <Row title="地形修正" value={data?.precision ? (data.precision.corrected ? '已应用' : '未应用') : '未提供'} />
           </Panel>
           <Panel variant="list" padded={false}>
-            <Row first title="融合状态" value={data?.insights?.fusion?.confidence ?? '单源或未提供'} />
-            <Row title="源温差" value={data?.insights?.fusion?.temperatureSpreadC != null ? `${data.insights.fusion.temperatureSpreadC.toFixed(1)}℃` : '未提供'} />
-            <Row title="有效温度样本" value={String(data?.insights?.fusion?.sourceCount ?? 0)} />
-            <Row title="剔除异常样本" value={String(data?.insights?.fusion?.rejectedCount ?? 0)} />
+            <Row first title="多来源一致性" value={data?.insights?.fusion?.confidence ?? '单源或未提供'} />
+            <Row title="来源间温差" value={data?.insights?.fusion?.temperatureSpreadC != null ? `${data.insights.fusion.temperatureSpreadC.toFixed(1)}℃` : '未提供'} />
+            <Row title="参与温度来源" value={String(data?.insights?.fusion?.sourceCount ?? 0)} />
+            <Row title="剔除异常来源" value={String(data?.insights?.fusion?.rejectedCount ?? 0)} />
           </Panel>
           {data?.insights?.sources?.length ? <Panel variant="list" padded={false}>
             {data.insights.sources.map((source, index) => <Row
