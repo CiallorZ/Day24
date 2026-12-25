@@ -75,7 +75,7 @@ const ALLOWED_HEX = new Set();
 for (const theme of ['light', 'dark']) {
   for (const v of Object.values(tokens.ref[theme])) ALLOWED_HEX.add(String(v).toLowerCase());
 }
-const ALLOWED_EXTRA = new Set(['#111113', '#ffffff', '#fffbf0']); // ink-on-glow + marker disc + disc cream
+const ALLOWED_EXTRA = new Set(['#111113', '#ffffff', '#fffbf0', '#000000']); // ink-on-glow + marker disc + disc cream + liquid glass label
 
 function guardColour(key, value) {
   const v = String(value).toLowerCase();
@@ -99,7 +99,7 @@ function cssValue(path, value) {
   const parent = path.split('.').slice(-2)[0];
   if (typeof value === 'number') {
     if (parent === 'duration' || leaf === 'duration' || leaf === 'tabPillSlide' || leaf === 'tabSceneShift') return `${value}ms`;
-    const unitless = /weight|lineheight|alpha|opacity|scale|dampingRatio|^z$|count|percent|offset/i.test(leaf) ||
+    const unitless = /weight|lineheight|alpha|opacity|scale|damping|response|factor|^z$|count|percent|offset|grow/i.test(leaf) ||
       /alpha/i.test(parent);
     if (leaf === 'duration') return `${value}ms`;
     return unitless ? String(value) : `${value}px`;

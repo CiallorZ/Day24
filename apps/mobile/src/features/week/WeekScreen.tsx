@@ -25,6 +25,7 @@ import { QuietSkeleton } from '@/features/today/Skeleton';
 import { TabHeading } from '@/components/TabHeading';
 import { SourceAttribution } from '@/components/SourceAttribution';
 import { buildWeekOutlook } from '@/lib/weekOutlook';
+import { withAlpha } from '@/lib/color';
 
 export function WeekScreen() {
   const insets = useSafeAreaInsets();
@@ -75,7 +76,7 @@ export function WeekScreen() {
           city={placeName}
           onCityPress={() => router.push('/cities')}
           actions={[
-            { icon: 'bell', label: notificationCenterLabel(liveAlerts.length), onPress: openAlerts, color: liveAlerts.length ? accent : c.ink, badge: liveAlerts.length > 0 },
+            { icon: 'bell', label: notificationCenterLabel(liveAlerts.length), onPress: openAlerts, color: liveAlerts.length ? accent : c.lgLabel, badge: liveAlerts.length > 0, tint: liveAlerts.length ? withAlpha(accent, 0.28) : undefined },
           ]}
         />
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />

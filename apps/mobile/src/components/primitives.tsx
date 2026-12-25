@@ -17,15 +17,14 @@ import {
 } from 'react-native';
 import Animated, { useSharedValue, withTiming, useAnimatedProps, useAnimatedStyle } from 'react-native-reanimated';
 import { useReducedMotion, withSpring } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
 import { layout, motion, radius, stroke, type as typeScale } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { figureScale, font, tabular, type FigureSize, type TypeRole } from '@/design/typography';
-import { chipShadow, glassShadow } from '@/design/elevation';
+import { chipShadow } from '@/design/elevation';
 import { Icon, type IconName } from '@/design/icons';
-import { withAlpha } from '@/lib/color';
 import { FIGURE_MAX_FONT_SCALE, shouldAnimateCountUp } from '@/lib/figureA11y';
 import { GlassPressable, GlassSurface } from './glass';
+import { lgSpring } from '@/lib/liquidGlassMotion';
 
 /* ============================ Text ============================ */
 
@@ -85,37 +84,20 @@ export function Panel({
   style?: StyleProp<ViewStyle>;
   padded?: boolean;
 }) {
-  const { c, isDark } = useTheme();
   return (
-    <View
-      style={[
-        styles.panel,
-        {
-          borderRadius: PANEL_RADIUS[variant],
-          backgroundColor: variant === 'hero' ? c.glassClear : c.glass,
-          borderTopColor: c.rim,
-          borderBottomColor: c.rimLow,
-          paddingHorizontal: padded ? layout.panelPadX : 0,
-          paddingVertical: padded ? layout.panelPadY : 0,
-          ...glassShadow(c.ink, isDark),
-        },
-        style,
-      ]}
+    <GlassSurface
+      tone={variant === 'hero' ? 'control' : 'sheet'}
+      material={variant === 'hero' ? 'clear' : 'regular'}
+      shapeRadius={PANEL_RADIUS[variant]}
+      allowBlur={false}
+      containerStyle={style}
+      style={{
+        paddingHorizontal: padded ? layout.panelPadX : 0,
+        paddingVertical: padded ? layout.panelPadY : 0,
+      }}
     >
-      <LinearGradient
-        pointerEvents="none"
-        colors={[
-          withAlpha(c.markerRing, isDark ? 0.055 : 0.22),
-          withAlpha(c.markerRing, 0),
-          withAlpha(c.ink, isDark ? 0.07 : 0.012),
-        ]}
-        locations={[0, 0.46, 1]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
       {children}
-    </View>
+    </GlassSurface>
   );
 }
 
@@ -316,7 +298,15 @@ export function Row({ icon, title, sub, value, current, past, chevron, onPress, 
 
   if (!onPress) return body;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={[title, sub, value].filter(Boolean).join('，')} style={({ pressed }) => (pressed ? { opacity: motion.pressOpacity } : null)}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={[title, sub, value].filter(Boolean).join('，')}
+      style={({ pressed }) => [
+        { borderRadius: (sub ? layout.rowDouble : layout.rowSingle) * layout.lgRowRadiusScale },
+        pressed ? { backgroundColor: c.lgHighlight, opacity: 1 } : null,
+      ]}
+    >
       {body}
     </Pressable>
   );
@@ -383,9 +373,7 @@ export function Segmented<T extends string>({
   const [trackWidth, setTrackWidth] = useState(0);
 
   useEffect(() => {
-    x.value = reduced
-      ? index
-      : withSpring(index, { duration: motion.tabPillSlide, dampingRatio: motion.tabPillDampingRatio });
+    x.value = reduced ? index : withSpring(index, lgSpring('lensMove'));
   }, [index, reduced, x]);
 
   const itemWidth = Math.max(0, trackWidth - layout.segmentedInset * 2) / items.length;
@@ -396,44 +384,32 @@ export function Segmented<T extends string>({
 
   return (
     <View onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)} style={styles.segmentHost}>
-      <GlassSurface tone="control" shapeRadius={radius.capsule} style={styles.segmentTrack}>
+      <View style={[styles.segmentTrack, { backgroundColor: c.lgTrack, borderRadius: radius.capsule }]}>
         <Animated.View
           style={[
             styles.segmentPill,
             pill as never,
             {
-              backgroundColor: isDark ? withAlpha(c.ink3, 0.48) : withAlpha(c.markerRing, 0.90),
-              borderColor: withAlpha(c.tint, 0.28),
+              backgroundColor: c.lgPill,
               borderRadius: radius.capsule,
               ...chipShadow(c.ink, isDark),
             },
           ]}
-        >
-          <LinearGradient
-            pointerEvents="none"
-            colors={[
-              withAlpha(c.markerRing, isDark ? 0.16 : 0.56),
-              withAlpha(c.markerRing, 0.02),
-              withAlpha(c.ink, isDark ? 0.10 : 0.02),
-            ]}
-            locations={[0, 0.5, 1]}
-            style={StyleSheet.absoluteFill}
-          />
-        </Animated.View>
+        />
         {items.map((it) => (
           <Pressable
             key={it.key}
             accessibilityRole="tab"
             accessibilityState={{ selected: it.key === value }}
-            style={styles.segmentItem}
+            style={({ pressed }) => [styles.segmentItem, pressed && { opacity: 0.3 }]}
             onPress={() => onChange(it.key)}
           >
-            <Text style={[font('chip'), { color: it.key === value ? c.ink : c.ink2, textAlign: 'center' }]}>
+            <Text style={[font(it.key === value ? 'segmentedSelected' : 'segmented'), { color: it.key === value ? c.ink : c.ink2, textAlign: 'center' }]}>
               {it.label}
             </Text>
           </Pressable>
         ))}
-      </GlassSurface>
+      </View>
     </View>
   );
 }
@@ -551,7 +527,7 @@ const styles = StyleSheet.create({
   stamps: { flexDirection: 'row', marginTop: 10, paddingHorizontal: 2 },
   segmentTrack: {
     flexDirection: 'row',
-    minHeight: layout.segmentedHeight,
+    minHeight: layout.lgSegmentedHeight,
     padding: layout.segmentedInset,
     position: 'relative',
   },

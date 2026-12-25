@@ -4,7 +4,7 @@
 > 视觉争议看 [`../DESIGN.md`](../DESIGN.md)；架构看 [`02-architecture.md`](02-architecture.md)；里程碑口径看 [`07-roadmap.md`](07-roadmap.md)。
 > 给 AI 代理的操作约定在 [`../AGENTS.md`](../AGENTS.md)。
 
-最后更新：2026-12-24 · 接手人：CodeX · v1.2.1 界面打磨（启动页 / 通知中心 / 轮播提示 / 天气分析）
+最后更新：2026-12-25 · 接手人：CodeX · Liquid Glass 界面重做（材质 / 控件 / 动效）
 
 产品规格 v2.0 实施进度见 [`10-product-spec-v2.md`](10-product-spec-v2.md)。`main` 当前为 `8417954`（已合并 Wave 2 PR #5，缓存键 `screen:v12`）。GitHub `v1.2.0` tag 与 Release 已发布。生产 Worker `https://day24-bff.io2oul.workers.dev` 已运行多源融合、和风中国大陆 5 分钟短时降水与海平面气压订正：2026-12-24 只读复核拉萨气压约 1016 hPa、北京短时为和风 5 分钟粒度。彩云签名认证与正式商店签名仍待完成。Wave 3 源码尚未部署生产 Worker。
 
@@ -28,7 +28,7 @@
 | 6 | 契约 `@day24/contract` | ✅ | `npm run typecheck` + 15 个契约单测 |
 | 7 | 核心算法 `@day24/core` | ✅ | 25 个单测：日出日落对天文台 ±6 min、极昼/极夜、曲线切分 |
 | 8 | BFF `apps/bff`（聚合 / 缓存 / 降级 / 换算 / 推送） | ✅ 彩云/和风/Open-Meteo/MET/NWS 与 CAMS 已接入；`main` 缓存键 `screen:v12`。Wave 3 推送加密与扫描加固尚未部署 | 生产拉萨海平面气压、和风 5 分钟短时降水已核对；`CLIENT_KEY`、`PUSH_TOKEN_ENCRYPTION_KEY` 与推送凭据仍待配置 |
-| 9 | App `apps/mobile`（9 路由 / 6 屏 / 11 组件 / 数据与通知层） | 🚧 Android 独立 APK 已在模拟器与实体机运行；x86_64 生产/深色 Maestro 通过；推送设置与深链已实现。本轮未复测真机 | `mockups/device/weather/`，`reports/perf/2026-12-21-2509FPN0BC.json` |
+| 9 | App `apps/mobile`（9 路由 / 6 屏 / 11 组件 / 数据与通知层） | 🚧 Liquid Glass 材质与控件已接入；Android 独立 APK 曾在模拟器与实体机运行。本轮未复测真机 | `mockups/device/weather/`，`reports/perf/2026-12-21-2509FPN0BC.json` |
 | 10 | 门禁：令牌 / 类型 / 单测 / 设计约束 / 性能 | ✅ | `npm run ci` 全绿（230 tests），一屏约 3.38 KB gzip；纽约 9 预警夹具压缩后约 5.21 KB gzip |
 | 11 | App 图标与启动图 | ✅ 占位版 | `python3 design/make-app-icons.py` 可复现，建议发布前由设计替换 |
 | 12 | E2E 冒烟（Maestro） | 🚧 Android Maestro 已通过，iOS 真机待运行 | 首次启动、三主屏、降水切换、日出日落、城市、深色；`apps/mobile/e2e/smoke.yaml` |
@@ -356,3 +356,4 @@ day24-v0.1.0/
 - 2026-12-24 Wave 1 审计整改：✅ R-01 刷新限流、恒时密钥比较、和风/Expo/UPA 8s 超时；✅ R-03 雾/霾与微量降水口径统一；✅ R-05 纽约 9 预警夹具纳入 6 KB gzip 门禁，详情走 `/v1/alert`；✅ R-08 国标 AQI≤50 清除首要污染物；✅ R-09/R-10 缺测 UV/云量与彩云生活指数不再冒充 UVI；✅ R-18 详情标注「海平面气压」。缓存键升至 `screen:v11`。`npm run ci` 210 项通过。🚧 未合并、未部署生产 Worker；`CLIENT_KEY` 与推送凭据仍待配置；Wave 2/3 未做。
 - 2026-12-24 Wave 2 审计整改：✅ 已合并 PR #5（`8417954`）。R-06 定位时区改走坐标 IANA；R-07 国标缺失时标明「暂用美标」；R-11 METAR `10+` / 分数英里 / CAVOK；R-13 KV + Cache API + 过期先返回旧包再后台刷新，缓存键 `screen:v12`；R-16 可删任意收藏城并上移下移；R-17 日现象使用完整民用日逐时；R-19/R-20 减少动态、字体缩放上限、跨 Tab 预警铃与 44pt 轮播点；R-21/R-22/R-28 短时标题、日降水总量、阵风不低于风速。R-12 做了离屏 Skia 卸载与详情曲线懒挂载，**真机 15 分钟 PSS 复测仍待做**。HJ 633 估算国标仍待产品拍板。
 - 2026-12-24 Wave 3 代码整改：✅ R-14 订阅键保持 SHA-256，可选 AES-256-GCM 静态加密与订阅鉴权；✅ R-15 KV 全量翻页、租约锁、8 秒超时与死信计数；✅ R-23 SO₂ 24 小时 IAQI 延伸到 500，并标明当前管道只有 1 小时读数；✅ R-24 AQI≥100 的安静空气建议与地点时区周末通勤措辞；✅ R-31 冒烟脚本去掉空气卡过期的「好」；✅ R-32 东亚/北欧权重框缘 1.5° 线性过渡。🚧 未合并、未部署生产 Worker。效果图未重出。R-02 / R-12 真机浸泡 / R-25 / R-26 / R-27 / R-29 / R-30 仍待外部条件。
+- 2026-12-25 Liquid Glass 界面重做：✅ `regular` / `clear` 材质、Skia 高光与内发光、按压放大、标签栏透镜、分段控件、开关与弹层已接到全部主屏；v1.2.1 的启动口号、通知中心、轮播提示、天气分析分享与数据源署名保持不变。🚧 真机与效果图重出仍待后续。

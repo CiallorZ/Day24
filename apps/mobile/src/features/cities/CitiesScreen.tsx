@@ -175,6 +175,7 @@ export function CitiesScreen() {
         <Animated.View style={[styles.panelWrap, { width: panelWidth, maxHeight: panelMaxHeight }, panelStyle]}>
           <GlassSurface
             tone="sheet"
+            material="regular"
             allowBlur
             frostedBackdrop={hasBackdrop}
             shapeRadius={radius.heroPanel}
@@ -206,6 +207,7 @@ export function CitiesScreen() {
               <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 14 }}>
                 <GlassSurface
                   tone="control"
+                  material="clear"
                   shapeRadius={radius.capsule}
                   style={[
                     styles.search,

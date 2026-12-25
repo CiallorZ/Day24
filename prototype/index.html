@@ -8,7 +8,7 @@
 /* @tokens:start */
 /**
  * design/tokens.css  —  GENERATED. Do not edit. Source: design/tokens.json
- * Native / Weather v1.0.0 · 2026-12-20
+ * Native / Weather v1.0.0 · 2026-12-25
  */
 :root {
   color-scheme: light dark;
@@ -26,8 +26,8 @@
   --ref-mist-mid: #F3EFE8;
   --ref-cream: #FFFBF0;
   --ref-ridge: #AEBDBC;
-  --ref-glass: rgba(255,255,255,0.72);
-  --ref-glass-clear: rgba(255,255,255,0.50);
+  --ref-glass: rgba(255,255,255,0.58);
+  --ref-glass-clear: rgba(255,255,255,0.28);
   --ref-glass-opaque: rgba(255,255,255,0.78);
   --ref-rim: rgba(255,255,255,0.95);
   --ref-rim-low: rgba(255,255,255,0.25);
@@ -40,6 +40,22 @@
   --ref-alert-orange: #C56A2D;
   --ref-alert-red: #C2452D;
   --ref-marker-ring: #FFFFFF;
+  --ref-lg-accent: #0088FF;
+  --ref-lg-switch-on: #34C759;
+  --ref-lg-destructive: #FF383C;
+  --ref-lg-label: #000000;
+  --ref-lg-regular: rgba(255,255,255,0.58);
+  --ref-lg-clear: rgba(255,255,255,0.22);
+  --ref-lg-specular: rgba(255,255,255,0.92);
+  --ref-lg-inner-lift: rgba(255,255,255,0.38);
+  --ref-lg-highlight: rgba(0,0,0,0.12);
+  --ref-lg-separator: rgba(0,0,0,0.08);
+  --ref-lg-track: rgba(118,118,128,0.12);
+  --ref-lg-switch-off: rgba(60,60,67,0.298);
+  --ref-lg-slider-track: rgba(0,0,0,0.1);
+  --ref-lg-pill: #FFFFFF;
+  --ref-lg-thumb-shadow: rgba(0,0,0,0.14);
+  --ref-lg-detail: rgba(0,0,0,0.60);
   --sys-text-primary: var(--ref-ink);
   --sys-text-secondary: var(--ref-ink2);
   --sys-text-tertiary: var(--ref-ink3);
@@ -190,10 +206,25 @@
   --type-axis-current-line-height: 1.2;
   --type-axis-current-color: var(--ref-ink);
   --type-tab-label-size: 10px;
-  --type-tab-label-weight: 600;
+  --type-tab-label-weight: 500;
   --type-tab-label-tracking: 0px;
   --type-tab-label-line-height: 1.2;
   --type-tab-label-color: var(--ref-ink);
+  --type-tab-label-selected-size: 10px;
+  --type-tab-label-selected-weight: 600;
+  --type-tab-label-selected-tracking: 0px;
+  --type-tab-label-selected-line-height: 1.2;
+  --type-tab-label-selected-color: var(--ref-ink);
+  --type-segmented-size: 13px;
+  --type-segmented-weight: 400;
+  --type-segmented-tracking: 0px;
+  --type-segmented-line-height: 1.2;
+  --type-segmented-color: var(--ref-ink);
+  --type-segmented-selected-size: 13px;
+  --type-segmented-selected-weight: 500;
+  --type-segmented-selected-tracking: 0px;
+  --type-segmented-selected-line-height: 1.2;
+  --type-segmented-selected-color: var(--ref-ink);
   --type-button-size: 17px;
   --type-button-weight: 600;
   --type-button-tracking: 0px;
@@ -251,9 +282,25 @@
   --layout-tab-bar-height: 62px;
   --layout-tab-bar-inset-x: 20px;
   --layout-tab-bar-inset-bottom: 20px;
-  --layout-tab-glyph: 24px;
+  --layout-tab-glyph: 28px;
   --layout-tab-detached-circle: 62px;
-  --layout-primary-button-height: 50px;
+  --layout-primary-button-height: 44px;
+  --layout-lg-button-height: 44px;
+  --layout-lg-button-padding: 16px;
+  --layout-lg-button-gap: 6px;
+  --layout-lg-toolbar-item: 44px;
+  --layout-lg-toolbar-item-pad: 4px;
+  --layout-lg-tab-bar-height: 62px;
+  --layout-lg-tab-icon: 28px;
+  --layout-lg-segmented-height: 32px;
+  --layout-lg-segmented-glass-height: 48px;
+  --layout-lg-switch-height: 28px;
+  --layout-lg-switch-width: 63px;
+  --layout-lg-slider-height: 34px;
+  --layout-lg-slider-track: 6px;
+  --layout-lg-overdrag: 12px;
+  --layout-lg-menu-padding: 10px;
+  --layout-lg-row-radius-scale: 0.524;
   --layout-primary-button-inset-x: 20px;
   --layout-primary-button-inset-bottom: 28px;
   --layout-segmented-height: 32px;
@@ -301,8 +348,31 @@
   --motion-easing-out: cubic-bezier(0.16, 1, 0.3, 1);
   --motion-panel-enter-rise: 8px;
   --motion-panel-enter-stagger: 40px;
-  --motion-press-scale: 0.97;
-  --motion-press-opacity: 0.7;
+  --motion-press-scale: 1.04;
+  --motion-press-opacity: 0.6;
+  --motion-press-disabled-opacity: 0.5;
+  --motion-lg-press-grow-small: 12;
+  --motion-lg-press-grow-large: 4;
+  --motion-lg-held-response: 0.262;
+  --motion-lg-held-damping: 0.625;
+  --motion-lg-held-large-response: 0.15;
+  --motion-lg-held-large-damping: 0.5;
+  --motion-lg-release-response: 0.4;
+  --motion-lg-release-damping: 0.375;
+  --motion-lg-release-large-response: 0.6;
+  --motion-lg-release-large-damping: 0.5;
+  --motion-lg-glow-in-response: 0.1;
+  --motion-lg-glow-in-damping: 1;
+  --motion-lg-glow-out-response: 0.5;
+  --motion-lg-glow-out-damping: 1;
+  --motion-lg-lens-size-response: 0.27;
+  --motion-lg-lens-size-damping: 0.625;
+  --motion-lg-lens-move-response: 0.4;
+  --motion-lg-lens-move-damping: 0.85;
+  --motion-lg-contrast-ms: 300px;
+  --motion-lg-highlight-ms: 160px;
+  --motion-lg-pressed-fade-ms: 100px;
+  --motion-lg-release-fade-ms: 400px;
   --motion-marker-breath-scale: 1.08;
   --motion-figure-count-up: 400;
   --motion-tab-pill-slide: 250ms;
@@ -353,12 +423,12 @@
   --comp-tab-bar-height: 62px;
   --comp-tab-bar-selection-fill: var(--ref-well);
   --comp-tab-bar-selection-inset: 4px;
-  --comp-tab-bar-selected-color: var(--ref-tint);
+  --comp-tab-bar-selected-color: var(--ref-lg-accent);
   --comp-tab-bar-unselected-color: var(--ref-ink);
   --comp-primary-button-background: var(--ref-glow);
   --comp-primary-button-label-color: #111113;
   --comp-primary-button-radius: 9999px;
-  --comp-primary-button-height: 50px;
+  --comp-primary-button-height: 44px;
   --comp-chart-line-travelled: var(--ref-tint);
   --comp-chart-line-future: var(--ref-ink3);
   --comp-chart-future-dash: 0.1 6;
@@ -390,8 +460,8 @@
   --ref-mist-mid: #101214;
   --ref-cream: #2A2416;
   --ref-ridge: #1B2226;
-  --ref-glass: rgba(44,44,48,0.60);
-  --ref-glass-clear: rgba(44,44,48,0.40);
+  --ref-glass: rgba(44,44,48,0.56);
+  --ref-glass-clear: rgba(255,255,255,0.10);
   --ref-glass-opaque: rgba(44,44,48,0.70);
   --ref-rim: rgba(255,255,255,0.18);
   --ref-rim-low: rgba(255,255,255,0.04);
@@ -404,6 +474,22 @@
   --ref-alert-orange: #E39A62;
   --ref-alert-red: #E0705A;
   --ref-marker-ring: #F5F5F7;
+  --ref-lg-accent: #0091FF;
+  --ref-lg-switch-on: #30D158;
+  --ref-lg-destructive: #FF4245;
+  --ref-lg-label: #FFFFFF;
+  --ref-lg-regular: rgba(44,44,48,0.56);
+  --ref-lg-clear: rgba(255,255,255,0.10);
+  --ref-lg-specular: rgba(255,255,255,0.42);
+  --ref-lg-inner-lift: rgba(255,255,255,0.12);
+  --ref-lg-highlight: rgba(255,255,255,0.15);
+  --ref-lg-separator: rgba(255,255,255,0.08);
+  --ref-lg-track: rgba(118,118,128,0.24);
+  --ref-lg-switch-off: rgba(235,235,245,0.298);
+  --ref-lg-slider-track: rgba(255,255,255,0.1);
+  --ref-lg-pill: rgba(235,235,245,0.30);
+  --ref-lg-thumb-shadow: rgba(0,0,0,0.14);
+  --ref-lg-detail: rgba(255,255,255,0.60);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -422,8 +508,8 @@
     --ref-mist-mid: #101214;
     --ref-cream: #2A2416;
     --ref-ridge: #1B2226;
-    --ref-glass: rgba(44,44,48,0.60);
-    --ref-glass-clear: rgba(44,44,48,0.40);
+    --ref-glass: rgba(44,44,48,0.56);
+    --ref-glass-clear: rgba(255,255,255,0.10);
     --ref-glass-opaque: rgba(44,44,48,0.70);
     --ref-rim: rgba(255,255,255,0.18);
     --ref-rim-low: rgba(255,255,255,0.04);
@@ -436,6 +522,22 @@
     --ref-alert-orange: #E39A62;
     --ref-alert-red: #E0705A;
     --ref-marker-ring: #F5F5F7;
+    --ref-lg-accent: #0091FF;
+    --ref-lg-switch-on: #30D158;
+    --ref-lg-destructive: #FF4245;
+    --ref-lg-label: #FFFFFF;
+    --ref-lg-regular: rgba(44,44,48,0.56);
+    --ref-lg-clear: rgba(255,255,255,0.10);
+    --ref-lg-specular: rgba(255,255,255,0.42);
+    --ref-lg-inner-lift: rgba(255,255,255,0.12);
+    --ref-lg-highlight: rgba(255,255,255,0.15);
+    --ref-lg-separator: rgba(255,255,255,0.08);
+    --ref-lg-track: rgba(118,118,128,0.24);
+    --ref-lg-switch-off: rgba(235,235,245,0.298);
+    --ref-lg-slider-track: rgba(255,255,255,0.1);
+    --ref-lg-pill: rgba(235,235,245,0.30);
+    --ref-lg-thumb-shadow: rgba(0,0,0,0.14);
+    --ref-lg-detail: rgba(255,255,255,0.60);
   }
 }
 /* @tokens:end */
@@ -895,6 +997,35 @@ body.view-gallery .d{transform-origin:top center}
 .caption{position:absolute;bottom:-30px;left:0;right:0;text-align:center;font-size:12px;font-weight:600;color:#6E6E73;letter-spacing:.2px}
 body[data-theme="dark"] .caption{color:#98989F}
 .gwrap{position:relative}
+
+/* Liquid Glass overlay: regular/clear materials, specular rim, press growth. */
+.p,.pill,.circle,.tabbar,.tab-detached,.sheet,.qa{
+  background:
+    radial-gradient(120px 80px at 18% 12%, var(--ref-lg-specular), transparent 62%),
+    linear-gradient(180deg, var(--ref-lg-inner-lift), transparent 46%),
+    var(--ref-lg-regular);
+  box-shadow: var(--elev-glass-css), inset 0 .8px 0 var(--ref-lg-specular), inset 0 -.6px 0 var(--ref-lg-separator);
+  border: .5px solid var(--ref-lg-separator);
+}
+.p--hero,.pill,.circle,.tab-detached{
+  background:
+    radial-gradient(120px 80px at 18% 12%, var(--ref-lg-specular), transparent 62%),
+    linear-gradient(180deg, var(--ref-lg-inner-lift), transparent 46%),
+    var(--ref-lg-clear);
+}
+.pill:active,.circle:active,.tab-detached:active,.qa:active{transform:scale(var(--motion-press-scale));opacity:1}
+.tabbar{width:min(292px, calc(100% - 92px));background:
+    radial-gradient(140px 90px at 16% 10%, var(--ref-lg-specular), transparent 64%),
+    var(--ref-lg-regular)}
+.tab-pill{
+  width:calc((100% - 8px) / 3);
+  background:var(--ref-lg-highlight);
+  border-color:color-mix(in srgb, var(--ref-lg-accent) 28%, transparent);
+}
+.tabbar button[aria-selected="true"],.tabbar button[aria-selected="true"] .tl{color:var(--ref-lg-accent);font-weight:600}
+.tabbar button .tl{font-weight:500;line-height:12px}
+.seg,.segmented{background:var(--ref-lg-track)}
+.seg .pill,.segmented .thumb{background:var(--ref-lg-pill)}
 </style>
 </head>
 <body>
