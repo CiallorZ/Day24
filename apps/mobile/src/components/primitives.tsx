@@ -54,7 +54,7 @@ export function T({
     <Text
       numberOfLines={numberOfLines}
       style={[font(role), { color: color ?? textColor }, tabularNums && tabular(), style]}
-      allowFontScaling={role !== 'tabLabel' && role !== 'axis' && role !== 'stampLabel'}
+      maxFontSizeMultiplier={role === 'tabLabel' || role === 'axis' || role === 'stampLabel' ? 1.3 : undefined}
     >
       {children}
     </Text>
