@@ -12,6 +12,7 @@ import { robustEstimate, roundEstimate, type EstimateResult, type EstimateSample
 import { withPrimaryPollutant } from './hj633.js';
 import { roundFraction } from './mappers.js';
 import { hourPressurePair, metarQnhVote, reduceStationPressure, type PressurePair } from './pressure-reference.js';
+import { plausibleUv } from './uv-plausibility.js';
 import { clampGust, dropModelVisibility, isWetCondition, reconcileCurrentWeather, reconcileDayBounds, reconcileDayForecast, reconcileMinutelyWithCurrent, reconcileObservedVisibility } from './weather-semantics.js';
 
 type SourcedBundle = { id: SourceId; bundle: Bundle; openMeteo?: OpenMeteoData };
@@ -97,7 +98,8 @@ function fuseCurrent(primary: SourcedBundle, supplements: SourcedBundle[], nowca
   const openMeteo = supplements.find((source) => source.id === 'open-meteo');
   if (openMeteo?.openMeteo?.air?.current?.uv_index != null) current.uvIndex = openMeteo.bundle.current.uvIndex;
   else if (primary.id === 'caiyun') delete current.uvIndex;
-  else if (current.uvIndex === undefined) {
+  current.uvIndex = plausibleUv(current.uvIndex, lat, new Date(primary.bundle.updatedAt));
+  if (current.uvIndex === undefined) {
     const realUv = supplements.find((source) => source.id !== 'caiyun' && source.bundle.current.uvIndex !== undefined);
     if (realUv?.bundle.current.uvIndex !== undefined) current.uvIndex = realUv.bundle.current.uvIndex;
   }
@@ -185,7 +187,7 @@ function fuseHours(primary: SourcedBundle, supplements: SourcedBundle[]): HourPo
       ...(pressure ? { pressure: roundEstimate(pressure.value) } : {}),
       ...(cloudCover ? { cloudCover: roundFraction(cloudCover.value) } : {}),
       ...(visibility ? { visibility: roundEstimate(visibility.value) } : {}),
-      ...(uvIndex != null && Number.isFinite(uvIndex) ? { uvIndex } : {}),
+      ...(plausibleUv(uvIndex ?? undefined, primary.bundle.place.lat, new Date(hour.at)) !== undefined ? { uvIndex: plausibleUv(uvIndex ?? undefined, primary.bundle.place.lat, new Date(hour.at)) } : {}),
     };
   });
 }
@@ -229,7 +231,7 @@ function fuseDays(primary: SourcedBundle, supplements: SourcedBundle[]): DayPoin
       ...(precipitation ? { precipMm: roundEstimate(precipitation.value) } : {}),
       ...(windSpeed ? { windSpeed: roundEstimate(windSpeed.value) } : {}),
       ...(windGust ? { windGust: clampGust(windSpeed?.value ?? day.windSpeed ?? 0, roundEstimate(windGust.value)) } : day.windGust !== undefined && day.windSpeed !== undefined ? { windGust: clampGust(day.windSpeed, day.windGust) } : {}),
-      ...(uvIndexMax === undefined ? {} : { uvIndexMax }),
+      ...(plausibleUv(uvIndexMax, primary.bundle.place.lat, new Date(`${day.date}T04:00:00Z`)) === undefined ? {} : { uvIndexMax: plausibleUv(uvIndexMax, primary.bundle.place.lat, new Date(`${day.date}T04:00:00Z`)) }),
     };
   });
   const dates = new Set(days.map((day) => day.date));
