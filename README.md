@@ -15,6 +15,8 @@
 
 ![廿四时产品界面](mockups/gallery-light.png)
 
+> 图中为示例数据，非实时天气。
+
 ## 1.2 版本
 
 `1.2.0 (11)` 已完成版本升级、自检、APK 打包，并已发布 GitHub tag 与 Release。本版本重点是首屏减法、彩云主锚 + 和风辅锚融合、METAR 当前观测校正、缓存刷新策略与统一推送联盟服务端通道。
@@ -23,7 +25,7 @@
 - **多源融合**。彩云作为主锚，和风配置 JWT 后作为辅锚并提供中国大陆 5 分钟短时降水；12 小时后 Open-Meteo 逐步获得与局地源相当的权重；35 km 内新鲜 METAR 只校正当前温度、露点和风；彩云本站气压订正到海平面后参与融合。`main` 缓存键为 `screen:v11`；Wave 2 分支升至 `screen:v12`，并加上过期先返回旧包再后台刷新。
 - **刷新与缓存**。下拉刷新绕过 5 分钟整屏缓存，整屏缓存按语言隔离；未配置来源静默，今日温度区间与曲线一致，逐时缺测保留空点。
 - **统一推送联盟**。服务端新增个推 REST v2 鉴权与 `/push/single/cid` 下发路径，客户端仅在已有设备 CID 时选用 UPA，否则继续使用 Expo；个推原生 SDK、厂商参数与真实送达尚未接入。
-- **构建与验证**。`1.2.0` 发布时 `npm run ci` 为 176 项仓库测试；当前 Wave 2 分支为 219 项仓库测试、47 项移动端 Jest。1.2.0 arm64 Release 体验包已完成版本、签名、ABI 与生产 BFF 校验。
+- **构建与验证**。`1.2.0` 发布时 `npm run ci` 为 176 项仓库测试；当前测试数见 docs/09（唯一真源）。1.2.0 arm64 Release 体验包已完成版本、签名、ABI 与生产 BFF 校验。
 
 ## 1.1 版本
 
@@ -99,7 +101,7 @@ npx tsc -p tsconfig.json --noEmit
 npm test -- --runInBand
 ```
 
-当前基线包含 219 项仓库测试和 47 项移动端 Jest 测试，以及设计令牌、类型、设计约束和性能预算检查。
+当前基线包含仓库测试与移动端 Jest 测试（数量见 docs/09），以及设计令牌、类型、设计约束和性能预算检查。
 
 ### 接入真实天气
 
@@ -126,7 +128,7 @@ EXPO_PUBLIC_BFF_URL=https://day24-bff.io2oul.workers.dev
 | 响应体积 | 示例聚合响应 17.0 KB 原始 / 3.35 KB gzip；纽约 9 预警夹具压缩后 5.21 KB gzip，预算 6 KB |
 | 真实上游 | 北京、香港、佛山、新加坡彩云响应通过共享契约，48 小时与当前套餐 3 日数据完整 |
 | 远程推送 | 契约、BFF 订阅/退订/5 分钟 cron、按步长换算的降雨与预警状态机、设置页双开关、Android 通知渠道与深链完成；Open-Meteo 15 分钟短时降水兜底已上线；本分支增加和风 5 分钟降水与统一推送联盟服务端通道；真实系统送达待外部 EAS/FCM/APNs 与 UPA 凭据 |
-| 自动化检查 | 219 项仓库测试、47 项移动端 Jest 测试及 CI 门禁通过；Debug/Release Manifest 合并、Android Hermes 导出与 Worker dry-run 通过 |
+| 自动化检查 | 仓库测试、移动端 Jest 测试及 CI 门禁通过（数量见 docs/09）；Debug/Release Manifest 合并、Android Hermes 导出与 Worker dry-run 通过 |
 
 测量口径和限制见 [`docs/06-performance.md`](docs/06-performance.md)，原始摘要见 [`reports/perf/2026-12-22-2509FPN0BC-caiyun.json`](reports/perf/2026-12-22-2509FPN0BC-caiyun.json) 与 [`reports/perf/2026-12-22-2509FPN0BC-weather-v2.json`](reports/perf/2026-12-22-2509FPN0BC-weather-v2.json)。彩云版实测 PSS 487244KB，内存尚未达标。当前数据不替代 Hermes JS 采样，也不代表低端 Android 或 iOS 的表现。
 
@@ -147,7 +149,7 @@ scripts/              设计约束和性能门禁
 ## 发布状态与边界
 
 - 生产 BFF 已部署至 `https://day24-bff.io2oul.workers.dev`，使用 KV 缓存和 Worker secrets。线上已运行多源融合、和风 5 分钟短时降水与海平面气压；推送路由与 5 分钟 cron 已生效。`CLIENT_KEY`、`PUSH_ADMIN_KEY` / `EXPO_PUSH_ACCESS_TOKEN` 与 EAS / FCM / APNs 仍待配置，真实推送送达尚未验收。
-- 当前 `main` 为 `ac0b523`，已合并 PR #2 与 PR #3，版本 `1.2.0 (11)`，GitHub tag 与 Release 已发布。Wave 1 整改尚未合并或部署。
+- 当前进度、分支与测试数以 [`docs/09-dev-plan.md`](docs/09-dev-plan.md) 为唯一真源，本页不再复制易变状态。
 - `1.2.0 (11)` 与 `1.1.0 (10)` arm64 体验包均连接生产 HTTPS 域名，关闭明文流量与 localhost 测试例外。
 - 已发布的 v1.1.0 与 v1.2.0 体验包在构建时关闭了 R8 压缩，仍使用 debug 签名；当前仓库 Gradle 已打开 release minify。正式应用商店签名尚未配置。
 - iOS 工程代码已具备，但尚未进行真机构建与验收。
