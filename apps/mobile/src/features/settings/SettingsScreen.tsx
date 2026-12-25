@@ -281,7 +281,7 @@ export function SettingsScreen() {
             <Row first icon="layers" title="关于廿四时" chevron onPress={() => router.push('/about')} />
             <Row icon="layers" title="开源许可" chevron onPress={() => router.push('/licenses')} />
             <Row icon="layers" title="服务条款" chevron onPress={() => router.push('/terms')} />
-            <Row icon="settings" title="数据状态" sub="更新时间、来源与融合结果" chevron onPress={() => router.push('/debug')} />
+            <Row icon="settings" title="数据说明" sub="更新时间、来源与可信度" chevron onPress={() => router.push('/debug')} />
           </Panel>
           <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>版本 {versionLabel}</T>
           <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>
