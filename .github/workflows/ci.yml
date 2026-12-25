@@ -36,6 +36,9 @@ jobs:
         run: pnpm lint
 
       # 性能门禁：令牌同步 + 一屏响应体积 + 首屏请求数 + 真机基准报告（若有）
+      - name: dependency audit (non-blocking report)
+        run: pnpm audit --audit-level=high || true
+
       - name: perf gate
         run: pnpm perf:gate
 
