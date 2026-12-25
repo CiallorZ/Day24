@@ -22,15 +22,12 @@
 
 <br><br>
 
-<img src="mockups/shot-today-light.png" width="19%" alt="今日">
-<img src="mockups/shot-hourly-light.png" width="19%" alt="逐时">
-<img src="mockups/shot-week-light.png" width="19%" alt="多日预报">
-<img src="mockups/shot-sun-light.png" width="19%" alt="日出日落">
-<img src="mockups/shot-today-dark.png" width="19%" alt="深色模式">
 
 <br>
 
-<sub><b>今日</b> &nbsp;·&nbsp; <b>逐时</b> &nbsp;·&nbsp; <b>多日</b> &nbsp;·&nbsp; <b>日出日落</b> &nbsp;·&nbsp; <b>深色</b> &nbsp;&nbsp;—&nbsp;&nbsp; 示例数据</sub>
+<img src="mockups/promo-screens.png" width="880" alt="今日、逐时、多日、日出日落与深色模式">
+
+<sub>示例数据</sub>
 
 </div>
 
@@ -104,9 +101,9 @@
 
 <div align="center">
 
-<img src="mockups/device/weather/Day24-weather-gallery.png" width="520" alt="16 种天气场景">
+<img src="mockups/promo-weather-scenes.png" width="880" alt="16 种天气场景图册">
 
-<sub>16 种天气场景：晴、晴夜、云、雾、雨、雪、雷阵雨、大风、霾、沙尘与分级强降水，各有动态表现。图中为示例数据。</sub>
+<sub>示例数据</sub>
 
 </div>
 
