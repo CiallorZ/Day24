@@ -40,20 +40,20 @@
   --ref-alert-orange: #C56A2D;
   --ref-alert-red: #C2452D;
   --ref-marker-ring: #FFFFFF;
-  --ref-lg-accent: #0088FF;
-  --ref-lg-switch-on: #34C759;
-  --ref-lg-destructive: #FF383C;
-  --ref-lg-label: #000000;
-  --ref-lg-regular: rgba(255,255,255,0.58);
-  --ref-lg-clear: rgba(255,255,255,0.22);
-  --ref-lg-specular: rgba(255,255,255,0.92);
-  --ref-lg-inner-lift: rgba(255,255,255,0.38);
-  --ref-lg-highlight: rgba(0,0,0,0.12);
+  --ref-lg-accent: #B4791F;
+  --ref-lg-switch-on: #B4791F;
+  --ref-lg-destructive: #C2452D;
+  --ref-lg-label: #111113;
+  --ref-lg-regular: rgba(255,255,255,0.10);
+  --ref-lg-clear: rgba(255,255,255,0.04);
+  --ref-lg-specular: rgba(255,255,255,0.72);
+  --ref-lg-inner-lift: rgba(255,255,255,0.06);
+  --ref-lg-highlight: rgba(180,121,31,0.10);
   --ref-lg-separator: rgba(0,0,0,0.08);
   --ref-lg-track: rgba(118,118,128,0.12);
   --ref-lg-switch-off: rgba(60,60,67,0.298);
   --ref-lg-slider-track: rgba(0,0,0,0.1);
-  --ref-lg-pill: #FFFFFF;
+  --ref-lg-pill: rgba(255,255,255,0.28);
   --ref-lg-thumb-shadow: rgba(0,0,0,0.14);
   --ref-lg-detail: rgba(0,0,0,0.60);
   --sys-text-primary: var(--ref-ink);
@@ -474,20 +474,20 @@
   --ref-alert-orange: #E39A62;
   --ref-alert-red: #E0705A;
   --ref-marker-ring: #F5F5F7;
-  --ref-lg-accent: #0091FF;
-  --ref-lg-switch-on: #30D158;
-  --ref-lg-destructive: #FF4245;
-  --ref-lg-label: #FFFFFF;
-  --ref-lg-regular: rgba(44,44,48,0.56);
-  --ref-lg-clear: rgba(255,255,255,0.10);
-  --ref-lg-specular: rgba(255,255,255,0.42);
-  --ref-lg-inner-lift: rgba(255,255,255,0.12);
-  --ref-lg-highlight: rgba(255,255,255,0.15);
+  --ref-lg-accent: #E9B45C;
+  --ref-lg-switch-on: #E9B45C;
+  --ref-lg-destructive: #E0705A;
+  --ref-lg-label: #F5F5F7;
+  --ref-lg-regular: rgba(255,255,255,0.06);
+  --ref-lg-clear: rgba(255,255,255,0.03);
+  --ref-lg-specular: rgba(255,255,255,0.38);
+  --ref-lg-inner-lift: rgba(255,255,255,0.05);
+  --ref-lg-highlight: rgba(233,180,92,0.16);
   --ref-lg-separator: rgba(255,255,255,0.08);
   --ref-lg-track: rgba(118,118,128,0.24);
   --ref-lg-switch-off: rgba(235,235,245,0.298);
   --ref-lg-slider-track: rgba(255,255,255,0.1);
-  --ref-lg-pill: rgba(235,235,245,0.30);
+  --ref-lg-pill: rgba(255,255,255,0.12);
   --ref-lg-thumb-shadow: rgba(0,0,0,0.14);
   --ref-lg-detail: rgba(255,255,255,0.60);
 }
@@ -522,20 +522,20 @@
     --ref-alert-orange: #E39A62;
     --ref-alert-red: #E0705A;
     --ref-marker-ring: #F5F5F7;
-    --ref-lg-accent: #0091FF;
-    --ref-lg-switch-on: #30D158;
-    --ref-lg-destructive: #FF4245;
-    --ref-lg-label: #FFFFFF;
-    --ref-lg-regular: rgba(44,44,48,0.56);
-    --ref-lg-clear: rgba(255,255,255,0.10);
-    --ref-lg-specular: rgba(255,255,255,0.42);
-    --ref-lg-inner-lift: rgba(255,255,255,0.12);
-    --ref-lg-highlight: rgba(255,255,255,0.15);
+    --ref-lg-accent: #E9B45C;
+    --ref-lg-switch-on: #E9B45C;
+    --ref-lg-destructive: #E0705A;
+    --ref-lg-label: #F5F5F7;
+    --ref-lg-regular: rgba(255,255,255,0.06);
+    --ref-lg-clear: rgba(255,255,255,0.03);
+    --ref-lg-specular: rgba(255,255,255,0.38);
+    --ref-lg-inner-lift: rgba(255,255,255,0.05);
+    --ref-lg-highlight: rgba(233,180,92,0.16);
     --ref-lg-separator: rgba(255,255,255,0.08);
     --ref-lg-track: rgba(118,118,128,0.24);
     --ref-lg-switch-off: rgba(235,235,245,0.298);
     --ref-lg-slider-track: rgba(255,255,255,0.1);
-    --ref-lg-pill: rgba(235,235,245,0.30);
+    --ref-lg-pill: rgba(255,255,255,0.12);
     --ref-lg-thumb-shadow: rgba(0,0,0,0.14);
     --ref-lg-detail: rgba(255,255,255,0.60);
   }
@@ -998,24 +998,27 @@ body.view-gallery .d{transform-origin:top center}
 body[data-theme="dark"] .caption{color:#98989F}
 .gwrap{position:relative}
 
-/* Liquid Glass overlay: regular/clear materials, specular rim, press growth. */
+/* Liquid Glass overlay: ultra-light veil, opposite-corner specular rim, press growth. */
 .p,.pill,.circle,.tabbar,.tab-detached,.sheet,.qa{
   background:
-    radial-gradient(120px 80px at 18% 12%, var(--ref-lg-specular), transparent 62%),
-    linear-gradient(180deg, var(--ref-lg-inner-lift), transparent 46%),
+    linear-gradient(135deg, color-mix(in srgb, var(--ref-lg-specular) 55%, transparent), transparent 28%, transparent 72%, color-mix(in srgb, var(--ref-lg-specular) 42%, transparent)),
+    linear-gradient(180deg, var(--ref-lg-inner-lift), transparent 38%),
     var(--ref-lg-regular);
-  box-shadow: var(--elev-glass-css), inset 0 .8px 0 var(--ref-lg-specular), inset 0 -.6px 0 var(--ref-lg-separator);
-  border: .5px solid var(--ref-lg-separator);
+  box-shadow: var(--elev-glass-css), inset 0 .6px 0 color-mix(in srgb, var(--ref-lg-specular) 70%, transparent), inset 0 -.5px 0 var(--ref-lg-separator);
+  border: .5px solid color-mix(in srgb, var(--ref-lg-specular) 34%, transparent);
+  backdrop-filter: none;
 }
 .p--hero,.pill,.circle,.tab-detached{
   background:
-    radial-gradient(120px 80px at 18% 12%, var(--ref-lg-specular), transparent 62%),
-    linear-gradient(180deg, var(--ref-lg-inner-lift), transparent 46%),
+    linear-gradient(135deg, color-mix(in srgb, var(--ref-lg-specular) 48%, transparent), transparent 30%, transparent 70%, color-mix(in srgb, var(--ref-lg-specular) 36%, transparent)),
     var(--ref-lg-clear);
+}
+.pill,.circle,.tabbar,.tab-detached{
+  backdrop-filter:blur(var(--blur-chrome)) saturate(1.08);
 }
 .pill:active,.circle:active,.tab-detached:active,.qa:active{transform:scale(var(--motion-press-scale));opacity:1}
 .tabbar{width:min(292px, calc(100% - 92px));background:
-    radial-gradient(140px 90px at 16% 10%, var(--ref-lg-specular), transparent 64%),
+    linear-gradient(135deg, color-mix(in srgb, var(--ref-lg-specular) 50%, transparent), transparent 32%, transparent 68%, color-mix(in srgb, var(--ref-lg-specular) 38%, transparent)),
     var(--ref-lg-regular)}
 .tab-pill{
   width:calc((100% - 8px) / 3);
@@ -1025,7 +1028,7 @@ body[data-theme="dark"] .caption{color:#98989F}
 .tabbar button[aria-selected="true"],.tabbar button[aria-selected="true"] .tl{color:var(--ref-lg-accent);font-weight:600}
 .tabbar button .tl{font-weight:500;line-height:12px}
 .seg,.segmented{background:var(--ref-lg-track)}
-.seg .pill,.segmented .thumb{background:var(--ref-lg-pill)}
+.seg .pill,.segmented .thumb{background:var(--ref-lg-pill);border:.5px solid color-mix(in srgb, var(--ref-lg-accent) 24%, transparent)}
 </style>
 </head>
 <body>

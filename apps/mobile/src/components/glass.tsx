@@ -1,6 +1,6 @@
 /**
  * Liquid Glass 原语：regular / clear 两种材质，浮空 chrome 可叠加实时模糊。
- * 内容面板只合成光学层，不做实时模糊。
+ * 内容面板只合成光学层，不做实时模糊。内部保持超薄面纱，避免乳白叠层把页面洗成不通透。
  */
 import { useEffect, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
@@ -22,7 +22,6 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withSpring,
-  withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 import { layout, motion, radius, stroke } from '@/design/tokens';
@@ -30,7 +29,7 @@ import { useTheme } from '@/design/theme';
 import { glassShadow } from '@/design/elevation';
 import { withAlpha } from '@/lib/color';
 import { canBlurChrome, chromeBlurRadius } from '@/lib/deviceTier';
-import { leanTowardFinger, lgSpring, pressScaleForSize } from '@/lib/liquidGlassMotion';
+import { finiteOr, leanTowardFinger, lgSpring, pressScaleForSize } from '@/lib/liquidGlassMotion';
 import { LiquidGlassOptics, type LiquidGlassMaterial } from './liquidGlass/LiquidGlassOptics';
 
 export type GlassTone = 'floating' | 'control' | 'sheet';
@@ -93,7 +92,6 @@ export function GlassSurface({
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [glowState, setGlowState] = useState({ glow: 0, x: 0, y: 0 });
   const fill = resolved === 'clear' ? c.lgClear : c.lgRegular;
-  const sheetAlpha = Platform.OS === 'ios' || frostedBackdrop ? (isDark ? 0.78 : 0.80) : (isDark ? 0.92 : 0.94);
   const iosNativeGlass = !reduceTransparency && !externalGlass && allowBlur && Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
   const nativeBlur = !reduceTransparency && !externalGlass && !iosNativeGlass && allowBlur && (
     Platform.OS === 'ios' ||
@@ -103,13 +101,12 @@ export function GlassSurface({
     styles.clip,
     {
       borderRadius: shapeRadius,
-      borderColor: isDark ? c.rimLow : withAlpha(c.ink, 0.08),
+      borderColor: isDark ? c.rimLow : withAlpha(c.ink, 0.06),
       borderTopColor: c.lgSpecular,
-      borderBottomColor: isDark ? c.rimLow : withAlpha(c.ink, 0.10),
+      borderBottomColor: isDark ? c.rimLow : withAlpha(c.ink, 0.08),
     },
     style,
   ];
-  const hasLiveMaterial = iosNativeGlass || nativeBlur;
   const outerBase = [
     styles.shadowWrap,
     {
@@ -119,11 +116,11 @@ export function GlassSurface({
     },
     containerStyle,
   ];
-  const highlightStyle = useAnimatedStyle(() => ({ opacity: highlight ? highlight.value * (isDark ? 0.28 : 0.42) : 0 }));
+  const highlightStyle = useAnimatedStyle(() => ({ opacity: highlight ? highlight.value * (isDark ? 0.22 : 0.28) : 0 }));
   const highlightLayer = highlight ? (
     <Animated.View
       pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(c.markerRing, isDark ? 0.18 : 0.36) }, highlightStyle]}
+      style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(c.lgAccent, isDark ? 0.16 : 0.18) }, highlightStyle]}
     />
   ) : null;
 
@@ -131,9 +128,9 @@ export function GlassSurface({
     if (!glow) return;
     const id = setInterval(() => {
       setGlowState({
-        glow: glow.value,
-        x: touchX?.value ?? size.width * 0.5,
-        y: touchY?.value ?? size.height * 0.5,
+        glow: finiteOr(glow.value, 0),
+        x: finiteOr(touchX?.value ?? size.width * 0.5, size.width * 0.5),
+        y: finiteOr(touchY?.value ?? size.height * 0.5, size.height * 0.5),
       });
     }, 32);
     return () => clearInterval(id);
@@ -149,8 +146,16 @@ export function GlassSurface({
       glow={glow ? glowState.glow : 0}
       touchX={glowState.x}
       touchY={glowState.y}
+      sheet={tone === 'sheet'}
     />
   ) : null;
+
+  const captureSize = (width: number, height: number) => {
+    setSize({
+      width: finiteOr(width, 0),
+      height: finiteOr(height, 0),
+    });
+  };
 
   if (reduceTransparency) {
     return (
@@ -168,7 +173,7 @@ export function GlassSurface({
           colorScheme={isDark ? 'dark' : 'light'}
           tintColor={tint}
           style={[innerBase, { backgroundColor: 'transparent' }]}
-          onLayout={(event) => setSize(event.nativeEvent.layout)}
+          onLayout={(event) => captureSize(event.nativeEvent.layout.width, event.nativeEvent.layout.height)}
         >
           {optics}
           {highlightLayer}
@@ -182,22 +187,19 @@ export function GlassSurface({
     <View pointerEvents={pointerEvents} style={outerBase} {...rest}>
       <View
         pointerEvents={pointerEvents}
-        style={[innerBase, { backgroundColor: externalGlass ? 'transparent' : (tone === 'sheet' ? withAlpha(isDark ? c.well : c.markerRing, sheetAlpha) : fill) }]}
-        onLayout={(event) => setSize(event.nativeEvent.layout)}
+        style={[innerBase, { backgroundColor: externalGlass ? 'transparent' : fill }]}
+        onLayout={(event) => captureSize(event.nativeEvent.layout.width, event.nativeEvent.layout.height)}
       >
         {nativeBlur ? (
-          <>
-            <BlurView
-              pointerEvents="none"
-              blurTarget={blurTarget}
-              blurMethod={Platform.OS === 'android' ? 'dimezisBlurViewSdk31Plus' : undefined}
-              intensity={chromeBlurRadius()}
-              blurReductionFactor={2}
-              tint={isDark ? 'dark' : 'light'}
-              style={StyleSheet.absoluteFill}
-            />
-            {!externalGlass ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(isDark ? c.well : c.markerRing, resolved === 'clear' ? 0.22 : 0.40) }]} /> : null}
-          </>
+          <BlurView
+            pointerEvents="none"
+            blurTarget={blurTarget}
+            blurMethod={Platform.OS === 'android' ? 'dimezisBlurViewSdk31Plus' : undefined}
+            intensity={chromeBlurRadius()}
+            blurReductionFactor={2}
+            tint={isDark ? 'dark' : 'light'}
+            style={StyleSheet.absoluteFill}
+          />
         ) : null}
         {optics}
         {tint ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} /> : null}
@@ -262,8 +264,8 @@ export function GlassPressable({
   const grow = pressScaleForSize(side);
 
   const pressIn = (event: GestureResponderEvent) => {
-    touchX.value = event.nativeEvent.locationX;
-    touchY.value = event.nativeEvent.locationY;
+    touchX.value = finiteOr(event.nativeEvent.locationX, 0);
+    touchY.value = finiteOr(event.nativeEvent.locationY, 0);
     press.value = reduced ? 1 : withSpring(1, lgSpring(large ? 'heldLarge' : 'held'));
     glow.value = reduced ? 0 : withSpring(1, lgSpring('glowIn'));
   };
@@ -274,17 +276,17 @@ export function GlassPressable({
     leanY.value = reduced ? 0 : withSpring(0, lgSpring('release'));
   };
   const motionStyle = useAnimatedStyle(() => {
-    const p = reduced ? 0 : press.value;
+    const p = reduced ? 0 : finiteOr(press.value, 0);
     return {
       transform: [
-        { translateX: leanX.value },
-        { translateY: leanY.value },
+        { translateX: finiteOr(leanX.value, 0) },
+        { translateY: finiteOr(leanY.value, 0) },
         { scale: 1 + (grow - 1) * p },
       ],
     };
   });
   const labelStyle = useAnimatedStyle(() => ({
-    opacity: reduced ? 1 : 1 - press.value * (1 - motion.pressOpacity),
+    opacity: reduced ? 1 : 1 - finiteOr(press.value, 0) * (1 - motion.pressOpacity),
   }));
 
   return (
@@ -294,10 +296,10 @@ export function GlassPressable({
       onPressOut={pressOut}
       onTouchMove={(event) => {
         if (reduced) return;
-        leanX.value = leanTowardFinger(event.nativeEvent.locationX - touchX.value);
-        leanY.value = leanTowardFinger(event.nativeEvent.locationY - touchY.value);
-        touchX.value = event.nativeEvent.locationX;
-        touchY.value = event.nativeEvent.locationY;
+        leanX.value = leanTowardFinger(finiteOr(event.nativeEvent.locationX, 0) - touchX.value);
+        leanY.value = leanTowardFinger(finiteOr(event.nativeEvent.locationY, 0) - touchY.value);
+        touchX.value = finiteOr(event.nativeEvent.locationX, touchX.value);
+        touchY.value = finiteOr(event.nativeEvent.locationY, touchY.value);
       }}
       disabled={disabled}
       accessibilityRole={accessibilityRole}
@@ -308,7 +310,7 @@ export function GlassPressable({
       testID={testID}
       onLayout={(event) => {
         const { width, height } = event.nativeEvent.layout;
-        setSide(Math.min(width, height) || layout.lgButtonHeight);
+        setSide(Math.min(finiteOr(width, layout.lgButtonHeight), finiteOr(height, layout.lgButtonHeight)) || layout.lgButtonHeight);
       }}
       style={[styles.pressLayout, containerStyle, disabled && { opacity: motion.pressDisabledOpacity }]}
     >

@@ -4,6 +4,7 @@
  * 拆分说明：M1 稳定后可把一个文件拆成 components/panel.tsx 等，导出名保持不变即可。
  */
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import {
   Pressable,
   StyleSheet,
@@ -15,7 +16,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import Animated, { useSharedValue, withTiming, useAnimatedProps, useAnimatedStyle } from 'react-native-reanimated';
+import Animated, { runOnJS, useSharedValue, withTiming, useAnimatedProps, useAnimatedStyle } from 'react-native-reanimated';
 import { useReducedMotion, withSpring } from 'react-native-reanimated';
 import { layout, motion, radius, stroke, type as typeScale } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
@@ -23,8 +24,11 @@ import { figureScale, font, tabular, type FigureSize, type TypeRole } from '@/de
 import { chipShadow } from '@/design/elevation';
 import { Icon, type IconName } from '@/design/icons';
 import { FIGURE_MAX_FONT_SCALE, shouldAnimateCountUp } from '@/lib/figureA11y';
+import { withAlpha } from '@/lib/color';
 import { GlassPressable, GlassSurface } from './glass';
-import { lgSpring } from '@/lib/liquidGlassMotion';
+import { finiteOr, lgSpring, positiveSize } from '@/lib/liquidGlassMotion';
+import { clampIndex, segmentedIndexAfterSwipe } from '@/lib/glassGesture';
+import { tabPositionDuringGesture } from '@/lib/tabMotion';
 
 /* ============================ Text ============================ */
 
@@ -376,41 +380,63 @@ export function Segmented<T extends string>({
     x.value = reduced ? index : withSpring(index, lgSpring('lensMove'));
   }, [index, reduced, x]);
 
-  const itemWidth = Math.max(0, trackWidth - layout.segmentedInset * 2) / items.length;
+  const itemWidth = positiveSize(Math.max(0, trackWidth - layout.segmentedInset * 2) / Math.max(1, items.length), 1);
   const pill = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.value * itemWidth }],
+    transform: [{ translateX: finiteOr(x.value, 0) * itemWidth }],
     width: itemWidth,
   }));
+  const commitIndex = (next: number) => {
+    const clamped = clampIndex(next, items.length);
+    const item = items[clamped];
+    if (item) onChange(item.key);
+  };
+  const swipe = Gesture.Pan()
+    .activeOffsetX([-10, 10])
+    .failOffsetY([-18, 18])
+    .onUpdate((event) => {
+      if (!reduced) x.value = tabPositionDuringGesture(index, event.translationX, itemWidth, items.length);
+    })
+    .onEnd((event) => {
+      const next = segmentedIndexAfterSwipe(index, event.translationX, event.velocityX, itemWidth, items.length);
+      x.value = reduced ? next : withSpring(next, lgSpring('lensMove'));
+      if (next !== index) runOnJS(commitIndex)(next);
+    })
+    .onFinalize((_event, success) => {
+      if (!success) x.value = reduced ? index : withSpring(index, lgSpring('lensMove'));
+    });
 
   return (
-    <View onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)} style={styles.segmentHost}>
-      <View style={[styles.segmentTrack, { backgroundColor: c.lgTrack, borderRadius: radius.capsule }]}>
-        <Animated.View
-          style={[
-            styles.segmentPill,
-            pill as never,
-            {
-              backgroundColor: c.lgPill,
-              borderRadius: radius.capsule,
-              ...chipShadow(c.ink, isDark),
-            },
-          ]}
-        />
-        {items.map((it) => (
-          <Pressable
-            key={it.key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: it.key === value }}
-            style={({ pressed }) => [styles.segmentItem, pressed && { opacity: 0.3 }]}
-            onPress={() => onChange(it.key)}
-          >
-            <Text style={[font(it.key === value ? 'segmentedSelected' : 'segmented'), { color: it.key === value ? c.ink : c.ink2, textAlign: 'center' }]}>
-              {it.label}
-            </Text>
-          </Pressable>
-        ))}
+    <GestureDetector gesture={swipe}>
+      <View onLayout={(event) => setTrackWidth(finiteOr(event.nativeEvent.layout.width, 0))} style={styles.segmentHost}>
+        <View style={[styles.segmentTrack, { backgroundColor: c.lgTrack, borderRadius: radius.capsule }]}>
+          <Animated.View
+            style={[
+              styles.segmentPill,
+              pill as never,
+              {
+                backgroundColor: c.lgPill,
+                borderColor: withAlpha(c.lgAccent, isDark ? 0.28 : 0.22),
+                borderRadius: radius.capsule,
+                ...chipShadow(c.ink, isDark),
+              },
+            ]}
+          />
+          {items.map((it) => (
+            <Pressable
+              key={it.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: it.key === value }}
+              style={({ pressed }) => [styles.segmentItem, pressed && { opacity: 0.3 }]}
+              onPress={() => onChange(it.key)}
+            >
+              <Text style={[font(it.key === value ? 'segmentedSelected' : 'segmented'), { color: it.key === value ? c.lgAccent : c.ink2, textAlign: 'center' }]}>
+                {it.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
-    </View>
+    </GestureDetector>
   );
 }
 

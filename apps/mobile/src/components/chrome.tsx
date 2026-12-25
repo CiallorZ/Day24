@@ -17,8 +17,9 @@ import { Icon, type IconName } from '@/design/icons';
 import { withAlpha } from '@/lib/color';
 import { canBlurChrome, chromeBlurRadius } from '@/lib/deviceTier';
 import { select } from '@/lib/haptics';
-import { tabIndexAfterGesture, tabPositionDuringGesture } from '@/lib/tabMotion';
-import { lgSpring, pressScaleForSize } from '@/lib/liquidGlassMotion';
+import { tabIndexAfterGesture, tabPositionDuringGesture, tabVelocityForSpring } from '@/lib/tabMotion';
+import { finiteOr, lgSpring, positiveSize, pressScaleForSize } from '@/lib/liquidGlassMotion';
+import { clampIndex, sheetDragOffset, sheetShouldClose } from '@/lib/glassGesture';
 import { GlassPressable, GlassSurface, useReduceTransparency } from './glass';
 import { GlassBackdrop, supportsNativeBackdrop } from './GlassBackdrop';
 
@@ -113,20 +114,23 @@ function TabButton({ item, itemIndex, position, selected, onPress, reducedMotion
 }) {
   const { c } = useTheme();
   const pressed = useSharedValue(0);
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: reducedMotion ? 0 : interpolate(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [1, 0, 1], Extrapolation.CLAMP) },
-      { scale: reducedMotion ? 1 : interpolate(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [0.94, 1, 0.94], Extrapolation.CLAMP) * interpolate(pressed.value, [0, 1], [1, motion.pressScale], Extrapolation.CLAMP) },
-    ],
-  }));
+  const animatedStyle = useAnimatedStyle(() => {
+    const pos = finiteOr(position.value, itemIndex);
+    return {
+      transform: [
+        { translateY: reducedMotion ? 0 : interpolate(pos, [itemIndex - 1, itemIndex, itemIndex + 1], [1, 0, 1], Extrapolation.CLAMP) },
+        { scale: reducedMotion ? 1 : interpolate(pos, [itemIndex - 1, itemIndex, itemIndex + 1], [0.94, 1, 0.94], Extrapolation.CLAMP) * interpolate(finiteOr(pressed.value, 0), [0, 1], [1, motion.pressScale], Extrapolation.CLAMP) },
+      ],
+    };
+  });
   const labelStyle = useAnimatedStyle(() => ({
-    color: interpolateColor(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [c.ink2, c.lgAccent, c.ink2]),
+    color: interpolateColor(finiteOr(position.value, itemIndex), [itemIndex - 1, itemIndex, itemIndex + 1], [c.ink2, c.lgAccent, c.ink2]),
   }));
   const iconStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [1, 0, 1], Extrapolation.CLAMP),
+    opacity: interpolate(finiteOr(position.value, itemIndex), [itemIndex - 1, itemIndex, itemIndex + 1], [1, 0, 1], Extrapolation.CLAMP),
   }));
   const selectedIconStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(position.value, [itemIndex - 1, itemIndex, itemIndex + 1], [0, 1, 0], Extrapolation.CLAMP),
+    opacity: interpolate(finiteOr(position.value, itemIndex), [itemIndex - 1, itemIndex, itemIndex + 1], [0, 1, 0], Extrapolation.CLAMP),
   }));
   return (
     <Pressable
@@ -169,8 +173,8 @@ export function TabBar({
   const { bottom, left, right } = useSafeAreaInsets();
   const idealTab = layout.lgTabBarHeight * 1.5 + 1;
   const maxBar = width - left - right - layout.tabBarInsetX * 2 - (onSearch ? layout.tabDetachedCircle + 10 : 0);
-  const barWidth = Math.min(idealTab * TABS.length + 8, maxBar);
-  const tabWidth = (barWidth - 8) / TABS.length;
+  const barWidth = Math.min(idealTab * TABS.length + 8, Math.max(0, maxBar));
+  const tabWidth = positiveSize((barWidth - 8) / TABS.length, 1);
   const index = Math.max(0, TABS.findIndex((t) => t.key === value));
   const x = useSharedValue(index);
   const dragStart = useSharedValue(index);
@@ -191,14 +195,16 @@ export function TabBar({
     return () => { show.remove(); hide.remove(); };
   }, []);
   const selectTab = (next: number) => {
-    if (next === index) return;
+    const clamped = clampIndex(next, TABS.length);
+    if (clamped === index) return;
     void select();
-    onChange(TABS[next]!.key);
+    onChange(TABS[clamped]!.key);
   };
   const moveTo = (next: number, velocity = 0) => {
     'worklet';
-    settledIndex.value = next;
-    x.value = reducedMotion ? next : withSpring(next, { ...lgSpring('lensMove'), velocity });
+    const clamped = clampIndex(next, TABS.length);
+    settledIndex.value = clamped;
+    x.value = reducedMotion ? clamped : withSpring(clamped, { ...lgSpring('lensMove'), velocity: finiteOr(velocity, 0) });
   };
   const swipe = Gesture.Pan()
     .activeOffsetX([-motion.tabGestureActivation, motion.tabGestureActivation])
@@ -213,7 +219,7 @@ export function TabBar({
     .onEnd((event) => {
       const position = reducedMotion ? tabPositionDuringGesture(dragStart.value, event.translationX, tabWidth, TABS.length) : x.value;
       const next = tabIndexAfterGesture(position, reducedMotion ? 0 : event.velocityX, tabWidth, TABS.length);
-      moveTo(next, event.velocityX / tabWidth);
+      moveTo(next, tabVelocityForSpring(event.velocityX, tabWidth));
       if (next !== index) runOnJS(selectTab)(next);
     })
     .onFinalize((_event, success) => {
@@ -224,7 +230,7 @@ export function TabBar({
     if (settledIndex.value !== index || reducedMotion) moveTo(index);
   }, [index, reducedMotion]);
 
-  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * tabWidth }] }));
+  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: finiteOr(x.value, 0) * tabWidth }] }));
   const searchStyle = useAnimatedStyle(() => ({
     opacity: reducedMotion ? 1 : interpolate(searchPressed.value, [0, 1], [1, motion.pressOpacity], Extrapolation.CLAMP),
     transform: [{ scale: reducedMotion ? 1 : interpolate(searchPressed.value, [0, 1], [1, motion.pressScale], Extrapolation.CLAMP) }],
@@ -237,7 +243,7 @@ export function TabBar({
     <View pointerEvents="box-none" style={[styles.tabWrap, { paddingBottom: Math.max(bottom, layout.tabBarInsetBottom / 2), paddingLeft: left, paddingRight: right }]}>
       <LinearGradient
         pointerEvents="none"
-        colors={[withAlpha(c.canvas, 0), withAlpha(c.canvas, 0.90), withAlpha(c.canvas, 0.99)]}
+        colors={[withAlpha(c.canvas, 0), withAlpha(c.canvas, 0.28), withAlpha(c.canvas, 0.46)]}
         locations={[0, 0.46, 0.70]}
         style={[styles.tabScrim, { height: scrimHeight }]}
       />
@@ -360,22 +366,29 @@ export function Sheet({
   const pan = Gesture.Pan()
     .activeOffsetY([-8, 8])
     .failOffsetX([-28, 28])
-    .onBegin(() => { dragStart.value = drag.value; })
+    .onBegin(() => { dragStart.value = finiteOr(drag.value, 0); })
     .onUpdate((event) => {
-      if (!reduced) drag.value = Math.max(0, dragStart.value + event.translationY);
+      if (!reduced) drag.value = sheetDragOffset(dragStart.value, event.translationY);
     })
     .onEnd((event) => {
-      if (drag.value > 76 || event.velocityY > 900) {
+      if (sheetShouldClose(drag.value, event.velocityY)) {
         runOnJS(onClose)();
         return;
       }
       drag.value = reduced
         ? 0
         : withSpring(0, { duration: motion.duration.base, dampingRatio: motion.tabPillDampingRatio });
+    })
+    .onFinalize((_event, success) => {
+      if (!success) {
+        drag.value = reduced
+          ? 0
+          : withSpring(0, { duration: motion.duration.base, dampingRatio: motion.tabPillDampingRatio });
+      }
     });
 
   const sheetStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: (1 - progress.value) * height * 0.58 + drag.value }],
+    transform: [{ translateY: (1 - finiteOr(progress.value, 0)) * height * 0.58 + finiteOr(drag.value, 0) }],
   }));
   const scrimStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
 

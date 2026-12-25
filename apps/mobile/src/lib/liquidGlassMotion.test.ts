@@ -8,6 +8,7 @@ import {
   rubberBand,
   specularRadius,
   springFromResponse,
+  lgSpring,
 } from './liquidGlassMotion';
 
 test('response/damping 换成 Reanimated 弹簧物理量', () => {
@@ -40,4 +41,11 @@ test('过拖被夹在 12pt 以内', () => {
   expect(clampOverdrag(-40)).toBe(-12);
   expect(Math.abs(rubberBand(40))).toBeLessThanOrEqual(24);
   expect(Math.abs(leanTowardFinger(80))).toBeLessThanOrEqual(12);
+});
+
+test('非有限尺寸与位移被收敛，弹簧仍可在 worklet 侧调用', () => {
+  expect(clampOverdrag(Number.NaN)).toBe(0);
+  expect(Number.isFinite(rubberBand(Number.POSITIVE_INFINITY))).toBe(true);
+  expect(pressScaleForSize(Number.NaN)).toBeGreaterThan(1);
+  expect(lgSpring('lensMove').stiffness).toBeGreaterThan(0);
 });
