@@ -3,10 +3,11 @@
  * 路径字符串由 @day24/core 的纯函数算好（有单测），Skia 只负责画 ——
  * 因此滚动时没有逐帧对象分配，也没有每帧 React 重渲染。
  */
+import { useMotionPreference } from '@/lib/useMotionPreference';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import { Canvas, Circle, DashPathEffect, Group, LinearGradient, Path, RadialGradient, RoundedRect, vec } from '@shopify/react-native-skia';
-import { cancelAnimation, Easing, useDerivedValue, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { cancelAnimation, Easing, useDerivedValue, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useIsFocused } from 'expo-router';
 import { arcPoints, smoothPath, splitAtNow, splitByProgress, type Point } from '@day24/core';
 import { motion, stroke } from '@/design/tokens';
@@ -98,7 +99,7 @@ export const Curve = memo(function Curve({
 
 export function NowMarker({ x, y, radius = 30, active = false }: { x: number; y: number; radius?: number; active?: boolean }) {
   const { c } = useTheme();
-  const reduced = useReducedMotion();
+  const reduced = useMotionPreference();
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const breath = useSharedValue(0);
   const haloRadius = useDerivedValue(() => radius * (1 + (motion.markerBreathScale - 1) * (0.5 - 0.5 * Math.cos(breath.value * Math.PI * 2))));
@@ -139,66 +140,33 @@ export function NowMarker({ x, y, radius = 30, active = false }: { x: number; y:
 
 /* ---------------- 降水柱 ---------------- */
 
-export function Bars({
-  values,
-  width,
-  height,
-  nowIndex,
-  labels,
-  nowLabel,
-}: {
-  values: Array<number | null>;
+export function Bars({ values, width, height, selected }: {
+  values: readonly (number | null)[];
   width: number;
   height: number;
-  nowIndex: number;
-  labels: string[];
-  nowLabel: number;
+  selected: number;
 }) {
   const { c } = useTheme();
-  const n = values.length;
-  const gap = 7;
-  const bw = (width - gap * (n - 1)) / n;
-  const peak = Math.max(10, ...values.flatMap((value) => value == null ? [] : [value]));
-  const currentIndex = values.findIndex((_, i) => Math.abs(i - nowIndex) < 0.6);
-  const currentValue = currentIndex >= 0 ? values[currentIndex] : null;
-
+  const step = width / Math.max(1, values.length);
+  const barWidth = Math.min(24, step * 0.7);
   return (
-    <View>
-      <Canvas style={{ width, height }}>
-        {values.map((v, i) => {
-          if (v == null) return null;
-          const bh = Math.max(3, (v / peak) * (height - 18));
-          const x = i * (bw + gap);
-          const y = height - bh - 14;
-          const current = Math.abs(i - nowIndex) < 0.6;
-          return <RoundedRect key={i} x={x} y={y} width={bw} height={bh} r={4} color={current ? c.tint : c.well} />;
-        })}
-      </Canvas>
-      {currentValue != null && currentIndex >= 0 ? (
-        <Text
-          style={[
-            font('axisCurrent'),
-            {
-              position: 'absolute',
-              top: 0,
-              left: currentIndex * (bw + gap),
-              width: bw,
-              textAlign: 'center',
-              color: c.ink,
-            },
-          ]}
-        >
-          {Math.round(currentValue)}%
-        </Text>
-      ) : null}
-      <View style={styles.axis}>
-        {labels.map((l, i) => (
-          <Text key={l + i} style={[font(i === nowLabel ? 'axisCurrent' : 'axis'), { color: i === nowLabel ? c.ink : c.ink2 }]}>
-            {l}
-          </Text>
-        ))}
-      </View>
-    </View>
+    <Canvas style={{ width, height }}>
+      {[0, 0.5].map(ratio => (
+        <Path key={ratio} path={`M0 ${1 + (height - 2) * ratio}H${width}`} style="stroke" strokeWidth={1} color={c.hairline}>
+          <DashPathEffect intervals={[3, 4]} />
+        </Path>
+      ))}
+      {values.map((value, i) => {
+        const center = (i + 0.5) * step;
+        const focused = i === selected;
+        if (value === null) return focused
+          ? <Circle key={i} cx={center} cy={height - 4} r={2} color={c.tint} />
+          : null;
+        const h = value === 0 ? 2 : Math.max(4, value * (height - 2) / 100);
+        return <RoundedRect key={i} x={center - barWidth / 2} y={height - h} width={barWidth} height={h}
+          r={Math.min(h / 2, barWidth / 2)} color={focused ? c.tint : c.ink2} opacity={focused ? 1 : 0.65} />;
+      })}
+    </Canvas>
   );
 }
 
@@ -289,9 +257,5 @@ export function Dial({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  axis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 7 },
-});
 
 export type { Point };

@@ -26,13 +26,13 @@ export default function PermissionPage() {
     try {
       const place = await locateCurrentPlace(true);
       if (!addPlace(place)) {
-        setMessage('常用城市已经有 12 个了。先移除一个不常看的，再来添加当前位置吧。');
+        setMessage('已保存 12 个城市。请先移除一个，再添加当前位置。');
         return;
       }
       setLocationOptIn(true);
       router.replace('/');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '这次没拿到位置，别着急，手动选择城市也能看到完整天气。');
+      setMessage(error instanceof Error ? error.message : '无法获取当前位置，请重试或手动选择城市。');
     } finally {
       setBusy(false);
     }
@@ -49,11 +49,11 @@ export default function PermissionPage() {
       >
         <Toolbar back={() => router.back()} actions={[]} />
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
-          <T role="largeTitle">用我的位置</T>
-          <T role="note" style={{ marginTop: 8 }}>位置只用来找附近的天气，不会跟着你走。查询前会把坐标取整到约 1 公里，够用，也更安心。</T>
+          <T role="largeTitle">使用我的位置</T>
+          <T role="note" style={{ marginTop: 8 }}>查询附近天气时，坐标会取整到约 1 公里。</T>
           <Panel style={{ marginTop: 24 }}>
-            <T role="panelTitle">只在需要时申请</T>
-            <T role="note" style={{ marginTop: 8 }}>不会在后台定位。拒绝也没关系，你仍然可以搜索和切换城市，天气一样完整。</T>
+            <T role="panelTitle">不会在后台定位</T>
+            <T role="note" style={{ marginTop: 8 }}>不授予定位权限，也可以手动搜索和切换城市。</T>
           </Panel>
           {message ? <T role="note" style={{ marginTop: 16 }}>{message}</T> : null}
         </View>

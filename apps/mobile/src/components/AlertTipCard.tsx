@@ -1,6 +1,7 @@
+import { useMotionPreference } from '@/lib/useMotionPreference';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Alert } from '@day24/contract';
 import { layout, motion, radius } from '@/design/tokens';
@@ -23,7 +24,7 @@ export function AlertTipCard({
 }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const reduced = useReducedMotion();
+  const reduced = useMotionPreference();
   const [openHovered, setOpenHovered] = useState(false);
   const [openFocused, setOpenFocused] = useState(false);
   const [dismissHovered, setDismissHovered] = useState(false);

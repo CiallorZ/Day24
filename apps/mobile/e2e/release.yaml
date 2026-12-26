@@ -34,7 +34,7 @@ appId: app.day24.mobile
 
 - tapOn: "逐时"
 - assertVisible: "未来 48 小时气温"
-- assertVisible: "接下来的风"
+- assertVisible: "风力预报"
 - takeScreenshot: e2e/screens/release-05-hourly-dark
 
 - tapOn: "预报"

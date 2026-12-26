@@ -1,7 +1,8 @@
 /** A small, composited weather scene above the cards. Only the scene transforms animate. */
+import { useMotionPreference } from '@/lib/useMotionPreference';
 import { memo, useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, AppState, StyleSheet, View } from 'react-native';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { AppState, StyleSheet, View } from 'react-native';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 import { weatherParticles } from '@day24/core';
 import type { WeatherCode } from '@day24/contract';
@@ -44,8 +45,7 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
   const scale = width / SCENE_WIDTH;
   const height = SCENE_HEIGHT * scale;
   const profile = profiles[condition];
-  const initiallyReduced = useReducedMotion();
-  const [reduced, setReduced] = useState(initiallyReduced);
+  const reduced = useMotionPreference();
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const phase = useSharedValue(0);
   const cloudPhase = useSharedValue(0);
@@ -63,8 +63,7 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => setForeground(state === 'active'));
-    const accessibility = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
-    return () => { subscription.remove(); accessibility.remove(); };
+    return () => subscription.remove();
   }, []);
 
   useEffect(() => {

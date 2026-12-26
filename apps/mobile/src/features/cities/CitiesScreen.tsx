@@ -2,6 +2,7 @@
  * 城市（透明模态玻璃面板）
  * 搜索框 → 已添加城市 → 搜索结果。列表行复用 Row，不做另一套视觉。
  */
+import { useMotionPreference } from '@/lib/useMotionPreference';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import {
   Keyboard,
@@ -23,7 +24,6 @@ import Animated, {
   Easing,
   runOnJS,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
@@ -50,13 +50,15 @@ export function CitiesScreen() {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const router = useRouter();
   const { c, isDark } = useTheme();
-  const reduced = useReducedMotion();
+  const reduced = useMotionPreference();
   const reduceTransparency = useReduceTransparency();
   const sceneTarget = useSceneCaptureTarget();
   const { places, place, addPlace, setPlace, removePlace, movePlace } = useSettings();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [message, setMessage] = useState('');
+  const [retry, setRetry] = useState(0);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [pending, setPending] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -112,6 +114,7 @@ export function CitiesScreen() {
   const scrimStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
 
   useEffect(() => {
+    setSearchFailed(false);
     setResults([]);
     setMessage('');
     if (query.trim().length === 0) {
@@ -127,13 +130,14 @@ export function CitiesScreen() {
           if (!ctrl.signal.aborted) {
             setPending(false);
             setResults(items);
-            setMessage(items.length ? '' : '暂时没找到这个地方。换一种写法，或试试附近的城市名。');
+            setMessage(items.length ? '' : '未找到匹配的城市。试试区县名或附近的城市。');
           }
         })
         .catch(() => {
           if (!ctrl.signal.aborted) {
             setPending(false);
-            setMessage('搜索这会儿有点慢，网络恢复后再试一次；已收藏的城市不会受影响。');
+            setSearchFailed(true);
+            setMessage('暂时无法搜索城市，请检查网络连接。');
           }
         });
     }, 250);
@@ -141,7 +145,7 @@ export function CitiesScreen() {
       clearTimeout(id);
       ctrl.abort();
     };
-  }, [query]);
+  }, [query, retry]);
 
   return (
     <View
@@ -205,7 +209,7 @@ export function CitiesScreen() {
               <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 18 }}>
                 <T role="largeTitle">城市</T>
                 <T role="note" style={{ marginTop: 4 }}>
-                  常看的城市留在这里，最多 12 个。
+                  选择搜索结果即可添加，最多保存 12 个城市。
                 </T>
               </View>
 
@@ -241,9 +245,10 @@ export function CitiesScreen() {
               </View>
 
               <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 20 }}>
-                <SectionLabel>{searching ? '搜索结果' : '常看的城市'}</SectionLabel>
-                {searching && pending ? <T role="note" style={{ marginTop: 8 }}>正在查找，稍等片刻。</T> : null}
+                <SectionLabel>{searching ? '搜索结果' : '常用城市'}</SectionLabel>
+                {searching && pending ? <T role="note" style={{ marginTop: 8 }}>正在搜索…</T> : null}
                 {message ? <T role="note" style={{ marginTop: 8 }}>{message}</T> : null}
+                {searching && searchFailed && <TextButton label="重新搜索" onPress={() => setRetry(value => value + 1)} />}
                 {visiblePlaces.length ? <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
                   {visiblePlaces.map((p, i) => (
                     <View key={p.id}>
@@ -258,7 +263,7 @@ export function CitiesScreen() {
                         onPress={() => {
                           if (searching) {
                             if (!addPlace(p)) {
-                              setMessage('常用城市已经有 12 个了。先移除一个不常看的，再添加这里吧。');
+                              setMessage('已保存 12 个城市。请先移除一个，再添加新城市。');
                               return;
                             }
                           } else setPlace(p);

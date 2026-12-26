@@ -38,15 +38,15 @@ export default function OnboardingPage() {
       >
         <T role="eyebrow">廿四时</T>
         <T role="largeTitle" style={{ marginTop: 18 }}>天气预报，{'\n'}不必热闹。</T>
-        <T role="note" style={{ marginTop: 10 }}>一眼看见今天的重点。需要时，再看逐时、多日与日出日落。</T>
+        <T role="note" style={{ marginTop: 10 }}>从今天的体感，到接下来几天的冷暖。</T>
         <View style={{ marginTop: 30, gap: layout.panelGap }}>
-          <Panel><T role="panelTitle">今天的重点</T><T role="note" style={{ marginTop: 6 }}>温度、天气变化和出行准备，更多信息向下滑动就能看到。</T></Panel>
-          <Panel><T role="panelTitle">安静地变化</T><T role="note" style={{ marginTop: 6 }}>光影随天气变化，也会尊重系统的减少动态效果设置。</T></Panel>
-          <Panel><T role="panelTitle">不定位也能用</T><T role="note" style={{ marginTop: 6 }}>手动选择城市也能看完整天气，不需要账号。</T></Panel>
+          <Panel><T role="panelTitle">出门前看一眼</T><T role="note" style={{ marginTop: 6 }}>按住今日气温曲线，左右滑动查看每小时的温度。</T></Panel>
+          <Panel><T role="panelTitle">随天气变化的光影</T><T role="note" style={{ marginTop: 6 }}>开启系统的“减少动态效果”后，天气动效会随之减少。</T></Panel>
+          <Panel><T role="panelTitle">由你选择城市</T><T role="note" style={{ marginTop: 6 }}>可以搜索城市，也可以用当前位置查看附近天气。</T></Panel>
         </View>
-        <View style={{ flex: 1 }} />
+        <View style={{ flex: 1, minHeight: 24 }} />
         <PrimaryButton label="开始使用" icon="chevron" onPress={enter} />
-        <T role="note" style={{ marginTop: 12, textAlign: 'center' }}>手动选择城市即可体验，定位只在你主动选择时申请。</T>
+        <T role="note" style={{ marginTop: 12, textAlign: 'center' }}>无需注册。仅在使用当前位置时申请定位权限。</T>
       </ScrollView>
       <BottomSafeVeil />
     </View>

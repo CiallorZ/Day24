@@ -1,5 +1,5 @@
 import type { DayPoint } from '@day24/contract';
-import { dayLabel } from './format';
+import { dayLabel, formatPercent } from './format';
 
 export type WeekOutlook = {
   title: string;
@@ -30,36 +30,47 @@ export function buildWeekOutlook(days: readonly DayPoint[], updatedAt: string, t
   for (let index = 1; index < days.length; index += 1) {
     const previous = days[index - 1]!;
     const current = days[index]!;
+    if (Date.parse(current.date) - Date.parse(previous.date) !== 86_400_000) continue;
     const drop = current.max - previous.max;
     if (!largestDrop || drop < largestDrop.value) largestDrop = { index, value: drop };
   }
 
-  if (wetDays.length >= 3) {
-    const day = wettest && (wettest.pop ?? 0) >= 0.5 ? wettest : wetDays[0]!;
+  if (wettest && wetDays.length) {
+    const label = dayLabel(wettest.date, updatedAt, tz);
+    const rain = wettest.condition === 'rain' || wettest.condition === 'thunder';
+    const event = rain ? '有雨' : wettest.condition === 'snow' ? '下雪' : wettest.condition === 'sleet' ? '有雨夹雪' : '有降水';
+    const count = wetDays.length;
     return {
-      title: `${dayLabel(day.date, updatedAt, tz)}前后雨水最明显，出门常备一把伞。`,
-      detail: '这段时间雨水偏多，路面湿滑时把脚步放慢一点。',
-    };
-  }
-
-  if (wetDays.length > 0) {
-    const day = wettest && (wettest.pop ?? 0) >= 0.5 ? wettest : wetDays[0]!;
-    return {
-      title: `${dayLabel(day.date, updatedAt, tz)}可能有雨，伞放在门口更安心。`,
-      detail: '其余时间适合安排户外活动，出门前再看一眼逐时预报。',
+      title: `${label}可能${event}，降水概率 ${formatPercent(wettest.pop!)}。`,
+      detail: count > 1
+        ? `有 ${count} 天的降水概率达到或超过 50%。${rain ? '出门记得带伞。' : '出行前可查看逐时预报。'}`
+        : '出行前可查看逐时预报，确认降水时段。',
     };
   }
 
   if (largestDrop && largestDrop.value <= -4) {
     const day = days[largestDrop.index]!;
     return {
-      title: `${dayLabel(day.date, updatedAt, tz)}会明显转凉，早晚多带一件。`,
-      detail: '白天和夜里的体感差得多，薄外套比短袖更稳妥。',
+      title: `${dayLabel(day.date, updatedAt, tz)}明显转凉`,
+      detail: `当天最高温 ${Math.round(day.max)}°，比前一天低 ${Math.round(-largestDrop.value)}°。`,
     };
   }
 
+  const highs = days.map(day => Math.round(day.max));
+  const low = Math.min(...highs);
+  const high = Math.max(...highs);
+  const warmest = days[highs.indexOf(high)]!;
   return {
-    title: '这段时间天气起伏不大，按平常的节奏出门就好。',
-    detail: '没有明显降水时，记得把水杯带在身边。',
+    title: low === high ? `每天最高温都在 ${high}° 左右。` : `${dayLabel(warmest.date, updatedAt, tz)}最高温可达 ${high}°。`,
+    detail: `这 ${days.length} 天里，最低气温约为 ${Math.min(...days.map(day => Math.round(day.min)))}°。`,
   };
+}
+
+/** Keep a constant-temperature day visible even at the edge of the shared scale. */
+export function temperatureRange(min: number, max: number, floor: number, ceiling: number) {
+  const span = ceiling - floor;
+  if (span <= 0) return { left: 47, width: 6 };
+  const width = Math.min(100, Math.max(6, (max - min) / span * 100));
+  const center = ((max + min) / 2 - floor) / span * 100;
+  return { left: Math.min(100 - width, Math.max(0, center - width / 2)), width };
 }

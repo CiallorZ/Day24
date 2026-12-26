@@ -51,15 +51,15 @@ export default function AlertPage() {
         <Toolbar back={() => router.back()} actions={[]} />
         {data ? <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} /> : null}
         {isLoading ? (
-          <View style={{ marginTop: 36, paddingHorizontal: layout.pageMarginHero }}><T role="statement">正在取回预警信息…</T></View>
+          <View style={{ marginTop: 36, paddingHorizontal: layout.pageMarginHero }}><T role="statement">正在加载预警…</T></View>
         ) : isError && !data ? (
           <View style={{ marginTop: 36, paddingHorizontal: layout.pageMarginHero }}>
-            <T role="statement">预警暂时没取回来</T>
-            <T role="note" style={{ marginTop: 8 }}>先确认网络是否正常，再试一次；也可以返回今日，换个城市看看。</T>
-            <View style={{ marginTop: 18 }}><PrimaryButton label="再试一次" onPress={() => void refetch()} /></View>
+            <T role="statement">暂时无法加载预警</T>
+            <T role="note" style={{ marginTop: 8 }}>请检查网络连接，或稍后重试。</T>
+            <View style={{ marginTop: 18 }}><PrimaryButton label="重新加载" onPress={() => void refetch()} /></View>
           </View>
         ) : !alert ? (
-          <View style={{ marginTop: 36, paddingHorizontal: layout.pageMarginHero }}><T role="statement">这条预警已经结束或更新了。</T><T role="note" style={{ marginTop: 8 }}>返回今日查看最新天气与预警。</T></View>
+          <View style={{ marginTop: 36, paddingHorizontal: layout.pageMarginHero }}><T role="statement">这条预警已结束或更新。</T><T role="note" style={{ marginTop: 8 }}>返回今日查看最新天气与预警。</T></View>
         ) : (
           <View style={{ paddingTop: 22, paddingHorizontal: layout.pageMarginHero, gap: layout.panelGap }}>
             <View><T role="eyebrow">{alertLevelText(alert.level)}预警 · {alert.type || '天气预警'}</T><T role="largeTitle" style={{ marginTop: 8 }}>{alert.title}</T></View>

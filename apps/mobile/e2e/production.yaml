@@ -15,8 +15,8 @@ appId: app.day24.mobile
 - tapOn: "逐时"
 - assertVisible: "未来 48 小时气温"
 - assertVisible: "降水概率"
-- assertVisible: "接下来的风"
-- assertVisible: "每 6 小时细节"
+- assertVisible: "风力预报"
+- assertVisible: "每 6 小时预报"
 - takeScreenshot: e2e/screens/prod-02-hourly
 
 - tapOn: "预报"

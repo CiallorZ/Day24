@@ -1,3 +1,4 @@
+import { useMotionPreference } from '@/lib/useMotionPreference';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +9,6 @@ import Animated, {
   runOnJS,
   useAnimatedProps,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withDelay,
   withRepeat,
@@ -34,7 +34,7 @@ export function BootSplash({
 }) {
   const { c, isDark } = useTheme();
   const insets = useSafeAreaInsets();
-  const reduced = useReducedMotion();
+  const reduced = useMotionPreference();
   const entrance = useSharedValue(0);
   const mark = useSharedValue(0);
   const line = useSharedValue(0);

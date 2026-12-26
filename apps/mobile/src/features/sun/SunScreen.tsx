@@ -29,7 +29,7 @@ export function SunScreen() {
   const { c } = useTheme();
   const router = useRouter();
   const now = useNow();
-  const { data } = useScreen();
+  const { data, isError, refetch } = useScreen();
   const [reminderBusy, setReminderBusy] = useState(false);
   const place = useSettings((state) => state.place);
   const hour12 = useSettings((state) => state.hour12);
@@ -41,7 +41,16 @@ export function SunScreen() {
     [data, now]
   );
 
-  if (!data) return <View style={{ flex: 1, backgroundColor: c.canvas }} />;
+  if (!data) return (
+    <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: c.canvas }}>
+      <Atmosphere variant="quiet" />
+      <Toolbar back={() => router.back()} actions={[]} />
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', width, alignSelf: 'center', paddingHorizontal: layout.pageMarginHero, paddingBottom: insets.bottom + 24, gap: 16 }}>
+        <T role="statement" style={{ textAlign: 'center' }}>{isError ? '暂时无法加载日出日落时间' : '正在加载日出日落时间…'}</T>
+        {isError && <PrimaryButton label="重新加载" onPress={() => void refetch()} />}
+      </ScrollView>
+    </View>
+  );
 
   const detail = sunDetail(now, data, hour12);
   const parts = splitDuration(detail?.remainMinutes ?? 0);
@@ -56,13 +65,13 @@ export function SunScreen() {
       if (result.status === 'enabled') setReminderEnabled(true);
       else if (result.status === 'disabled') setReminderEnabled(false);
       else if (result.status === 'permission-denied') {
-        Alert.alert('通知还没打开', '去系统设置里允许廿四时发送通知，明早的日出就能准时来提醒你。', [
+        Alert.alert('未开启通知权限', '请在系统设置中允许廿四时发送日出提醒。', [
           { text: '取消', style: 'cancel' },
           { text: '去设置', onPress: () => void Linking.openSettings() },
         ]);
-      } else Alert.alert('这里暂时没有日出可提醒', '极昼、极夜或日出数据还没回来时，先不安排通知；数据恢复后再试就好。');
+      } else Alert.alert('暂时无法安排日出提醒', '极昼、极夜或缺少日出时间时，无法安排提醒。');
     } catch {
-      Alert.alert('日出提醒这次没设置成功', '看看网络或通知权限是否正常，稍后再试一次就好。');
+      Alert.alert('日出提醒设置失败', '请检查通知权限，稍后重试。');
     } finally {
       setReminderBusy(false);
     }
@@ -87,7 +96,7 @@ export function SunScreen() {
               <Figure size="hero" pairs={[{ n: Number(parts.h), u: 'h', animate: true }, { n: Number(parts.m), u: 'm', animate: true }]} />
             )}
           </View>
-          <T role="statement" style={{ marginTop: 6 }}>{polar ? '这一纬度今天没有日出日落' : detail?.statement}</T>
+          <T role="statement" style={{ marginTop: 6 }}>{polar ? '当地今天没有日出日落' : detail?.statement}</T>
           <T role="note" style={{ marginTop: 3 }}>{polar ? `昼长 ${formatDuration(data.sun.dayLengthMinutes)}` : detail?.note}</T>
         </View>
 

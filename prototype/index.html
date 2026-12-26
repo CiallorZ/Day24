@@ -843,27 +843,35 @@ body.view-gallery{padding:40px}
 .stamp .v{font-size:var(--type-stamp-value-size);font-weight:500;color:var(--sys-text-primary);font-variant-numeric:tabular-nums}
 
 /* ---------- charts ---------- */
+.today-axis{position:relative;touch-action:pan-y;user-select:none;cursor:crosshair}
+.today-axis footer{position:relative;height:19px;color:var(--sys-text-secondary);font:12px/17px system-ui;font-variant-numeric:tabular-nums}
+.today-axis footer span{position:absolute;transform:translateX(-50%)}
+.today-axis footer span:first-child{transform:none}
+.today-axis footer span:last-child{transform:translateX(-100%)}
+.today-axis i{position:absolute;top:4px;bottom:27px;width:1px;background:var(--ref-tint)}
+.rain-hours{touch-action:pan-y;user-select:none;cursor:crosshair}
+.rain-hours:not(.inspecting) .peak,.rain-hours .active{opacity:1;fill:var(--ref-tint)}
 .chart{display:block;width:100%;overflow:visible}
 .axis{display:flex;justify-content:space-between;margin-top:7px;font-size:12px;color:var(--sys-text-secondary);font-variant-numeric:tabular-nums}
 .axis .now{font-weight:700;color:var(--sys-text-primary)}
 
 /* ---------- week ribbons ---------- */
-.wrow{display:flex;align-items:center;gap:10px;min-height:52px;padding:4px 18px;position:relative}
+.wrow{display:flex;align-items:center;gap:8px;min-height:60px;padding:10px 18px;position:relative;font-variant-numeric:tabular-nums}
 .wrow + .wrow::before{content:"";position:absolute;left:18px;right:18px;top:0;height:.5px;background:var(--border-hairline)}
-.wrow .d-name{width:56px;flex:0 0 auto;display:flex;flex-direction:column;gap:1px}
-.wrow .d-label{font-size:16px;font-weight:400;color:var(--sys-text-primary);line-height:1.2}
-.wrow.is-today .d-label{font-weight:500}
-.wrow .d-cond{font-size:12px;line-height:1.25;color:var(--sys-text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wrow .w-ic{width:20px;display:flex;color:var(--sys-text-secondary);flex:0 0 auto}
+.wrow .d-name,.wrow .d-cond{display:flex;flex-direction:column;gap:2px;width:46px;flex:none}
+.wrow .d-cond{width:72px}
+.wrow .d-label,.wrow .d-cond,.wrow .t-max{font-size:16px;line-height:1.25;color:var(--sys-text-primary)}
+.wrow.is-today .d-label{font-weight:600}
+.wrow .d-date,.wrow .t-pop{font-size:12px;color:var(--sys-text-secondary)}
+.wrow .w-ic{width:19px;display:flex;color:var(--sys-text-secondary);flex:none}
 .wrow .ribbon{position:relative;flex:1;height:6px;border-radius:9999px;background:var(--ref-well);overflow:hidden}
-.wrow .ribbon i{position:absolute;top:0;bottom:0;border-radius:9999px;background:var(--sys-text-tertiary);opacity:.55}
+.wrow .ribbon i{position:absolute;top:0;bottom:0;border-radius:9999px;background:var(--sys-text-tertiary);opacity:.65}
 .wrow.is-today .ribbon i{background:linear-gradient(90deg,var(--ref-glow),var(--ref-tint));opacity:1}
-.wrow .t-min,.wrow .t-max{font-size:16px;font-variant-numeric:tabular-nums;text-align:right;flex:0 0 auto}
-.wrow .t-min{width:34px}
-.wrow .t-max-wrap{width:58px;flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end}
-.wrow .t-pop{font-size:11px;line-height:1.2;color:var(--sys-text-secondary);font-variant-numeric:tabular-nums;margin-top:1px;white-space:nowrap}
+.wrow .t-min,.wrow .t-max{font-size:16px;text-align:right;min-width:36px}
 .wrow .t-min{color:var(--sys-text-secondary)}
-.wrow .t-max{color:var(--sys-text-primary)}
+.wrow .temp-range{display:flex;flex:1;align-items:center;gap:7px}
+[data-screen="week"] .p--list{container-type:inline-size}
+@container (max-width:317px){.wrow{flex-wrap:wrap}.wrow .temp-range{flex-basis:100%}.wrow .d-cond{flex:1}}
 
 /* ---------- tab bar ---------- */
 .tabwrap{
@@ -1142,7 +1150,6 @@ const CAIYUN_SAMPLE = {
     "dewPoint": -9.9,
     "pressure": 1018.5,
     "visibility": 15.5,
-    "uvIndex": 0,
     "cloudCover": 0.31,
     "wind": {
       "speed": 2.5,
@@ -1166,7 +1173,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.5,
       "windDirection": 330.46,
-      "uvIndex": 0,
       "humidity": 0.77,
       "cloudCover": 0.31,
       "visibility": 15.5,
@@ -1182,7 +1188,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.6,
       "windDirection": 337.01,
-      "uvIndex": 0,
       "humidity": 0.7,
       "cloudCover": 0.22,
       "visibility": 15.5,
@@ -1198,7 +1203,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.8,
       "windDirection": 332.1,
-      "uvIndex": 0,
       "humidity": 0.7,
       "cloudCover": 0.1,
       "visibility": 15.5,
@@ -1214,7 +1218,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.8,
       "windDirection": 323.28,
-      "uvIndex": 0,
       "humidity": 0.69,
       "cloudCover": 0.01,
       "visibility": 15.4,
@@ -1230,7 +1233,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.8,
       "windDirection": 323.43,
-      "uvIndex": 0,
       "humidity": 0.69,
       "cloudCover": 0,
       "visibility": 15.4,
@@ -1246,7 +1248,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 3,
       "windDirection": 327.48,
-      "uvIndex": 0,
       "humidity": 0.69,
       "cloudCover": 0,
       "visibility": 15.4,
@@ -1262,7 +1263,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.8,
       "windDirection": 330.16,
-      "uvIndex": 0,
       "humidity": 0.69,
       "cloudCover": 0,
       "visibility": 15.9,
@@ -1278,7 +1278,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.9,
       "windDirection": 341.34,
-      "uvIndex": 0,
       "humidity": 0.69,
       "cloudCover": 0,
       "visibility": 15.4,
@@ -1294,7 +1293,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 3.3,
       "windDirection": 322.13,
-      "uvIndex": 0.91625,
       "humidity": 0.68,
       "cloudCover": 0,
       "visibility": 15.4,
@@ -1310,7 +1308,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.6,
       "windDirection": 332.03,
-      "uvIndex": 1.2,
       "humidity": 0.62,
       "cloudCover": 0,
       "visibility": 16.7,
@@ -1326,7 +1323,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.3,
       "windDirection": 343.25,
-      "uvIndex": 2.4,
       "humidity": 0.58,
       "cloudCover": 0,
       "visibility": 19.2,
@@ -1342,7 +1338,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 3.5,
       "windDirection": 44.58,
-      "uvIndex": 3,
       "humidity": 0.55,
       "cloudCover": 0,
       "visibility": 19.4,
@@ -1358,7 +1353,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.1,
       "windDirection": 115.89,
-      "uvIndex": 3,
       "humidity": 0.52,
       "cloudCover": 0,
       "visibility": 19.4,
@@ -1374,7 +1368,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.8,
       "windDirection": 127.91,
-      "uvIndex": 3,
       "humidity": 0.51,
       "cloudCover": 0.05,
       "visibility": 19.4,
@@ -1390,7 +1383,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 5.5,
       "windDirection": 143.58,
-      "uvIndex": 2.6,
       "humidity": 0.52,
       "cloudCover": 0.13,
       "visibility": 19.4,
@@ -1406,7 +1398,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 5.3,
       "windDirection": 154.13,
-      "uvIndex": 1.9,
       "humidity": 0.56,
       "cloudCover": 0.58,
       "visibility": 19.4,
@@ -1422,7 +1413,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.4,
       "windDirection": 156.18,
-      "uvIndex": 3.84625,
       "humidity": 0.64,
       "cloudCover": 0.46,
       "visibility": 19.4,
@@ -1438,7 +1428,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 3.6,
       "windDirection": 168.47,
-      "uvIndex": 0,
       "humidity": 0.72,
       "cloudCover": 0.1,
       "visibility": 19.4,
@@ -1454,7 +1443,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.2,
       "windDirection": 191.13,
-      "uvIndex": 0,
       "humidity": 0.74,
       "cloudCover": 0.59,
       "visibility": 19.4,
@@ -1470,7 +1458,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 1.6,
       "windDirection": 285.95,
-      "uvIndex": 0,
       "humidity": 0.75,
       "cloudCover": 0.13,
       "visibility": 19.4,
@@ -1486,7 +1473,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 1.8,
       "windDirection": 334.49,
-      "uvIndex": 0,
       "humidity": 0.74,
       "cloudCover": 0.23,
       "visibility": 19.3,
@@ -1502,7 +1488,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 1.9,
       "windDirection": 318.09,
-      "uvIndex": 0,
       "humidity": 0.7,
       "cloudCover": 0.12,
       "visibility": 19.2,
@@ -1518,7 +1503,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.3,
       "windDirection": 320.77,
-      "uvIndex": 0,
       "humidity": 0.69,
       "cloudCover": 0.2,
       "visibility": 16.9,
@@ -1534,7 +1518,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.4,
       "windDirection": 323.65,
-      "uvIndex": 0,
       "humidity": 0.68,
       "cloudCover": 0.03,
       "visibility": 16.7,
@@ -1550,7 +1533,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.8,
       "windDirection": 315,
-      "uvIndex": 0,
       "humidity": 0.67,
       "cloudCover": 0.02,
       "visibility": 16.7,
@@ -1566,7 +1548,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.5,
       "windDirection": 315,
-      "uvIndex": 0,
       "humidity": 0.67,
       "cloudCover": 0.03,
       "visibility": 16,
@@ -1582,7 +1563,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.5,
       "windDirection": 312.05,
-      "uvIndex": 0,
       "humidity": 0.67,
       "cloudCover": 0.01,
       "visibility": 16,
@@ -1598,7 +1578,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.7,
       "windDirection": 320.39,
-      "uvIndex": 0,
       "humidity": 0.67,
       "cloudCover": 0.05,
       "visibility": 16,
@@ -1614,7 +1593,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 3.4,
       "windDirection": 326.65,
-      "uvIndex": 0,
       "humidity": 0.66,
       "cloudCover": 0.2,
       "visibility": 16.1,
@@ -1630,7 +1608,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 3.6,
       "windDirection": 327.26,
-      "uvIndex": 0,
       "humidity": 0.65,
       "cloudCover": 0.09,
       "visibility": 16,
@@ -1646,7 +1623,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 3.5,
       "windDirection": 325.82,
-      "uvIndex": 0,
       "humidity": 0.65,
       "cloudCover": 0.16,
       "visibility": 16.1,
@@ -1662,7 +1638,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4,
       "windDirection": 329.04,
-      "uvIndex": 0,
       "humidity": 0.64,
       "cloudCover": 0.22,
       "visibility": 16.1,
@@ -1678,7 +1653,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.8,
       "windDirection": 333.24,
-      "uvIndex": 0.891875,
       "humidity": 0.62,
       "cloudCover": 0.21,
       "visibility": 16.7,
@@ -1694,7 +1668,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 7.2,
       "windDirection": 337.56,
-      "uvIndex": 4.591875,
       "humidity": 0.57,
       "cloudCover": 0.2,
       "visibility": 17.9,
@@ -1710,7 +1683,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 7.6,
       "windDirection": 339.25,
-      "uvIndex": 9.2856248,
       "humidity": 0.5,
       "cloudCover": 0.13,
       "visibility": 19.2,
@@ -1726,7 +1698,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 6.3,
       "windDirection": 342.8,
-      "uvIndex": 12.7806248,
       "humidity": 0.44,
       "cloudCover": 0.09,
       "visibility": 19.4,
@@ -1742,7 +1713,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 5.7,
       "windDirection": 340.54,
-      "uvIndex": 14.5968752,
       "humidity": 0.38,
       "cloudCover": 0.05,
       "visibility": 19.4,
@@ -1758,7 +1728,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 5.1,
       "windDirection": 342.72,
-      "uvIndex": 14.3918752,
       "humidity": 0.36,
       "cloudCover": 0.05,
       "visibility": 19.4,
@@ -1774,7 +1743,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 5.3,
       "windDirection": 348.61,
-      "uvIndex": 12.3781248,
       "humidity": 0.38,
       "cloudCover": 0.05,
       "visibility": 19.4,
@@ -1790,7 +1758,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.2,
       "windDirection": 322.04,
-      "uvIndex": 10.283124800000001,
       "humidity": 0.45,
       "cloudCover": 0.04,
       "visibility": 19.4,
@@ -1806,7 +1773,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 3.2,
       "windDirection": 250.35,
-      "uvIndex": 4.458125,
       "humidity": 0.52,
       "cloudCover": 0.23,
       "visibility": 19.4,
@@ -1822,7 +1788,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 3.1,
       "windDirection": 273.99,
-      "uvIndex": 0,
       "humidity": 0.57,
       "cloudCover": 0.05,
       "visibility": 19.4,
@@ -1838,7 +1803,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 3.1,
       "windDirection": 307.82,
-      "uvIndex": 0,
       "humidity": 0.57,
       "cloudCover": 0.02,
       "visibility": 19.4,
@@ -1854,7 +1818,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.7,
       "windDirection": 336.5,
-      "uvIndex": 0,
       "humidity": 0.58,
       "cloudCover": 0.08,
       "visibility": 19.4,
@@ -1870,7 +1833,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.4,
       "windDirection": 334.2,
-      "uvIndex": 0,
       "humidity": 0.59,
       "cloudCover": 0.36,
       "visibility": 19.3,
@@ -1886,7 +1848,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.8,
       "windDirection": 355.54,
-      "uvIndex": 0,
       "humidity": 0.6,
       "cloudCover": 0.29,
       "visibility": 19.2,
@@ -1902,7 +1863,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.4,
       "windDirection": 342.12,
-      "uvIndex": 0,
       "humidity": 0.61,
       "cloudCover": 0.53,
       "visibility": 19.2,
@@ -1918,7 +1878,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.5,
       "windDirection": 341.82,
-      "uvIndex": 0,
       "humidity": 0.6,
       "cloudCover": 0.77,
       "visibility": 19.2,
@@ -1936,7 +1895,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.5,
       "windDirection": 330.46,
-      "uvIndex": 0,
       "humidity": 0.77,
       "cloudCover": 0.31,
       "visibility": 15.5,
@@ -1952,7 +1910,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.6,
       "windDirection": 337.01,
-      "uvIndex": 0,
       "humidity": 0.7,
       "cloudCover": 0.22,
       "visibility": 15.5,
@@ -1968,7 +1925,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.8,
       "windDirection": 332.1,
-      "uvIndex": 0,
       "humidity": 0.7,
       "cloudCover": 0.1,
       "visibility": 15.5,
@@ -1984,7 +1940,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.8,
       "windDirection": 323.28,
-      "uvIndex": 0,
       "humidity": 0.69,
       "cloudCover": 0.01,
       "visibility": 15.4,
@@ -2000,7 +1955,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.8,
       "windDirection": 323.43,
-      "uvIndex": 0,
       "humidity": 0.69,
       "cloudCover": 0,
       "visibility": 15.4,
@@ -2016,7 +1970,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 3,
       "windDirection": 327.48,
-      "uvIndex": 0,
       "humidity": 0.69,
       "cloudCover": 0,
       "visibility": 15.4,
@@ -2032,7 +1985,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.8,
       "windDirection": 330.16,
-      "uvIndex": 0,
       "humidity": 0.69,
       "cloudCover": 0,
       "visibility": 15.9,
@@ -2048,7 +2000,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.9,
       "windDirection": 341.34,
-      "uvIndex": 0,
       "humidity": 0.69,
       "cloudCover": 0,
       "visibility": 15.4,
@@ -2064,7 +2015,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 3.3,
       "windDirection": 322.13,
-      "uvIndex": 0.91625,
       "humidity": 0.68,
       "cloudCover": 0,
       "visibility": 15.4,
@@ -2080,7 +2030,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.6,
       "windDirection": 332.03,
-      "uvIndex": 1.2,
       "humidity": 0.62,
       "cloudCover": 0,
       "visibility": 16.7,
@@ -2096,7 +2045,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.3,
       "windDirection": 343.25,
-      "uvIndex": 2.4,
       "humidity": 0.58,
       "cloudCover": 0,
       "visibility": 19.2,
@@ -2112,7 +2060,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 3.5,
       "windDirection": 44.58,
-      "uvIndex": 3,
       "humidity": 0.55,
       "cloudCover": 0,
       "visibility": 19.4,
@@ -2128,7 +2075,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.1,
       "windDirection": 115.89,
-      "uvIndex": 3,
       "humidity": 0.52,
       "cloudCover": 0,
       "visibility": 19.4,
@@ -2144,7 +2090,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.8,
       "windDirection": 127.91,
-      "uvIndex": 3,
       "humidity": 0.51,
       "cloudCover": 0.05,
       "visibility": 19.4,
@@ -2160,7 +2105,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 5.5,
       "windDirection": 143.58,
-      "uvIndex": 2.6,
       "humidity": 0.52,
       "cloudCover": 0.13,
       "visibility": 19.4,
@@ -2176,7 +2120,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 5.3,
       "windDirection": 154.13,
-      "uvIndex": 1.9,
       "humidity": 0.56,
       "cloudCover": 0.58,
       "visibility": 19.4,
@@ -2192,7 +2135,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 4.4,
       "windDirection": 156.18,
-      "uvIndex": 3.84625,
       "humidity": 0.64,
       "cloudCover": 0.46,
       "visibility": 19.4,
@@ -2208,7 +2150,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 3.6,
       "windDirection": 168.47,
-      "uvIndex": 0,
       "humidity": 0.72,
       "cloudCover": 0.1,
       "visibility": 19.4,
@@ -2224,7 +2165,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.2,
       "windDirection": 191.13,
-      "uvIndex": 0,
       "humidity": 0.74,
       "cloudCover": 0.59,
       "visibility": 19.4,
@@ -2240,7 +2180,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 1.6,
       "windDirection": 285.95,
-      "uvIndex": 0,
       "humidity": 0.75,
       "cloudCover": 0.13,
       "visibility": 19.4,
@@ -2256,7 +2195,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 1.8,
       "windDirection": 334.49,
-      "uvIndex": 0,
       "humidity": 0.74,
       "cloudCover": 0.23,
       "visibility": 19.3,
@@ -2272,7 +2210,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 1.9,
       "windDirection": 318.09,
-      "uvIndex": 0,
       "humidity": 0.7,
       "cloudCover": 0.12,
       "visibility": 19.2,
@@ -2288,7 +2225,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.3,
       "windDirection": 320.77,
-      "uvIndex": 0,
       "humidity": 0.69,
       "cloudCover": 0.2,
       "visibility": 16.9,
@@ -2304,7 +2240,6 @@ const CAIYUN_SAMPLE = {
       "precipMm": 0,
       "windSpeed": 2.4,
       "windDirection": 323.65,
-      "uvIndex": 0,
       "humidity": 0.68,
       "cloudCover": 0.03,
       "visibility": 16.7,
@@ -2321,7 +2256,6 @@ const CAIYUN_SAMPLE = {
       "max": 2.6,
       "pop": 0,
       "precipMm": 0,
-      "uvIndexMax": 15,
       "sunrise": "07:33",
       "sunset": "16:53",
       "humidity": 0.66,
@@ -2341,7 +2275,6 @@ const CAIYUN_SAMPLE = {
       "max": 6,
       "pop": 0,
       "precipMm": 0,
-      "uvIndexMax": 14.595999999999998,
       "sunrise": "07:33",
       "sunset": "16:53",
       "humidity": 0.57,
@@ -2361,7 +2294,6 @@ const CAIYUN_SAMPLE = {
       "max": 1.9,
       "pop": 0,
       "precipMm": 0,
-      "uvIndexMax": 14.956,
       "sunrise": "07:34",
       "sunset": "16:54",
       "humidity": 0.54,
@@ -2773,21 +2705,57 @@ function tempChart(values, nowIdx, opts) {
 }
 
 /* 降水柱：当前柱琥珀 + 柱顶数值 */
-function popBars(values, nowIdx, labels, nowLabel, height) {
-  const w = 317, h = height || 92, n = values.length, gap = 7;
-  const bw = (w - gap * (n - 1)) / n;
-  const max = Math.max(...values, 10);
-  let bars = '';
-  values.forEach((v, i) => {
-    const bh = Math.max(3, (v / max) * (h - 18));
-    const x = i * (bw + gap), y = h - bh - 14;
-    const current = Math.abs(i - nowIdx) < 0.6;
-    bars += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="4" fill="' + (current ? 'var(--ref-tint)' : 'var(--ref-well)') + '"/>';
-    if (current) bars += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - 6).toFixed(1) + '" text-anchor="middle" font-size="13" font-weight="600" fill="var(--sys-text-primary)" style="font-family:var(--type-sans)">' + Math.round(v) + '%</text>';
-  });
-  return '<svg class="chart" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true">' + bars + '</svg>' +
-    '<div class="axis">' + labels.map((l, i) => '<span class="' + (i === (nowLabel || 1) ? 'now' : '') + '">' + l + '</span>').join('') + '</div>';
+function rainPanel(values, labels, times) {
+  const known = values.filter(v => v != null);
+  const peak = Math.max(...known);
+  const at = values.indexOf(peak);
+  const complete = known.length === values.length;
+  const flat = known.every(v => v === peak);
+  const summary = !known.length ? '' : known.length === 1 ? times[at]+' · '+peak+'%' :
+    flat ? (complete ? '各时段均为 ' : '已知时段均为 ')+peak+'%' : times[at]+' · 最高 '+peak+'%';
+  const head = '<div class="p-head" style="flex-wrap:wrap;row-gap:4px"><span class="p-title">降水概率</span><span class="p-sub">'+summary+'</span></div>';
+  if (!known.length) return head + '<div class="note">暂无逐时降水概率。</div>';
+  if (known.length === 1) return head + (complete ? '' : '<div class="note">仅有一个时段的数据。</div>');
+  if (flat && complete) return head;
+  const step = 317 / values.length, width = Math.min(24, step*.7);
+  const bars = values.map((v,i) => {
+    const x = (i+.5)*step;
+    const h = v === 0 ? 2 : Math.max(4, v*.72);
+    return v == null ? '<circle cx="'+x+'" cy="70" r="2" opacity="0"/>' :
+      '<rect class="'+(!flat && i===at ? 'peak' : '')+'" x="'+(x-width/2)+'" y="'+(74-h)+'" width="'+width+'" height="'+h+'" rx="'+Math.min(h/2,width/2)+'" opacity=".65"/>';
+  }).join('');
+  const readings = values.map((v,i) => times[i]+' · '+(v == null ? '暂无数据' : v+'%'));
+  return head + '<div class="rain-hours" data-readings="'+readings.join('|')+'" data-peak="'+(flat ? -1 : at)+'">' +
+    '<svg class="chart" height="74" viewBox="0 0 317 74" preserveAspectRatio="none"><path d="M0 1H317 M0 37H317" stroke="var(--sys-text-secondary)" stroke-opacity=".18" stroke-dasharray="3 4"/><g fill="var(--sys-text-secondary)">'+bars+'</g></svg>'+
+    '<div class="axis">'+labels.map(l=>'<span>'+l+'</span>').join('')+'</div></div>'+
+    '<div class="note" style="font-size:12px;margin-top:8px">'+(complete ? '每柱代表一小时，按住滑动查看。' : '空白时段暂无数据，按住滑动查看。')+'</div>';
 }
+document.addEventListener('pointerdown', e => {
+  const chart = e.target.closest('.rain-hours');
+  if (!chart || !e.isPrimary) return;
+  const title = chart.previousElementSibling.querySelector('.p-sub');
+  const summary = title.textContent;
+  const readings = chart.dataset.readings.split('|');
+  const bars = chart.querySelector('g').children;
+  const rect = chart.getBoundingClientRect();
+  chart.setPointerCapture(e.pointerId);
+  chart.classList.add('inspecting');
+  let active;
+  chart.onpointermove = event => {
+    const i = Math.max(0,Math.min(bars.length-1,Math.floor((event.clientX-rect.left)*bars.length/rect.width)));
+    active?.classList.remove('active');
+    active = bars[i];
+    active.classList.add('active');
+    title.textContent = readings[i];
+  };
+  chart.onlostpointercapture = () => {
+    active?.classList.remove('active');
+    chart.classList.remove('inspecting');
+    title.textContent = summary;
+    chart.onpointermove = null;
+  };
+  chart.onpointermove(e);
+});
 
 /* 太阳路径：半圆弧（走过实线 + 未来虚线 + now） */
 function sunArc(nowFrac, w, h) {
@@ -2895,7 +2863,7 @@ function uvGuidance(uv) {
 
 function currentUvPlan() {
   const sample = APP.sample;
-  const current = sample?.current?.uvIndex ?? N.uv;
+  const current = sample ? sample.current?.uvIndex : N.uv;
   const today = sample?.days?.[0]?.uvIndexMax;
   const tomorrow = sample?.days?.[1]?.uvIndexMax;
   const clock = new Intl.DateTimeFormat('en-GB', {
@@ -2972,34 +2940,21 @@ function lifeAdvice(item) {
 function weekOutlook() {
   const days = APP.sample?.days ?? [];
   if (days.length < 2) return null;
-  const wet = days.map((day, index) => day.pop >= 0.5 ? index : -1).filter((index) => index >= 0);
-  if (wet.length >= 3) {
-    return {
-      title: (APP.week[wet[0]]?.d ?? '这几天') + '前后雨水最明显，出门常备一把伞。',
-      detail: '这周雨水偏多，路面湿滑时把脚步放慢一点。'
-    };
-  }
+  const wet = days.filter(day => day.pop >= .5);
   if (wet.length) {
-    return {
-      title: (APP.week[wet[0]]?.d ?? '这几天') + '可能有雨，伞放在门口更安心。',
-      detail: '其余时间适合安排户外活动，出门前再看一眼逐时预报。'
-    };
+    const peak = wet.reduce((best,day) => day.pop>best.pop || day.pop===best.pop && (day.precipMm||0)>(best.precipMm||0) ? day : best);
+    const label = APP.week[days.indexOf(peak)].d;
+    const rain = ['rain','thunder'].includes(peak.condition);
+    const event = rain ? '有雨' : peak.condition==='snow' ? '下雪' : peak.condition==='sleet' ? '有雨夹雪' : '有降水';
+    return {title:label+'可能'+event+'，降水概率 '+Math.round(peak.pop*100)+'%。',
+      detail:wet.length>1 ? '有 '+wet.length+' 天的降水概率达到或超过 50%。'+(rain?'出门记得带伞。':'出行前可查看逐时预报。') : '出行前可查看逐时预报，确认降水时段。'};
   }
-  let coldest = null;
-  for (let index = 1; index < days.length; index += 1) {
-    const drop = days[index].max - days[index - 1].max;
-    if (!coldest || drop < coldest.drop) coldest = { index, drop };
-  }
-  if (coldest && coldest.drop <= -4) {
-    return {
-      title: (APP.week[coldest.index]?.d ?? '过两天') + '会明显转凉，早晚多带一件。',
-      detail: '白天和夜里的体感差得多，薄外套比短袖更稳妥。'
-    };
-  }
-  return {
-    title: '这段时间天气起伏不大，按平常的节奏出门就好。',
-    detail: '没有明显降水时，记得把水杯带在身边。'
-  };
+  const changes=days.map((day,i)=>i ? days[i-1].max-day.max : 0);
+  const drop=Math.max(...changes), i=changes.indexOf(drop);
+  if (drop>=4) return {title:APP.week[i].d+'明显转凉',detail:'当天最高温 '+Math.round(days[i].max)+'°，比前一天低 '+Math.round(drop)+'°。'};
+  const highs=APP.week.map(d=>d.max), high=Math.max(...highs);
+  return {title:high===Math.min(...highs)?'每天最高温都在 '+high+'° 左右。':APP.week[highs.indexOf(high)].d+'最高温可达 '+high+'°。',
+    detail:'这 '+days.length+' 天里，最低气温约为 '+Math.min(...APP.week.map(d=>d.min))+'°。'};
 }
 const N = APP.now;
 const WEATHER_SCENES = {
@@ -3017,10 +2972,11 @@ if (CAIYUN_SAMPLE) {
     daylight: Math.floor(sample.sun.dayLengthMinutes / 60) + 'h ' + pad(sample.sun.dayLengthMinutes % 60) + 'm'
   });
   APP.hourlyTemps = sample.hours.map((hour) => hour.temperature);
-  APP.hourlyPop = sample.hours.map((hour) => Math.round(hour.pop * 100));
+  APP.hourlyPop = sample.hours.map((hour) => hour.pop == null ? null : Math.round(hour.pop * 100));
   APP.hourlyIcon = sample.hours.map((hour) => WEATHER_SCENES[hour.condition][1]);
   APP.nowIndex = 0;
-  APP.week = sample.days.map((day, index) => ({ d: ['今天', '明天', '后天'][index] || day.date.slice(5), text: day.text, ic: WEATHER_SCENES[day.condition][1], min: Math.round(day.min), max: Math.round(day.max), pop: day.pop }));
+  const sampleDate = new Intl.DateTimeFormat('sv-SE', {timeZone:sample.place.tz}).format(new Date(sample.updatedAt));
+  APP.week = sample.days.map(day => ({ date:day.date, uv:day.uvIndexMax, d: day.date === sampleDate ? '今天' : '周'+'日一二三四五六'[new Date(day.date).getUTCDay()], text: day.text, ic: WEATHER_SCENES[day.condition][1], min: Math.round(day.min), max: Math.round(day.max), pop: day.pop }));
   APP.cities[0] = { name: sample.place.name, temp: Math.round(sample.current.temperature), cond: sample.current.text, ic: WEATHER_SCENES[sample.current.condition][1], current: true };
   APP.sample = sample;
 }
@@ -3064,8 +3020,8 @@ function dataStatePreview() {
   const state = new URLSearchParams(location.search).get('data') || 'fresh';
   if (state === 'fresh') return '';
   const label = state === 'snapshot'
-    ? '更新暂时没成功，先把上次的天气留在这里。网络恢复后会自动再试。'
-    : '这份天气是上次更新的，可能已经有变化。下拉可以再试一次。';
+    ? '上次保存的天气 · 下拉可刷新。'
+    : '天气数据可能已过期。下拉可刷新。';
   return '<div role="status" style="margin:8px var(--layout-page-margin-list);padding:8px 12px;border-radius:var(--radius-ribbon);background:var(--ref-well);color:var(--ref-'+(state==='severe'?'tint':'ink2')+');font-size:13px">'+label+'</div>';
 }
 
@@ -3095,6 +3051,41 @@ function weatherDetails() {
     '<div class="data-coverage">部分数据源来源于彩云天气、和风天气。</div>';
 }
 
+function todayChart(values, sample) {
+  const clock = sample && new Intl.DateTimeFormat('en-GB', {timeZone:sample.place.tz, hour:'2-digit', minute:'2-digit'});
+  const labels = values.map((_,i) => sample ? clock.format(new Date(sample.todayHours[i].at)) : hh(i));
+  const last = values.length - 1;
+  const count = Math.min(values.length,5);
+  const ticks = values.length === 24 ? [0,6,12,18,23] : Array.from({length:count}, (_,i) => Math.round(i*last/Math.max(1,count-1)));
+  return '<div class="today-axis" data-values="'+values.join(',')+'" data-hours="'+labels.join(',')+'">' +
+    tempChart(values, APP.nowIndex, {h:82}) + '<i hidden></i><footer>' +
+    ticks.map(i => '<span style="left:'+100*i/Math.max(1,last)+'%">'+labels[i]+'</span>').join('') + '</footer></div>';
+}
+document.addEventListener('pointerdown', event => {
+  const axis = event.target.closest('.today-axis');
+  if (!axis || !event.isPrimary) return;
+  const title = axis.parentElement.querySelector('.p-sub');
+  const original = title.textContent;
+  const values = axis.dataset.values.split(',');
+  const labels = axis.dataset.hours.split(',');
+  const line = axis.querySelector('i');
+  const rect = axis.getBoundingClientRect();
+  axis.setPointerCapture(event.pointerId);
+  axis.onpointermove = e => {
+    const fraction = Math.min(1,Math.max(0,(e.clientX-rect.left)/rect.width));
+    const i = Math.round(fraction*(values.length-1));
+    line.hidden = false;
+    line.style.left = 100*i/Math.max(1,values.length-1)+'%';
+    title.textContent = labels[i]+' · '+Math.round(values[i])+'°';
+  };
+  axis.onlostpointercapture = () => {
+    title.textContent = original;
+    line.hidden = true;
+    axis.onpointermove = null;
+  };
+  axis.onpointermove(event);
+});
+
 function screenToday(weather = 'partlyCloudy') {
   const offset = weather === 'snow' ? -33 : weather === 'sleet' ? -28 : 0;
   const sample = APP.sample;
@@ -3122,14 +3113,14 @@ function screenToday(weather = 'partlyCloudy') {
         '<div class="stack" style="margin-top:var(--layout-hero-to-panel-tight)">' +
           '<div class="p p--hero">' +
             '<div class="p-head"><span class="p-title">今日气温</span><span class="p-sub">'+(today.min+offset)+'° – '+(today.max+offset)+'°</span></div>' +
-            tempChart(temps, APP.nowIndex, { h:82 }) +
+            todayChart(temps, isSample ? sample : null) +
             stamps([[uvPlan.stampLabel, uvPlan.value === undefined ? '暂缺' : String(Math.round(uvPlan.value)), 'uv'], ['最高 ' + hh(hottest.index), Math.round(hottest.value)+'°']]) +
           '</div>' +
           '<div class="qa">' +
             '<button class="tile" data-act="scroll-air"><span class="glow-glyph">' + icon('air', 22) + '</span><span>空气质量</span></button>' +
-            '<button class="tile" data-act="radar">' + icon('umbrella', 22) + '<span>降水详情</span></button>' +
+            '<button class="tile" data-act="radar">' + icon('umbrella', 22) + '<span>逐时降水</span></button>' +
             '<button class="tile" data-act="sun">' + icon('sunrise', 22) + '<span>日出日落</span></button>' +
-            '<button class="tile" data-act="analysis">' + icon('chart', 22) + '<span>分析天气</span></button>' +
+            '<button class="tile" data-act="analysis">' + icon('chart', 22) + '<span>天气分析</span></button>' +
           '</div>' +
           '<div class="smart-region"><div class="p p--single smart-insight" data-act="hourly">' +
             '<span class="single-glyph">' + icon('umbrella', 22) + '</span>' +
@@ -3146,9 +3137,6 @@ function screenToday(weather = 'partlyCloudy') {
 function screenHourly() {
   const sample = APP.sample;
   const temps = APP.hourlyTemps;
-  const peakPop = Math.max(...APP.hourlyPop);
-  const popPairs = APP.hourlyTemps.map((_, index) => index).filter((index) => index % 4 === 0);
-  const pops = popPairs.map((i) => APP.hourlyPop[i]);
   const clock = (iso) => new Intl.DateTimeFormat('en-GB', {
     timeZone: sample?.place?.tz ?? 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false
   }).format(new Date(iso));
@@ -3157,6 +3145,14 @@ function screenHourly() {
   const windPeak = windWindow.reduce((best, hour) => !best || hour.windSpeed > best.windSpeed ? hour : best, null);
   const windDirection = windPeak?.windDirection ?? 135;
   const windSpeed = windPeak?.windSpeed ?? N.windKmh;
+  const start = sample?.hours?.[0]?.at;
+  const axis = (n, step) => Array.from({length:Math.min(n,5)}, (_,i) =>
+    i ? '+' + Math.min(n-1,Math.round(i*(n%Math.min(n-1,4)===0 ? n : n-1)/Math.min(n-1,4)))*step + 'h' : start ? clock(start) : '现在');
+  const date = new Intl.DateTimeFormat('en-CA', {timeZone:sample?.place?.tz ?? 'Asia/Shanghai'});
+  const weekday = new Intl.DateTimeFormat('zh-CN', {timeZone:sample?.place?.tz ?? 'Asia/Shanghai',weekday:'short'});
+  const localTime = at => (date.format(new Date(at)) === date.format(new Date(start)) ? '今天' : weekday.format(new Date(at))) + ' ' + clock(at);
+  const highAt = sample?.hours?.[temps.indexOf(Math.max(...temps))]?.at;
+  const times = APP.hourlyPop.map((_, i) => sample?.hours?.[i] ? localTime(sample.hours[i].at) : hh(i));
   const detailHours = (sample?.hours ?? []).filter((_, index) => index % 6 === 0).slice(0, 8);
   return (
     '<section class="scr" data-screen="hourly">' +
@@ -3167,27 +3163,26 @@ function screenHourly() {
         '<div class="stack stack--list adaptive-columns" style="margin-top:14px">' +
           '<div class="adaptive-column">' +
           '<div class="p" style="border-radius:var(--radius-hero-panel);padding-top:16px">' +
-            '<div class="p-head"><span class="p-title">未来 ' + temps.length + ' 小时气温</span><span class="p-sub">' + Math.round(Math.max(...temps)) + '° 最高</span></div>' +
+            '<div class="p-head" style="flex-wrap:wrap;row-gap:4px"><span class="p-title">未来 ' + temps.length + ' 小时气温</span><span class="p-sub">' + (highAt ? localTime(highAt)+' · ' : '') + '最高 ' + Math.round(Math.max(...temps)) + '°</span></div>' +
             tempChart(temps, APP.nowIndex, { h: 96 }) +
-            '<div class="axis"><span>现在</span><span>12h</span><span>24h</span><span>36h</span><span>' + temps.length + 'h</span></div>' +
+            '<div class="axis">' + axis(temps.length, 1).map(label => '<span>'+label+'</span>').join('') + '</div>' +
           '</div>' +
           '<div class="p">' +
-            '<div class="p-head"><span class="p-title">降水概率</span><span class="p-sub">最高 ' + peakPop + '%</span></div>' +
-            popBars(pops, 0, ['现在', '12h', '24h', '36h', temps.length + 'h'], 0, 74) +
+            rainPanel(APP.hourlyPop, axis(APP.hourlyPop.length, 1), times) +
           '</div>' +
           '</div><div class="adaptive-column">' +
           '<div class="p">' +
-            '<div class="p-head"><span class="p-title">' + (windPeak ? '接下来的风' : '当前的风') + '</span><span class="p-sub">' + (windPeak ? clock(windPeak.at) + ' 前后最强' : '当前 ' + Math.round(windSpeed) + ' km/h') + '</span></div>' +
+            '<div class="p-head"><span class="p-title">' + (windPeak ? '风力预报' : '当前风况') + '</span><span class="p-sub">' + (windPeak ? localTime(windPeak.at) + ' 最强' : '当前 ' + Math.round(windSpeed) + ' km/h') + '</span></div>' +
             compass(94, windDirection, compassZh(windDirection), Math.round(windSpeed)) +
           '</div>' +
-          (detailHours.length ? '<div class="p p--list"><div class="p-head"><span class="p-title">每 6 小时细节</span></div>' + detailHours.map((hour) => {
+          (detailHours.length ? '<div class="p p--list"><div class="p-head"><span class="p-title">每 6 小时预报</span></div>' + detailHours.map((hour) => {
             const precip = hour.precipMm === undefined ? '暂缺' : Number(hour.precipMm).toFixed(1) + ' mm';
             const humidity = hour.humidity === undefined ? '暂缺' : Math.round(hour.humidity * 100) + '%';
             const uv = hour.uvIndex === undefined ? '暂缺' : Math.round(hour.uvIndex);
             return row({
               ic: WEATHER_SCENES[hour.condition][1],
-              title: clock(hour.at),
-              sub: WEATHER_SCENES[hour.condition][0] + ' · 降水 ' + precip + ' · 湿度 ' + humidity + ' · 紫外线 ' + uv,
+              title: localTime(hour.at),
+              sub: WEATHER_SCENES[hour.condition][0] + ' · 降水量 ' + precip + ' · 湿度 ' + humidity + ' · 紫外线 ' + uv,
               value: Math.round(hour.temperature) + '°'
             });
           }).join('') + '</div>' : '') +
@@ -3213,21 +3208,25 @@ function screenWeek() {
           '<div class="adaptive-column">' +
           '<div class="p p--list" style="padding:6px 0 8px">' +
             APP.week.map((d, i) => {
-              const left = ((d.min - weekMin) / span) * 100;
-              const width = ((d.max - d.min) / span) * 100;
-              const showPop = d.pop !== undefined && d.pop >= .3;
-              const popLabel = d.pop === undefined ? '暂缺' : Math.round(d.pop * 100) + '%';
-              return '<div class="wrow ' + (i === 0 ? 'is-today' : '') + '">' +
-                '<span class="d-name"><span class="d-label">' + d.d + '</span><span class="d-cond">' + (d.text || '') + '</span></span>' +
-                '<span class="w-ic">' + icon(d.ic, 19) + '</span>' +
-                '<span class="ribbon"><i style="left:' + left.toFixed(1) + '%;width:' + Math.max(width, 6).toFixed(1) + '%"></i></span>' +
-                '<span class="t-min">' + d.min + '°</span>' +
-                '<span class="t-max-wrap"><span class="t-max">' + d.max + '°</span>' + (showPop ? '<span class="t-pop">降水 ' + popLabel + '</span>' : '') + '</span>' +
+              const width = Math.max(6,(d.max-d.min)/span*100);
+              const center = weekMin===weekMax ? 50 : ((d.min+d.max)/2-weekMin)/span*100;
+              const left = Math.min(100-width,Math.max(0,center-width/2));
+              const popLabel = d.pop == null ? '暂缺' : Math.round(d.pop * 100) + '%';
+              return '<div class="wrow ' + (d.d === '今天' ? 'is-today' : '') + '">' +
+                '<span class="d-name"><span class="d-label">'+d.d+'</span><span class="d-date">'+(d.date||'').slice(5,10).replace('-','/')+'</span></span>'+
+                '<span class="w-ic">'+icon(d.ic,19)+'</span>'+
+                '<span class="d-cond">'+(d.text||'')+'<span class="t-pop">降水 '+popLabel+'</span></span>'+
+                '<span class="temp-range"><span class="t-min">'+d.min+'°</span>'+
+                '<span class="ribbon"><i style="left:'+left+'%;width:'+width+'%"></i></span>'+
+                '<span class="t-max">'+d.max+'°</span></span>'+
               '</div>';
             }).join('') +
           '</div>' +
           '</div><div class="adaptive-column">' +
-          (outlook ? '<div class="p"><div class="p-head"><span class="p-title">' + (APP.week.length >= 7 ? '这一周' : '这' + APP.week.length + '天') + '</span></div><div class="statement">' + outlook.title + '</div><div class="note" style="margin-top:6px">' + outlook.detail + '</div></div>' : '') +
+          (outlook ? '<div class="p"><div class="p-head"><span class="p-title">' + '天气趋势' + '</span></div><div class="statement">' + outlook.title + '</div><div class="note" style="margin-top:6px">' + outlook.detail + '</div></div>' : '') +
+          (APP.week.some(day => day.uv != null) ? '<div class="p"><div class="p-head"><span class="p-title">每日紫外线指数峰值</span></div>' +
+            APP.week.map(day => '<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 0;font-variant-numeric:tabular-nums"><span class="note">' +
+              day.d+' · '+day.date.slice(5).replace('-','/')+'</span><span>'+(day.uv == null ? '暂缺' : Math.round(day.uv))+'</span></div>').join('') + '</div>' : '') +
           '<div class="p week-detail"><div class="p-head"><span class="p-title">今日细节</span><span class="p-sub">' + APP.week[0].text + '</span></div><div class="weather-facts">' +
             '<div class="detail-cell"><span class="l">风</span><span class="v">' + N.windDir + '风 ' + N.windScale + ' 级</span></div>' +
             '<div class="detail-cell"><span class="l">湿度</span><span class="v">' + N.humidity + '%</span></div>' +
@@ -3290,7 +3289,7 @@ function sheetCities() {
 
 function sheetUv() {
   const days = APP.sample?.days ?? [];
-  const current = APP.sample?.current?.uvIndex ?? N.uv;
+  const current = APP.sample ? APP.sample.current?.uvIndex : N.uv;
   const today = days[0]?.uvIndexMax;
   const tomorrow = days[1]?.uvIndexMax;
   const plan = currentUvPlan();

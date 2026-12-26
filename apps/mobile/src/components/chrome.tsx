@@ -2,6 +2,7 @@
  * 浮空 chrome：工具条胶囊/圆、胶囊标签栏、底部弹层。
  * 这三处是**唯一允许真模糊**的地方（docs/06 §2.2），并且按设备档位收敛半径。
  */
+import { useMotionPreference } from '@/lib/useMotionPreference';
 import { useEffect, useLayoutEffect, useState, type ReactNode, type RefObject, type ComponentRef } from 'react';
 import { findNodeHandle, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ViewProps } from 'react-native';
 import { requireNativeView } from 'expo';
@@ -9,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { cancelAnimation, Easing, Extrapolation, interpolate, interpolateColor, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, Extrapolation, interpolate, interpolateColor, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { layout, motion, radius, stroke, sys } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { font } from '@/design/typography';
@@ -193,7 +194,7 @@ export function TabBar({
   const [searchHovered, setSearchHovered] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
   const searchPressed = useSharedValue(0);
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useMotionPreference();
   const reduceTransparency = useReduceTransparency();
   const [targetTag, setTargetTag] = useState<number | null>(null);
   useLayoutEffect(() => {
@@ -341,7 +342,7 @@ export function Sheet({
   children: ReactNode;
 }) {
   const { c, isDark } = useTheme();
-  const reduced = useReducedMotion();
+  const reduced = useMotionPreference();
   const reduceTransparency = useReduceTransparency();
   const { bottom, top, left, right } = useSafeAreaInsets();
   const { height, width, fontScale } = useWindowDimensions();
@@ -505,7 +506,7 @@ export function Sheet({
 
 export function PrimaryButton({ label, icon, onPress, disabled = false }: { label: string; icon?: IconName; onPress?: () => void; disabled?: boolean }) {
   const { c, isDark } = useTheme();
-  const reduced = useReducedMotion();
+  const reduced = useMotionPreference();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const press = useSharedValue(0);

@@ -1,6 +1,7 @@
+import { useMotionPreference } from '@/lib/useMotionPreference';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useIsFocused } from 'expo-router';
 import { motion, radius } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
@@ -9,7 +10,7 @@ import { T } from './primitives';
 
 export function NoticeTicker({ items }: { items: NoticeItem[] }) {
   const { c } = useTheme();
-  const reduced = useReducedMotion();
+  const reduced = useMotionPreference();
   const focused = useIsFocused();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);

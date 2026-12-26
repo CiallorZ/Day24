@@ -26,9 +26,9 @@ test('一周结论只做聚合判断，雨天多时给出持续带伞的引导',
     day('2026-12-25', 10, 15, 0.7, 5),
     day('2026-12-26', 10, 14, 0.6, 3),
   ], updatedAt, tz);
-  assert.match(outlook?.title ?? '', /雨水最明显/);
-  assert.match(outlook?.title ?? '', /伞/);
-  assert.match(outlook?.detail ?? '', /雨水偏多/);
+  assert.match(outlook?.title ?? '', /降水概率 80%/);
+  assert.match(outlook?.detail ?? '', /带伞/);
+  assert.match(outlook?.detail ?? '', /3 天的降水概率/);
 });
 
 test('一周只有一天有雨时明确提醒，但不夸大整周天气', () => {
@@ -38,17 +38,18 @@ test('一周只有一天有雨时明确提醒，但不夸大整周天气', () =>
     day('2026-12-25', 10, 18, 0),
   ], updatedAt, tz);
   assert.match(outlook?.title ?? '', /可能有雨/);
-  assert.match(outlook?.detail ?? '', /其余时间适合安排户外活动/);
+  assert.match(outlook?.detail ?? '', /逐时预报/);
+  assert.doesNotMatch(outlook?.detail ?? '', /适合安排户外活动/);
 });
 
-test('没有明显降水但气温骤降时，提醒带一件薄外套', () => {
+test('没有明显降水但气温骤降时，说明最高温和降幅', () => {
   const outlook = buildWeekOutlook([
     day('2026-12-23', 12, 22, 0),
     day('2026-12-24', 7, 13, 0),
     day('2026-12-25', 6, 12, 0),
   ], updatedAt, tz);
   assert.match(outlook?.title ?? '', /明显转凉/);
-  assert.match(outlook?.title ?? '', /多带一件/);
+  assert.match(outlook?.detail ?? '', /最高温 13°，比前一天低 9°/);
 });
 
 test('生活建议有共情也有具体动作，并保留上游事实的语义', () => {

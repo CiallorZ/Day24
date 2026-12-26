@@ -3,6 +3,7 @@
  * 规则：这里没有一处字面量颜色/圆角/字号 —— 全部来自 design/tokens。
  * 拆分说明：M1 稳定后可把一个文件拆成 components/panel.tsx 等，导出名保持不变即可。
  */
+import { useMotionPreference } from '@/lib/useMotionPreference';
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import {
@@ -17,7 +18,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Animated, { runOnJS, useSharedValue, withTiming, useAnimatedProps, useAnimatedStyle } from 'react-native-reanimated';
-import { useReducedMotion, withSpring } from 'react-native-reanimated';
+import { withSpring } from 'react-native-reanimated';
 import { layout, motion, radius, stroke, type as typeScale } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { figureScale, font, tabular, type FigureSize, type TypeRole } from '@/design/typography';
@@ -108,11 +109,13 @@ export function Panel({
 
 /** 面板头：左标题 / 右摘要（15pt 灰，tabular） */
 export function PanelHead({ title, summary }: { title: string; summary?: string }) {
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = summary !== undefined && (width < 360 || fontScale > 1.2 || summary.length > 14);
   return (
-    <View style={styles.panelHead}>
+    <View style={[styles.panelHead, stacked && { flexDirection: 'column', alignItems: 'stretch', gap: 4 }]}>
       <T role="panelTitle" style={{ flexShrink: 1, minWidth: 0 }}>{title}</T>
       {summary ? (
-        <T role="note" tabularNums style={{ flexShrink: 1, minWidth: 0, maxWidth: '54%', textAlign: 'right' }}>
+        <T role="note" tabularNums style={{ flexShrink: 1, minWidth: 0, maxWidth: stacked ? '100%' : '54%', textAlign: stacked ? 'left' : 'right' }}>
           {summary}
         </T>
       ) : null}
@@ -143,7 +146,7 @@ type AnimatedTextInputProps = {
 const AnimatedTextInput = Animated.createAnimatedComponent(TextInput) as unknown as ComponentType<AnimatedTextInputProps>;
 
 function CountUp({ value, style }: { value: number; style: TextStyle }) {
-  const reduced = useReducedMotion();
+  const reduced = useMotionPreference();
   const progress = useSharedValue(reduced ? value : 0);
   useEffect(() => {
     if (!shouldAnimateCountUp(reduced)) {
@@ -458,7 +461,7 @@ export function Segmented<T extends string>({
   onChange: (key: T) => void;
 }) {
   const { c, isDark } = useTheme();
-  const reduced = useReducedMotion();
+  const reduced = useMotionPreference();
   const index = Math.max(0, items.findIndex((i) => i.key === value));
   const x = useSharedValue(index);
   const [trackWidth, setTrackWidth] = useState(0);

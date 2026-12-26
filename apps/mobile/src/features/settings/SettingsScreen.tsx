@@ -75,13 +75,13 @@ function WeatherPreviewButton({ weather, selected, onPress }: {
 }
 
 function pushStatusNote(status: PushStatusSnapshot): string {
-  if (status.status === 'syncing') return '正在同步通知设置，请稍等片刻。';
+  if (status.status === 'syncing') return '正在同步通知设置…';
   if (status.status === 'enabled') return '已开启 · 22:30–07:00 静默，每日最多 4 条';
-  if (status.status === 'permission-denied') return '通知权限还没打开，需要时可以去系统设置里允许廿四时发送通知。';
+  if (status.status === 'permission-denied') return '请在系统设置中允许廿四时发送通知。';
   if (status.status === 'unavailable') {
-    if (status.reason === 'missing-project-id') return '当前安装包尚未配置推送服务，暂时收不到远程提醒。';
-    if (status.reason === 'missing-firebase-config') return '当前安装包还没有配置 Android 系统推送服务，暂时收不到远程提醒。';
-    if (status.reason === 'token-failed') return '暂时拿不到这台设备的推送凭证，可能是网络不稳或安装包未完成推送配置。';
+    if (status.reason === 'missing-project-id') return '当前版本暂不支持远程提醒。';
+    if (status.reason === 'missing-firebase-config') return '当前版本暂不支持 Android 远程提醒。';
+    if (status.reason === 'token-failed') return '无法注册设备，请检查网络后重试。';
     return '当前设备暂不支持远程推送。';
   }
   if (status.status === 'error') {
@@ -94,29 +94,29 @@ function pushStatusNote(status: PushStatusSnapshot): string {
 
 function showPushFailure(result: PushSyncResult): void {
   if (result.status === 'permission-denied') {
-    Alert.alert('通知还没打开', '去系统设置里允许廿四时发送通知，降雨和预警才能及时找到你。', [
+    Alert.alert('未开启通知权限', '请在系统设置中允许廿四时发送降雨提醒和天气预警。', [
       { text: '取消', style: 'cancel' },
       { text: '去设置', onPress: () => void Linking.openSettings() },
     ]);
     return;
   }
   if (result.status === 'unavailable' && result.reason === 'missing-project-id') {
-    Alert.alert('远程推送还没准备好', '当前安装包还没有接入推送服务，暂时收不到远程提醒。等配置完成后，再来开启就好。');
+    Alert.alert('远程提醒暂不可用', '当前版本暂不支持远程提醒。你仍可在应用内查看预警。');
     return;
   }
   if (result.status === 'unavailable' && result.reason === 'missing-firebase-config') {
-    Alert.alert('远程推送还没准备好', '当前安装包缺少 Android 系统推送配置，暂时收不到远程提醒。等配置完成后，再来开启就好。');
+    Alert.alert('远程提醒暂不可用', '当前版本暂不支持 Android 远程提醒。你仍可在应用内查看预警。');
     return;
   }
   if (result.status === 'unavailable' && result.reason === 'token-failed') {
-    Alert.alert('这台设备的推送凭证没取到', '可能是网络不稳，或安装包还没完成推送配置。检查网络后再试一次；也可以稍后回来开启。');
+    Alert.alert('设备注册失败', '请检查网络连接，或稍后重新开启提醒。');
     return;
   }
   if (result.status === 'unavailable') {
-    Alert.alert('当前设备暂不支持远程推送', '降雨和预警还会显示在应用内，你可以在设置里查看。');
+    Alert.alert('当前设备暂不支持远程推送', '你仍可在逐时页查看降水，在通知中心查看预警。');
     return;
   }
-  Alert.alert('推送设置这次没同步成功', '检查网络后再试一次就好，已经开启的提醒不会因此丢失。');
+  Alert.alert('通知设置同步失败', '本次更改可能尚未生效，请检查网络后重试。');
 }
 
 export function SettingsScreen() {
@@ -267,7 +267,7 @@ export function SettingsScreen() {
               first
               icon="bell"
               title="日出提醒"
-              sub="每天日出时，轻轻提醒你"
+              sub="在当地日出时提醒"
               value={s.sunriseReminderEnabled ? '已开启' : '未开启'}
               chevron
               onPress={() => router.push('/sun')}
@@ -312,7 +312,7 @@ export function SettingsScreen() {
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <SectionLabel>位置与隐私</SectionLabel>
           <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
-            <Row first icon="pin" title="使用我的位置" sub="需要时才会询问，拒绝也能手动选城市" chevron onPress={() => router.push('/permission')} />
+            <Row first icon="pin" title="使用我的位置" sub="也可以手动选择城市" chevron onPress={() => router.push('/permission')} />
             <Row icon="settings" title="隐私政策" chevron onPress={() => router.push('/privacy')} />
           </Panel>
         </View>
@@ -330,7 +330,7 @@ export function SettingsScreen() {
             <Row first icon="layers" title="关于廿四时" chevron onPress={() => router.push('/about')} />
             <Row icon="layers" title="开源许可" chevron onPress={() => router.push('/licenses')} />
             <Row icon="layers" title="服务条款" chevron onPress={() => router.push('/terms')} />
-            <Row icon="settings" title="数据说明" sub="更新时间、来源与可信度" chevron onPress={() => router.push('/debug')} />
+            <Row icon="settings" title="数据说明" sub="更新时间、空间精度与数据来源" chevron onPress={() => router.push('/debug')} />
           </Panel>
           <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>版本 {versionLabel}</T>
           <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>

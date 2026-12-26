@@ -26,7 +26,7 @@ import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataSta
 import { QuietSkeleton } from '@/features/today/Skeleton';
 import { TabHeading } from '@/components/TabHeading';
 import { SourceAttribution } from '@/components/SourceAttribution';
-import { buildWeekOutlook } from '@/lib/weekOutlook';
+import { buildWeekOutlook, temperatureRange } from '@/lib/weekOutlook';
 import { withAlpha } from '@/lib/color';
 
 export function WeekScreen() {
@@ -51,10 +51,10 @@ export function WeekScreen() {
 
   const minTemp = Math.min(...data.days.map((d) => d.min));
   const maxTemp = Math.max(...data.days.map((d) => d.max));
-  const span = maxTemp - minTemp || 1;
-  const stackedRows = fontScale > 1.25;
-  const textColumnScale = Math.min(1.2, Math.max(1, fontScale));
-  const outlook = buildWeekOutlook(data.days, data.updatedAt, data.place.tz);
+  const rowWidth = (width - 2 * layout.pageMarginList - (columns - 1) * layout.panelGap) / columns - 2 * layout.panelPadX;
+  const scale = Math.max(1, fontScale);
+  const stackedRows = rowWidth < 282 * scale || fontScale > 1.25;
+  const outlook = buildWeekOutlook(data.days, now.toISOString(), data.place.tz);
   const openAlert = (id: string) => {
     setAlertsOpen(false);
     router.push({ pathname: '/alert/[id]', params: { id } });
@@ -83,60 +83,45 @@ export function WeekScreen() {
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18 }}>
-          <TabHeading><T role="largeTitle">{data.days.length} 日预报</T></TabHeading>
+          <TabHeading><T role="largeTitle">{data.days.length ? `${data.days.length} 日预报` : '多日预报'}</T></TabHeading>
         </View>
         <AdaptiveColumns columns={columns} style={{ paddingHorizontal: layout.pageMarginList, marginTop: 14 }}>
           <AdaptiveColumn columns={columns}>
           <Panel variant="list" padded={false} style={{ paddingVertical: 6 }}>
-            {data.days.length === 0 ? <T role="note" style={{ padding: 16 }}>这几天的预报还没回来。</T> : null}
+            {data.days.length === 0 ? <T role="note" style={{ padding: 16 }}>暂无多日预报，请稍后下拉刷新。</T> : null}
             {data.days.map((d, i) => {
-              const label = dayLabel(d.date, data.updatedAt, data.place.tz);
-              const left = (d.min - minTemp) / span * 100;
-              const length = Math.max(6, (d.max - d.min) / span * 100);
+              const label = dayLabel(d.date, now.toISOString(), data.place.tz);
+              const today = label === '今天';
+              const date = d.date.slice(5, 10).replace('-', '/');
+              const { left, width: length } = temperatureRange(d.min, d.max, minTemp, maxTemp);
               const popLabel = d.pop === undefined ? '暂缺' : formatPercent(d.pop);
-              const showPop = d.pop !== undefined && d.pop >= 0.3;
-              const rangeBar = (
-                <View style={{ flex: 1, height: 6, backgroundColor: c.well, borderRadius: radius.progress, overflow: 'hidden' }}>
-                  {i === 0 ? <LinearGradient colors={[c.glow, c.tint]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: `${left}%`, width: `${Math.min(length, 100 - left)}%`, height: '100%', borderRadius: radius.progress }} /> : <View style={{ position: 'absolute', left: `${left}%`, width: `${Math.min(length, 100 - left)}%`, height: '100%', opacity: 0.55, borderRadius: radius.progress, backgroundColor: c.ink3 }} />}
+              const range = (
+                <View style={{ flex: stackedRows ? undefined : 1, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                  <T role="rowValue" tabularNums style={{ minWidth: 36 * scale, textAlign: 'right' }}>{Math.round(d.min)}°</T>
+                  <View style={{ flex: 1, height: 6, backgroundColor: c.well, borderRadius: radius.progress, overflow: 'hidden' }}>
+                    <LinearGradient colors={today ? [c.glow, c.tint] : [c.ink3, c.ink3]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                      style={{ position: 'absolute', left: `${left}%`, width: `${length}%`, height: '100%', borderRadius: radius.progress, opacity: today ? 1 : 0.65 }} />
+                  </View>
+                  <T role="rowTitle" tabularNums style={{ minWidth: 36 * scale, textAlign: 'right' }}>{Math.round(d.max)}°</T>
                 </View>
               );
-              if (stackedRows) {
-                return (
-                  <View
-                    key={d.date}
-                    accessible
-                    accessibilityLabel={`${label} ${d.text} 最低 ${Math.round(d.min)}度 最高 ${Math.round(d.max)}度 降水概率 ${popLabel}`}
-                    style={{ marginHorizontal: layout.panelPadX, paddingVertical: 10, borderTopWidth: i ? stroke.hairline : 0, borderTopColor: c.hairline }}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <T role={i === 0 ? 'rowTitleCurrent' : 'rowTitle'}>{label}</T>
-                        <T role="caption" color={c.ink2} style={{ marginTop: 2 }}>{d.text}</T>
-                      </View>
-                      <Icon name={weatherIcon[d.condition]} size={19} color={c.ink2} />
-                      <T role="rowValue" tabularNums>{Math.round(d.min)}°</T>
-                      <T role="rowTitle" tabularNums>{Math.round(d.max)}°</T>
-                    </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
-                      {rangeBar}
-                      {showPop ? <T role="caption" color={c.ink2}>降水 {popLabel}</T> : null}
-                    </View>
-                  </View>
-                );
-              }
               return (
-                <View key={d.date} accessible accessibilityLabel={`${label} ${d.text} 最低 ${Math.round(d.min)}度 最高 ${Math.round(d.max)}度 降水概率 ${popLabel}`} style={{ marginHorizontal: layout.panelPadX, minHeight: 48, paddingVertical: 6, borderTopWidth: i ? stroke.hairline : 0, borderTopColor: c.hairline, flexDirection: 'row', alignItems: 'center', gap: width < 365 ? 6 : 10 }}>
-                  <View style={{ width: 64 * textColumnScale }}>
-                    <T role={i === 0 ? 'rowTitleCurrent' : 'rowTitle'} numberOfLines={1}>{label}</T>
-                    <T role="caption" color={c.ink2} numberOfLines={1} style={{ marginTop: 2 }}>{d.text}</T>
+                <View key={d.date} accessible
+                  accessibilityLabel={`${date} ${label}，${d.text}，降水概率 ${popLabel}，最低 ${Math.round(d.min)} 度，最高 ${Math.round(d.max)} 度`}
+                  style={{ marginHorizontal: layout.panelPadX, paddingVertical: 10, borderTopWidth: i ? stroke.hairline : 0,
+                    borderTopColor: c.hairline, flexDirection: stackedRows ? 'column' : 'row', alignItems: stackedRows ? 'stretch' : 'center', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <View style={{ width: 46 * scale }}>
+                      <T role={today ? 'rowTitleCurrent' : 'rowTitle'}>{label}</T>
+                      <T role="caption" tabularNums color={c.ink2}>{date}</T>
+                    </View>
+                    <Icon name={weatherIcon[d.condition]} size={19} color={c.ink2} />
+                    <View style={stackedRows ? { flex: 1 } : { width: 72 * scale }}>
+                      <T role="rowTitle">{d.text}</T>
+                      <T role="caption" tabularNums color={c.ink2}>降水 {popLabel}</T>
+                    </View>
                   </View>
-                  <Icon name={weatherIcon[d.condition]} size={19} color={c.ink2} />
-                  {rangeBar}
-                  <T role="rowValue" tabularNums numberOfLines={1} style={{ width: 40 * textColumnScale, textAlign: 'right' }}>{Math.round(d.min)}°</T>
-                  <View style={{ width: 66 * textColumnScale, alignItems: 'flex-end' }}>
-                    <T role="rowTitle" tabularNums numberOfLines={1}>{Math.round(d.max)}°</T>
-                    {showPop ? <T role="caption" color={c.ink2} numberOfLines={1} style={{ marginTop: 1 }}>降水 {popLabel}</T> : null}
-                  </View>
+                  {range}
                 </View>
               );
             })}
@@ -144,13 +129,18 @@ export function WeekScreen() {
           </AdaptiveColumn>
           <AdaptiveColumn columns={columns}>
             {outlook ? <Panel>
-              <PanelHead title={data.days.length >= 7 ? '这一周' : `这${data.days.length}天`} />
+              <PanelHead title="天气趋势" />
               <T role="statement">{outlook.title}</T>
               <T role="note" style={{ marginTop: 6 }}>{outlook.detail}</T>
             </Panel> : null}
-            {data.days.length > 0 && (columns === 2 || data.days.length < 7) ? <Panel>
-              <PanelHead title="逐日详情" />
-              {data.days.map((d) => <T key={d.date} role="note" style={{ marginTop: 6 }}>{dayLabel(d.date, data.updatedAt, data.place.tz)} · {d.text} · {Math.round(d.min)}°–{Math.round(d.max)}°{d.pop !== undefined ? ` · 降水概率 ${formatPercent(d.pop)}` : ''}{d.uvIndexMax !== undefined ? ` · 紫外线最高 ${Math.round(d.uvIndexMax)}` : ''}</T>)}
+            {data.days.some(d => d.uvIndexMax !== undefined) ? <Panel>
+              <PanelHead title="每日紫外线指数峰值" />
+              {data.days.map(d => (
+                <View key={d.date} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }}>
+                  <T role="note" tabularNums style={{ flex: 1 }}>{dayLabel(d.date, now.toISOString(), data.place.tz)} · {d.date.slice(5).replace('-', '/')}</T>
+                  <T role="rowTitle" tabularNums>{d.uvIndexMax === undefined ? '暂缺' : Math.round(d.uvIndexMax)}</T>
+                </View>
+              ))}
             </Panel> : null}
           </AdaptiveColumn>
         </AdaptiveColumns>
@@ -159,7 +149,7 @@ export function WeekScreen() {
           <SourceAttribution data={data} prefix={formatUpdatedAt(data.updatedAt, data.place.tz, hour12)} />
         </View>
       </ScrollView>
-      <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} blurTarget={sceneRef} title="通知中心" summary={liveAlerts.length ? `${liveAlerts.length} 条` : '暂无预警'}>
+      <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} blurTarget={sceneRef} title="通知中心" summary={liveAlerts.length ? `${liveAlerts.length} 条预警` : data.place.name}>
         <View style={{ paddingHorizontal: 20 }}>
           {liveAlerts.length ? <Panel variant="list" padded={false}>
             {liveAlerts.map((item, index) => <Row
@@ -171,7 +161,7 @@ export function WeekScreen() {
               chevron
               onPress={() => openAlert(item.id)}
             />)}
-          </Panel> : <T role="note">现在没有生效中的天气预警。</T>}
+          </Panel> : <T role="note">{isError || fromSnapshot ? '暂无已保存的有效预警。请刷新天气后确认。' : '当前暂无生效的天气预警。'}</T>}
         </View>
       </Sheet>
     </View>

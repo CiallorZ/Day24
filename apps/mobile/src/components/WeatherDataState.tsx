@@ -17,11 +17,11 @@ export function WeatherErrorState({ city, onCityPress, onRetry }: { city: string
       <View style={{ flex: 1, paddingTop: insets.top }}>
         <Toolbar city={city} onCityPress={onCityPress} actions={[]} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: layout.pageMarginHero }}>
-          <T role="statement">天气暂时没取回来</T>
-          <T role="note" style={{ marginTop: 8, textAlign: 'center' }}>网络连不上天气服务，请检查网络连接或稍后重试。</T>
+          <T role="statement">暂时无法加载天气</T>
+          <T role="note" style={{ marginTop: 8, textAlign: 'center' }}>请检查网络连接，或稍后重试。</T>
         </View>
         <View style={{ paddingHorizontal: layout.pageMarginHero, paddingBottom: layout.scrollBottomInset + insets.bottom }}>
-          <PrimaryButton label="再试一次" onPress={onRetry} />
+          <PrimaryButton label="重新加载" onPress={onRetry} />
         </View>
       </View>
     </View>
@@ -40,9 +40,8 @@ export function WeatherDataState({ data, fromSnapshot, refreshFailed = false, ho
   const staleData = fromSnapshot || refreshFailed;
   if (!staleData && !freshness.stale) return null;
 
-  const message = staleData
-    ? `更新暂时没成功，先把上次的天气留在这里。${freshness.stale ? '它可能已经有变化，网络恢复后会自动再试。' : '网络恢复后会自动再试。'}`
-    : '这份天气是上次更新的，可能已经有变化。下拉可以再试一次。';
+  const status = refreshFailed ? '刷新失败 · ' : fromSnapshot ? '上次保存的天气 · ' : '';
+  const message = status + freshness.label + '。下拉可刷新。';
 
   return (
     <View style={{ marginHorizontal: layout.pageMarginList, marginTop: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.ribbon, backgroundColor: c.well }} accessibilityLiveRegion="polite">

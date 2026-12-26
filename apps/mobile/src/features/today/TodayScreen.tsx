@@ -12,10 +12,10 @@ import { useTheme } from '@/design/theme';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { font } from '@/design/typography';
 import { Icon, weatherIcon } from '@/design/icons';
-import { Panel, PanelHead, Figure, QuickActions, Row, Stamps, T } from '@/components/primitives';
+import { Panel, Figure, QuickActions, Row, Stamps, T } from '@/components/primitives';
 import { PrimaryButton, Toolbar } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
-import { Curve } from '@/components/charts';
+import { TodayCurve } from './TodayCurve';
 import { Sheet } from '@/components/chrome';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
@@ -151,9 +151,9 @@ export function TodayScreen() {
   };
   const quickActions = [
     ...(data.air ? [{ key: 'air', icon: 'air' as const, label: '空气质量', accessibilityLabel: '空气质量，查看详情', accent: data.air.aqi >= 100, onPress: scrollToAir }] : []),
-    { key: 'rain', icon: 'umbrella' as const, label: '降水详情', onPress: () => router.push('/hourly') },
+    { key: 'rain', icon: 'umbrella' as const, label: '逐时降水', onPress: () => router.push('/hourly') },
     { key: 'sun', icon: 'sunrise' as const, label: '日出日落', onPress: () => router.push('/sun') },
-    { key: 'analysis', icon: 'chart' as const, label: '分析天气', accessibilityLabel: '分析天气', onPress: () => setAnalysisOpen(true) },
+    { key: 'analysis', icon: 'chart' as const, label: '天气分析', accessibilityLabel: '天气分析', onPress: () => setAnalysisOpen(true) },
   ];
   const toolbarActions = [
     { icon: 'bell' as const, label: notificationCenterLabel(liveAlerts.length), onPress: openAlerts, color: liveAlerts.length ? accent : c.lgLabel, badge: liveAlerts.length > 0, tint: liveAlerts.length ? withAlpha(accent, 0.28) : undefined },
@@ -206,8 +206,21 @@ export function TodayScreen() {
 
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: heroToPanel }}>
           <Panel variant="hero">
-            <PanelHead title="今日气温" summary={todayLow !== undefined ? `${Math.round(todayLow)}° – ${Math.round(todayHigh.value)}°` : undefined} />
-            {todayHours.length > 0 ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={tightFold ? 82 : 96} accessibilityLabel={`今日温度曲线，最低 ${Math.round(todayLow ?? todayHigh.value)} 度，最高 ${Math.round(todayHigh.value)} 度，现在 ${Math.round(data.current.temperature)} 度。`} /> : <T role="note">今天的逐时气温还没回来。</T>}
+            {todayHours.length > 0 ? (
+              <TodayCurve
+                key={data.place.tz + todayHours[0]!.at}
+                hours={todayHours}
+                timezone={data.place.tz}
+                hour12={hour12}
+                fontScale={fontScale}
+                summary={todayLow !== undefined ? `${Math.round(todayLow)}° – ${Math.round(todayHigh.value)}°` : undefined}
+                values={temperatures}
+                nowIndex={nowIndex}
+                width={chartW}
+                height={tightFold ? 82 : 96}
+                accessibilityLabel={`今日温度曲线，最低 ${Math.round(todayLow ?? todayHigh.value)} 度，最高 ${Math.round(todayHigh.value)} 度，现在 ${Math.round(data.current.temperature)} 度。`}
+              />
+            ) : <T role="note">今日气温 · 逐时数据暂缺</T>}
             <Stamps
               items={[
                 { label: uvPlan.stampLabel, value: uvPlan.value === undefined ? '暂缺' : String(Math.round(uvPlan.value)), accent: planUvValue !== undefined && planUvValue >= 6, onPress: () => setUvOpen(true), accessibilityHint: '查看防晒建议' },
@@ -277,7 +290,7 @@ export function TodayScreen() {
         </View>
       </Sheet>
 
-      <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} blurTarget={sceneRef} title="通知中心" summary={liveAlerts.length ? `${liveAlerts.length} 条` : '暂无预警'}>
+      <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} blurTarget={sceneRef} title="通知中心" summary={liveAlerts.length ? `${liveAlerts.length} 条预警` : data.place.name}>
         <View style={{ paddingHorizontal: 20 }}>
           {liveAlerts.length ? (
             <Panel variant="list" padded={false}>
@@ -292,7 +305,7 @@ export function TodayScreen() {
               />)}
             </Panel>
           ) : (
-            <T role="note">现在没有生效中的天气预警。</T>
+            <T role="note">{isError || fromSnapshot ? '暂无已保存的有效预警。请刷新天气后确认。' : '当前暂无生效的天气预警。'}</T>
           )}
         </View>
       </Sheet>

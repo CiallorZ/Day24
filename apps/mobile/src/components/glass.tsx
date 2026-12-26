@@ -2,6 +2,7 @@
  * Liquid Glass 原语：regular / clear 两种材质，浮空 chrome 可叠加实时模糊。
  * 内容面板只合成光学层，不做实时模糊。内部保持超薄面纱，避免乳白叠层把页面洗成不通透。
  */
+import { useMotionPreference } from '@/lib/useMotionPreference';
 import { useEffect, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
   AccessibilityInfo,
@@ -19,7 +20,6 @@ import { BlurView } from 'expo-blur';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import Animated, {
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withSpring,
   type SharedValue,
@@ -245,7 +245,7 @@ export function GlassPressable({
   const leanY = useSharedValue(0);
   const touchX = useSharedValue(0);
   const touchY = useSharedValue(0);
-  const reduced = useReducedMotion();
+  const reduced = useMotionPreference();
   const { c } = useTheme();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);

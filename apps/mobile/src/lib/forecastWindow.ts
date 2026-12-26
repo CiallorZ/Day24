@@ -1,0 +1,59 @@
+import { dayLabel, formatClock, formatPercent } from './format';
+
+export function forecastWindow<T>(hours: readonly T[], nowIndex: number) {
+  const start = Math.max(0, Math.floor(nowIndex));
+  const upcoming = hours.slice(start);
+  return {
+    upcoming,
+    details: upcoming.filter((_, index) => index % 6 === 0).slice(0, 8),
+  };
+}
+
+export function forecastAxis(count: number, width: number, fontScale: number, start: string) {
+  const available = width / Math.max(1, fontScale) - (start.length > 5 ? 48 : 0);
+  const size = Math.min(count, 5, Math.floor(available / 56));
+  if (size < 2) return [];
+  // Prefer whole half-days for a full forecast, never label a nonexistent final hour.
+  const span = count % (size - 1) === 0 ? count : count - 1;
+  return Array.from({ length: size }, (_, i) => {
+    const offset = Math.min(count - 1, Math.round(i * span / (size - 1)));
+    return i === 0 ? start : '+' + offset + 'h';
+  });
+}
+
+export function forecastTime(at: string, now: Date, tz: string, hour12: boolean) {
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(at));
+  return dayLabel(date, now.toISOString(), tz) + ' ' + formatClock(at, tz, hour12);
+}
+
+export type RainHour = { at: string; pop?: number };
+
+export function rainSeries(hours: readonly RainHour[]) {
+  const values = hours.map(hour => hour.pop === undefined ? null : Math.round(hour.pop * 100));
+  let peak = -1;
+  let known = 0;
+  let low = 101;
+  values.forEach((value, i) => {
+    if (value === null) return;
+    known++;
+    low = Math.min(low, value);
+    if (peak < 0 || hours[i]!.pop! > hours[peak]!.pop!) peak = i;
+  });
+  const complete = known === values.length;
+  const flat = peak >= 0 && low === values[peak];
+  return { values, peak, known, complete, flat };
+}
+
+export function rainSummary(hours: readonly RainHour[], time: (at: string) => string, series = rainSeries(hours)) {
+  const { known, peak, flat, complete } = series;
+  if (!known) return undefined;
+  const hour = hours[peak]!;
+  const probability = formatPercent(hour.pop!);
+  if (known === 1) return time(hour.at) + ' · ' + probability;
+  if (flat) return (complete ? '各时段均为 ' : '已知时段均为 ') + probability;
+  return time(hour.at) + ' · 最高 ' + probability;
+}
+
+export function rainIndex(x: number, width: number, count: number) {
+  return Math.max(0, Math.min(count - 1, Math.floor(x * count / Math.max(1, width))));
+}

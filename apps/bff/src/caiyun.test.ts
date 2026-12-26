@@ -78,8 +78,10 @@ test('彩云风向 360 度与负角度都归一化到共享契约范围', () => 
     precipitation: [{ ...hour, value: 0, probability: 0 }, { ...hour, value: 0, probability: 0 }],
     skycon: [{ datetime: hour.datetime, value: 'CLEAR_DAY' }, { datetime: hour.datetime, value: 'CLEAR_DAY' }],
     wind: [{ datetime: hour.datetime, speed: 10, direction: 360 }, { datetime: hour.datetime, speed: 10, direction: -10 }],
+    dswrf: [{ ...hour, value: 400 }, { ...hour, value: 0 }],
     humidity: [hour, hour], cloudrate: [hour, hour], pressure: [hour, hour], visibility: [hour, hour],
   }, 'metric', 'cn');
+  assert.deepEqual(hours.map(item => item.uvIndex), [undefined, undefined]);
   assert.deepEqual(hours.map((item) => item.windDirection), [0, 350]);
   assert.equal(mapCaiyunCurrent({ ...realtime, wind: { speed: 10, direction: 360 } }, 'metric', '2026-12-22T00:00:00Z').wind.degree, 0);
 });

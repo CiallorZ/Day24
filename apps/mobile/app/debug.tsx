@@ -9,17 +9,21 @@ import { Panel, Row, T } from '@/components/primitives';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
 import { provider } from '@/data/providers';
-import { dataFreshness } from '@/lib/format';
+import { dataFreshness, formatDateTime } from '@/lib/format';
 import { useNow } from '@/lib/now';
 import { BottomSafeVeil } from '@/components/Immersive';
+
+const precisionLabels = { street: '街道级', district: '区县级', grid: '网格级' };
+const confidenceLabels = { high: '高', medium: '中等', review: '待复核', 'single-source': '单一来源', fallback: '备用来源' };
 
 export default function DebugPage() {
   const insets = useSafeAreaInsets();
   const { readingWidth: width } = useAdaptiveLayout();
   const router = useRouter();
   const now = useNow();
-  const { place } = useSettings();
+  const { place, hour12 } = useSettings();
   const { data, dataUpdatedAt, error, isFetching } = useScreen();
+  const fusion = data?.insights?.fusion;
   const freshness = data ? dataFreshness(data.updatedAt, now, data.place.tz) : null;
 
   return (
@@ -31,38 +35,38 @@ export default function DebugPage() {
         showsVerticalScrollIndicator={false}
       >
         <Toolbar back={() => router.back()} actions={[]} />
-        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}><T role="largeTitle">数据说明</T><T role="note" style={{ marginTop: 4 }}>天气来源、更新时间和融合结果，方便你反馈问题时对照。</T></View>
+        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}><T role="largeTitle">数据说明</T><T role="note" style={{ marginTop: 4 }}>查看天气何时更新，以及各来源的观测结果是否一致。</T></View>
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18, gap: layout.panelGap }}>
           <Panel variant="list" padded={false}>
-            <Row first title="数据源" value={provider.id === 'mock' ? '本地示例' : 'BFF'} />
+            <Row first title="数据源" value={provider.id === 'mock' ? '本地示例' : '在线天气服务'} />
             <Row title="位置（取整）" value={`${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`} />
             <Row title="城市时区" value={place.tz} />
             <Row title="请求状态" value={isFetching ? '刷新中' : error ? '失败' : '正常'} />
             <Row title="本地查询时间" value={dataUpdatedAt ? new Date(dataUpdatedAt).toLocaleTimeString() : '尚无'} />
           </Panel>
           <Panel variant="list" padded={false}>
-            <Row first title="数据时间" value={data?.updatedAt ?? '尚无'} />
-            <Row title="数据年龄" value={freshness ? `${freshness.ageMinutes} 分钟` : '尚无'} />
-            <Row title="数据可信度" value={data?.precision?.grade ?? '未提供'} />
+            <Row first title="城市当地更新时间" sub={data ? formatDateTime(data.updatedAt, data.place.tz, hour12) : '尚无'} />
+            <Row title="距上次更新" value={freshness ? `${freshness.ageMinutes} 分钟` : '尚无'} />
+            <Row title="空间精度" value={data?.precision ? precisionLabels[data.precision.grade] : '未提供'} />
             <Row title="温度可能偏差" value={data?.precision ? `±${data.precision.sigmaC.toFixed(1)}℃` : '未提供'} />
             <Row title="地形修正" value={data?.precision ? (data.precision.corrected ? '已应用' : '未应用') : '未提供'} />
           </Panel>
           <Panel variant="list" padded={false}>
-            <Row first title="多来源一致性" value={data?.insights?.fusion?.confidence ?? '单源或未提供'} />
+            <Row first title="多来源一致性" value={fusion ? confidenceLabels[fusion.confidence] : '未提供'} />
             <Row title="来源间温差" value={data?.insights?.fusion?.temperatureSpreadC != null ? `${data.insights.fusion.temperatureSpreadC.toFixed(1)}℃` : '未提供'} />
-            <Row title="参与温度来源" value={String(data?.insights?.fusion?.sourceCount ?? 0)} />
-            <Row title="剔除异常来源" value={String(data?.insights?.fusion?.rejectedCount ?? 0)} />
+            <Row title="参与计算的来源" value={fusion?.sourceCount?.toString() ?? '未提供'} />
+            <Row title="排除的异常来源" value={fusion?.rejectedCount?.toString() ?? '未提供'} />
           </Panel>
           {data?.insights?.sources?.length ? <Panel variant="list" padded={false}>
             {data.insights.sources.map((source, index) => <Row
               key={source.id}
               first={index === 0}
               title={source.name}
-              sub={source.detail ?? (source.status === 'unavailable' ? '不可用' : source.status === 'used' ? '主来源或独立兜底' : '参与补充与交叉校验')}
+              sub={source.detail ?? (source.status === 'unavailable' ? '不可用' : source.status === 'used' ? '提供主要天气数据' : '参与补充与交叉校验')}
               value={source.status === 'unavailable' ? '不可用' : source.status === 'used' ? '主来源' : '已接入'}
             />)}
           </Panel> : null}
-          <T role="note">这里只展示已经确认的数据；更多上游耗时信息还在接入中，不会用推测值填充。</T>
+          <T role="note">空间精度表示预报覆盖的地理范围。多来源一致性反映不同来源之间的差异。</T>
         </View>
       </ScrollView>
       <BottomSafeVeil />

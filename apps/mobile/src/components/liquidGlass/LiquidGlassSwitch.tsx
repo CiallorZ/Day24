@@ -1,7 +1,8 @@
+import { useMotionPreference } from '@/lib/useMotionPreference';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { layout, radius } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { finiteOr, lgSpring } from '@/lib/liquidGlassMotion';
@@ -20,11 +21,14 @@ export function LiquidGlassSwitch({
   accessibilityLabel?: string;
 }) {
   const { c, isDark } = useTheme();
-  const reduced = useReducedMotion();
+  const reduced = useMotionPreference();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const progress = useSharedValue(value ? 1 : 0);
   const lift = useSharedValue(0);
+  useEffect(() => {
+    if (reduced) lift.value = 0;
+  }, [lift, reduced]);
   const travel = layout.lgSwitchWidth - layout.lgSwitchHeight;
 
   useEffect(() => {

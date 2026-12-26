@@ -22,7 +22,7 @@ export default function NotFound() {
     }}>
       <Atmosphere variant="quiet" />
       <View style={{ width: '100%', maxWidth: readingWidth, alignItems: 'center', gap: layout.panelGap }}>
-        <T role="largeTitle">走丢了</T>
+        <T role="largeTitle">找不到这个页面</T>
         <Link href="/" asChild>
           <PrimaryButton label="回到今日" />
         </Link>

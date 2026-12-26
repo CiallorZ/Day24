@@ -1,7 +1,8 @@
+import { useMotionPreference } from '@/lib/useMotionPreference';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useIsFocused } from 'expo-router';
 import type { SmartInsight } from '@/lib/insights';
 import { SingleRowPanel } from './primitives';
@@ -38,7 +39,7 @@ function CarouselDot({ label, selected, onPress }: { label: string; selected: bo
 
 export function InsightCarousel({ items, onAction }: { items: SmartInsight[]; onAction: (insight: SmartInsight) => void }) {
   const { c } = useTheme();
-  const reduced = useReducedMotion();
+  const reduced = useMotionPreference();
   const focused = useIsFocused();
   const [index, setIndex] = useState(0);
   const [foreground, setForeground] = useState(true);

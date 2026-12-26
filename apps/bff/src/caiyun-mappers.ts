@@ -67,7 +67,8 @@ export function mapCaiyunHours(dto: CaiyunResponse['result']['hourly'], units: U
       feelsLike: temperature(dto.apparent_temperature[index]?.value ?? value.value, units),
       pop: rain?.probability === undefined ? undefined : Math.round(clamp(rain.probability / 100) * 1000) / 1000, precipMm: rain?.value === undefined ? undefined : amount(rain.value),
       windSpeed: speed(dto.wind[index]?.speed ?? 0, units), windDirection: dto.wind[index] ? direction(dto.wind[index].direction) : undefined,
-      uvIndex: dto.dswrf?.[index]?.value === undefined ? undefined : clamp(dto.dswrf[index]!.value / 25, 15), humidity: dto.humidity[index]?.value === undefined ? undefined : Math.round(clamp(dto.humidity[index]!.value) * 1000) / 1000, cloudCover: dto.cloudrate[index]?.value === undefined ? undefined : Math.round(clamp(dto.cloudrate[index]!.value) * 1000) / 1000,
+      // Shortwave radiation is not a UV index. Leave UVI absent.
+      humidity: dto.humidity[index]?.value === undefined ? undefined : Math.round(clamp(dto.humidity[index]!.value) * 1000) / 1000, cloudCover: dto.cloudrate[index]?.value === undefined ? undefined : Math.round(clamp(dto.cloudrate[index]!.value) * 1000) / 1000,
       visibility: dto.visibility[index]?.value === undefined ? undefined : distance(dto.visibility[index]!.value, units), pressure: dto.pressure[index]?.value === undefined ? undefined : round(dto.pressure[index]!.value / 100),
       aqi: aqi[index]?.value[scale === 'cn' ? 'chn' : 'usa'],
     };

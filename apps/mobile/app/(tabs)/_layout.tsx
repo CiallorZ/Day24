@@ -1,8 +1,8 @@
+import { useMotionPreference } from '@/lib/useMotionPreference';
 import { Tabs, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState, type ReactNode, type ComponentRef } from 'react';
 import { Animated, Easing, Platform, View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
-import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabBar, type TabKey } from '@/components/chrome';
 import { motion } from '@/design/tokens';
@@ -18,7 +18,7 @@ const KEY: Record<string, TabKey> = { index: 'today', hourly: 'hourly', week: 'w
 export default function TabsLayout() {
   const router = useRouter();
   const { c } = useTheme();
-  const reduced = useReducedMotion();
+  const reduced = useMotionPreference();
   const adaptive = useAdaptiveLayout({ navigationRail: true });
   const insets = useSafeAreaInsets();
   const [targets, setTargets] = useState<Record<string, ComponentRef<typeof View> | null>>({});

@@ -15,9 +15,11 @@ import { useTheme } from '@/design/theme';
 import { Panel, PanelHead, Row, T } from '@/components/primitives';
 import { Sheet, Toolbar } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
-import { Bars, Curve, Dial } from '@/components/charts';
+import { RainPanel } from './RainPanel';
+import { Curve, Dial } from '@/components/charts';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
+import { forecastAxis, forecastTime, forecastWindow } from '@/lib/forecastWindow';
 import { nowIndexAt, useNow } from '@/lib/now';
 import { formatClock, formatDateTime, formatPercent, formatPrecipAmount, formatTemp, formatWind } from '@/lib/format';
 import { alertLevelText } from '@/lib/alertGuidance';
@@ -32,7 +34,7 @@ import { withAlpha } from '@/lib/color';
 
 export function HourlyScreen() {
   const insets = useSafeAreaInsets();
-  const { contentWidth: width, columns, navigation } = useAdaptiveLayout({ navigationRail: true });
+  const { contentWidth: width, columns, navigation, fontScale } = useAdaptiveLayout({ navigationRail: true });
   const chartWidth = columns === 2 ? (width - layout.pageMarginList * 2 - layout.panelGap) / 2 : width - layout.pageMarginList * 2;
   const { c } = useTheme();
   const router = useRouter();
@@ -50,21 +52,19 @@ export function HourlyScreen() {
 
   const nowIndex = useMemo(() => (data ? nowIndexAt(data.hours, now) : 0), [data, now]);
   const hours = useMemo(() => data?.hours ?? [], [data?.hours]);
-  const temperatures = useMemo(() => hours.map((hour) => hour.temperature), [hours]);
+  const startIndex = Math.floor(nowIndex);
+  const { upcoming, details } = useMemo(() => forecastWindow(hours, startIndex), [hours, startIndex]);
+  const temperatures = useMemo(() => upcoming.map((hour) => hour.temperature), [upcoming]);
   if (isError && !data) return <WeatherErrorState city={placeName} onCityPress={() => router.push('/cities')} onRetry={() => void refetch()} />;
   if (isLoading || !data) return <QuietSkeleton insets={insets.top} safeBottom={layout.scrollBottomInset + insets.bottom} />;
 
   const chartW = chartWidth - layout.panelPadX * 2;
   const bottomInset = navigation === 'rail' ? layout.panelGap * 2 : layout.scrollBottomInset;
-  const labels = ['现在', '12h', '24h', '36h', `${Math.max(hours.length, 1)}h`];
-  const temperaturePeak = hours.reduce<(typeof hours)[number] | undefined>((best, hour) => !best || hour.temperature > best.temperature ? hour : best, undefined);
-  const probabilities = hours.flatMap((hour) => hour.pop === undefined ? [] : [hour.pop]);
-  const peakPop = probabilities.length ? Math.max(...probabilities) : undefined;
-  const peakAt = peakPop === undefined ? undefined : hours.find((h) => h.pop === peakPop);
-  const rainStart = Math.max(0, nowIndex);
-  const rainSamples = hours.filter((_, index) => index >= rainStart && (index - rainStart) % 4 === 0);
-  const knownRainSamples = rainSamples.filter((hour) => hour.pop !== undefined).length;
-  const windWindow = hours.slice(Math.max(0, nowIndex), Math.max(0, nowIndex) + 12);
+  const start = upcoming[0] ? formatClock(upcoming[0].at, data.place.tz, hour12) : '';
+  const labels = forecastAxis(upcoming.length, chartW, fontScale, start);
+  const localTime = (at: string) => forecastTime(at, now, data.place.tz, hour12);
+  const temperaturePeak = upcoming.reduce<(typeof hours)[number] | undefined>((best, hour) => !best || hour.temperature > best.temperature ? hour : best, undefined);
+  const windWindow = upcoming.slice(0, 12);
   const windPeak = windWindow.reduce<(typeof hours)[number] | undefined>((best, hour) => {
     if (hour.windDirection === undefined || !Number.isFinite(hour.windSpeed)) return best;
     return !best || hour.windSpeed > best.windSpeed ? hour : best;
@@ -106,40 +106,36 @@ export function HourlyScreen() {
         <AdaptiveColumns columns={columns} style={{ paddingHorizontal: layout.pageMarginList, marginTop: 14 }}>
           <AdaptiveColumn columns={columns}>
             <Panel variant="hero">
-              <PanelHead title={`未来 ${hours.length} 小时气温`} summary={temperaturePeak ? `${Math.round(temperaturePeak.temperature)}° 最高 · ${formatClock(temperaturePeak.at, data.place.tz, hour12)}` : undefined} />
+              <PanelHead title={upcoming.length ? `未来 ${upcoming.length} 小时气温` : '逐时气温'} summary={temperaturePeak ? `${localTime(temperaturePeak.at)} · 最高 ${Math.round(temperaturePeak.temperature)}°` : undefined} />
               {summary ? <T role="note" style={{ marginBottom: 10 }}>{summary}</T> : null}
-              {hours.length ? <Curve values={temperatures} nowIndex={nowIndex} width={chartW} height={96} accessibilityLabel={`未来${hours.length}小时温度，最低 ${Math.round(Math.min(...temperatures))} 度，最高 ${Math.round(Math.max(...temperatures))} 度`} /> : <T role="note">逐时气温还没回来。</T>}
+              {hours.length ? <Curve values={temperatures} nowIndex={nowIndex % 1} width={chartW} height={96} accessibilityLabel={`未来${upcoming.length}小时温度，最低 ${Math.round(Math.min(...temperatures))} 度，最高 ${Math.round(Math.max(...temperatures))} 度`} /> : <T role="note">暂无逐时气温数据。</T>}
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{labels.map((label, i) => <T key={i} role={i === 0 ? 'axisCurrent' : 'axis'}>{label}</T>)}</View>
             </Panel>
-            <Panel>
-              <PanelHead title="降水概率" summary={peakAt && peakPop !== undefined ? `${formatClock(peakAt.at, data.place.tz, hour12)} 前后 ${formatPercent(peakPop)}` : undefined} />
-              {knownRainSamples >= 2 ? <Bars values={rainSamples.map((hour) => hour.pop === undefined ? null : Math.round(hour.pop * 100))} width={chartW} height={74} nowIndex={0} labels={labels} nowLabel={0} /> : <T role="note">{hours.length ? '降水概率还不完整。' : '降水概率还没回来。'}</T>}
-              {knownRainSamples >= 2 && knownRainSamples < rainSamples.length ? <T role="note" style={{ marginTop: 8 }}>有的时段没有概率，空着的格子先不画。</T> : null}
-            </Panel>
+            <RainPanel key={data.place.tz + upcoming[0]?.at} hours={upcoming} width={chartW} labels={labels} time={localTime} />
           </AdaptiveColumn>
           <AdaptiveColumn columns={columns}>
             <Panel>
               <PanelHead
-                title={windPeak ? '接下来的风' : '当前的风'}
-                summary={windPeak ? `${formatClock(windPeak.at, data.place.tz, hour12)} 前后最强` : `当前 ${formatWind(windSpeed, data.units)}`}
+                title={windPeak ? '风力预报' : '当前风况'}
+                summary={windPeak ? `${localTime(windPeak.at)} 最强` : `当前 ${formatWind(windSpeed, data.units)}`}
               />
               <View style={{ alignItems: 'center', marginTop: 2 }}>
                 <Dial size={Math.min(chartW, 108)} direction={windDirection} label={windCompass} sublabel={formatWind(windSpeed, data.units)} />
               </View>
             </Panel>
-            <Panel variant="list" padded={false}>
-              <View style={{ paddingHorizontal: layout.panelPadX, paddingTop: layout.panelPadY }}><T role="panelTitle">每 6 小时细节</T></View>
-              {hours.filter((_, index) => index % 6 === 0).slice(0, 8).map((hour, index) => (
+            {details.length > 0 && <Panel variant="list" padded={false}>
+              <View style={{ paddingHorizontal: layout.panelPadX, paddingTop: layout.panelPadY }}><T role="panelTitle">每 6 小时预报</T></View>
+              {details.map((hour, index) => (
                 <Row
                   key={hour.at}
                   first={index === 0}
                   icon={weatherIcon[hour.condition]}
-                  title={formatClock(hour.at, data.place.tz, hour12)}
-                  sub={`${WeatherText[hour.condition]} · 降水${hour.precipMm === undefined ? '暂缺' : formatPrecipAmount(hour.precipMm, data.units)} · 湿度${hour.humidity !== undefined ? formatPercent(hour.humidity) : '暂缺'} · UV ${hour.uvIndex === undefined ? '暂缺' : Math.round(hour.uvIndex)}`}
+                  title={localTime(hour.at)}
+                  sub={`${WeatherText[hour.condition]} · 降水量 ${hour.precipMm === undefined ? '暂缺' : formatPrecipAmount(hour.precipMm, data.units)} · 湿度 ${hour.humidity !== undefined ? formatPercent(hour.humidity) : '暂缺'} · 紫外线 ${hour.uvIndex === undefined ? '暂缺' : Math.round(hour.uvIndex)}`}
                   value={formatTemp(hour.temperature, data.units)}
                 />
               ))}
-            </Panel>
+            </Panel>}
           </AdaptiveColumn>
         </AdaptiveColumns>
 
@@ -147,7 +143,7 @@ export function HourlyScreen() {
           <SourceAttribution data={data} />
         </View>
       </ScrollView>
-      <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} blurTarget={sceneRef} title="通知中心" summary={liveAlerts.length ? `${liveAlerts.length} 条` : '暂无预警'}>
+      <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} blurTarget={sceneRef} title="通知中心" summary={liveAlerts.length ? `${liveAlerts.length} 条预警` : data.place.name}>
         <View style={{ paddingHorizontal: 20 }}>
           {liveAlerts.length ? <Panel variant="list" padded={false}>
             {liveAlerts.map((item, index) => <Row
@@ -159,7 +155,7 @@ export function HourlyScreen() {
               chevron
               onPress={() => openAlert(item.id)}
             />)}
-          </Panel> : <T role="note">现在没有生效中的天气预警。</T>}
+          </Panel> : <T role="note">{isError || fromSnapshot ? '暂无已保存的有效预警。请刷新天气后确认。' : '当前暂无生效的天气预警。'}</T>}
         </View>
       </Sheet>
     </View>
