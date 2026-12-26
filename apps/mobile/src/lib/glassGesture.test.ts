@@ -4,7 +4,9 @@ import {
   segmentedIndexAfterSwipe,
   sheetDragOffset,
   sheetShouldClose,
+  sliderProgressFromValue,
   sliderProgressFromX,
+  sliderValueAfterStep,
   sliderValueFromProgress,
   switchValueAfterDrag,
 } from './glassGesture';
@@ -38,6 +40,16 @@ test('滑条与弹层拖动夹住进度并识别关闭阈值', () => {
   expect(sliderProgressFromX(50, 100)).toBe(0.5);
   expect(sliderProgressFromX(Number.NaN, 0)).toBe(0);
   expect(sliderValueFromProgress(0.25, 0, 8)).toBe(2);
+  expect(sliderProgressFromValue(4, 0, 8)).toBe(0.5);
+  expect(sliderProgressFromValue(-4, 0, 8)).toBe(0);
+  expect(sliderProgressFromValue(12, 0, 8)).toBe(1);
+  expect(sliderProgressFromValue(2, 8, 0)).toBe(0.75);
+  expect(sliderProgressFromValue(Number.NaN, 2, 2)).toBe(0);
+  expect(sliderValueAfterStep(0.5, 0, 1, 'increment')).toBeCloseTo(0.55);
+  expect(sliderValueAfterStep(0, 0, 1, 'decrement')).toBe(0);
+  expect(sliderValueAfterStep(1, 0, 1, 'increment')).toBe(1);
+  expect(sliderValueAfterStep(4, 8, 0, 'decrement', 2)).toBe(2);
+  expect(sliderValueAfterStep(Number.NaN, 2, 2, 'increment')).toBe(2);
   expect(sheetDragOffset(0, -12)).toBe(0);
   expect(sheetDragOffset(10, 20)).toBe(30);
   expect(sheetShouldClose(80, 0)).toBe(true);

@@ -13,7 +13,7 @@ import { sendUpaPush, upaConfigured } from './upa-push.js';
 import { fetchWithTimeout, isTimeoutError } from './timeout.js';
 import { EXPO_PUSH_TOKEN_PATTERN } from '@day24/contract';
 import { decryptPushToken, encryptPushToken, isEncryptedPushToken } from './push-crypto.js';
-import { kvScanLock, type ScanLock } from './push-lock.js';
+import { PUSH_SCAN_LOCK_RENEW_AFTER_MS, scanLockFor, type ScanLock } from './push-lock.js';
 
 const PUSH_SUB_PREFIX = 'push:sub:';
 const PUSH_STATE_PREFIX = 'push:state:';
@@ -404,7 +404,7 @@ async function processSubscription(
   await saveStateIfChanged(env, hash, persistedState, planned.state);
 }
 
-export async function runPushSweep(env: Env, now = new Date(), lock: ScanLock = kvScanLock(env.DAY24_CACHE)): Promise<PushSweepSummary> {
+export async function runPushSweep(env: Env, now = new Date(), lock: ScanLock = scanLockFor(env)): Promise<PushSweepSummary> {
   const held = await lock.acquire();
   if (!held) {
     const skipped = emptySummary();
@@ -412,11 +412,24 @@ export async function runPushSweep(env: Env, now = new Date(), lock: ScanLock = 
     return skipped;
   }
 
+  let lockLost = false;
+  let renewal = Promise.resolve();
+  const renew = lock.renew?.bind(lock);
+  const renewTimer = renew ? setInterval(() => {
+    renewal = renewal.then(async () => {
+      if (lockLost) return;
+      try {
+        if (!(await renew(held.owner))) lockLost = true;
+      } catch {
+        lockLost = true;
+      }
+    });
+  }, lock.renewAfterMs ?? PUSH_SCAN_LOCK_RENEW_AFTER_MS) : undefined;
+
   try {
     const keys = await listKeys(env.DAY24_CACHE, PUSH_SUB_PREFIX);
     const summary = emptySummary();
     summary.scanned = keys.length;
-    if (!keys.length) return summary;
 
     const screenFlights = new Map<string, Promise<ScreenBundle>>();
     const loadBundle: BundleLoader = (query, name) => {
@@ -431,7 +444,7 @@ export async function runPushSweep(env: Env, now = new Date(), lock: ScanLock = 
 
     let cursor = 0;
     const runner = async () => {
-      while (cursor < keys.length) {
+      while (!lockLost && cursor < keys.length) {
         const key = keys[cursor]!;
         cursor += 1;
         try {
@@ -446,8 +459,12 @@ export async function runPushSweep(env: Env, now = new Date(), lock: ScanLock = 
     };
     const workers = Array.from({ length: Math.min(SWEEP_CONCURRENCY, keys.length) }, () => runner());
     await Promise.all(workers);
+    await renewal;
+    if (lockLost) throw new Error('push scan lock lost');
     return summary;
   } finally {
+    if (renewTimer !== undefined) clearInterval(renewTimer);
+    await renewal;
     await lock.release(held.owner);
   }
 }

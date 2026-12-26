@@ -1,24 +1,24 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layout } from '@/design/tokens';
+import { useAdaptiveLayout } from '@/design/adaptive';
 import { Atmosphere } from '@/components/Atmosphere';
 import { PrimaryButton, Toolbar } from '@/components/chrome';
-import { Panel, T } from '@/components/primitives';
+import { Panel, T, TextButton } from '@/components/primitives';
 import { useSettings } from '@/data/store';
 import { locateCurrentPlace } from '@/data/location';
 import { GlassActionBar } from '@/components/Immersive';
 
 export default function PermissionPage() {
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
+  const { readingWidth: width } = useAdaptiveLayout();
   const router = useRouter();
   const addPlace = useSettings((state) => state.addPlace);
   const setLocationOptIn = useSettings((state) => state.setLocationOptIn);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const width = Math.min(windowWidth - insets.left - insets.right, layout.contentMaxWidthTablet);
 
   const locate = async () => {
     setBusy(true);
@@ -43,7 +43,7 @@ export default function PermissionPage() {
       <Atmosphere variant="quiet" />
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: layout.panelGap }}
+        contentContainerStyle={{ width, alignSelf: 'center', marginLeft: insets.left, marginRight: insets.right, paddingTop: insets.top, paddingBottom: layout.panelGap }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -60,9 +60,7 @@ export default function PermissionPage() {
       </ScrollView>
       <GlassActionBar>
         <PrimaryButton label={busy ? '正在获取位置' : '允许并定位'} icon="pin" onPress={() => { if (!busy) void locate(); }} />
-        <Pressable accessibilityRole="button" onPress={() => router.replace('/cities')} style={{ minHeight: layout.controlMinTarget, alignItems: 'center', justifyContent: 'center' }}>
-          <T role="button">手动选择城市</T>
-        </Pressable>
+        <TextButton label="手动选择城市" onPress={() => router.replace('/cities')} />
       </GlassActionBar>
     </View>
   );

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -21,6 +21,8 @@ export function LiquidGlassSwitch({
 }) {
   const { c, isDark } = useTheme();
   const reduced = useReducedMotion();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const progress = useSharedValue(value ? 1 : 0);
   const lift = useSharedValue(0);
   const travel = layout.lgSwitchWidth - layout.lgSwitchHeight;
@@ -71,7 +73,11 @@ export function LiquidGlassSwitch({
         onPressOut={() => {
           lift.value = reduced ? 0 : withSpring(0, lgSpring('release'));
         }}
-        style={[styles.hit, disabled && { opacity: 0.5 }]}
+        onHoverIn={() => setHovered(true)}
+        onHoverOut={() => setHovered(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[styles.hit, hovered && { borderColor: c.lgAccent }, focused && { borderColor: c.tint }, disabled && { opacity: 0.5 }]}
       >
         <View style={[styles.track, { backgroundColor: c.lgSwitchOff }]}>
           <Animated.View style={[styles.fill, { backgroundColor: c.lgSwitchOn }, fillStyle]} />
@@ -93,6 +99,9 @@ const styles = StyleSheet.create({
     width: layout.lgSwitchWidth,
     height: layout.lgSwitchHeight,
     justifyContent: 'center',
+    borderRadius: radius.capsule,
+    borderWidth: 2,
+    borderColor: 'transparent',
   },
   track: {
     ...StyleSheet.absoluteFill,

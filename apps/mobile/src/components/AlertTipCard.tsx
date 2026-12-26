@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,6 +24,10 @@ export function AlertTipCard({
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
+  const [openHovered, setOpenHovered] = useState(false);
+  const [openFocused, setOpenFocused] = useState(false);
+  const [dismissHovered, setDismissHovered] = useState(false);
+  const [dismissFocused, setDismissFocused] = useState(false);
   const progress = useSharedValue(reduced ? 1 : 0);
   const tone = alertTone(alert.level);
   const accent = tone === 'blue' ? c.alertBlue : tone === 'yellow' ? c.alertYellow : tone === 'orange' ? c.alertOrange : tone === 'red' ? c.alertRed : c.tint;
@@ -42,7 +46,20 @@ export function AlertTipCard({
       style={[{ position: 'absolute', left: layout.pageMarginList, right: layout.pageMarginList, top: insets.top + 56, zIndex: 24 }, style]}
     >
       <GlassSurface tone="floating" material="regular" allowBlur tint={withAlpha(accent, 0.22)} shapeRadius={radius.panel} style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
-        <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${alert.title}，打开通知中心`}>
+        <Pressable
+          onPress={onOpen}
+          accessibilityRole="button"
+          accessibilityLabel={`${alert.title}，打开通知中心`}
+          onHoverIn={() => setOpenHovered(true)}
+          onHoverOut={() => setOpenHovered(false)}
+          onFocus={() => setOpenFocused(true)}
+          onBlur={() => setOpenFocused(false)}
+          style={({ pressed }) => [
+            { borderRadius: radius.panel, borderWidth: 2, borderColor: 'transparent' },
+            (pressed || openHovered) && { backgroundColor: c.lgHighlight },
+            openFocused && { borderColor: c.tint },
+          ]}
+        >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ width: 8, height: 8, borderRadius: radius.circle, backgroundColor: accent }} />
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -54,7 +71,15 @@ export function AlertTipCard({
               accessibilityRole="button"
               accessibilityLabel="关闭预警提示"
               hitSlop={8}
-              style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(c.ink, 0.04), borderRadius: radius.circle }}
+              onHoverIn={() => setDismissHovered(true)}
+              onHoverOut={() => setDismissHovered(false)}
+              onFocus={() => setDismissFocused(true)}
+              onBlur={() => setDismissFocused(false)}
+              style={({ pressed }) => [
+                { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(c.ink, 0.04), borderRadius: radius.circle, borderWidth: 2, borderColor: 'transparent' },
+                (pressed || dismissHovered) && { backgroundColor: c.lgHighlight },
+                dismissFocused && { borderColor: c.tint },
+              ]}
             >
               <Icon name="close" size={14} color={c.ink2} />
             </Pressable>

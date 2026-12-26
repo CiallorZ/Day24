@@ -1,7 +1,8 @@
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layout } from '@/design/tokens';
+import { useAdaptiveLayout } from '@/design/adaptive';
 import { Atmosphere } from '@/components/Atmosphere';
 import { PrimaryButton } from '@/components/chrome';
 import { Panel, T } from '@/components/primitives';
@@ -10,10 +11,9 @@ import { BottomSafeVeil } from '@/components/Immersive';
 
 export default function OnboardingPage() {
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
+  const { readingWidth: width } = useAdaptiveLayout();
   const router = useRouter();
   const complete = useSettings((state) => state.completeOnboarding);
-  const width = Math.min(windowWidth - insets.left - insets.right, layout.contentMaxWidthTablet);
   const enter = () => {
     complete();
     router.replace('/');
@@ -27,6 +27,8 @@ export default function OnboardingPage() {
         contentContainerStyle={{
           width,
           alignSelf: 'center',
+          marginLeft: insets.left,
+          marginRight: insets.right,
           flexGrow: 1,
           paddingTop: insets.top + 32,
           paddingBottom: insets.bottom + layout.heroToPanelTight,

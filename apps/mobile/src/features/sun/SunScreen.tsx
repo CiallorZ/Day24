@@ -3,11 +3,12 @@
  * 详情页模板：返回圆钮 → 大数字（剩余日照）→ 弧线 → 四行事实 → sticky 主按钮。
  */
 import { useMemo, useState } from 'react';
-import { Alert, Linking, ScrollView, Share, View, useWindowDimensions } from 'react-native';
+import { Alert, Linking, ScrollView, Share, View } from 'react-native';
 import { compassZh, solarPosition } from '@day24/core';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { layout } from '@/design/tokens';
+import { useAdaptiveLayout } from '@/design/adaptive';
 import { useTheme } from '@/design/theme';
 import { Figure, Panel, PanelHead, Row, Stamps, T } from '@/components/primitives';
 import { PrimaryButton, Toolbar } from '@/components/chrome';
@@ -24,7 +25,7 @@ import { GlassActionBar } from '@/components/Immersive';
 
 export function SunScreen() {
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
+  const { readingWidth: width } = useAdaptiveLayout();
   const { c } = useTheme();
   const router = useRouter();
   const now = useNow();
@@ -42,7 +43,6 @@ export function SunScreen() {
 
   if (!data) return <View style={{ flex: 1, backgroundColor: c.canvas }} />;
 
-  const width = Math.min(windowWidth - insets.left - insets.right, layout.contentMaxWidthTablet);
   const detail = sunDetail(now, data, hour12);
   const parts = splitDuration(detail?.remainMinutes ?? 0);
   const chartW = width - layout.pageMarginList * 2 - layout.panelPadX * 2;
@@ -73,7 +73,7 @@ export function SunScreen() {
       <Atmosphere variant={detail?.phase === 'afterSunset' ? 'quiet' : 'warm'} />
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: layout.panelGap }}
+        contentContainerStyle={{ width, alignSelf: 'center', marginLeft: insets.left, marginRight: insets.right, paddingTop: insets.top, paddingBottom: layout.panelGap }}
         showsVerticalScrollIndicator={false}
       >
         <Toolbar back={() => router.back()} actions={[{ icon: 'share', label: '分享', onPress: () => void Share.share({ message: `${data.place.name} · 日出 ${formatLocalClock(data.sun.sunrise, hour12)} · 日落 ${formatLocalClock(data.sun.sunset, hour12)}` }) }]} />

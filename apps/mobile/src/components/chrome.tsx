@@ -14,6 +14,7 @@ import { layout, motion, radius, stroke, sys } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { font } from '@/design/typography';
 import { Icon, type IconName } from '@/design/icons';
+import { boundedSheetWidth, COMPONENT_MAX_WIDTH } from '@/lib/adaptiveLayout';
 import { withAlpha } from '@/lib/color';
 import { canBlurChrome, chromeBlurRadius } from '@/lib/deviceTier';
 import { select } from '@/lib/haptics';
@@ -113,6 +114,8 @@ function TabButton({ item, itemIndex, position, selected, onPress, reducedMotion
   reducedMotion: boolean;
 }) {
   const { c } = useTheme();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const pressed = useSharedValue(0);
   const animatedStyle = useAnimatedStyle(() => {
     const pos = finiteOr(position.value, itemIndex);
@@ -138,13 +141,21 @@ function TabButton({ item, itemIndex, position, selected, onPress, reducedMotion
       accessibilityLabel={`${item.label}${selected ? '，已选中' : ''}`}
       accessibilityState={{ selected }}
       onPress={onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       onPressIn={() => { pressed.value = withTiming(1, { duration: reducedMotion ? 0 : motion.duration.instant, easing: Easing.out(Easing.cubic) }); }}
       onPressOut={() => {
         pressed.value = reducedMotion
           ? withTiming(0, { duration: 0 })
           : withSpring(0, { duration: motion.duration.fast, dampingRatio: motion.tabPillDampingRatio });
       }}
-      style={styles.tabItem}
+      style={({ pressed: isPressed }) => [
+        styles.tabItem,
+        (isPressed || hovered) ? { backgroundColor: c.lgHighlight, borderRadius: radius.capsule } : null,
+        focused ? { borderWidth: 2, borderColor: c.tint, borderRadius: radius.capsule } : null,
+      ]}
     >
       <Animated.View style={[styles.tabContent, animatedStyle]}>
         <View style={styles.tabIcon}>
@@ -179,6 +190,8 @@ export function TabBar({
   const x = useSharedValue(index);
   const dragStart = useSharedValue(index);
   const settledIndex = useSharedValue(index);
+  const [searchHovered, setSearchHovered] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
   const searchPressed = useSharedValue(0);
   const reducedMotion = useReducedMotion();
   const reduceTransparency = useReduceTransparency();
@@ -280,6 +293,10 @@ export function TabBar({
       {onSearch ? (
         <Pressable
           onPress={onSearch}
+          onHoverIn={() => setSearchHovered(true)}
+          onHoverOut={() => setSearchHovered(false)}
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
           onPressIn={() => { searchPressed.value = withTiming(1, { duration: reducedMotion ? 0 : motion.duration.instant, easing: Easing.out(Easing.cubic) }); }}
           onPressOut={() => {
             searchPressed.value = reducedMotion
@@ -288,7 +305,11 @@ export function TabBar({
           }}
           accessibilityLabel="城市"
           accessibilityRole="button"
-          style={styles.detached}
+          style={[
+            styles.detached,
+            searchHovered ? { backgroundColor: c.lgHighlight } : null,
+            searchFocused ? { borderWidth: 2, borderColor: c.tint } : null,
+          ]}
         >
           <Animated.View style={searchStyle}>
             <GlassSurface tone="floating" material="clear" allowBlur style={styles.detachedCircle} blurTarget={legacyBlurTarget} externalGlass={sharedGlass}>
@@ -322,7 +343,7 @@ export function Sheet({
   const { c, isDark } = useTheme();
   const reduced = useReducedMotion();
   const reduceTransparency = useReduceTransparency();
-  const { bottom, top } = useSafeAreaInsets();
+  const { bottom, top, left, right } = useSafeAreaInsets();
   const { height, width, fontScale } = useWindowDimensions();
   const [mounted, setMounted] = useState(visible);
   const [backdropTag, setBackdropTag] = useState<number | null>(null);
@@ -331,7 +352,7 @@ export function Sheet({
   const progress = useSharedValue(visible ? 1 : 0);
   const drag = useSharedValue(0);
   const dragStart = useSharedValue(0);
-  const sheetWidth = Math.min(width - layout.pageMarginHero * 2, layout.contentMaxWidthTablet);
+  const sheetWidth = boundedSheetWidth(width, left + right + layout.pageMarginHero * 2);
   const sheetMaxHeight = Math.min(height * 0.86, height - top - layout.panelGap * 2);
   const stacked = fontScale > 1.25;
 
@@ -396,7 +417,12 @@ export function Sheet({
 
   return (
     <Modal transparent visible={mounted} animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalRoot}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.modalRoot}
+        onKeyDown={(event) => { if (event.nativeEvent.key === 'Escape') onClose(); }}
+        onAccessibilityEscape={onClose}
+      >
         <GlassBackdrop
           targetTag={nativeBackdrop ? backdropTag : null}
           dark={isDark}
@@ -416,7 +442,11 @@ export function Sheet({
         </Animated.View>
         <Animated.View
           pointerEvents="box-none"
-          style={[styles.sheetAnchor, { bottom: Math.max(bottom, layout.tabBarInsetBottom), paddingHorizontal: layout.pageMarginHero }, sheetStyle]}
+          style={[styles.sheetAnchor, {
+            bottom: Math.max(bottom, layout.tabBarInsetBottom),
+            paddingLeft: layout.pageMarginHero + left,
+            paddingRight: layout.pageMarginHero + right,
+          }, sheetStyle]}
         >
           <GlassSurface
             tone="sheet"
@@ -476,6 +506,8 @@ export function Sheet({
 export function PrimaryButton({ label, icon, onPress, disabled = false }: { label: string; icon?: IconName; onPress?: () => void; disabled?: boolean }) {
   const { c, isDark } = useTheme();
   const reduced = useReducedMotion();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const press = useSharedValue(0);
   const pressIn = () => {
     press.value = reduced ? 1 : withSpring(1, lgSpring('held'));
@@ -493,6 +525,10 @@ export function PrimaryButton({ label, icon, onPress, disabled = false }: { labe
   return (
     <Pressable
       onPress={onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       onPressIn={pressIn}
       onPressOut={pressOut}
       accessibilityRole="button"
@@ -513,12 +549,14 @@ export function PrimaryButton({ label, icon, onPress, disabled = false }: { labe
           end={{ x: 0, y: 1 }}
           style={StyleSheet.absoluteFill}
         />
+        {hovered ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.lgHighlight }]} /> : null}
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(c.markerRing, 0.34) }, shineStyle]} />
         <Animated.View style={[styles.primaryContent, labelStyle]}>
           {icon ? <Icon name={icon} size={17} color={sys.text.onGlow} /> : null}
           <Text style={[font('button'), { color: sys.text.onGlow, marginLeft: icon ? layout.lgButtonGap : 0 }]}>{label}</Text>
         </Animated.View>
       </Animated.View>
+      {focused ? <View pointerEvents="none" style={[styles.primaryFocus, { borderColor: c.tint }]} /> : null}
     </Pressable>
   );
 }
@@ -574,11 +612,11 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   tabPill: { position: 'absolute', top: 4, bottom: 4, left: 4, borderWidth: stroke.hairline, overflow: 'hidden' },
-  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', height: '100%' },
+  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', height: '100%', borderWidth: 2, borderColor: 'transparent', borderRadius: radius.capsule },
   tabContent: { alignItems: 'center', justifyContent: 'center' },
   tabIcon: { width: layout.tabGlyph, height: layout.tabGlyph },
   tabIconLayer: { alignItems: 'center', justifyContent: 'center' },
-  detached: { borderRadius: radius.circle },
+  detached: { borderRadius: radius.circle, borderWidth: 2, borderColor: 'transparent' },
   detachedCircle: {
     width: layout.tabDetachedCircle,
     height: layout.tabDetachedCircle,
@@ -633,7 +671,17 @@ const styles = StyleSheet.create({
   },
   primaryPress: {
     width: '100%',
-    alignSelf: 'stretch',
+    maxWidth: COMPONENT_MAX_WIDTH,
+    alignSelf: 'center',
+  },
+  primaryFocus: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderWidth: 2,
+    borderRadius: radius.capsule,
   },
   primary: {
     height: layout.primaryButtonHeight,

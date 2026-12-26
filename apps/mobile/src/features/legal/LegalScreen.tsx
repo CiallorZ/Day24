@@ -1,8 +1,9 @@
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layout } from '@/design/tokens';
+import { useAdaptiveLayout } from '@/design/adaptive';
 import { Panel, Row, T } from '@/components/primitives';
 import { Atmosphere } from '@/components/Atmosphere';
 import { Toolbar } from '@/components/chrome';
@@ -59,20 +60,19 @@ const pages: Record<LegalPage, { title: string; subtitle: string; sections: Arra
 
 export function LegalScreen({ page }: { page: LegalPage }) {
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
+  const { readingWidth: width } = useAdaptiveLayout();
   const router = useRouter();
   const content = pages[page];
   const version = Constants.expoConfig?.version ?? '—';
   const build = Constants.expoConfig?.android?.versionCode ?? Constants.expoConfig?.ios?.buildNumber;
   const versionLabel = build === undefined ? version : `${version} (${build})`;
-  const width = Math.min(windowWidth - insets.left - insets.right, layout.contentMaxWidthTablet);
 
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" />
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
+        contentContainerStyle={{ width, alignSelf: 'center', marginLeft: insets.left, marginRight: insets.right, paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
         showsVerticalScrollIndicator={false}
       >
         <Toolbar back={() => router.back()} actions={[]} />

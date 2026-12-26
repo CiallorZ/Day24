@@ -141,8 +141,9 @@ App 在前台时由 `setNotificationHandler` 展示通知，只有 `alert` / `al
 
 - `summary.sent` 统计的是 Expo 接收的票据数，不等于设备最终展示数；失败由后续回执发现。
 - Cron 每 5 分钟执行，并复用 300 秒屏幕缓存；上游刚更新时，预警/降雨从出现到推送最坏可能延迟约 5–10 分钟。若产品要求 60 秒级强预警 SLA，需要改为每分钟扫描 + 推送专用短缓存或接入官方预警 webhook，而不是继续放大全量轮询。
-- Cloudflare KV 非强一致，且当前没有分布式锁；cron 与手动 `/v1/push/run` 极端重叠时存在重复发送可能。订阅规模扩大后应改为队列 / Durable Object 串行化。
-- 单轮扫描并发 4，`listKeys` 最多读取 10,000 个订阅键；更大规模需要按哈希前缀分片或迁入队列。
+- R-27 的 `PUSH_SCAN_LOCK` 绑定和 `v1` 迁移随源码提供，尚未部署。绑定生效后，cron 和手动 `/v1/push/run` 通过同一个具名 `PushScanLock` 竞争 240 秒租约，重叠扫描跳过。每 80 秒续租，续租与释放校验持有者。无绑定时回退 KV，仅适合本地与测试，无法保证跨实例互斥。
+- 失锁后停止领取新订阅并报告错误，已开始的投递仍可能完成。KV 状态存在可见性延迟，不能保证每条通知只投递一次。
+- 单轮扫描并发 4，`listKeys` 按游标翻页至结束。已用 12,000 条订阅测试，规模扩大后仍须评估内存及执行时长。
 - 不提供客户端推送到达回执、打开率或按设备排查面板。
 - 公开 Worker 目前只有可选 `CLIENT_KEY` 挡扫描器，未做设备级限流；生产放量前应配合 Cloudflare 限流或 Turnstile / App Attest。
 - 小米 HyperOS / MIUI 的省电与自启动策略可能延迟后台 FCM 送达，需在 HyperOS 4 真机单独走查通知权限、通知渠道与后台到达。
@@ -153,12 +154,13 @@ App 在前台时由 `setNotificationHandler` 展示通知，只有 `alert` / `al
 
 ### 6.1 Worker
 
-生产 Worker 已部署（Version ID `860ed427-dea7-49d4-aeb5-0562851e0f84`），当前仅配置彩云密钥；以下推送与和风 JWT secrets 待配置，配置并部署本分支代码时会由 Wrangler 自动生成新的 Worker 版本：
+部署前核对目标环境的天气源、推送凭据、KV 和 Durable Object 绑定。以下为配置示例，生产启用真实推送前须设置 `PUSH_TOKEN_ENCRYPTION_KEY`。
 
 ```bash
 cd apps/bff
 
-# 必填：已有天气源与生产 KV 配置
+npx wrangler secret put PUSH_TOKEN_ENCRYPTION_KEY
+
 # 推荐：若 Expo 项目开启 Enhanced Push Security
 npx wrangler secret put EXPO_PUSH_ACCESS_TOKEN
 
@@ -177,7 +179,7 @@ npx wrangler secret put QWEATHER_PROJECT_ID
 npx wrangler secret put QWEATHER_KEY_ID
 npx wrangler secret put QWEATHER_PRIVATE_KEY_PEM
 
-# 可选：已有 CLIENT_KEY 时，App 构建需带 EXPO_PUBLIC_CLIENT_KEY
+# 仅在携带 EXPO_PUBLIC_CLIENT_KEY 的安装包已发布并覆盖目标用户后启用
 npx wrangler secret put CLIENT_KEY
 ```
 

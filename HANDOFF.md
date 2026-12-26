@@ -1,4 +1,4 @@
-# HANDOFF · 廿四时 Day24 当前状态（2026-12-24）
+# HANDOFF · 廿四时 Day24 当前状态（2026-12-26）
 
 > 这份文件就是「接手入口」。上一位工程师停在哪里、什么验证过了、下一步该动哪个文件，都在这里。
 > 设计规范看 [`DESIGN.md`](DESIGN.md)，架构看 [`docs/02`](docs/02-architecture.md)，排期看 [`docs/07`](docs/07-roadmap.md)。
@@ -8,7 +8,7 @@
 
 ## 1. 一句话现状
 
-**设计侧完成，工程侧已可运行**：当前进度以 [`docs/09-dev-plan.md`](docs/09-dev-plan.md) 为唯一真源。Android 独立 APK 曾在模拟器与实体机 `2509FPN0BC` 运行；iOS 真机仍未验收。生产 BFF 已提供多源融合、和风 5 分钟短时降水与海平面气压。Wave 3 整改在本分支，尚未合并或部署。推送凭据、`PUSH_TOKEN_ENCRYPTION_KEY` 与生产 `CLIENT_KEY` 仍未配置。
+**设计侧完成，工程侧已可运行**：当前进度以 [`docs/09-dev-plan.md`](docs/09-dev-plan.md) 为唯一真源。Android 独立 APK 曾在模拟器与实体机 `2509FPN0BC` 运行；iOS 真机仍未验收。生产 BFF 已提供多源融合、和风 5 分钟短时降水与海平面气压。新推送扫描锁和加密逻辑尚未部署。推送凭据、`PUSH_TOKEN_ENCRYPTION_KEY` 与生产 `CLIENT_KEY` 仍未配置。
 
 ---
 
@@ -19,11 +19,11 @@
 | 设计规范 | ✅ 与线上原文逐字节一致 | `DESIGN.md` |
 | 令牌（唯一真源） | ✅ 451 个变量，`--check` 通过；同时产出 CSS / TS / App 内 TS | `design/tokens.json` → `build-tokens.mjs` |
 | 可交互原型 | ✅ 三 Tab、城市与空气弹层、亮暗切换、窄屏 autoFit、零外链 | `prototype/index.html` |
-| 效果图 | ✅ 7 张（4 屏亮 + 1 屏暗 + 2 张画廊） | `mockups/` |
+| 效果图 | ✅ 手机 5 张、平板与横屏 4 张、画廊 2 张 | `mockups/` |
 | 开发文档 | ✅ 8 篇（技术路线/架构/设计系统/页面/数据层/性能/排期/发布） | `docs/` |
 | 契约 | ✅ zod，屏幕 / 推送契约均有单测 | `packages/contract` |
 | 核心算法 | ✅ 太阳位置、日出日落（含极昼极夜）、曲线数学，均有单测 | `packages/core` |
-| BFF | ✅ 多源聚合 + KV / Cache API + SWR + single-flight + 降级 + 换算 + 推送骨架；缓存键 `screen:v12` | `apps/bff` |
+| BFF | ✅ 多源聚合 + KV / Cache API + SWR + single-flight + 降级 + 换算 + 推送骨架；源码缓存键 `screen:v13` | `apps/bff` |
 | App | ✅ 代码完整；Android 模拟器与实体机曾安装运行。iOS 真机与本轮真机复测未做 | `apps/mobile` |
 | CI / 门禁 | ✅ tokens → typecheck → test → lint → perf:gate | `.github/workflows/ci.yml`、`scripts/` |
 
@@ -38,9 +38,9 @@ npm run tokens:check    # ✓ tokens 与 tokens.json 同步（含 apps/mobile/sr
 npm run typecheck       # ✓ packages/core · packages/contract · apps/bff 三个 tsc 全绿
 npm run test            # 以实际输出为准
 npm run lint            # ✓ 设计门禁通过（颜色/圆角/字号/氛围层/零外链）
-npm run perf:gate       # ✓ 一屏 17.0 KB 原始 / 3.38 KB gzip；纽约 9 预警夹具 5.21 KB gzip（预算 6 KB）
+npm run perf:gate       # ✓ 一屏 17.0 KB 原始 / 3.27 KB gzip；纽约 9 预警夹具 5.21 KB gzip（预算 6 KB）
 cd apps/mobile && pnpm exec tsc -p tsconfig.json --noEmit  # ✓ 移动端类型检查
-cd apps/mobile && npm test -- --runInBand                  # ✓ 12 suites / 47 tests
+cd apps/mobile && npm test -- --runInBand                  # ✓ 22 suites / 86 tests
 # 历史：Android 模拟器与实体机 2509FPN0BC 曾安装运行。本轮 Wave 3 未复测真机 PSS，也未跑 Maestro。
 ```
 
@@ -56,7 +56,7 @@ cd apps/mobile && npm test -- --runInBand                  # ✓ 12 suites / 47 
 
 ## 4. 下一步（按这个顺序做，不要跳）
 
-仍待：配置生产 `CLIENT_KEY` 前先发出带 `EXPO_PUBLIC_CLIENT_KEY` 的安装包；生产开启真实推送前配置 `PUSH_TOKEN_ENCRYPTION_KEY`；部署 Wave 2/3 Worker。R-02、R-12 真机浸泡、R-25、R-26 独立 preview KV、R-27、R-29、R-30 仍待外部条件。
+仍待：配置生产 `CLIENT_KEY` 前先发出带 `EXPO_PUBLIC_CLIENT_KEY` 的安装包；生产开启真实推送前配置 `PUSH_TOKEN_ENCRYPTION_KEY`；部署 Worker 并验证 R-27 的 Durable Object 迁移与互斥。R-26 已在配置中隔离预览和生产 KV。R-12 真机浸泡、R-25 真实推送、R-29 彩云签名联调与 R-30 商店渠道验收仍待完成。
 
 ### 第一步：让 App 真的跑起来（半天）
 

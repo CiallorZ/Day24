@@ -4,17 +4,17 @@
 > 视觉争议看 [`../DESIGN.md`](../DESIGN.md)；架构看 [`02-architecture.md`](02-architecture.md)；里程碑口径看 [`07-roadmap.md`](07-roadmap.md)。
 > 给 AI 代理的操作约定在 [`../AGENTS.md`](../AGENTS.md)。
 
-最后更新：2026-12-26 · GitHub README 与 Android 体验版下载入口
+最后更新：2026-12-26 · 推送扫描互斥、大屏适配、天气动效与 Liquid Glass
 
 上轮工程记录：2026-12-25 · 接手人：蕾姆 · rem/iterate-v1.3 第一轮整改（走查报告 P1/P2 代码项）
 
-产品规格 v2.0 实施进度见 [`10-product-spec-v2.md`](10-product-spec-v2.md)。`main` 基线为 PR #13 合并后（`0a42f48`，缓存键 `screen:v12`）；本轮迭代在分支 `rem/iterate-v1.3`，未合并。GitHub `v1.2.0` tag 与 Release 已发布。生产 Worker `https://day24-bff.io2oul.workers.dev` 已运行多源融合、和风中国大陆 5 分钟短时降水与海平面气压订正：2026-12-24 只读复核拉萨气压约 1016 hPa、北京短时为和风 5 分钟粒度。彩云签名认证与正式商店签名仍待完成。Wave 3 源码尚未部署生产 Worker。
+产品规格 v2.0 实施进度见 [`10-product-spec-v2.md`](10-product-spec-v2.md)。本轮基于 `main` 的 `3b298fd`，源码缓存键为 `screen:v13`。GitHub `v1.2.0` tag 与 Release 已发布。生产 Worker `https://day24-bff.io2oul.workers.dev` 已运行多源融合、和风中国大陆 5 分钟短时降水与海平面气压订正：2026-12-24 只读复核拉萨气压约 1016 hPa、北京短时为和风 5 分钟粒度。彩云签名认证已有实现和测试，待凭据联调。Android 上传签名已通过本地与 CI 构建验证，商店渠道仍待验收。Wave 3 源码尚未部署生产 Worker。
 
 多源实时进展：彩云、和风（配置 JWT 时作为辅锚）、Open-Meteo、MET Norway、NOAA NWS 与 CAMS 已接入融合链路，35 km 内新鲜 METAR 只校正当前温度、露点与风；字段级缺测、稳健融合、来源状态和降级说明见 [`18-weather-sources-fusion.md`](18-weather-sources-fusion.md)。生产 App 默认真实 BFF，Mock 仅限开发预览。
 
 远程推送进展（v1.1.0）：合约、BFF 订阅/退订/5 分钟 cron、分钟级降雨状态机、官方预警去重与升级、Expo 投递/回执清理、设置页开关和通知深链已完成；彩云套餐缺少分钟降水时由和风 5 分钟或 Open-Meteo `minutely_15` 兜底。真实系统送达仍待 EAS projectId、FCM/APNs、`EXPO_PUSH_ACCESS_TOKEN` / `PUSH_ADMIN_KEY` / `UPA_*`，详见 [`22-push-notifications.md`](22-push-notifications.md)。生产 `CLIENT_KEY` 尚未配置。
 
-当前分支：Wave 3 代码整改（R-14 / R-15 / R-23 / R-24 / R-31 / R-32）。本轮不合并、不部署生产 Worker。仍待外部事项：R-02、R-12 真机浸泡复测、R-25、R-26 独立 preview KV ID、R-27、R-29、R-30，以及生产 Worker 部署。
+本轮已完成 [HyperOS 大屏与多窗口](24-hyperos-large-screen.md) 源码适配、天气分层、玻璃交互和 [推送扫描锁](22-push-notifications.md) 的本地验证。真机与生产环境验收仍为 🚧，具体事项见 §3。
 
 ---
 
@@ -24,14 +24,14 @@
 |---|---|---|---|
 | 1 | 设计规范（`DESIGN.md`，与线上原文逐字节一致） | ✅ | `curl` diff 通过 |
 | 2 | 设计令牌（451 变量，三层 ref/sys/comp） | ✅ | `npm run tokens:check` → up to date |
-| 3 | 效果图 7 张（亮 4 屏 + 暗 1 屏 + 2 画廊） | ✅ | `python3 design/shoot.py`、`design/gallery.py` 可复现 |
+| 3 | 效果图（手机 5 张、平板与横屏 4 张、画廊 2 张） | ✅ | `python3 design/shoot.py`、`design/gallery.py` 可复现 |
 | 4 | 可交互原型（零外链、三 Tab、弹层、亮暗） | ✅ | `prototype/index.html`；Playwright 交互验收通过，`console errors: []` |
 | 5 | 开发文档 01–08 | ✅ | `docs/` |
 | 6 | 契约 `@day24/contract` | ✅ | `npm run typecheck` + 15 个契约单测 |
 | 7 | 核心算法 `@day24/core` | ✅ | 25 个单测：日出日落对天文台 ±6 min、极昼/极夜、曲线切分 |
-| 8 | BFF `apps/bff`（聚合 / 缓存 / 降级 / 换算 / 推送） | ✅ 彩云/和风/Open-Meteo/MET/NWS 与 CAMS 已接入；`main` 缓存键 `screen:v12`。Wave 3 推送加密与扫描加固尚未部署 | 生产拉萨海平面气压、和风 5 分钟短时降水已核对；`CLIENT_KEY`、`PUSH_TOKEN_ENCRYPTION_KEY` 与推送凭据仍待配置 |
-| 9 | App `apps/mobile`（9 路由 / 6 屏 / 11 组件 / 数据与通知层） | 🚧 Liquid Glass 材质与控件已接入；Android 独立 APK 曾在模拟器与实体机运行。本轮未复测真机 | `mockups/device/weather/`，`reports/perf/2026-12-21-2509FPN0BC.json` |
-| 10 | 门禁：令牌 / 类型 / 单测 / 设计约束 / 性能 | ✅ | `npm run ci` 全绿（230 tests），一屏约 3.38 KB gzip；纽约 9 预警夹具压缩后约 5.21 KB gzip |
+| 8 | BFF `apps/bff`（聚合 / 缓存 / 降级 / 换算 / 推送） | ✅ 彩云/和风/Open-Meteo/MET/NWS 与 CAMS 已接入；源码缓存键 `screen:v13`。推送加密与 Durable Object 扫描锁尚未部署 | 生产拉萨海平面气压、和风 5 分钟短时降水已核对；`CLIENT_KEY`、`PUSH_TOKEN_ENCRYPTION_KEY` 与推送凭据仍待配置 |
+| 9 | App `apps/mobile`（9 路由 / 6 屏 / 11 组件 / 数据与通知层） | 🚧 玻璃指尖高光、滑条读屏调节、天气分层及大屏布局已接入，设备端待复测 | `mockups/device/weather/`，`reports/perf/2026-12-21-2509FPN0BC.json` |
+| 10 | 门禁：令牌 / 类型 / 单测 / 设计约束 / 性能 | ✅ | 2026-12-26 `npm run ci` 全绿（256 项仓库测试），移动端 22 套 86 项 Jest；一屏约 3.27 KB gzip，纽约 9 预警夹具约 5.21 KB gzip |
 | 11 | App 图标与启动图 | ✅ 占位版 | `python3 design/make-app-icons.py` 可复现，建议发布前由设计替换 |
 | 12 | E2E 冒烟（Maestro） | 🚧 Android Maestro 已通过，iOS 真机待运行 | 首次启动、三主屏、降水切换、日出日落、城市、深色；`apps/mobile/e2e/smoke.yaml` |
 | 13 | Sentry / EAS Update / 商店素材 | ⏳ | 需账号，见 P6 |
@@ -41,9 +41,9 @@
 
 ```
 ✓ tokens up to date
-# tests 230  # pass 230  # fail 0
+# tests 256  # pass 256  # fail 0
 ✓ 设计门禁通过（0 条警告）
-✓ 一屏响应：17.0 KB 原始 / 3.38 KB gzip（预算 6 KB）
+✓ 一屏响应：17.0 KB 原始 / 3.27 KB gzip（预算 6 KB）
 ✓ 路由 8 个（推送 3），首屏请求数 = 1
 ✓ 最坏多预警响应：28.5 KB 原始 / 5.21 KB gzip（预算 6 KB）
 ✓ 性能门禁通过
@@ -52,6 +52,12 @@
 ---
 
 ## 2. 已验证 / 未验证
+
+**2026-12-26 · 走查整改与交互打磨**
+
+- ✅ R-27 在同一具名 Durable Object 中串行处理租约，验证并发竞争、过期接管、旧持有者误释放、续租成功与失败。空扫描也会报告续租失败。
+- ✅ 天气场景加入云层视差、远近雨雪、强降水速度差异和两组晴夜星光。玻璃高光由 Skia 直接读取共享值，滑条补齐边界保护和读屏增减操作。洞察卡首次展示保持完整不透明度，修复原型快捷按钮组的矩形底板。
+- ✅ `npm run ci`、移动端类型检查和 Jest 通过。因 Python 环境缺少 Playwright，本轮用本机 Edge 无头模式按截图脚本尺寸重出并查看今日亮暗、平板和横屏图。未运行 Maestro 或设备复测。
 
 **v1.2.0 版本升级与 APK 构建（2026-12-24，Release 已发布）**
 
@@ -204,6 +210,17 @@
 ## 3. 任务队列（从上往下做，别跳）
 
 > 估时单位 pd（1 人日）。每个任务都有 **验收** 与 **验证命令**，两条都过才算完成。
+
+### 走查整改跟踪（2026-12-26）
+
+- [x] R-26 确认 Wrangler 的生产与预览 KV 使用独立 ID。
+- [x] R-27 完成扫描锁、绑定与迁移配置以及本地回归测试。
+- [ ] R-27 部署后验证云端锁竞争、续租与过期接管。
+- [ ] R-02 先发布携带 `EXPO_PUBLIC_CLIENT_KEY` 的安装包并确认覆盖率，再启用 Worker 的强制校验。
+- [ ] R-12 真机 15 分钟 PSS 浸泡与动画帧时间复测。
+- [ ] R-25 配齐推送凭据和 `PUSH_TOKEN_ENCRYPTION_KEY`，验证端到端送达。
+- [ ] R-29 验证彩云签名认证的真实上游响应。
+- [ ] R-30 完成商店渠道签名、上传与升级验收。
 
 ### P0 · 让 App 真的跑起来（1 pd）— 阻塞项
 
@@ -363,4 +380,5 @@ day24-v0.1.0/
 - 2026-12-24 Wave 3 代码整改：✅ R-14 订阅键保持 SHA-256，可选 AES-256-GCM 静态加密与订阅鉴权；✅ R-15 KV 全量翻页、租约锁、8 秒超时与死信计数；✅ R-23 SO₂ 24 小时 IAQI 延伸到 500，并标明当前管道只有 1 小时读数；✅ R-24 AQI≥100 的安静空气建议与地点时区周末通勤措辞；✅ R-31 冒烟脚本去掉空气卡过期的「好」；✅ R-32 东亚/北欧权重框缘 1.5° 线性过渡。🚧 未合并、未部署生产 Worker。效果图未重出。R-02 / R-12 真机浸泡 / R-25 / R-26 / R-27 / R-29 / R-30 仍待外部条件。
 - 2026-12-25 Liquid Glass 界面重做：✅ `regular` / `clear` 材质、Skia 高光与内发光、按压放大、标签栏透镜、分段控件、开关与弹层已接到全部主屏；v1.2.1 的启动口号、通知中心、轮播提示、天气分析分享与数据源署名保持不变。🚧 真机与效果图重出仍待后续。
 - 2026-12-25 Liquid Glass 真机问题修复：✅ 标签栏 / 分段 / 开关 / 滑条 / 弹层拖动改为 worklet 安全调用，`lgSpring` 与夹取函数补 `'worklet'`，JS 回调一律 `runOnJS`，零宽与 NaN 有守卫；✅ 玻璃改为超薄面纱 + 对角镜面边缘，去掉乳白叠层；✅ `lgAccent` 等交互色改回 Day24 金棕主题。🚧 真机滑动与效果图重出仍待后续。
-- 2026-12-26 P0 审计整改（本地 `fix/p0` 分支，基于 `origin/main b484d71`，未提交/未推送）：✅ **P0-3 降水/温度单位契约**：契约明确 `mmPerHour` / `precipMm` 固定为毫米（mm/h 或 mm），BFF 和风/彩云/Open-Meteo/MET/NWS mapper 与 `weather-fusion`/`weather-semantics` 去掉 `/25.4` 与 `*25.4` 双重换算（NWS inch 上游统一转 mm），缓存前缀 `screen:v13`、客户端快照 key `day24.snapshots.v3`；客户端新增 `formatPrecipRate`/`formatPrecipAmount`（inch 2 位小数），`noticeTicker` / `weatherAnalysis` / `insights` 温度阈值与温差阈值统一先换算摄氏再比较；✅ **P0-1 固定上传签名**：`build.gradle` 支持 `DAY24_UPLOAD_*` 环境变量启用 `signingConfigs.upload`（缺省回退 debug 并 `logger.warn`），`android-apk.yml` 支持 `RELEASE_KEYSTORE_*` Secrets、输出 `signer_sha256` 并在 debug 回退时发 `::warning::`；本地已生成仓库外 keystore；`:app:assembleRelease` 真实构建出 `CN=Day24 Upload` 签名 APK（SHA-256 `802a45…9f3c`），`:app:signingReport` 验证设环境变量时 release→upload、未设时回退 debug，并对两份不同未签名包体独立 `apksigner` 签名确认证书 SHA-256 完全一致（第二次完整 `assembleRelease` 重编原生库时命中第三方 reanimated 在 Windows 260 字符路径限制，与签名配置无关）。✅ **P0-2 客户端与部署准备**：BFF base URL 去尾斜杠 + `EXPO_PUBLIC_BFF_FALLBACK_URL` 主备自动切换（网络错误/超时/5xx 切换，4xx/主动 abort 不切）；错误页文案改为「网络连不上天气服务，请检查网络连接或稍后重试」；`wrangler.toml` 写入自有域名 `[[routes]]` 注释模板。验证：`npm run ci` 全绿（249 项 node 测试）、移动端 Jest 19 套 72 项通过（`apps/mobile/package.json` 补 `modulePaths` 兼容 pnpm 隐藏提升）。🚧 外部依赖未完成：GitHub Secrets 尚未写入（需执行仓库外脚本）、生产 Worker 未部署新代码、自有域名未绑定且大陆三网直连未验证。
+- 2026-12-26 P0 审计整改（已提交并推送 `main`：`508f681`；CI 证书指纹解析修复：`3b298fd`）：✅ **P0-3 降水/温度单位契约**：契约明确 `mmPerHour` / `precipMm` 固定为毫米（mm/h 或 mm），BFF 和风/彩云/Open-Meteo/MET/NWS mapper 与 `weather-fusion`/`weather-semantics` 去掉 `/25.4` 与 `*25.4` 双重换算（NWS inch 上游统一转 mm），缓存前缀 `screen:v13`、客户端快照 key `day24.snapshots.v3`；客户端新增 `formatPrecipRate`/`formatPrecipAmount`（inch 2 位小数），`noticeTicker` / `weatherAnalysis` / `insights` 温度阈值与温差阈值统一先换算摄氏再比较；✅ **P0-1 固定上传签名**：`build.gradle` 支持 `DAY24_UPLOAD_*` 环境变量启用 `signingConfigs.upload`（缺省回退 debug 并 `logger.warn`），`android-apk.yml` 支持 `RELEASE_KEYSTORE_*` Secrets、输出 `signer_sha256` 并在 debug 回退时发 `::warning::`；本地已生成仓库外 keystore；`:app:assembleRelease` 真实构建出 `CN=Day24 Upload` 签名 APK（SHA-256 `802a45…9f3c`），`:app:signingReport` 验证设环境变量时 release→upload、未设时回退 debug，并对两份不同未签名包体独立 `apksigner` 签名确认证书 SHA-256 完全一致（第二次完整 `assembleRelease` 重编原生库时命中第三方 reanimated 在 Windows 260 字符路径限制，与签名配置无关）。✅ **P0-2 客户端与部署准备**：BFF base URL 去尾斜杠 + `EXPO_PUBLIC_BFF_FALLBACK_URL` 主备自动切换（网络错误/超时/5xx 切换，4xx/主动 abort 不切）；错误页文案改为「网络连不上天气服务，请检查网络连接或稍后重试」；`wrangler.toml` 写入自有域名 `[[routes]]` 注释模板。验证：`npm run ci` 全绿（249 项 node 测试）、移动端 Jest 19 套 72 项通过（`apps/mobile/package.json` 补 `modulePaths` 兼容 pnpm 隐藏提升）。🚧 外部依赖未完成：GitHub Secrets 已写入，Android CI 上传签名与证书指纹解析已验证、生产 Worker 未部署新代码、自有域名未绑定且大陆三网直连未验证。
+- 2026-12-26 HyperOS 大屏与多窗口源码整改：✅ 解除方向锁定并启用可调整窗口；按当前窗口、字体缩放和 Safe Area 计算布局；主 Tabs 增加 Navigation Rail，今日/逐时/预报/设置接入双栏，独立路由不再错误预留 Rail；保留三主屏挂载并暂停离屏动效；按钮、列表、分段、开关与导航补 hover/focus/pressed；弹层补系统返回、Escape、无障碍 Escape 和背景关闭。✅ 修复 Expo Manifest 插件外层包装问题，实际 prebuild 生成合法 `manifest` 且方向/多窗口配置正确；prebuild 覆盖的既有签名、资源与构建设置已备份后恢复。✅ 原型同步响应式规则，重出 5 张手机图和 4 张平板/横屏图，新增 4 图已人工查看。验证：`npm run ci` 249 项、移动端 21 套 83 项 Jest、移动端 TypeScript、`git diff --check` 全绿。🚧 未构建或安装新 APK，未执行 Maestro；旋转、折叠、分屏、浮窗、键盘/鼠标、系统手势、状态连续性、常驻内存及 iOS 设备验收均待做，不能据此宣称 HyperOS L1 全量合规。条款与边界见 [`24-hyperos-large-screen.md`](24-hyperos-large-screen.md)。本轮未提交、未推送、未部署。

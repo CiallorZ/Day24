@@ -31,7 +31,7 @@ import type { Place } from '@day24/contract';
 import { layout, motion, radius } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { font } from '@/design/typography';
-import { Panel, Row, SectionLabel, T } from '@/components/primitives';
+import { Panel, Row, SectionLabel, T, TextButton } from '@/components/primitives';
 import { Toolbar } from '@/components/chrome';
 import { GlassSurface, useReduceTransparency } from '@/components/glass';
 import { GlassBackdrop, supportsNativeBackdrop } from '@/components/GlassBackdrop';
@@ -43,6 +43,7 @@ import { provider } from '@/data/providers';
 import { Icon } from '@/design/icons';
 import { withAlpha } from '@/lib/color';
 import { canBlurChrome, chromeBlurRadius } from '@/lib/deviceTier';
+import { boundedSheetWidth } from '@/lib/adaptiveLayout';
 
 export function CitiesScreen() {
   const insets = useSafeAreaInsets();
@@ -68,9 +69,9 @@ export function CitiesScreen() {
   const back = useCallback(() => router.back(), [router]);
   const topGap = insets.top + layout.panelGapTight;
   const bottomGap = (keyboardHeight > 0 ? Math.max(keyboardHeight, insets.bottom) : Math.max(insets.bottom, layout.tabBarInsetBottom)) + layout.panelGapTight;
-  const panelWidth = Math.min(
-    windowWidth - insets.left - insets.right - layout.pageMarginList * 2,
-    layout.contentMaxWidthTablet,
+  const panelWidth = boundedSheetWidth(
+    windowWidth,
+    insets.left + insets.right + layout.pageMarginList * 2,
   );
   const panelMaxHeight = Math.max(0, windowHeight - topGap - bottomGap);
 
@@ -143,7 +144,11 @@ export function CitiesScreen() {
   }, [query]);
 
   return (
-    <View style={{ flex: 1 }}>
+    <View
+      style={{ flex: 1 }}
+      onKeyDown={(event) => { if (event.nativeEvent.key === 'Escape') close(); }}
+      onAccessibilityEscape={close}
+    >
       <GlassBackdrop
         targetTag={nativeBackdrop ? backdropTag : null}
         dark={isDark}
@@ -225,19 +230,12 @@ export function CitiesScreen() {
                     onBlur={() => setSearchFocused(false)}
                     placeholder="搜索城市或地区"
                     placeholderTextColor={c.ink2}
-                    style={[font('rowTitle'), { color: c.ink, flex: 1, marginLeft: 10, paddingVertical: 0 }]}
+                    style={[font('rowTitle'), { color: c.ink, flex: 1, minWidth: 0, minHeight: layout.controlMinTarget, marginLeft: 10, paddingVertical: 0 }]}
                     returnKeyType="search"
                     autoCorrect={false}
                   />
                   {query.length > 0 ? (
-                    <Pressable
-                      onPress={() => setQuery('')}
-                      accessibilityRole="button"
-                      accessibilityLabel="清除搜索"
-                      hitSlop={10}
-                    >
-                      <T role="caption" color={c.ink2}>清除</T>
-                    </Pressable>
+                    <TextButton label="清除" accessibilityLabel="清除搜索" onPress={() => setQuery('')} />
                   ) : null}
                 </GlassSurface>
               </View>
@@ -269,32 +267,23 @@ export function CitiesScreen() {
                       />
                       {!searching && places.length > 1 ? (
                         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 18, paddingBottom: 8, gap: 12 }}>
-                          <Pressable
+                          <TextButton
+                            label="上移"
                             onPress={() => movePlace(p.id, -1)}
                             disabled={i === 0}
-                            accessibilityRole="button"
                             accessibilityLabel={`上移 ${p.name}`}
-                            style={{ minHeight: layout.controlMinTarget, justifyContent: 'center', opacity: i === 0 ? 0.35 : 1 }}
-                          >
-                            <T role="caption" color={c.ink2}>上移</T>
-                          </Pressable>
-                          <Pressable
+                          />
+                          <TextButton
+                            label="下移"
                             onPress={() => movePlace(p.id, 1)}
                             disabled={i === places.length - 1}
-                            accessibilityRole="button"
                             accessibilityLabel={`下移 ${p.name}`}
-                            style={{ minHeight: layout.controlMinTarget, justifyContent: 'center', opacity: i === places.length - 1 ? 0.35 : 1 }}
-                          >
-                            <T role="caption" color={c.ink2}>下移</T>
-                          </Pressable>
-                          <Pressable
+                          />
+                          <TextButton
+                            label="移除"
                             onPress={() => removePlace(p.id)}
-                            accessibilityRole="button"
                             accessibilityLabel={`从常用城市中移除 ${p.name}`}
-                            style={{ minHeight: layout.controlMinTarget, justifyContent: 'center' }}
-                          >
-                            <T role="caption" color={c.ink2}>移除</T>
-                          </Pressable>
+                          />
                         </View>
                       ) : null}
                     </View>

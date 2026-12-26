@@ -4,7 +4,9 @@
  * 行里只放：星期 · 现象 · 图标 · 温度区间；明显降水只在温度右侧补充概率。
  */
 import { useRef, useState, type ComponentRef } from 'react';
-import { RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
+import { useAdaptiveLayout } from '@/design/adaptive';
+import { AdaptiveColumn, AdaptiveColumns } from '@/components/AdaptiveColumns';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -29,8 +31,7 @@ import { withAlpha } from '@/lib/color';
 
 export function WeekScreen() {
   const insets = useSafeAreaInsets();
-  const { width: windowWidth, fontScale } = useWindowDimensions();
-  const width = Math.min(windowWidth - insets.left - insets.right, layout.contentMaxWidthTablet);
+  const { contentWidth: width, columns, fontScale, navigation } = useAdaptiveLayout({ navigationRail: true });
   const { c } = useTheme();
   const router = useRouter();
   const hour12 = useSettings((state) => state.hour12);
@@ -68,7 +69,7 @@ export function WeekScreen() {
       <Atmosphere variant="quiet" condition={data.current.condition} />
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: layout.scrollBottomInset + insets.bottom }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: (navigation === 'rail' ? layout.panelGap * 2 : layout.scrollBottomInset) + insets.bottom }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.ink3} progressViewOffset={insets.top} />}
       >
@@ -83,7 +84,10 @@ export function WeekScreen() {
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18 }}>
           <TabHeading><T role="largeTitle">{data.days.length} 日预报</T></TabHeading>
-          <Panel variant="list" padded={false} style={{ marginTop: 14, paddingVertical: 6 }}>
+        </View>
+        <AdaptiveColumns columns={columns} style={{ paddingHorizontal: layout.pageMarginList, marginTop: 14 }}>
+          <AdaptiveColumn columns={columns}>
+          <Panel variant="list" padded={false} style={{ paddingVertical: 6 }}>
             {data.days.length === 0 ? <T role="note" style={{ padding: 16 }}>这几天的预报还没回来。</T> : null}
             {data.days.map((d, i) => {
               const label = dayLabel(d.date, data.updatedAt, data.place.tz);
@@ -137,22 +141,19 @@ export function WeekScreen() {
               );
             })}
           </Panel>
-        </View>
-
-        {outlook ? <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-          <Panel>
-            <PanelHead title={data.days.length >= 7 ? '这一周' : `这${data.days.length}天`} />
-            <T role="statement">{outlook.title}</T>
-            <T role="note" style={{ marginTop: 6 }}>{outlook.detail}</T>
-          </Panel>
-        </View> : null}
-
-        {data.days.length > 0 && data.days.length < 7 ? <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-          <Panel>
-            <PanelHead title="逐日详情" />
-            {data.days.map((d) => <T key={d.date} role="note" style={{ marginTop: 6 }}>{dayLabel(d.date, data.updatedAt, data.place.tz)} · {d.text} · {Math.round(d.min)}°–{Math.round(d.max)}°{d.pop !== undefined ? ` · 降水概率 ${formatPercent(d.pop)}` : ''}{d.uvIndexMax !== undefined ? ` · 紫外线最高 ${Math.round(d.uvIndexMax)}` : ''}</T>)}
-          </Panel>
-        </View> : null}
+          </AdaptiveColumn>
+          <AdaptiveColumn columns={columns}>
+            {outlook ? <Panel>
+              <PanelHead title={data.days.length >= 7 ? '这一周' : `这${data.days.length}天`} />
+              <T role="statement">{outlook.title}</T>
+              <T role="note" style={{ marginTop: 6 }}>{outlook.detail}</T>
+            </Panel> : null}
+            {data.days.length > 0 && (columns === 2 || data.days.length < 7) ? <Panel>
+              <PanelHead title="逐日详情" />
+              {data.days.map((d) => <T key={d.date} role="note" style={{ marginTop: 6 }}>{dayLabel(d.date, data.updatedAt, data.place.tz)} · {d.text} · {Math.round(d.min)}°–{Math.round(d.max)}°{d.pop !== undefined ? ` · 降水概率 ${formatPercent(d.pop)}` : ''}{d.uvIndexMax !== undefined ? ` · 紫外线最高 ${Math.round(d.uvIndexMax)}` : ''}</T>)}
+            </Panel> : null}
+          </AdaptiveColumn>
+        </AdaptiveColumns>
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 6 }}>
           <SourceAttribution data={data} prefix={formatUpdatedAt(data.updatedAt, data.place.tz, hour12)} />

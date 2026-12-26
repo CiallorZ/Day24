@@ -3,6 +3,7 @@ import { afterEach, test } from 'node:test';
 import { ROUTES, ScreenBundle, ScreenQuery, type Alert } from '@day24/contract';
 import worker from './index.js';
 import { hashPushToken, runPushSweep, subscribePush, unsubscribePush } from './push.js';
+import type { ScanLock } from './push-lock.js';
 import { screenCacheKey } from './screen-cache.js';
 import type { Env, KVNamespace } from './types.js';
 import { resetUpaAuthCache, upaSign } from './upa-push.js';
@@ -589,6 +590,72 @@ test('扫描锁占用时重叠运行会跳过，扫描抛错后仍释放锁', as
   const recovered = await runPushSweep(env);
   assert.equal(recovered.scanned, 0);
   assert.equal(recovered.skipped, 0);
+});
+
+test('扫描等待 KV 时会续租，续租失败则停止扫描并释放所有权', async () => {
+  const success = makeEnv();
+  const originalSuccessList = success.kv.list.bind(success.kv);
+  let signalRenewed!: () => void;
+  const renewed = new Promise<void>((resolve) => { signalRenewed = resolve; });
+  success.kv.list = async (options) => {
+    await renewed;
+    return originalSuccessList(options);
+  };
+  const released: string[] = [];
+  const healthyLock: ScanLock = {
+    renewAfterMs: 1,
+    async acquire() { return { owner: 'healthy-owner' }; },
+    async renew(owner) {
+      assert.equal(owner, 'healthy-owner');
+      signalRenewed();
+      return true;
+    },
+    async release(owner) { released.push(owner); },
+  };
+  const summary = await runPushSweep(success.env, new Date(), healthyLock);
+  assert.equal(summary.scanned, 0);
+  assert.deepEqual(released, ['healthy-owner']);
+
+  const lost = makeEnv();
+  lost.kv.store.set('push:sub:pending', { value: '{}' });
+  const originalLostList = lost.kv.list.bind(lost.kv);
+  let signalLost!: () => void;
+  const lostChecked = new Promise<void>((resolve) => { signalLost = resolve; });
+  lost.kv.list = async (options) => {
+    await lostChecked;
+    return originalLostList(options);
+  };
+  const lostLock: ScanLock = {
+    renewAfterMs: 1,
+    async acquire() { return { owner: 'lost-owner' }; },
+    async renew() {
+      signalLost();
+      return false;
+    },
+    async release(owner) { released.push(owner); },
+  };
+  await assert.rejects(() => runPushSweep(lost.env, new Date(), lostLock), /push scan lock lost/);
+  assert.deepEqual(released, ['healthy-owner', 'lost-owner']);
+  assert.ok(lost.kv.store.has('push:sub:pending'));
+});
+
+test('空扫描等待翻页时续租抛错也要报告锁丢失并释放', async () => {
+  const { env, kv } = makeEnv();
+  let signal!: () => void;
+  const attempted = new Promise<void>((resolve) => { signal = resolve; });
+  const list = kv.list.bind(kv);
+  kv.list = async (options) => {
+    await attempted;
+    return list(options);
+  };
+  const released: string[] = [];
+  await assert.rejects(runPushSweep(env, new Date(), {
+    renewAfterMs: 1,
+    async acquire() { return { owner: 'empty-owner' }; },
+    async renew() { signal(); throw new Error('renew unavailable'); },
+    async release(owner) { released.push(owner); },
+  }), /push scan lock lost/);
+  assert.deepEqual(released, ['empty-owner']);
 });
 
 test('推送发送超时记为失败并继续处理后续订阅', async () => {

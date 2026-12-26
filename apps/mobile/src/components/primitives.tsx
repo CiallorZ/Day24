@@ -28,6 +28,7 @@ import { withAlpha } from '@/lib/color';
 import { GlassPressable, GlassSurface } from './glass';
 import { finiteOr, lgSpring, positiveSize } from '@/lib/liquidGlassMotion';
 import { clampIndex, segmentedIndexAfterSwipe } from '@/lib/glassGesture';
+import { COMPONENT_MAX_WIDTH } from '@/lib/adaptiveLayout';
 import { tabPositionDuringGesture } from '@/lib/tabMotion';
 
 /* ============================ Text ============================ */
@@ -266,6 +267,8 @@ export type RowProps = {
 /** 行：54pt 单行 / 66pt 带副行；分隔线 0.5pt、左缩进 60、最后一行不画 */
 export function Row({ icon, title, sub, value, current, past, chevron, onPress, first }: RowProps) {
   const { c } = useTheme();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const iconColor = current ? c.tint : past ? c.ink3 : c.ink2;
   const body = (
     <View style={[styles.row, { minHeight: sub ? layout.rowDouble : layout.rowSingle }]}>
@@ -304,11 +307,16 @@ export function Row({ icon, title, sub, value, current, past, chevron, onPress, 
   return (
     <Pressable
       onPress={onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       accessibilityRole="button"
       accessibilityLabel={[title, sub, value].filter(Boolean).join('，')}
       style={({ pressed }) => [
-        { borderRadius: (sub ? layout.rowDouble : layout.rowSingle) * layout.lgRowRadiusScale },
-        pressed ? { backgroundColor: c.lgHighlight, opacity: 1 } : null,
+        { borderRadius: (sub ? layout.rowDouble : layout.rowSingle) * layout.lgRowRadiusScale, borderWidth: 2, borderColor: 'transparent' },
+        pressed || hovered ? { backgroundColor: c.lgHighlight, opacity: 1 } : null,
+        focused ? { borderWidth: 2, borderColor: c.tint } : null,
       ]}
     >
       {body}
@@ -318,9 +326,68 @@ export function Row({ icon, title, sub, value, current, past, chevron, onPress, 
 
 
 
+export function TextButton({ label, onPress, accessibilityLabel, disabled = false }: {
+  label: string;
+  onPress: () => void;
+  accessibilityLabel?: string;
+  disabled?: boolean;
+}) {
+  const { c } = useTheme();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={({ pressed }) => [
+        styles.textButton,
+        (pressed || hovered) && { backgroundColor: c.lgHighlight },
+        focused && { borderColor: c.tint },
+        disabled && { opacity: motion.pressDisabledOpacity },
+      ]}
+    >
+      <T role="button" color={c.ink}>{label}</T>
+    </Pressable>
+  );
+}
+
 /* ============================ Stamps ============================ */
 
 type StampItem = { label: string; value: string; accent?: boolean; onPress?: () => void; accessibilityHint?: string };
+
+function StampButton({ item, trailing, children }: { item: StampItem; trailing: boolean; children: ReactNode }) {
+  const { c } = useTheme();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${item.label} ${item.value}`}
+      accessibilityHint={item.accessibilityHint}
+      hitSlop={10}
+      onPress={item.onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={({ pressed }) => [
+        { alignItems: trailing ? 'flex-end' : 'flex-start', borderRadius: radius.tile, borderWidth: 2, borderColor: 'transparent' },
+        (pressed || hovered) && { backgroundColor: c.lgHighlight },
+        pressed && { opacity: motion.pressOpacity },
+        focused && { borderColor: c.tint },
+      ]}
+    >
+      {children}
+    </Pressable>
+  );
+}
 
 /** 印章：首列左、末列右、中间列居中；两列时左一右一。带 onPress 的项可点按。 */
 export function Stamps({ items }: { items: StampItem[] }) {
@@ -341,16 +408,7 @@ export function Stamps({ items }: { items: StampItem[] }) {
         return (
           <View key={it.label} style={[{ flex: 1, minWidth: 0 }, items.length > 2 && i > 0 && !trailing && { alignItems: 'center' }, trailing && { alignItems: 'flex-end' }]}>
             {it.onPress ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${it.label} ${it.value}`}
-                accessibilityHint={it.accessibilityHint}
-                hitSlop={10}
-                onPress={it.onPress}
-                style={({ pressed }) => [{ alignItems: trailing ? 'flex-end' : 'flex-start' }, pressed && { opacity: motion.pressOpacity }]}
-              >
-                {content}
-              </Pressable>
+              <StampButton item={it} trailing={trailing}>{content}</StampButton>
             ) : content}
           </View>
         );
@@ -360,6 +418,35 @@ export function Stamps({ items }: { items: StampItem[] }) {
 }
 
 /* ============================ Segmented ============================ */
+
+function SegmentedOption({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const { c } = useTheme();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={({ pressed }) => [
+        styles.segmentItem,
+        (pressed || hovered) && { backgroundColor: c.lgHighlight },
+        pressed && { opacity: motion.pressOpacity },
+        focused && { borderColor: c.tint },
+      ]}
+    >
+      <Text style={[font(selected ? 'segmentedSelected' : 'segmented'), { color: selected ? c.lgAccent : c.ink2, textAlign: 'center' }]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 
 export function Segmented<T extends string>({
   items,
@@ -422,17 +509,7 @@ export function Segmented<T extends string>({
             ]}
           />
           {items.map((it) => (
-            <Pressable
-              key={it.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: it.key === value }}
-              style={({ pressed }) => [styles.segmentItem, pressed && { opacity: 0.3 }]}
-              onPress={() => onChange(it.key)}
-            >
-              <Text style={[font(it.key === value ? 'segmentedSelected' : 'segmented'), { color: it.key === value ? c.lgAccent : c.ink2, textAlign: 'center' }]}>
-                {it.label}
-              </Text>
-            </Pressable>
+            <SegmentedOption key={it.key} label={it.label} selected={it.key === value} onPress={() => onChange(it.key)} />
           ))}
         </View>
       </View>
@@ -448,10 +525,14 @@ export function QuickActions({
   items: Array<{ key: string; icon: IconName; label: string; accessibilityLabel?: string; accent?: boolean; onPress?: () => void }>;
 }) {
   const { c } = useTheme();
-  const { width, fontScale } = useWindowDimensions();
-  const twoColumns = width < 345 || fontScale > 1.25;
+  const { fontScale } = useWindowDimensions();
+  const [availableWidth, setAvailableWidth] = useState(0);
+  const twoColumns = (availableWidth > 0 && availableWidth < 345) || fontScale > 1.25;
   return (
-    <View style={[styles.qaRow, twoColumns && { flexWrap: 'wrap' }]}>
+    <View
+      onLayout={(event) => setAvailableWidth(event.nativeEvent.layout.width)}
+      style={[styles.qaRow, twoColumns && { flexWrap: 'wrap' }]}
+    >
       {items.map((it) => (
         <GlassPressable
           key={it.key}
@@ -559,8 +640,9 @@ const styles = StyleSheet.create({
   },
   segmentHost: { width: '100%' },
   segmentPill: { position: 'absolute', top: 2, bottom: 2, left: 2, overflow: 'hidden', borderWidth: stroke.hairline },
-  segmentItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 5, paddingHorizontal: 4 },
-  qaRow: { flexDirection: 'row', gap: 10 },
+  segmentItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 5, paddingHorizontal: 4, borderRadius: radius.capsule, borderWidth: 2, borderColor: 'transparent' },
+  textButton: { minHeight: layout.controlMinTarget, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: radius.capsule, borderWidth: 2, borderColor: 'transparent' },
+  qaRow: { flexDirection: 'row', gap: 10, width: '100%', maxWidth: COMPONENT_MAX_WIDTH, alignSelf: 'center' },
   qaTileWrap: { flex: 1, minWidth: 0 },
   qaTileWrapTwo: { flexBasis: '46%', flexGrow: 1, minWidth: 0 },
   qaTile: {

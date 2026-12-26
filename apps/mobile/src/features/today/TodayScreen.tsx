@@ -3,12 +3,13 @@
  * 首屏突出当前气温、天气场景和通知中心，后续空气与生活信息向下展开。
  */
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layout } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
+import { useAdaptiveLayout } from '@/design/adaptive';
 import { font } from '@/design/typography';
 import { Icon, weatherIcon } from '@/design/icons';
 import { Panel, PanelHead, Figure, QuickActions, Row, Stamps, T } from '@/components/primitives';
@@ -44,10 +45,9 @@ import { withAlpha } from '@/lib/color';
 export function TodayScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
-  const width = Math.min(windowWidth - insets.left - insets.right, layout.contentMaxWidthTablet);
+  const { contentWidth: width, availableHeight, columns, fontScale, navigation } = useAdaptiveLayout({ navigationRail: true });
   const compact = width < 365;
-  const tightFold = windowHeight - insets.top - insets.bottom < 865;
+  const tightFold = availableHeight < 865;
   const sectionGap = layout.panelGap;
   const heroToPanel = tightFold ? layout.heroToPanelTight : layout.heroToPanel;
   const { c } = useTheme();
@@ -91,6 +91,7 @@ export function TodayScreen() {
   }
 
   const chartW = width - layout.pageMarginHero * 2 - layout.panelPadX * 2;
+  const detailWidth = columns === 2 ? (width - layout.panelGap) / 2 : width;
   const today = data.days[0];
   const todayHigh = resolveTodayHigh({
     dailyMax: today?.max,
@@ -168,9 +169,10 @@ export function TodayScreen() {
         maxItemsInRecyclePool={0}
         keyExtractor={(item) => item}
         getItemType={(item) => item}
-        renderItem={({ item }) => <WeatherDetailCard kind={item} data={data} width={width} hour12={hour12} aqiScale={aqiScale} />}
+        renderItem={({ item }) => <WeatherDetailCard kind={item} data={data} width={detailWidth} hour12={hour12} aqiScale={aqiScale} />}
         style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: layout.scrollBottomInset + insets.bottom }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: (navigation === 'rail' ? layout.panelGap : layout.scrollBottomInset) + insets.bottom }}
+        numColumns={columns}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.ink3} progressViewOffset={insets.top} />}
         ListHeaderComponent={<>

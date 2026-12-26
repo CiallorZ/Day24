@@ -5,6 +5,7 @@
  */
 import { memo, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
+import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import {
   Canvas,
   Circle,
@@ -36,20 +37,18 @@ export const LiquidGlassOptics = memo(function LiquidGlassOptics({
   height,
   radius,
   material = 'regular',
-  tint,
-  glow = 0,
-  touchX = 0,
-  touchY = 0,
+  glow,
+  touchX,
+  touchY,
   sheet = false,
 }: {
   width: number;
   height: number;
   radius: number;
   material?: LiquidGlassMaterial;
-  tint?: string;
-  glow?: number;
-  touchX?: number;
-  touchY?: number;
+  glow?: SharedValue<number>;
+  touchX?: SharedValue<number>;
+  touchY?: SharedValue<number>;
   sheet?: boolean;
 }) {
   const { c, isDark } = useTheme();
@@ -66,14 +65,14 @@ export const LiquidGlassOptics = memo(function LiquidGlassOptics({
     chromaCool: colorToRgb01(isDark ? c.ridge : c.mist),
   }), [c.glow, c.markerRing, c.mist, c.ridge, isDark, material, radius, safeH, safeW, sheet]);
 
-  if (safeW <= 1 || safeH <= 1) return null;
   const r = Math.min(Math.max(0, finiteOr(radius, 0)), safeW / 2, safeH / 2);
   const shorter = Math.min(safeW, safeH);
   const specR = specularRadius(shorter);
-  const glowX = finiteOr(touchX, safeW * 0.5);
-  const glowY = finiteOr(touchY, safeH * 0.5);
-  const glowAmt = Math.max(0, finiteOr(glow, 0));
+  const glowX = useDerivedValue(() => touchX ? finiteOr(touchX.value, safeW * 0.5) : safeW * 0.5, [safeW, touchX]);
+  const glowY = useDerivedValue(() => touchY ? finiteOr(touchY.value, safeH * 0.5) : safeH * 0.5, [safeH, touchY]);
+  const glowCenter = useDerivedValue(() => vec(glowX.value, glowY.value), [glowX, glowY]);
 
+  if (safeW <= 1 || safeH <= 1) return null;
   return (
     <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, { width: safeW, height: safeH }]}>
       {glassEffect ? (
@@ -100,15 +99,12 @@ export const LiquidGlassOptics = memo(function LiquidGlassOptics({
           </RoundedRect>
         </>
       )}
-      {tint ? (
-        <RoundedRect x={0} y={0} width={safeW} height={safeH} r={r} color={tint} />
-      ) : null}
-      {glowAmt > 0.01 ? (
-        <Circle cx={glowX} cy={glowY} r={specR}>
+      {glow ? (
+        <Circle cx={glowX} cy={glowY} r={specR} opacity={glow}>
           <RadialGradient
-            c={vec(glowX, glowY)}
+            c={glowCenter}
             r={Math.max(1, specR)}
-            colors={[withAlpha(c.lgAccent, (isDark ? 0.22 : 0.28) * glowAmt), withAlpha(c.lgAccent, 0)]}
+            colors={[withAlpha(c.lgAccent, isDark ? 0.22 : 0.28), withAlpha(c.lgAccent, 0)]}
           />
         </Circle>
       ) : null}

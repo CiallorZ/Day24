@@ -90,7 +90,6 @@ export function GlassSurface({
   const reduceTransparency = useReduceTransparency();
   const resolved = materialForTone(tone, material);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [glowState, setGlowState] = useState({ glow: 0, x: 0, y: 0 });
   const fill = resolved === 'clear' ? c.lgClear : c.lgRegular;
   const iosNativeGlass = !reduceTransparency && !externalGlass && allowBlur && Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
   const nativeBlur = !reduceTransparency && !externalGlass && !iosNativeGlass && allowBlur && (
@@ -124,28 +123,15 @@ export function GlassSurface({
     />
   ) : null;
 
-  useEffect(() => {
-    if (!glow) return;
-    const id = setInterval(() => {
-      setGlowState({
-        glow: finiteOr(glow.value, 0),
-        x: finiteOr(touchX?.value ?? size.width * 0.5, size.width * 0.5),
-        y: finiteOr(touchY?.value ?? size.height * 0.5, size.height * 0.5),
-      });
-    }, 32);
-    return () => clearInterval(id);
-  }, [glow, size.height, size.width, touchX, touchY]);
-
   const optics = !reduceTransparency ? (
     <LiquidGlassOptics
       width={size.width}
       height={size.height}
       radius={shapeRadius}
       material={resolved}
-      tint={tint}
-      glow={glow ? glowState.glow : 0}
-      touchX={glowState.x}
-      touchY={glowState.y}
+      glow={glow}
+      touchX={touchX}
+      touchY={touchY}
       sheet={tone === 'sheet'}
     />
   ) : null;
@@ -260,6 +246,9 @@ export function GlassPressable({
   const touchX = useSharedValue(0);
   const touchY = useSharedValue(0);
   const reduced = useReducedMotion();
+  const { c } = useTheme();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [side, setSide] = useState<number>(layout.lgButtonHeight);
   const grow = pressScaleForSize(side);
 
@@ -292,6 +281,10 @@ export function GlassPressable({
   return (
     <Pressable
       onPress={onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       onPressIn={pressIn}
       onPressOut={pressOut}
       onTouchMove={(event) => {
@@ -318,7 +311,7 @@ export function GlassPressable({
         <GlassSurface
           tone={tone}
           material={material}
-          tint={tint}
+          tint={tint ?? (hovered ? c.lgHighlight : undefined)}
           allowBlur={allowBlur}
           blurTarget={blurTarget}
           shapeRadius={shapeRadius}
@@ -329,6 +322,7 @@ export function GlassPressable({
         >
           <Animated.View style={[style, labelStyle]}>{children}</Animated.View>
         </GlassSurface>
+        {focused ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 2, borderColor: c.tint, borderRadius: shapeRadius }]} /> : null}
       </Animated.View>
     </Pressable>
   );

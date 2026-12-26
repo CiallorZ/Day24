@@ -1,7 +1,8 @@
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layout } from '@/design/tokens';
+import { useAdaptiveLayout } from '@/design/adaptive';
 import { Atmosphere } from '@/components/Atmosphere';
 import { Toolbar } from '@/components/chrome';
 import { Panel, Row, T } from '@/components/primitives';
@@ -14,20 +15,19 @@ import { BottomSafeVeil } from '@/components/Immersive';
 
 export default function DebugPage() {
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
+  const { readingWidth: width } = useAdaptiveLayout();
   const router = useRouter();
   const now = useNow();
   const { place } = useSettings();
   const { data, dataUpdatedAt, error, isFetching } = useScreen();
   const freshness = data ? dataFreshness(data.updatedAt, now, data.place.tz) : null;
-  const width = Math.min(windowWidth - insets.left - insets.right, layout.contentMaxWidthTablet);
 
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" />
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
+        contentContainerStyle={{ width, alignSelf: 'center', marginLeft: insets.left, marginRight: insets.right, paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
         showsVerticalScrollIndicator={false}
       >
         <Toolbar back={() => router.back()} actions={[]} />

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layout, radius } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { withAlpha } from '@/lib/color';
+import { boundedWidth } from '@/lib/adaptiveLayout';
 import { GlassSurface } from './glass';
 
 /** 状态栏与天气画布融合，不再铺一层顶栏遮罩。保留空组件以免旧引用回潮。 */
@@ -33,7 +34,7 @@ export function GlassActionBar({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const widthAvailable = width - insets.left - insets.right - layout.pageMarginHero * 2;
-  const barWidth = Math.min(widthAvailable, layout.contentMaxWidthTablet);
+  const barWidth = boundedWidth(widthAvailable);
   return (
     <View
       pointerEvents="box-none"

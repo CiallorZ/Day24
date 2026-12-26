@@ -16,8 +16,26 @@ export interface KVNamespace {
   delete?(key: string): Promise<void>;
   list?(options?: KVListOptions): Promise<KVListResult>;
 }
+export interface DurableObjectStorage {
+  get<T>(key: string): Promise<T | undefined>;
+  put<T>(key: string, value: T): Promise<void>;
+  delete(key: string): Promise<boolean>;
+}
+export interface DurableObjectState {
+  storage: DurableObjectStorage;
+  blockConcurrencyWhile<T>(callback: () => Promise<T>): Promise<T>;
+}
+export interface DurableObjectStub {
+  fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
+}
+export interface DurableObjectNamespace {
+  idFromName(name: string): unknown;
+  get(id: unknown): DurableObjectStub;
+}
 export interface Env {
   DAY24_CACHE: KVNamespace;
+  /** 生产扫描锁；缺省时仅供本地/测试回退到非原子的 KV 租约。 */
+  PUSH_SCAN_LOCK?: DurableObjectNamespace;
   QWEATHER_API_HOST: string;
   /** 控制台设置页的开发者 ID，JWT 的 iss。 */
   QWEATHER_DEVELOPER_ID?: string;

@@ -2,12 +2,14 @@
  * 设置：只放真正影响观感与读数的开关。规范要求「克制」—— 没有主题皮肤、没有字体选择。
  */
 import { useSyncExternalStore, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
-import { layout, radius } from '@/design/tokens';
+import { layout, motion, radius } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
+import { useAdaptiveLayout } from '@/design/adaptive';
+import { AdaptiveColumn, AdaptiveColumns } from '@/components/AdaptiveColumns';
 import { Panel, Row, SectionLabel, Segmented, T } from '@/components/primitives';
 import { Toolbar } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
@@ -26,6 +28,51 @@ import { BottomSafeVeil } from '@/components/Immersive';
 import { LiquidGlassSwitch } from '@/components/liquidGlass';
 
 const PREVIEW_WEATHERS: Array<WeatherCode | 'auto'> = ['auto', 'clear', 'clearNight', 'partlyCloudy', 'cloudy', 'overcast', 'fog', 'drizzle', 'rain', 'thunder', 'snow', 'sleet', 'windy', 'haze', 'dust', 'heavyRain', 'heavySnow'];
+
+function WeatherPreviewButton({ weather, selected, onPress }: {
+  weather: WeatherCode | 'auto';
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { c } = useTheme();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const label = weather === 'auto' ? '自动' : weather === 'clearNight' ? '晴夜' : WeatherText[weather];
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityLabel={`预览${label}`}
+      accessibilityState={{ checked: selected }}
+      onPress={onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={({ pressed }) => [
+        {
+          width: weather === 'auto' ? '100%' : '22%',
+          flexGrow: 1,
+          minHeight: layout.controlMinTarget,
+          paddingVertical: 10,
+          borderRadius: radius.tile,
+          borderWidth: 2,
+          borderColor: 'transparent',
+          alignItems: 'center',
+          gap: 5,
+          backgroundColor: selected ? c.well : c.glass,
+          flexDirection: weather === 'auto' ? 'row' : 'column',
+          justifyContent: 'center',
+        },
+        (pressed || hovered) && { backgroundColor: c.lgHighlight },
+        pressed && { opacity: motion.pressOpacity },
+        focused && { borderColor: c.tint },
+      ]}
+    >
+      <Icon name={weather === 'auto' ? 'clock' : weatherIcon[weather]} size={22} color={selected ? c.tint : c.ink2} />
+      <T role="caption" color={selected ? c.tint : c.ink}>{label}</T>
+    </Pressable>
+  );
+}
 
 function pushStatusNote(status: PushStatusSnapshot): string {
   if (status.status === 'syncing') return '正在同步通知设置，请稍等片刻。';
@@ -74,7 +121,7 @@ function showPushFailure(result: PushSyncResult): void {
 
 export function SettingsScreen() {
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
+  const { contentWidth: width, columns } = useAdaptiveLayout();
   const router = useRouter();
   const { c } = useTheme();
   const s = useSettings();
@@ -83,8 +130,6 @@ export function SettingsScreen() {
   const version = Constants.expoConfig?.version ?? '—';
   const build = Constants.expoConfig?.android?.versionCode ?? Constants.expoConfig?.ios?.buildNumber;
   const versionLabel = build === undefined ? version : `${version} (${build})`;
-  const width = Math.min(windowWidth - insets.left - insets.right, layout.contentMaxWidthTablet);
-
   const togglePush = async (kind: 'rain' | 'alerts', enabled: boolean) => {
     if (pushBusy) return;
     const rain = kind === 'rain' ? enabled : s.pushRainEnabled;
@@ -115,7 +160,7 @@ export function SettingsScreen() {
       <Atmosphere variant="quiet" />
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
+        contentContainerStyle={{ width, alignSelf: 'center', marginLeft: insets.left, marginRight: insets.right, paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
         showsVerticalScrollIndicator={false}
       >
         <Toolbar back={() => router.back()} actions={[]} />
@@ -127,6 +172,8 @@ export function SettingsScreen() {
           </T>
         </View>
 
+        <AdaptiveColumns columns={columns}>
+          <AdaptiveColumn columns={columns}>
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18 }}>
           <SectionLabel>外观</SectionLabel>
           <Panel style={{ marginTop: 6 }}>
@@ -147,14 +194,14 @@ export function SettingsScreen() {
             <Panel style={{ marginTop: 6 }}>
               <T role="note" style={{ marginBottom: 12 }}>选择一种本地示例天气，返回今日查看动态场景。</T>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {PREVIEW_WEATHERS.map((weather) => {
-                  const selected = s.mockWeather === weather;
-                  const label = weather === 'auto' ? '自动' : weather === 'clearNight' ? '晴夜' : WeatherText[weather];
-                  return <Pressable key={weather} accessibilityRole="radio" accessibilityLabel={`预览${label}`} accessibilityState={{ checked: selected }} onPress={() => { s.setMockWeather(weather); router.navigate('/'); }} style={({ pressed }) => [{ width: weather === 'auto' ? '100%' : '22%', flexGrow: 1, paddingVertical: 10, borderRadius: radius.tile, alignItems: 'center', gap: 5, backgroundColor: selected ? c.well : c.glass, flexDirection: weather === 'auto' ? 'row' : 'column', justifyContent: 'center' }, pressed && { opacity: 0.7 }]}>
-                    <Icon name={weather === 'auto' ? 'clock' : weatherIcon[weather]} size={22} color={selected ? c.tint : c.ink2} />
-                    <T role="caption" color={selected ? c.tint : c.ink}>{label}</T>
-                  </Pressable>;
-                })}
+                {PREVIEW_WEATHERS.map((weather) => (
+                  <WeatherPreviewButton
+                    key={weather}
+                    weather={weather}
+                    selected={s.mockWeather === weather}
+                    onPress={() => { s.setMockWeather(weather); router.navigate('/'); }}
+                  />
+                ))}
               </View>
             </Panel>
         </View> : null}
@@ -211,6 +258,8 @@ export function SettingsScreen() {
           </Panel>
         </View>
 
+          </AdaptiveColumn>
+          <AdaptiveColumn columns={columns}>
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <SectionLabel>提醒</SectionLabel>
           <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
@@ -288,6 +337,8 @@ export function SettingsScreen() {
             天气预报，不必热闹。
           </T>
         </View>
+          </AdaptiveColumn>
+        </AdaptiveColumns>
       </ScrollView>
       <BottomSafeVeil />
     </View>

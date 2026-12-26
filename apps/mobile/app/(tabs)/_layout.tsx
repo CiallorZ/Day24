@@ -3,11 +3,14 @@ import { useCallback, useMemo, useState, type ReactNode, type ComponentRef } fro
 import { Animated, Easing, Platform, View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
 import { useReducedMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabBar, type TabKey } from '@/components/chrome';
 import { motion } from '@/design/tokens';
 import { canBlurChrome } from '@/lib/deviceTier';
 import { useTheme } from '@/design/theme';
 import { SceneTargetSync } from '@/components/SceneCapture';
+import { NavigationRail } from '@/components/NavigationRail';
+import { useAdaptiveLayout } from '@/design/adaptive';
 
 const ROUTE: Record<TabKey, string> = { today: 'index', hourly: 'hourly', week: 'week' };
 const KEY: Record<string, TabKey> = { index: 'today', hourly: 'hourly', week: 'week' };
@@ -16,6 +19,8 @@ export default function TabsLayout() {
   const router = useRouter();
   const { c } = useTheme();
   const reduced = useReducedMotion();
+  const adaptive = useAdaptiveLayout({ navigationRail: true });
+  const insets = useSafeAreaInsets();
   const [targets, setTargets] = useState<Record<string, ComponentRef<typeof View> | null>>({});
   const register = useCallback((name: string, target: ComponentRef<typeof View> | null) => {
     setTargets(previous => previous[name] === target ? previous : { ...previous, [name]: target });
@@ -34,26 +39,39 @@ export default function TabsLayout() {
       },
     }),
   }), []);
-  // 离屏 Tab 不再保持 Skia / 动效：稳定态内存优先，切回时再挂载曲线。
-  const keepEffects = false;
+  // 保留离屏路由与 ScrollView：旋转、切屏和 Tab 往返都不能丢失浏览位置。
+  const keepEffects = true;
   return (
     <Tabs
-      detachInactiveScreens
+      detachInactiveScreens={false}
       screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'shift', ...(reduced ? {} : sceneTransition), sceneStyle: { backgroundColor: c.canvas } }}
-      screenLayout={({ route, children }) => <TabScene name={route.name} register={register}>{children}</TabScene>}
-      // 自绘标签栏：浮空胶囊 + 分离圆钮，系统的 tabBar 无法做出这个形状
+      screenLayout={({ route, children }) => (
+        <View style={{
+          flex: 1,
+          marginLeft: adaptive.railWidth,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        }}>
+          <TabScene name={route.name} register={register}>{children}</TabScene>
+        </View>
+      )}
+      // 手机/小窗使用底部 Dock；平板、展开折叠屏和大横屏使用 Navigation Rail。
       tabBar={({ state, navigateToTab }) => {
         const routeName = state.routes[state.index]?.name ?? 'index';
+        const changeTab = (key: TabKey) => {
+          const route = state.routes.find((item) => item.name === ROUTE[key]);
+          if (route) navigateToTab(route.key);
+        };
+        if (adaptive.navigation === 'rail') {
+          return <NavigationRail value={KEY[routeName] ?? 'today'} onChange={changeTab} onSearch={() => router.push('/cities')} onSettings={() => router.push('/settings')} />;
+        }
         return (
           <>
             <SceneTargetSync target={targets[routeName] ?? null} />
             <TabBar
               value={KEY[routeName] ?? 'today'}
               blurTarget={blurTargets[routeName]}
-              onChange={(k) => {
-                const route = state.routes.find((item) => item.name === ROUTE[k]);
-                if (route) navigateToTab(route.key);
-              }}
+              onChange={changeTab}
               onSearch={() => router.push('/cities')}
             />
           </>

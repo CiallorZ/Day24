@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useIsFocused } from 'expo-router';
 import { motion, radius } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { shouldRotateNotices, type NoticeItem } from '@/lib/noticeTicker';
@@ -9,6 +10,7 @@ import { T } from './primitives';
 export function NoticeTicker({ items }: { items: NoticeItem[] }) {
   const { c } = useTheme();
   const reduced = useReducedMotion();
+  const focused = useIsFocused();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const resumeAt = useRef(0);
@@ -21,13 +23,13 @@ export function NoticeTicker({ items }: { items: NoticeItem[] }) {
   }, [items.map((item) => item.id).join('|')]);
 
   useEffect(() => {
-    if (!rotate || paused) return;
+    if (!rotate || paused || !focused) return;
     const timer = setInterval(() => {
       if (Date.now() < resumeAt.current) return;
       setIndex((value) => (value + 1) % items.length);
     }, 5200);
     return () => clearInterval(timer);
-  }, [items.length, paused, rotate]);
+  }, [focused, items.length, paused, rotate]);
 
   useEffect(() => {
     progress.value = reduced ? 1 : 0;
@@ -48,6 +50,8 @@ export function NoticeTicker({ items }: { items: NoticeItem[] }) {
         resumeAt.current = Date.now() + 12_000;
       }}
       onPressOut={() => setPaused(false)}
+      onHoverIn={() => setPaused(true)}
+      onHoverOut={() => setPaused(false)}
       accessibilityRole="text"
       accessibilityLabel={items.map((item) => item.text).join('。')}
     >

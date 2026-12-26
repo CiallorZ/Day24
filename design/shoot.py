@@ -27,6 +27,10 @@ JOBS = [
     ("week",   "shot-week-light",   "index.html?theme=light&screen=week&ui=0",   460, 940, 3),
     ("sun",    "shot-sun-light",    "index.html?theme=light&screen=sun&ui=0",    460, 940, 3),
     ("dark",   "shot-today-dark",   "index.html?theme=dark&screen=today&ui=0",   460, 940, 3),
+    ("tablet-today",  "shot-tablet-today-light",  "index.html?theme=light&screen=today&ui=0&width=1280&height=800",   1360, 880, 1),
+    ("tablet-hourly", "shot-tablet-hourly-light", "index.html?theme=light&screen=hourly&ui=0&width=1280&height=800",  1360, 880, 1),
+    ("tablet-week",   "shot-tablet-week-light",   "index.html?theme=light&screen=week&ui=0&width=1280&height=800",    1360, 880, 1),
+    ("landscape",     "shot-landscape-today-light", "index.html?theme=light&screen=today&ui=0&width=852&height=393",   920, 470, 2),
 ]
 
 

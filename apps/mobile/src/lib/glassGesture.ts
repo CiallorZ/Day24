@@ -16,6 +16,15 @@ export function sliderProgressFromX(x: number, width: number): number {
   return Math.max(0, Math.min(1, finiteOr(x, 0) / positiveSize(width, 1)));
 }
 
+export function sliderProgressFromValue(value: number, min: number, max: number): number {
+  'worklet';
+  const lo = finiteOr(min, 0);
+  const hi = finiteOr(max, 1);
+  const span = hi - lo;
+  if (Math.abs(span) < 0.0001) return 0;
+  return Math.max(0, Math.min(1, (finiteOr(value, lo) - lo) / span));
+}
+
 export function sliderValueFromProgress(progress: number, min: number, max: number): number {
   'worklet';
   const lo = finiteOr(min, 0);
@@ -23,6 +32,25 @@ export function sliderValueFromProgress(progress: number, min: number, max: numb
   const span = hi - lo;
   const t = Math.max(0, Math.min(1, finiteOr(progress, 0)));
   return lo + t * span;
+}
+
+export function sliderValueAfterStep(
+  current: number,
+  min: number,
+  max: number,
+  direction: 'increment' | 'decrement',
+  step?: number,
+): number {
+  'worklet';
+  const first = finiteOr(min, 0);
+  const second = finiteOr(max, 1);
+  const lower = Math.min(first, second);
+  const upper = Math.max(first, second);
+  const defaultStep = (upper - lower) / 20 || 1;
+  const magnitude = Math.abs(finiteOr(step ?? Number.NaN, defaultStep)) || defaultStep;
+  const safeCurrent = Math.max(lower, Math.min(upper, finiteOr(current, lower)));
+  const next = safeCurrent + (direction === 'increment' ? magnitude : -magnitude);
+  return Math.max(lower, Math.min(upper, next));
 }
 
 export function switchValueAfterDrag(translationX: number, current: boolean, threshold = 12): boolean {

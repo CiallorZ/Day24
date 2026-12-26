@@ -20,6 +20,15 @@ binding = "DAY24_CACHE"
 id = "7f2ac6bcf80f45838093966a88ffed61"
 preview_id = "93759ed086de41b4887ed9f337c8bae7"
 
+# 生产推送扫描的跨 isolate 严格互斥；无绑定的本地/测试环境才回退到 KV 租约。
+[[durable_objects.bindings]]
+name = "PUSH_SCAN_LOCK"
+class_name = "PushScanLock"
+
+[[migrations]]
+tag = "v1"
+new_classes = ["PushScanLock"]
+
 # secrets（不要写进这里）：
 #   wrangler secret put QWEATHER_API_HOST
 #   wrangler secret put QWEATHER_DEVELOPER_ID

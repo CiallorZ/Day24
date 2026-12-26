@@ -18,6 +18,8 @@ import { pushSubscribeAccepted } from './push-auth.js';
 import { allowRefresh, requestIp } from './refresh-limit.js';
 import { compactScreenBundle, findAlert } from './alert-payload.js';
 
+export { PushScanLock } from './push-lock.js';
+
 /* ---------------- 小工具 ---------------- */
 
 const CORS = {
