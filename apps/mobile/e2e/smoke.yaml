@@ -46,15 +46,17 @@ appId: app.day24.mobile
 - tapOn: "日出日落"
 - assertVisible: "太阳路径"
 - assertVisible: "每天日出提醒我"
+- assertVisible: "按当前城市日出时间提醒你，随时可以关闭。"
 - assertVisible: "蓝调时刻"
 - tapOn: "每天日出提醒我"
 - tapOn:
     text: "Allow|允许"
     optional: true
 - assertVisible: "关闭日出提醒"
-- assertVisible: ".*已安排未来 14 次.*"
+- assertVisible: "已安排未来 14 次日出提醒"
 - tapOn: "关闭日出提醒"
 - assertVisible: "每天日出提醒我"
+- assertVisible: "按当前城市日出时间提醒你，随时可以关闭。"
 - takeScreenshot: e2e/screens/04-sun
 - tapOn: "返回"
 

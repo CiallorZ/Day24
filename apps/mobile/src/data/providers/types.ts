@@ -21,5 +21,5 @@ export interface WeatherProvider {
   readonly id: 'mock' | 'bff';
   getScreen(req: ScreenRequest): Promise<ScreenBundle>;
   search(query: string, signal?: AbortSignal): Promise<Place[]>;
-  getAlert?(req: ScreenRequest & { id: string }): Promise<Alert>;
+  getAlert?(req: ScreenRequest & { id: string }): Promise<Alert | null>;
 }

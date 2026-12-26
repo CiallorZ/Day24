@@ -1,6 +1,6 @@
 /**
  * 日出日落（docs/04 §5）
- * 详情页模板：返回圆钮 → 大数字（剩余日照）→ 弧线 → 四行事实 → sticky 主按钮。
+ * 详情页模板：返回圆钮 → 大数字（剩余日照）→ 弧线 → 四行事实 → 底部玻璃提醒栏。
  */
 import { useMemo, useState } from 'react';
 import { Alert, Linking, ScrollView, Share, View } from 'react-native';
@@ -15,12 +15,11 @@ import { PrimaryButton, Toolbar } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { SunArc } from '@/components/charts';
 import { useScreen } from '@/data/queries';
-import { splitDuration, formatDateTime, formatDuration, formatLocalClock } from '@/lib/format';
+import { splitDuration, formatDuration, formatLocalClock } from '@/lib/format';
 import { progressOfDay, useNow } from '@/lib/now';
 import { sunDetail } from '@/lib/sunDetail';
 import { useSettings } from '@/data/store';
 import { syncSunriseReminder } from '@/data/sunriseNotifications';
-import { upcomingSunrises } from '@/lib/sunriseReminders';
 import { GlassActionBar } from '@/components/Immersive';
 
 export function SunScreen() {
@@ -57,7 +56,6 @@ export function SunScreen() {
   const chartW = width - layout.pageMarginList * 2 - layout.panelPadX * 2;
   const polar = data.sun.polar !== 'none';
   const position = solarPosition(now, data.place.lat, data.place.lon);
-  const nextSunrise = upcomingSunrises(now, place, 1)[0];
   const toggleReminder = async () => {
     setReminderBusy(true);
     try {
@@ -127,10 +125,14 @@ export function SunScreen() {
           label={polar ? '这里今天没有日出提醒' : reminderBusy ? '正在设置…' : reminderEnabled ? '关闭日出提醒' : '每天日出提醒我'}
           icon="bell"
           disabled={polar || reminderBusy}
+          accessibilityRole="togglebutton"
+          accessibilityState={{ checked: reminderEnabled, disabled: polar || reminderBusy }}
           onPress={() => void toggleReminder()}
         />
         <T role="caption" color={c.ink2} style={{ marginTop: 8, textAlign: 'center' }}>
-          {reminderEnabled && nextSunrise ? `最近 ${formatDateTime(nextSunrise.toISOString(), place.tz, hour12)} · 已安排未来 14 次` : '按当前城市的日出时间提醒你，随时可以关掉。'}
+          {polar
+            ? (data.sun.polar === 'midnightSun' ? '极昼期间没有日出，暂时无法安排提醒。' : '极夜期间没有日出，暂时无法安排提醒。')
+            : reminderEnabled ? '已安排未来 14 次日出提醒' : '按当前城市日出时间提醒你，随时可以关闭。'}
         </T>
       </GlassActionBar>
     </View>

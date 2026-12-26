@@ -327,10 +327,10 @@ export function SettingsScreen() {
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <SectionLabel>关于</SectionLabel>
           <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
-            <Row first icon="layers" title="关于廿四时" chevron onPress={() => router.push('/about')} />
-            <Row icon="layers" title="开源许可" chevron onPress={() => router.push('/licenses')} />
-            <Row icon="layers" title="服务条款" chevron onPress={() => router.push('/terms')} />
-            <Row icon="settings" title="数据说明" sub="更新时间、空间精度与数据来源" chevron onPress={() => router.push('/debug')} />
+            <Row first icon="info" title="关于廿四时" chevron onPress={() => router.push('/about')} />
+            <Row icon="book" title="开源许可" chevron onPress={() => router.push('/licenses')} />
+            <Row icon="file" title="服务条款" chevron onPress={() => router.push('/terms')} />
+            <Row icon="layers" title="数据说明" sub="更新时间、空间精度与数据来源" chevron onPress={() => router.push('/debug')} />
           </Panel>
           <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>版本 {versionLabel}</T>
           <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>

@@ -85,7 +85,12 @@ export const bffProvider: WeatherProvider = {
       name: place.name,
       id,
     });
-    return Alert.parse(await getJson(`${ROUTES.alert}?${q}`, signal));
+    try {
+      return Alert.parse(await getJson(`${ROUTES.alert}?${q}`, signal));
+    } catch (error) {
+      if (error instanceof BffHttpError && error.status === 404) return null;
+      throw error;
+    }
   },
   async search(query: string, signal?: AbortSignal) {
     const res = (await getJson(`${ROUTES.search}?q=${encodeURIComponent(query)}`, signal)) as { places?: Place[] };

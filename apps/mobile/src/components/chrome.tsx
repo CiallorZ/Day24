@@ -504,7 +504,21 @@ export function Sheet({
 
 /* ---------------- 主按钮 ---------------- */
 
-export function PrimaryButton({ label, icon, onPress, disabled = false }: { label: string; icon?: IconName; onPress?: () => void; disabled?: boolean }) {
+export function PrimaryButton({
+  label,
+  icon,
+  onPress,
+  disabled = false,
+  accessibilityRole = 'button',
+  accessibilityState,
+}: {
+  label: string;
+  icon?: IconName;
+  onPress?: () => void;
+  disabled?: boolean;
+  accessibilityRole?: 'button' | 'togglebutton';
+  accessibilityState?: ViewProps['accessibilityState'];
+}) {
   const { c, isDark } = useTheme();
   const reduced = useMotionPreference();
   const [hovered, setHovered] = useState(false);
@@ -532,8 +546,8 @@ export function PrimaryButton({ label, icon, onPress, disabled = false }: { labe
       onBlur={() => setFocused(false)}
       onPressIn={pressIn}
       onPressOut={pressOut}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
+      accessibilityRole={accessibilityRole}
+      accessibilityState={{ ...(accessibilityState ?? {}), disabled: disabled || Boolean(accessibilityState?.disabled) }}
       disabled={disabled}
       style={styles.primaryPress}
     >

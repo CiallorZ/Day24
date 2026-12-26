@@ -9,7 +9,8 @@ import { Panel, Row, T } from '@/components/primitives';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
 import { provider } from '@/data/providers';
-import { dataFreshness, formatDateTime } from '@/lib/format';
+import { deviceTimeZone } from '@/data/location';
+import { dataFreshness, formatClock, formatDateTime } from '@/lib/format';
 import { useNow } from '@/lib/now';
 import { BottomSafeVeil } from '@/components/Immersive';
 
@@ -24,7 +25,7 @@ export default function DebugPage() {
   const { place, hour12 } = useSettings();
   const { data, dataUpdatedAt, error, isFetching } = useScreen();
   const fusion = data?.insights?.fusion;
-  const freshness = data ? dataFreshness(data.updatedAt, now, data.place.tz) : null;
+  const freshness = data ? dataFreshness(data.updatedAt, now, data.place.tz, hour12) : null;
 
   return (
     <View style={{ flex: 1 }}>
@@ -42,7 +43,7 @@ export default function DebugPage() {
             <Row title="位置（取整）" value={`${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`} />
             <Row title="城市时区" value={place.tz} />
             <Row title="请求状态" value={isFetching ? '刷新中' : error ? '失败' : '正常'} />
-            <Row title="本地查询时间" value={dataUpdatedAt ? new Date(dataUpdatedAt).toLocaleTimeString() : '尚无'} />
+            <Row title="本地查询时间" value={dataUpdatedAt ? formatClock(new Date(dataUpdatedAt), deviceTimeZone(), hour12) : '尚无'} />
           </Panel>
           <Panel variant="list" padded={false}>
             <Row first title="城市当地更新时间" sub={data ? formatDateTime(data.updatedAt, data.place.tz, hour12) : '尚无'} />

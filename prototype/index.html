@@ -816,6 +816,7 @@ body.view-gallery{padding:40px}
 .smart-dot[aria-current="true"]{width:14px;background:var(--ref-tint)}
 /* ---------- quick actions + tiles ---------- */
 .qa{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.d.is-compact .qa{grid-template-columns:repeat(2,1fr)}
 .qa .tile{
   height:76px;border-radius:var(--radius-tile);
   background:linear-gradient(155deg,color-mix(in srgb,var(--ref-marker-ring) 52%,transparent),color-mix(in srgb,var(--ref-marker-ring) 8%,transparent) 46%,color-mix(in srgb,var(--ref-ink) 3%,transparent)),color-mix(in srgb,var(--ref-marker-ring) 64%,transparent);
@@ -882,8 +883,9 @@ body.view-gallery{padding:40px}
 }
 .tabwrap::before{
   content:"";position:absolute;left:0;right:0;bottom:0;height:118px;z-index:0;pointer-events:none;
-  background:linear-gradient(180deg,transparent 0%,color-mix(in srgb,var(--ref-canvas) 90%,transparent) 46%,color-mix(in srgb,var(--ref-canvas) 99%,transparent) 70%,var(--ref-canvas) 100%);
+  background:linear-gradient(180deg,transparent 0%,color-mix(in srgb,var(--ref-canvas) 28%,transparent) 46%,color-mix(in srgb,var(--ref-canvas) 46%,transparent) 70%,color-mix(in srgb,var(--ref-canvas) 46%,transparent) 100%);
 }
+.d.is-short-landscape .tabwrap::before{height:96px}
 .tabwrap > *{position:relative;z-index:1}
 .tabwrap.is-hidden{opacity:0;transform:translateY(14px);pointer-events:none}
 .tabbar{
@@ -969,10 +971,15 @@ body.view-gallery{padding:40px}
   box-shadow:inset 0 .5px 0 rgba(255,255,255,.85),0 8px 22px rgba(242,201,122,.30);
 }
 
-.btn-primary--pinned{position:sticky;bottom:20px;margin-top:6px}
 .btn-primary:disabled{opacity:.55;cursor:default}
 .btn-primary.is-enabled{background:var(--ref-well);color:var(--sys-text-primary);box-shadow:inset 0 .5px 0 var(--ref-rim)}
-.scr[data-screen="sun"]{padding-bottom:24px}
+.d.is-sun-active{display:flex;flex-direction:column}
+.d.is-sun-active .stage{position:relative;inset:auto;margin-top:56px;flex:1;min-height:0}
+.d.is-sun-active .scr[data-screen="sun"]{inset:0;padding-bottom:var(--layout-panel-gap)}
+.sun-action{position:relative;z-index:20;display:none;flex:0 0 auto;justify-content:center;padding:12px 20px 28px}
+.d.is-sun-active .sun-action{display:flex}
+.sun-action-bar{width:min(100%,var(--layout-content-max-width-tablet));display:flex;flex-direction:column;gap:8px}
+.sun-action-note{font-size:var(--type-note-size);line-height:1.35;color:var(--sys-text-secondary);text-align:center}
 
 /* ---------- press feedback ---------- */
 .hit{transition:transform .16s var(--motion-easing-spring),opacity .16s}
@@ -1115,7 +1122,7 @@ const APP = {
   hourlyPop:   [0,0,0,0,0,0,5,5,10,10,15,20,30,40,55,70,78,72,60,45,30,20,10,5],
   /* 逐时天气现象 */
   hourlyIcon: ['moon','moon','moon','moon','moon','cloud-sun','cloud-sun','cloud-sun','cloud-sun','cloud-sun','sun','sun','cloud-sun','cloud-sun','cloud','thunder','thunder','rain','rain','cloud','cloud','cloud-sun','moon','moon'],
-  nowIndex: 9.68,           /* 09:41 */
+  nowIndex: 9.68,           /* fallback; sample data updates this from updatedAt */
   week: [
     { d: '今天', text: '雷阵雨', ic: 'thunder', min: 26, max: 32 },
     { d: '周日', text: '雨',      ic: 'rain',    min: 25, max: 30 },
@@ -2607,6 +2614,46 @@ const CAIYUN_SAMPLE = {
 };
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const hh = (i) => pad(Math.round(i) % 24) + ':00';
+function appNow() {
+  const raw = APP.sample?.updatedAt;
+  const parsed = raw ? new Date(raw) : new Date();
+  return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+}
+function appClock(timeZone = APP.sample?.place?.tz ?? 'Asia/Shanghai') {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+  }).formatToParts(appNow());
+  const pick = (type) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const hour = pick('hour');
+  const minute = pick('minute');
+  const second = pick('second');
+  return {
+    hour,
+    minute,
+    second,
+    minutes: hour * 60 + minute + second / 60,
+    text: pad(hour) + ':' + pad(minute)
+  };
+}
+function clockMinutes(value) {
+  if (!value || !String(value).includes(':')) return undefined;
+  const [hour, minute] = String(value).split(':').map(Number);
+  return Number.isFinite(hour) && Number.isFinite(minute) ? hour * 60 + minute : undefined;
+}
+function hourIndexAt(hours, now) {
+  if (!Array.isArray(hours) || !hours.length) return 0;
+  const time = now.getTime();
+  for (let i = 0; i < hours.length - 1; i++) {
+    const start = new Date(hours[i].at).getTime();
+    const end = new Date(hours[i + 1].at).getTime();
+    if (time >= start && time < end) return i + (time - start) / (end - start || 1);
+  }
+  return time < new Date(hours[0].at).getTime() ? 0 : hours.length - 1;
+}
+function durationParts(minutes) {
+  const total = Math.max(0, Math.round(minutes));
+  return { hours: Math.floor(total / 60), minutes: total % 60 };
+}
 const icon = (name, size = 20, extra = '') => '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ' + extra + '>' + ICONS[name] + '</svg>';
 
 /* ---------- 2. icons (2pt stroke, 24 grid, line only) ------------------- */
@@ -2636,7 +2683,10 @@ const ICONS = {
   settings: '<circle cx="12" cy="12" r="3.1"/><path d="M12 3.4v2.2M12 18.4v2.2M3.4 12h2.2M18.4 12h2.2M5.9 5.9l1.6 1.6M16.5 16.5l1.6 1.6M18.1 5.9l-1.6 1.6M7.5 16.5l-1.6 1.6"/>',
   umbrella: '<path d="M3.4 12a8.6 8.6 0 0 1 17.2 0z"/><path d="M12 12v6.2a2.2 2.2 0 0 0 4.4 0"/>',
   layers: '<path d="M12 3.4l8 4-8 4-8-4 8-4z"/><path d="M4 12l8 4 8-4M4 16.6l8 4 8-4"/>',
-  thermometer: '<path d="M10 13.6V5.4a2.2 2.2 0 1 1 4.4 0v8.2a4.4 4.4 0 1 1-4.4 0z"/><path d="M12.2 9v6"/>'
+  thermometer: '<path d="M10 13.6V5.4a2.2 2.2 0 1 1 4.4 0v8.2a4.4 4.4 0 1 1-4.4 0z"/><path d="M12.2 9v6"/>',
+  info: '<circle cx="12" cy="12" r="8.4"/><path d="M12 10.6v5.2M12 7.4h.01"/>',
+  book: '<path d="M4.2 5.4c2.8-.5 5.4.2 7.8 2v11.2c-2.4-1.8-5-2.5-7.8-2V5.4z"/><path d="M19.8 5.4c-2.8-.5-5.4.2-7.8 2v11.2c2.4-1.8 5-2.5 7.8-2V5.4z"/>',
+  file: '<path d="M6.4 3.6h7l4.2 4.2v12.6H6.4V3.6z"/><path d="M13.4 3.6v4.2h4.2M9.2 12h5.6M9.2 15.4h4.4"/>'
 };
 
 /* ---------- 3. chart helpers ------------------------------------------- */
@@ -2828,7 +2878,7 @@ const row = ({ ic, title, sub, value, state = '', chev, act }) =>
 
 const statusBar = () =>
   '<div class="status">' +
-    '<span style="font-variant-numeric:tabular-nums">9:41</span>' +
+    '<span style="font-variant-numeric:tabular-nums">' + appClock().text + '</span>' +
     '<div class="island"></div>' +
     '<div class="status-icons">' +
       '<svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7.5" width="3" height="4.5" rx="1"/><rect x="5" y="5.2" width="3" height="6.8" rx="1"/><rect x="10" y="2.8" width="3" height="9.2" rx="1"/><rect x="15" y="0.6" width="3" height="11.4" rx="1"/></svg>' +
@@ -2866,17 +2916,9 @@ function currentUvPlan() {
   const current = sample ? sample.current?.uvIndex : N.uv;
   const today = sample?.days?.[0]?.uvIndexMax;
   const tomorrow = sample?.days?.[1]?.uvIndexMax;
-  const clock = new Intl.DateTimeFormat('en-GB', {
-    timeZone: sample?.place?.tz ?? 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false
-  }).format(new Date());
-  const nowMinutes = Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3));
-  const parse = (value) => {
-    if (!value || !value.includes(':')) return undefined;
-    const [hour, minute] = value.split(':').map(Number);
-    return Number.isFinite(hour) && Number.isFinite(minute) ? hour * 60 + minute : undefined;
-  };
-  const sunrise = parse(sample?.sun?.sunrise ?? N.sunrise);
-  const sunset = parse(sample?.sun?.sunset ?? N.sunset);
+  const { minutes: nowMinutes } = appClock(sample?.place?.tz ?? 'Asia/Shanghai');
+  const sunrise = clockMinutes(sample?.sun?.sunrise ?? N.sunrise);
+  const sunset = clockMinutes(sample?.sun?.sunset ?? N.sunset);
   const phase = sunset !== undefined && nowMinutes >= sunset ? 'afterSunset' : sunrise !== undefined && nowMinutes < sunrise ? 'beforeSunrise' : 'daylight';
   if (phase === 'afterSunset' && tomorrow !== undefined) {
     return { value: tomorrow, source: 'tomorrowMax', label: '明日最高', stampLabel: '明日紫外线', phase, note: '太阳已经落山，先按明天的最高值准备。' };
@@ -2974,11 +3016,11 @@ if (CAIYUN_SAMPLE) {
   APP.hourlyTemps = sample.hours.map((hour) => hour.temperature);
   APP.hourlyPop = sample.hours.map((hour) => hour.pop == null ? null : Math.round(hour.pop * 100));
   APP.hourlyIcon = sample.hours.map((hour) => WEATHER_SCENES[hour.condition][1]);
-  APP.nowIndex = 0;
+  APP.sample = sample;
+  APP.nowIndex = hourIndexAt(sample.todayHours ?? sample.hours, appNow());
   const sampleDate = new Intl.DateTimeFormat('sv-SE', {timeZone:sample.place.tz}).format(new Date(sample.updatedAt));
   APP.week = sample.days.map(day => ({ date:day.date, uv:day.uvIndexMax, d: day.date === sampleDate ? '今天' : '周'+'日一二三四五六'[new Date(day.date).getUTCDay()], text: day.text, ic: WEATHER_SCENES[day.condition][1], min: Math.round(day.min), max: Math.round(day.max), pop: day.pop }));
   APP.cities[0] = { name: sample.place.name, temp: Math.round(sample.current.temperature), cond: sample.current.text, ic: WEATHER_SCENES[sample.current.condition][1], current: true };
-  APP.sample = sample;
 }
 function weatherScene(code) {
   const [, , ,sky,fall] = WEATHER_SCENES[code];
@@ -3241,31 +3283,62 @@ function screenWeek() {
 }
 
 function screenSun() {
-  const frac = 0.42;
-  const daylight = N.daylight.match(/(\d+)h (\d+)m/);
-  const goldenHour = APP.sample ? APP.sample.sun.goldenHour : '18:14';
-  const blueHour = APP.sample ? APP.sample.sun.blueHour : '18:42';
+  const sampleSun = APP.sample?.sun;
+  const sunrise = sampleSun?.sunrise ?? N.sunrise;
+  const solarNoon = sampleSun?.solarNoon ?? N.solarNoon;
+  const sunset = sampleSun?.sunset ?? N.sunset;
+  const goldenHour = sampleSun?.goldenHour ?? '18:14';
+  const blueHour = sampleSun?.blueHour ?? '18:42';
+  const sunriseMinutes = clockMinutes(sunrise) ?? 0;
+  const sunsetMinutes = clockMinutes(sunset) ?? 0;
+  const daylightMinutes = sampleSun?.dayLengthMinutes ?? Math.max(0, sunsetMinutes - sunriseMinutes);
+  const daylight = durationParts(daylightMinutes);
+  const daylightText = daylight.hours + 'h ' + pad(daylight.minutes) + 'm';
+  const clock = appClock(APP.sample?.place?.tz ?? 'Asia/Shanghai');
+  const phase = clock.minutes < sunriseMinutes ? 'beforeSunrise' : clock.minutes >= sunsetMinutes ? 'afterSunset' : 'daylight';
+  const tomorrowSunrise = APP.sample?.days?.[1]?.sunrise ?? sunrise;
+  const remainMinutes = phase === 'beforeSunrise'
+    ? sunriseMinutes - clock.minutes
+    : phase === 'afterSunset'
+      ? 24 * 60 - clock.minutes + (clockMinutes(tomorrowSunrise) ?? sunriseMinutes)
+      : sunsetMinutes - clock.minutes;
+  const remaining = durationParts(remainMinutes);
+  const eyebrow = phase === 'beforeSunrise'
+    ? '还未日出 · 距离今日日出'
+    : phase === 'afterSunset'
+      ? '今天已日落 · 距离明日日出'
+      : '剩余日照 · 今天';
+  const statement = phase === 'beforeSunrise'
+    ? '今天 ' + sunrise + ' 日出'
+    : phase === 'afterSunset'
+      ? '明日 ' + tomorrowSunrise + ' 日出'
+      : sunset + ' 日落';
+  const note = phase === 'beforeSunrise'
+    ? '今天 ' + sunset + ' 日落 · 昼长 ' + daylightText
+    : '昼长 ' + daylightText;
+  const frac = sunsetMinutes > sunriseMinutes
+    ? Math.min(1, Math.max(0, (clock.minutes - sunriseMinutes) / (sunsetMinutes - sunriseMinutes)))
+    : 0.5;
   return (
     '<section class="scr" data-screen="sun">' +
       '<div style="position:relative">' +
         toolbar({ back: true, right: [{ ic: 'share', act: 'share', label: '分享' }] }) +
         '<div class="hero">' +
-          '<div class="eyebrow">今天 · 昼长</div>' +
-          figure([[daylight[1], 'h', Number(daylight[1])], [daylight[2], 'm']], 'hero') +
-          '<div class="statement">' + N.sunset + ' 日落</div>' +
+          '<div class="eyebrow">' + eyebrow + '</div>' +
+          figure([[String(remaining.hours), 'h', remaining.hours], [pad(remaining.minutes), 'm']], 'hero') +
+          '<div class="statement">' + statement + '</div>' +
+          '<div class="note" style="margin-top:3px">' + note + '</div>' +
         '</div>' +
         '<div class="stack" style="margin-top:var(--layout-hero-to-panel)">' +
           '<div class="p p--hero">' +
             '<div class="p-head"><span class="p-title">太阳路径</span></div>' +
             sunArc(frac, 317, 132) +
-            stamps([['日出', N.sunrise], ['正午', N.solarNoon], ['日落', N.sunset]]) +
+            stamps([['日出', sunrise], ['正午', solarNoon], ['日落', sunset]]) +
           '</div>' +
           '<div class="p p--list">' +
             row({ ic: 'sun', title: '黄金时刻 ' + goldenHour, sub: '日落前的低角度暖光' }) +
             row({ ic: 'sunset', title: '蓝调时刻', sub: '日落后的暮光', value: blueHour }) +
           '</div>' +
-          '<div class="note2" id="sun-reminder-note" style="text-align:center;margin-top:8px">按当前城市日出时间提醒，可随时关闭</div>' +
-          '<button class="btn-primary btn-primary--pinned hit" data-act="remind">' + icon('bell', 17) + '每天日出提醒我</button>' +
         '</div>' +
       '</div>' +
     '</section>'
@@ -3307,7 +3380,7 @@ function sheetUv() {
       (guide ? '<div class="sheet-figure">' + figure([[String(Math.round(plan.value)), 'UVI']], 'panel') + '</div>' +
       '<div class="statement" style="margin:6px 20px 0;max-width:none">' + guide.advice + '</div>' +
       (plan.note ? '<div class="note" style="margin:8px 20px 0">' + plan.note + '</div>' : '') :
-      '<div class="statement" style="margin:6px 20px 0;max-width:none">这一带暂时没有紫外线数据，先按天气现象安排出行。</div>') +
+      '<div class="statement" style="margin:6px 20px 0;max-width:none">这一带暂时没有紫外线数据。</div>') +
       '<div class="p p--list" style="margin:14px 20px 0;padding:0">' +
         others.map((item) => row({ ic: 'sun', title: item.label, value: String(Math.round(item.value)) + ' · ' + uvGuidance(item.value).level })).join('') +
       '</div>' +
@@ -3327,6 +3400,7 @@ function device(opts) {
   });
   const el = document.createElement('div');
   el.className = 'd';
+  if (active === 'sun') el.classList.add('is-sun-active');
   el.dataset.theme = theme;
   if (opts.width) el.style.width = opts.width + 'px';
   if (opts.height) el.style.height = opts.height + 'px';
@@ -3338,6 +3412,12 @@ function device(opts) {
     statusBar() +
     '<div class="stage">' +
       Object.keys(screens).map((k) => screens[k].replace('class="scr"', 'class="scr' + (k === active ? ' is-active' : '') + '"')).join('') +
+    '</div>' +
+    '<div class="sun-action" aria-hidden="' + (active === 'sun' ? 'false' : 'true') + '">' +
+      '<div class="sun-action-bar">' +
+        '<button class="btn-primary hit" type="button" data-act="remind" aria-pressed="false">' + icon('bell', 17) + '每天日出提醒我</button>' +
+        '<div class="sun-action-note" id="sun-reminder-note" aria-live="polite">按当前城市日出时间提醒你，随时可以关闭。</div>' +
+      '</div>' +
     '</div>' +
     '<div class="tabwrap' + (active === 'sun' ? ' is-hidden' : '') + '">' +
       '<div class="tabbar">' +
@@ -3372,16 +3452,29 @@ function wire(d) {
   const stage = d.querySelector('.stage');
   const pill = d.querySelector('.tab-pill');
   const tabwrap = d.querySelector('.tabwrap');
+  const tabbar = d.querySelector('.tabbar');
   const smart = d.querySelector('.smart-insight');
+  const tabStep = () => Math.max(0, (tabbar.clientWidth - 8) / 3);
+  const positionTabPill = (name) => {
+    const index = TABS.indexOf(name);
+    if (index >= 0) pill.style.transform = 'translateX(' + index * tabStep() + 'px)';
+  };
   const syncAdaptiveLayout = () => {
     const width = d.clientWidth;
     const height = Math.max(0, d.clientHeight - 54);
     const showingSun = stage.querySelector('.scr.is-active')?.dataset.screen === 'sun';
+    d.classList.toggle('is-sun-active', showingSun);
+    d.classList.toggle('is-compact', width - 40 < 345);
+    d.classList.toggle('is-short-landscape', d.clientWidth > d.clientHeight && d.clientHeight < 500);
+    const sunAction = d.querySelector('.sun-action');
+    if (sunAction) sunAction.setAttribute('aria-hidden', String(!showingSun));
     const rail = !showingSun && width >= 700 && height >= 480;
     const contentWidth = Math.min(width - (rail ? 88 : 0), 1080);
     d.classList.toggle('has-rail', rail);
     d.classList.toggle('is-two-columns', contentWidth >= 760);
     d.dataset.navigation = rail ? 'rail' : 'bar';
+    const activeTab = stage.querySelector('.scr.is-active')?.dataset.screen;
+    if (activeTab) positionTabPill(activeTab);
   };
   const layoutObserver = new ResizeObserver(syncAdaptiveLayout);
   layoutObserver.observe(d);
@@ -3391,10 +3484,10 @@ function wire(d) {
   const sceneShiftX = parseFloat(getComputedStyle(d).getPropertyValue('--motion-tab-scene-shift-x')) || 28;
   const alert = d.querySelector('.weather-alert');
   const rainPop = APP.sample?.days?.[1]?.pop ?? Math.max(...APP.hourlyPop) / 100;
-  const localHour = Number(new Intl.DateTimeFormat('en-GB', {
-    timeZone: APP.sample?.place?.tz ?? 'Asia/Shanghai', hour: '2-digit', hour12: false
-  }).format(new Date()));
-  const commuteTime = (localHour >= 7 && localHour < 10) || (localHour >= 16 && localHour < 20);
+  const localClock = appClock();
+  const localHour = localClock.hour;
+  const commuteTime = (localClock.minutes >= 7 * 60 && localClock.minutes < 10 * 60) ||
+    (localClock.minutes >= 16 * 60 && localClock.minutes < 20 * 60);
   const smartItems = [
     ...(rainPop >= .5 ? [{ eyebrow:'明日有雨', title:'明天有雨，今晚把伞放到门口', detail:'降水概率 ' + Math.round(rainPop * 100) + '% · 出门前再看一眼逐时', icon:'umbrella', action:'hourly', score:86 }] : []),
     ...(commuteTime ? [{ eyebrow: localHour < 12 ? '上班前' : '下班前', title:'出门带上：雨伞、外套', detail:'未来 6 小时降水概率 60% · 晚间体感更低', icon:'layers', action:'hourly', score:70 }] : []),
@@ -3425,9 +3518,11 @@ function wire(d) {
       b.setAttribute('aria-selected', String(selected));
       b.setAttribute('aria-label', b.textContent + (selected ? '，已选中' : ''));
     });
-    const i = TABS.indexOf(name);
-    if (i >= 0) pill.style.transform = 'translateX(' + i * ((216 - 8) / 3) + 'px)';
+    positionTabPill(name);
     tabwrap.classList.toggle('is-hidden', name === 'sun');
+    d.classList.toggle('is-sun-active', name === 'sun');
+    const sunAction = d.querySelector('.sun-action');
+    if (sunAction) sunAction.setAttribute('aria-hidden', String(name !== 'sun'));
     syncAdaptiveLayout();
     const layer = d.querySelector('.atmos-layer');
     layer.className = 'atmos-layer is-' + (name === 'sun' ? 'warm' : name === 'today' ? 'scenic' : 'quiet');
@@ -3466,9 +3561,10 @@ function wire(d) {
     if (act === 'close') return closeSheets(d);
     if (act === 'remind') {
       const enabled = btn.classList.toggle('is-enabled');
+      btn.setAttribute('aria-pressed', String(enabled));
       btn.innerHTML = icon('bell', 17) + (enabled ? '关闭日出提醒' : '每天日出提醒我');
       const note = d.querySelector('#sun-reminder-note');
-      if (note) note.textContent = enabled ? '已安排未来 14 次日出提醒' : '按当前城市日出时间提醒，可随时关闭';
+      if (note) note.textContent = enabled ? '已安排未来 14 次日出提醒' : '按当前城市日出时间提醒你，随时可以关闭。';
       return;
     }
     if (act === 'pick-city' || act === 'share' || act === 'alert' || act === 'radar') {
@@ -3488,8 +3584,6 @@ function wire(d) {
   let tabLastX = 0;
   let tabLastTime = 0;
   let tabVelocityX = 0;
-  const tabbar = d.querySelector('.tabbar');
-  const tabWidth = (216 - 8) / 3;
   const clampTab = (position) => Math.max(0, Math.min(TABS.length - 1, position));
   const rootStyle = getComputedStyle(document.documentElement);
   const activation = parseFloat(rootStyle.getPropertyValue('--motion-tab-gesture-activation'));
@@ -3498,7 +3592,8 @@ function wire(d) {
   tabbar.addEventListener('pointerdown', (event) => {
     const current = TABS.indexOf(stage.querySelector('.scr.is-active').dataset.screen);
     const transform = new DOMMatrixReadOnly(getComputedStyle(pill).transform);
-    tabDragStart = clampTab(Number.isFinite(transform.m41) ? transform.m41 / tabWidth : current);
+    const step = Math.max(1, tabStep());
+    tabDragStart = clampTab(Number.isFinite(transform.m41) ? transform.m41 / step : current);
     tabSwipeX = event.clientX;
     tabLastX = event.clientX;
     tabLastTime = event.timeStamp;
@@ -3515,14 +3610,16 @@ function wire(d) {
     tabLastX = event.clientX;
     tabLastTime = event.timeStamp;
     if (!reduced) {
-      pill.style.transform = `translateX(${clampTab(tabDragStart + (event.clientX - tabSwipeX) / tabWidth) * tabWidth}px)`;
+      const step = Math.max(1, tabStep());
+      pill.style.transform = `translateX(${clampTab(tabDragStart + (event.clientX - tabSwipeX) / step) * step}px)`;
     }
   });
   tabbar.addEventListener('pointerup', (event) => {
     if (tabSwipeX === null) return;
-    const position = tabDragStart + (event.clientX - tabSwipeX) / tabWidth;
+    const step = Math.max(1, tabStep());
+    const position = tabDragStart + (event.clientX - tabSwipeX) / step;
     const velocity = event.timeStamp - tabLastTime <= velocityMaxAge ? tabVelocityX : 0;
-    const next = Math.round(clampTab(position + (reduced ? 0 : velocity / tabWidth * velocityScale)));
+    const next = Math.round(clampTab(position + (reduced ? 0 : velocity / step * velocityScale)));
     tabSwipeX = null;
     pill.style.transition = '';
     if (tabDragged) setTab(TABS[next]);
