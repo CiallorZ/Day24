@@ -131,3 +131,8 @@ test('雪、雨夹雪与未来降雪使用对应降水形态文案', () => {
   });
   expect(buildNoticeTicker(minutelySleet, new Date('2026-12-24T08:00:00Z')).find((item) => item.id === 'rain')?.text).toBe('约 5 分钟后可能有雨夹雪');
 });
+
+test('逐时样本缺少清晨低温时，摘要仍与当日日预报一致', () => {
+  const data = bundle({ todayHours: bundle().todayHours?.slice(1) });
+  expect(buildNoticeTicker(data, new Date(data.updatedAt))[0]?.text).toContain('今日 -1°–6°');
+});

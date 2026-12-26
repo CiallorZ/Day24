@@ -53,9 +53,9 @@ test('没有明显降水但气温骤降时，说明最高温和降幅', () => {
 });
 
 test('生活建议有共情也有具体动作，并保留上游事实的语义', () => {
-  assert.match(lifeAdvice({ key: 'dressing', description: '较冷' }), /薄外套放在手边/);
-  assert.match(lifeAdvice({ key: 'dressing', index: '较冷', description: '白天温度适宜，早晚偏凉。' }), /薄外套放在手边/);
-  assert.match(lifeAdvice({ key: 'carWashing', description: '不宜' }), /降水或风沙/);
-  assert.match(lifeAdvice({ key: 'coldRisk', description: '易发' }), /喝口热水/);
+  assert.match(lifeAdvice({ key: 'dressing', description: '较冷' }), /早晚偏凉，带件薄外套/);
+  assert.match(lifeAdvice({ key: 'dressing', index: '较冷', description: '白天温度适宜，早晚偏凉。' }), /早晚偏凉，带件薄外套/);
+  assert.match(lifeAdvice({ key: 'carWashing', description: '不宜' }), /不太适合洗车，建议改天再洗/);
+  assert.match(lifeAdvice({ key: 'coldRisk', description: '易发' }), /风险偏高，早晚注意保暖/);
   assert.doesNotMatch(lifeAdvice({ key: 'comfort', description: '舒适' }), /暂缺|未知/);
 });

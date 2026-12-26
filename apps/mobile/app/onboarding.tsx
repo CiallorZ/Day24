@@ -23,7 +23,7 @@ export default function OnboardingPage() {
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="scenic" />
-      <StatusBarVeil />
+      <StatusBarVeil compact />
       <ScrollView
         style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}
         contentContainerStyle={{
@@ -40,13 +40,13 @@ export default function OnboardingPage() {
         <T role="largeTitle" style={{ marginTop: 18 }}>天气预报，{'\n'}不必热闹。</T>
         <T role="note" style={{ marginTop: 10 }}>从今天的体感，到接下来几天的冷暖。</T>
         <View style={{ marginTop: 30, gap: layout.panelGap }}>
-          <Panel><T role="panelTitle">出门前看一眼</T><T role="note" style={{ marginTop: 6 }}>按住今日气温曲线，左右滑动查看每小时的温度。</T></Panel>
-          <Panel><T role="panelTitle">随天气变化的光影</T><T role="note" style={{ marginTop: 6 }}>开启系统的“减少动态效果”后，天气动效会随之减少。</T></Panel>
-          <Panel><T role="panelTitle">由你选择城市</T><T role="note" style={{ marginTop: 6 }}>可以搜索城市，也可以用当前位置查看附近天气。</T></Panel>
+          <Panel><T role="panelTitle">出门前看一眼</T><T role="note" style={{ marginTop: 6 }}>按住气温曲线，滑动查看逐时温度。</T></Panel>
+          <Panel><T role="panelTitle">随天气变化的光影</T><T role="note" style={{ marginTop: 6 }}>天气动效跟随系统的“减少动态效果”设置。</T></Panel>
+          <Panel><T role="panelTitle">由你选择城市</T><T role="note" style={{ marginTop: 6 }}>搜索城市，或使用当前位置查看天气。</T></Panel>
         </View>
         <View style={{ flex: 1, minHeight: 24 }} />
         <PrimaryButton label="开始使用" icon="chevron" onPress={enter} />
-        <T role="note" style={{ marginTop: 12, textAlign: 'center' }}>无需注册。仅在使用当前位置时申请定位权限。</T>
+        <T role="note" style={{ marginTop: 12, textAlign: 'center' }}>仅在使用当前位置时请求定位权限。</T>
       </ScrollView>
       <BottomSafeVeil />
     </View>

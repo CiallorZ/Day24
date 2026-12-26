@@ -1,6 +1,5 @@
 import type { Alert, ScreenBundle } from '@day24/contract';
 
-export const ALERT_TIP_WINDOW_MS = 90 * 60_000;
 export const MAIN_PAGE_ATTRIBUTION = '部分数据来自彩云天气、和风天气。';
 
 const LEVEL_RANK: Record<Alert['level'], number> = {
@@ -22,13 +21,13 @@ export function isAlertActive(alert: Alert, now: Date): boolean {
 }
 
 export function activeAlerts(alerts: ScreenBundle['alerts'], now: Date): Alert[] {
-  return alerts.filter((alert) => isAlertActive(alert, now));
+  return alerts.filter((alert) => isAlertActive(alert, now)).sort((a, b) =>
+    LEVEL_RANK[b.level] - LEVEL_RANK[a.level] || Date.parse(b.issuedAt) - Date.parse(a.issuedAt),
+  );
 }
 
 export function highestAlertLevel(alerts: ScreenBundle['alerts'], now: Date): Alert['level'] | null {
-  const active = activeAlerts(alerts, now);
-  if (!active.length) return null;
-  return active.reduce((best, alert) => (LEVEL_RANK[alert.level] > LEVEL_RANK[best] ? alert.level : best), active[0]!.level);
+  return activeAlerts(alerts, now)[0]?.level ?? null;
 }
 
 export function alertTone(level: Alert['level'] | null): AlertTone {
@@ -36,28 +35,10 @@ export function alertTone(level: Alert['level'] | null): AlertTone {
   return 'neutral';
 }
 
-export function isNearIssueTime(alert: Alert, now: Date, windowMs = ALERT_TIP_WINDOW_MS): boolean {
-  const issued = Date.parse(alert.issuedAt);
-  if (!Number.isFinite(issued)) return false;
-  return Math.abs(now.getTime() - issued) <= windowMs;
-}
-
-/** 临近发布时间，或尚未看过的新生效预警，才弹出轻提示。 */
-export function alertsForIssueTip(
-  alerts: ScreenBundle['alerts'],
-  now: Date,
-  seenIds: ReadonlySet<string>,
-): Alert[] {
-  return activeAlerts(alerts, now).filter((alert) => {
-    if (seenIds.has(alert.id)) return false;
-    return isNearIssueTime(alert, now) || !seenIds.has(alert.id);
-  });
-}
-
-export function pickIssueTip(alerts: ScreenBundle['alerts'], now: Date, seenIds: ReadonlySet<string>): Alert | null {
-  const candidates = alertsForIssueTip(alerts, now, seenIds);
-  if (!candidates.length) return null;
-  return candidates.reduce((best, alert) => (LEVEL_RANK[alert.level] > LEVEL_RANK[best.level] ? alert : best));
+export function notificationStatus(count: number, stale: boolean, available?: boolean): string | null {
+  if (stale) return count ? '以下为上次更新的预警，请刷新确认。' : '无法确认最新预警，请刷新天气。';
+  if (count) return null;
+  return available === false ? '暂时无法获取预警信息。' : '当前暂无生效的天气预警。';
 }
 
 export function notificationCenterLabel(count: number): string {
@@ -70,6 +51,8 @@ export function notificationCenterLabel(count: number): string {
 export function alertShortTitle(alert: Pick<Alert, 'title' | 'type'>): string {
   const raw = alert.title.trim().replace(/\s+/g, ' ');
   const type = alert.type.trim().replace(/\s+/g, ' ');
+  // 英文公告标题常附带整段签发与到期时间，详情页保留原文。
+  if (/\b(?:watch|warning|advisory|statement)$/i.test(type)) return type;
   if (!raw) return type || '天气预警';
   const cleaned = raw
     .replace(/[（(]?(?:示例|样例)[）)]?$/, '')

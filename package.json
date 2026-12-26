@@ -1,6 +1,6 @@
 {
   "name": "day24",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "private": true,
   "description": "廿四时 / Day24 — 一天只讲一件事的天气 App",
   "packageManager": "pnpm@9.12.0",

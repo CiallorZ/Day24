@@ -3,7 +3,7 @@
  * 行高 54 的单行列表；第一行是「今天」，用 ink 与 tint 强调，其余靠层级退后。
  * 行里只放：星期 · 现象 · 图标 · 温度区间；明显降水只在温度右侧补充概率。
  */
-import { useRef, useState, type ComponentRef } from 'react';
+import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { AdaptiveColumn, AdaptiveColumns } from '@/components/AdaptiveColumns';
@@ -13,14 +13,13 @@ import { useRouter } from 'expo-router';
 import { layout, radius, stroke } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { Panel, PanelHead, T } from '@/components/primitives';
-import { FloatingToolbar, Sheet, toolbarContentTop } from '@/components/chrome';
+import { toolbarContentTop } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { StatusBarVeil } from '@/components/Immersive';
-import { AlertListRow } from '@/components/AlertListRow';
+import { WeatherToolbar } from '@/components/WeatherToolbar';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
 import { dayLabel, formatPercent, formatUpdatedAt } from '@/lib/format';
-import { activeAlerts, alertTone, highestAlertLevel, notificationCenterLabel } from '@/lib/alertCenter';
 import { useNow } from '@/lib/now';
 import { Icon, weatherIcon } from '@/design/icons';
 import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataState';
@@ -28,7 +27,6 @@ import { QuietSkeleton } from '@/features/today/Skeleton';
 import { TabHeading } from '@/components/TabHeading';
 import { SourceAttribution } from '@/components/SourceAttribution';
 import { buildWeekOutlook, temperatureRange } from '@/lib/weekOutlook';
-import { withAlpha } from '@/lib/color';
 
 export function WeekScreen() {
   const insets = useSafeAreaInsets();
@@ -40,7 +38,6 @@ export function WeekScreen() {
   const now = useNow();
   const [refreshing, setRefreshing] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
-  const sceneRef = useRef<ComponentRef<typeof View>>(null);
   const { data, error, isLoading, refetch, fromSnapshot, isError } = useScreen();
   const refresh = () => {
     setRefreshing(true);
@@ -56,17 +53,9 @@ export function WeekScreen() {
   const scale = Math.max(1, fontScale);
   const stackedRows = rowWidth < 282 * scale || fontScale > 1.25;
   const outlook = buildWeekOutlook(data.days, now.toISOString(), data.place.tz);
-  const openAlert = (id: string) => {
-    setAlertsOpen(false);
-    router.push({ pathname: '/alert/[id]', params: { id } });
-  };
-  const liveAlerts = activeAlerts(data.alerts, now);
-  const tone = alertTone(highestAlertLevel(data.alerts, now));
-  const accent = tone === 'blue' ? c.alertBlue : tone === 'yellow' ? c.alertYellow : tone === 'orange' ? c.alertOrange : tone === 'red' ? c.alertRed : c.ink;
-  const openAlerts = () => setAlertsOpen(true);
 
   return (
-    <View ref={sceneRef} collapsable={false} style={{ flex: 1 }}>
+    <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" condition={data.current.condition} />
       <ScrollView
         style={{ flex: 1 }}
@@ -76,10 +65,10 @@ export function WeekScreen() {
       >
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
 
-        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18 }}>
+        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <TabHeading><T role="largeTitle">{data.days.length ? `${data.days.length} 日预报` : '多日预报'}</T></TabHeading>
         </View>
-        <AdaptiveColumns columns={columns} style={{ paddingHorizontal: layout.pageMarginList, marginTop: 14 }}>
+        <AdaptiveColumns columns={columns} style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <AdaptiveColumn columns={columns}>
           <Panel variant="list" padded={false} style={{ paddingVertical: 6 }}>
             {data.days.length === 0 ? <T role="note" style={{ padding: 16 }}>暂无多日预报，请稍后下拉刷新。</T> : null}
@@ -144,28 +133,10 @@ export function WeekScreen() {
         </View>
       </ScrollView>
       <StatusBarVeil />
-      <FloatingToolbar
-        width={width}
-        city={placeName}
-        onCityPress={() => router.push('/cities')}
-        actions={[
-          { icon: 'bell', label: notificationCenterLabel(liveAlerts.length), onPress: openAlerts, color: liveAlerts.length ? accent : c.lgLabel, badge: liveAlerts.length > 0, tint: liveAlerts.length ? withAlpha(accent, 0.28) : undefined },
-        ]}
+      <WeatherToolbar
+        width={width} city={placeName} data={data} now={now} hour12={hour12}
+        stale={isError || fromSnapshot} open={alertsOpen} onOpenChange={setAlertsOpen}
       />
-      <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} blurTarget={sceneRef} title="通知中心" summary={liveAlerts.length ? `${liveAlerts.length} 条预警` : data.place.name}>
-        <View>
-          {liveAlerts.length ? <View>
-            {liveAlerts.map((item, index) => <AlertListRow
-              key={item.id}
-              first={index === 0}
-              alert={item}
-              timezone={data.place.tz}
-              hour12={hour12}
-              onPress={() => openAlert(item.id)}
-            />)}
-          </View> : <View style={{ paddingHorizontal: layout.panelPadX }}><T role="note">{isError || fromSnapshot ? '暂无已保存的有效预警。请刷新天气后确认。' : '当前暂无生效的天气预警。'}</T></View>}
-        </View>
-      </Sheet>
     </View>
   );
 }

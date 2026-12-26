@@ -29,6 +29,8 @@ export function AlertListRow({
   const tone = alertTone(alert.level);
   const accent = tone === 'blue' ? c.alertBlue : tone === 'yellow' ? c.alertYellow : tone === 'orange' ? c.alertOrange : tone === 'red' ? c.alertRed : c.tint;
   const shortTitle = alertShortTitle(alert);
+  const issued = formatDateTime(alert.issuedAt, timezone, hour12);
+  const stamp = issued.replace(/^\d{4}-(\d{2})-(\d{2}) /, '$1/$2 ');
   return (
     <Pressable
       onPress={onPress}
@@ -37,22 +39,20 @@ export function AlertListRow({
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       accessibilityRole="button"
-      accessibilityLabel={`${shortTitle}，${alertLevelText(alert.level)}预警，${formatDateTime(alert.issuedAt, timezone, hour12)}，查看详情`}
+      accessibilityLabel={`${shortTitle}，${alertLevelText(alert.level)}预警，${issued}，查看详情`}
       style={({ pressed }) => [
         styles.row,
         (pressed || hovered) && { backgroundColor: c.lgHighlight },
         focused && { borderColor: c.tint },
       ]}
     >
-      {!first ? <View style={[styles.separator, { backgroundColor: c.hairline, left: layout.rowSeparatorInset }]} /> : null}
+      {!first ? <View style={[styles.separator, { backgroundColor: c.hairline, left: layout.rowSeparatorInset, right: layout.panelPadX }]} /> : null}
       <View style={[styles.iconColumn, { width: layout.rowIconColumn }]}>
         <Icon name="bell" size={layout.rowIconSize} color={accent} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <T role="rowTitle" numberOfLines={1}>{shortTitle}</T>
-        <T role="caption" color={accent} numberOfLines={1} style={{ marginTop: 2 }}>{alertLevelText(alert.level)}预警</T>
-        <T role="note" numberOfLines={1} style={{ marginTop: 2 }}>{alert.source || '发布方暂未注明'}</T>
-        <T role="note" tabularNums numberOfLines={1} style={{ marginTop: 2 }}>{formatDateTime(alert.issuedAt, timezone, hour12)}</T>
+        <T role="rowTitle">{shortTitle}</T>
+        <T role="caption" color={c.ink2} tabularNums style={{ marginTop: 3 }}>{alertLevelText(alert.level)}预警 · {stamp} 发布</T>
       </View>
       <View style={styles.chevron}>
         <Icon name="chevron" size={15} color={c.ink3} />
@@ -75,7 +75,6 @@ const styles = StyleSheet.create({
   separator: {
     position: 'absolute',
     top: 0,
-    right: 0,
     height: StyleSheet.hairlineWidth,
   },
   iconColumn: {

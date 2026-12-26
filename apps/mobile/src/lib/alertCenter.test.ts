@@ -5,9 +5,9 @@ import {
   alertTone,
   highestAlertLevel,
   isAlertActive,
-  isNearIssueTime,
+  activeAlerts,
   notificationCenterLabel,
-  pickIssueTip,
+  notificationStatus,
   resolveAlertForDisplay,
 } from './alertCenter';
 
@@ -32,12 +32,12 @@ test('有效期内的预警视为生效，过期后不再着色', () => {
   expect(alertTone(null)).toBe('neutral');
 });
 
-test('临近发布时间且未看过的预警会给出轻提示', () => {
-  expect(isNearIssueTime(alert(), now)).toBe(true);
-  expect(isNearIssueTime(alert({ issuedAt: '2026-12-24T04:00:00Z' }), now)).toBe(false);
-  expect(pickIssueTip([alert()], now, new Set())?.id).toBe('cold-1');
-  expect(pickIssueTip([alert()], now, new Set(['cold-1']))).toBeNull();
-  expect(pickIssueTip([alert({ issuedAt: '2026-12-24T04:00:00Z' })], now, new Set())?.id).toBe('cold-1');
+test('提示按级别和发布时间排列，过滤未发布和到期记录，保留原数组顺序', () => {
+  const items = [alert(), alert({ id: 'new', issuedAt: '2026-12-24T07:55:00Z' }),
+    alert({ id: 'urgent', level: 'red' }), alert({ issuedAt: '2026-12-24T08:05:00Z' }),
+    alert({ expiresAt: now.toISOString() })];
+  expect(activeAlerts(items, now).map(item => item.id)).toEqual(['urgent', 'new', 'cold-1']);
+  expect(items[0]?.id).toBe('cold-1');
 });
 
 test('通知中心标签随预警数量变化', () => {
@@ -46,6 +46,7 @@ test('通知中心标签随预警数量变化', () => {
 });
 
 test('通知中心短标题去掉级别与示例后缀，空标题回退到类型', () => {
+  expect(alertShortTitle({ title: 'High Wind Watch issued at 1:25PM by NWS', type: 'High Wind Watch' })).toBe('High Wind Watch');
   expect(alertShortTitle({ title: '雷阵雨黄色预警示例', type: '雷阵雨' })).toBe('雷阵雨');
   expect(alertShortTitle({ title: '大风蓝色预警示例', type: '大风' })).toBe('大风');
   expect(alertShortTitle({ title: '北京市暴雨橙色预警信号', type: '暴雨' })).toBe('暴雨');
@@ -72,4 +73,12 @@ test('详情接口明确返回 404 后不再展示旧摘要', () => {
   expect(resolveAlertForDisplay(true, 'loading', null, summary)).toBe(summary);
   expect(resolveAlertForDisplay(true, 'error', null, summary)).toBe(summary);
   expect(resolveAlertForDisplay(false, 'ready', null, summary)).toBe(summary);
+});
+
+test('只有数据可用时才显示无预警，缓存中的提示保留时效说明', () => {
+  expect(notificationStatus(0, true, true)).toContain('无法确认');
+  expect(notificationStatus(0, false, false)).toContain('无法获取');
+  expect(notificationStatus(0, false, true)).toContain('暂无生效');
+  expect(notificationStatus(1, true)).toContain('上次更新');
+  expect(notificationStatus(2, false, true)).toBeNull();
 });

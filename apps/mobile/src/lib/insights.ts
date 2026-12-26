@@ -281,7 +281,7 @@ function upcomingRain(window: ReadonlyArray<UpcomingHour>) {
 /**
  * 通勤建议：只在上班前（07–10 点）和下班前（16–20 点）出现，
  * 按未来 6 小时的降水、降温、紫外线和湿度决定带伞、添衣、防晒、保湿。
- * 没有数据支持时不生成，预警和空气污染仍由「天气提醒」负责。
+ * 没有数据支持时不生成，天气预警仅在右上角通知中心展示。
  */
 function buildCommuteInsight(input: InsightInput, hour: number): SmartInsight | null {
   const morning = hour >= 7 && hour < 10;

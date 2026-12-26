@@ -268,7 +268,7 @@ export function Row({ icon, title, sub, value, current, past, chevron, onPress, 
   const [focused, setFocused] = useState(false);
   const iconColor = current ? c.tint : past ? c.ink3 : c.ink2;
   const body = (
-    <View style={[styles.row, { minHeight: sub ? layout.rowDouble : layout.rowSingle }]}>
+    <View style={[styles.row, { minHeight: sub ? layout.rowDouble : layout.rowSingle, paddingVertical: sub ? 10 : 0 }]}>
       {!first ? (
         <View style={[styles.separator, { backgroundColor: c.hairline, left: layout.rowSeparatorInset }]} />
       ) : null}
@@ -623,7 +623,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 18,
+    paddingHorizontal: layout.panelPadX,
     gap: layout.rowIconGap,
   },
   rowIcon: { alignItems: 'center', justifyContent: 'center' },

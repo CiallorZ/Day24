@@ -9,7 +9,7 @@ import { requireNativeView } from 'expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, Easing, Extrapolation, interpolate, interpolateColor, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { layout, motion, radius, stroke, sys } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
@@ -288,16 +288,18 @@ export function TabBar({
     opacity: reducedMotion ? 1 : interpolate(searchPressed.value, [0, 1], [1, motion.pressOpacity], Extrapolation.CLAMP),
     transform: [{ scale: reducedMotion ? 1 : interpolate(searchPressed.value, [0, 1], [1, motion.pressScale], Extrapolation.CLAMP) }],
   }));
-  const scrimHeight = bottom + layout.tabBarHeight + layout.tabBarInsetBottom + layout.panelGap * 2;
+  const dockBottom = Math.max(bottom, layout.tabBarInsetBottom / 2);
+  const fade = layout.panelGap * 2;
+  const scrimHeight = dockBottom + layout.lgTabBarHeight + fade;
   const dockWidth = barWidth + (onSearch ? 10 + layout.tabDetachedCircle : 0);
 
   if (keyboardVisible) return null;
   return (
-    <View pointerEvents="box-none" style={[styles.tabWrap, { paddingBottom: Math.max(bottom, layout.tabBarInsetBottom / 2), paddingLeft: left, paddingRight: right }]}>
+    <View pointerEvents="box-none" style={[styles.tabWrap, { paddingBottom: dockBottom, paddingLeft: left, paddingRight: right }]}>
       <LinearGradient
         pointerEvents="none"
-        colors={[withAlpha(c.canvas, 0), withAlpha(c.canvas, 0.28), withAlpha(c.canvas, 0.72), withAlpha(c.canvas, 0.96)]}
-        locations={[0, 0.30, 0.66, 1]}
+        colors={[withAlpha(c.canvas, 0), withAlpha(c.canvas, 0.99), c.canvas, c.canvas]}
+        locations={[0, (fade - 4) / scrimHeight, 0.72, 1]}
         style={[styles.tabScrim, { height: scrimHeight }]}
       />
       <View pointerEvents="box-none" style={[styles.dockRow, { width: dockWidth }]}>
@@ -306,7 +308,7 @@ export function TabBar({
       <GlassSurface tone="floating" material="regular" allowBlur style={[styles.tabBar, { width: barWidth }]} blurTarget={legacyBlurTarget} externalGlass={sharedGlass}>
         <Animated.View
           pointerEvents="none"
-          style={[styles.tabPill, { width: tabWidth, borderColor: withAlpha(c.lgAccent, isDark ? 0.28 : 0.22), borderRadius: radius.capsule, backgroundColor: c.lgHighlight }, pillStyle]}
+          style={[styles.tabPill, { width: tabWidth, borderRadius: radius.capsule, backgroundColor: c.lgHighlight }, pillStyle]}
         />
         {TABS.map((t) => {
           const itemIndex = TABS.indexOf(t);
@@ -348,7 +350,7 @@ export function TabBar({
           style={[
             styles.detached,
             searchHovered ? { backgroundColor: c.lgHighlight } : null,
-            searchFocused ? { borderWidth: 2, borderColor: c.tint } : null,
+            searchFocused ? { outlineWidth: 2, outlineColor: c.tint } : null,
           ]}
         >
           <Animated.View style={searchStyle}>
@@ -408,11 +410,14 @@ export function Sheet({
       return;
     }
     drag.value = 0;
-    progress.value = reduced
-      ? 0
-      : withTiming(0, { duration: motion.duration.fast, easing: Easing.in(Easing.cubic) }, (finished) => {
-        if (finished) runOnJS(setMounted)(false);
-      });
+    if (reduced) {
+      progress.value = 0;
+      setMounted(false);
+      return;
+    }
+    progress.value = withTiming(0, { duration: motion.duration.fast, easing: Easing.in(Easing.cubic) }, (finished) => {
+      if (finished) runOnJS(setMounted)(false);
+    });
   }, [drag, mounted, progress, reduced, visible]);
 
   useLayoutEffect(() => {
@@ -432,7 +437,7 @@ export function Sheet({
       if (!reduced) drag.value = sheetDragOffset(dragStart.value, event.translationY);
     })
     .onEnd((event) => {
-      if (sheetShouldClose(drag.value, event.velocityY)) {
+      if (sheetShouldClose(reduced ? event.translationY : drag.value, event.velocityY)) {
         runOnJS(onClose)();
         return;
       }
@@ -457,6 +462,7 @@ export function Sheet({
 
   return (
     <Modal transparent visible={mounted} animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <GestureHandlerRootView style={styles.modalRoot}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.modalRoot}
@@ -538,6 +544,7 @@ export function Sheet({
           </GlassSurface>
         </Animated.View>
       </KeyboardAvoidingView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -673,12 +680,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 4,
   },
-  tabPill: { position: 'absolute', top: 4, bottom: 4, left: 4, borderWidth: stroke.hairline, overflow: 'hidden' },
+  tabPill: { position: 'absolute', top: 4, bottom: 4, left: 4, overflow: 'hidden' },
   tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', height: '100%', borderWidth: 2, borderColor: 'transparent', borderRadius: radius.capsule },
   tabContent: { alignItems: 'center', justifyContent: 'center' },
   tabIcon: { width: layout.tabGlyph, height: layout.tabGlyph },
   tabIconLayer: { alignItems: 'center', justifyContent: 'center' },
-  detached: { borderRadius: radius.circle, borderWidth: 2, borderColor: 'transparent' },
+  detached: { borderRadius: radius.circle },
   detachedCircle: {
     width: layout.tabDetachedCircle,
     height: layout.tabDetachedCircle,

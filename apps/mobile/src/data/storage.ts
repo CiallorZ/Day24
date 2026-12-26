@@ -11,7 +11,6 @@ export const KEYS = {
   snapshot: 'day24.snapshot.v1',
   pushToken: 'day24.push.token.v1',
   upaCid: 'day24.push.upa.v1',
-  alertTips: 'day24.alert.tips.v1',
 } as const;
 
 export async function readJSON<T>(key: string): Promise<T | null> {

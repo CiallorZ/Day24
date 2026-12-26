@@ -57,10 +57,10 @@ export const LiquidGlassOptics = memo(function LiquidGlassOptics({
   const uniforms = useMemo(() => ({
     size: [safeW, safeH],
     radius: Math.max(0, finiteOr(radius, 0)),
-    shine: isDark ? 0.72 : 1,
+    shine: isDark ? 0.46 : 1,
     dark: isDark ? 1 : 0,
     veilBoost: veilBoostFor(material, sheet),
-    veilTint: colorToRgb01(isDark ? c.markerRing : c.markerRing),
+    veilTint: colorToRgb01(c.markerRing),
     chromaWarm: colorToRgb01(c.glow),
     chromaCool: colorToRgb01(isDark ? c.ridge : c.mist),
   }), [c.glow, c.markerRing, c.mist, c.ridge, isDark, material, radius, safeH, safeW, sheet]);

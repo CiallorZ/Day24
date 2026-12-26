@@ -76,7 +76,7 @@ export function buildNoticeTicker(data: ScreenBundle, now: Date): NoticeItem[] {
   const imperial = data.units === 'imperial';
   const toC = (value: number) => (imperial ? (value - 32) / 1.8 : value);
   const deltaC = (value: number) => (imperial ? value / 1.8 : value);
-  const low = todayHours.length ? Math.min(...todayHours.map((hour) => hour.temperature)) : today?.min;
+  const low = today?.min ?? (data.todayHours?.length ? Math.min(...data.todayHours.map((hour) => hour.temperature)) : undefined);
   const high = today?.max ?? (todayHours.length ? Math.max(...todayHours.map((hour) => hour.temperature)) : data.current.temperature);
   const swing = low !== undefined ? Math.round(high) - Math.round(low) : undefined;
   const swingC = low !== undefined ? deltaC(high - low) : undefined;

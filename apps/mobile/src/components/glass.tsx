@@ -103,7 +103,7 @@ export function GlassSurface({
     {
       borderRadius: shapeRadius,
       borderColor: isDark ? c.rimLow : withAlpha(c.ink, 0.06),
-      borderTopColor: c.lgSpecular,
+      borderTopColor: isDark && !allowBlur ? c.rimLow : c.lgSpecular,
       borderBottomColor: isDark ? c.rimLow : withAlpha(c.ink, 0.08),
     },
     style,
@@ -113,11 +113,20 @@ export function GlassSurface({
     {
       borderRadius: shapeRadius,
       backgroundColor: reduceTransparency ? surfaceColor ?? (isDark ? c.well : c.markerRing) : undefined,
-      ...glassShadow(c.ink, isDark),
+      ...(Platform.OS === 'android' ? {} : glassShadow(c.ink, isDark)),
     },
     containerStyle,
   ];
   const highlightStyle = useAnimatedStyle(() => ({ opacity: highlight ? highlight.value * (isDark ? 0.22 : 0.28) : 0 }));
+  // 原生 Dock 已绘制折射、边缘和底色，内容容器只负责布局。
+  if (externalGlass) {
+    return <View pointerEvents={pointerEvents} style={[containerStyle, style]} {...rest}>{children}</View>;
+  }
+  // Android 在已有圆角容器上切换 boxShadow 时会留下矩形底边。
+  // 仅挂载浅色阴影，保持内容、焦点和滚动位置不变。
+  const androidShadow = Platform.OS === 'android' && !isDark ? (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: shapeRadius }, glassShadow(c.ink)]} />
+  ) : null;
   const highlightLayer = highlight ? (
     <Animated.View
       pointerEvents="none"
@@ -148,6 +157,7 @@ export function GlassSurface({
   if (reduceTransparency) {
     return (
       <View pointerEvents={pointerEvents} style={outerBase} {...rest}>
+        {androidShadow}
         <View pointerEvents={pointerEvents} style={[innerBase, { backgroundColor: surfaceColor ?? (isDark ? c.well : c.markerRing) }]}>{children}</View>
       </View>
     );
@@ -160,10 +170,9 @@ export function GlassSurface({
           glassEffectStyle={resolved === 'clear' ? 'clear' : 'regular'}
           colorScheme={isDark ? 'dark' : 'light'}
           tintColor={tint}
-          style={[innerBase, { backgroundColor: surfaceColor ?? 'transparent' }]}
+          style={[innerBase, { borderWidth: 0, backgroundColor: surfaceColor ?? 'transparent' }]}
           onLayout={(event) => captureSize(event.nativeEvent.layout.width, event.nativeEvent.layout.height)}
         >
-          {optics}
           {highlightLayer}
           {children}
         </GlassView>
@@ -173,9 +182,10 @@ export function GlassSurface({
 
   return (
     <View pointerEvents={pointerEvents} style={outerBase} {...rest}>
+      {androidShadow}
       <View
         pointerEvents={pointerEvents}
-        style={[innerBase, { backgroundColor: surfaceColor ?? (externalGlass ? 'transparent' : fill) }]}
+        style={[innerBase, { backgroundColor: surfaceColor ?? fill }]}
         onLayout={(event) => captureSize(event.nativeEvent.layout.width, event.nativeEvent.layout.height)}
       >
         {nativeBlur ? (

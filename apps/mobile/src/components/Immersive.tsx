@@ -13,11 +13,11 @@ import { boundedWidth } from '@/lib/adaptiveLayout';
 import { GlassSurface } from './glass';
 
 /** 状态栏柔光：用 canvas 渐变托住系统图标与顶部工具栏，向下自然融进天气画布。 */
-export function StatusBarVeil() {
+export function StatusBarVeil({ compact = false }: { compact?: boolean }) {
   const { c, isDark } = useTheme();
   const { top } = useSafeAreaInsets();
   // 与 FloatingToolbar 的顶部间距、胶囊高度保持一致，滚到工具栏后的正文才会柔和退场。
-  const toolbarBottom = Math.max(0, top) + 8 + layout.toolbarPillHeight;
+  const toolbarBottom = Math.max(0, top) + (compact ? 1 : 8 + layout.toolbarPillHeight);
   const fadeHeight = 20;
   const height = Math.max(1, toolbarBottom + fadeHeight);
   const insetStop = top > 0 ? Math.min(0.72, top / height) : 0.001;
@@ -26,9 +26,9 @@ export function StatusBarVeil() {
     <LinearGradient
       pointerEvents="none"
       colors={[
-        withAlpha(c.canvas, isDark ? 0.97 : 0.96),
-        withAlpha(c.canvas, isDark ? 0.94 : 0.92),
-        withAlpha(c.canvas, isDark ? 0.88 : 0.86),
+        withAlpha(c.canvas, isDark ? 1 : 0.99),
+        c.canvas,
+        withAlpha(c.canvas, isDark ? 0.99 : 0.97),
         withAlpha(c.canvas, 0),
       ]}
       locations={[0, insetStop, toolbarStop, 1]}

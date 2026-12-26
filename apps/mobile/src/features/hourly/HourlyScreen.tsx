@@ -2,7 +2,7 @@
  * 逐时（docs/04 §3）
  * 只回答一个问题：接下来会发生什么。曲线、降水、未来风和抽样细节各司其职。
  */
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -12,10 +12,10 @@ import { compassZh } from '@day24/core';
 import { layout } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { Panel, PanelHead, T } from '@/components/primitives';
-import { FloatingToolbar, Sheet, toolbarContentTop } from '@/components/chrome';
+import { toolbarContentTop } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { StatusBarVeil } from '@/components/Immersive';
-import { AlertListRow } from '@/components/AlertListRow';
+import { WeatherToolbar } from '@/components/WeatherToolbar';
 import { SixHourRow } from '@/components/SixHourRow';
 import { RainPanel } from './RainPanel';
 import { Curve, Dial } from '@/components/charts';
@@ -24,13 +24,11 @@ import { useSettings } from '@/data/store';
 import { forecastAxis, forecastTime, forecastWindow, temperatureAccessibilityLabel } from '@/lib/forecastWindow';
 import { nowIndexAt, useNow } from '@/lib/now';
 import { formatClock, formatWind } from '@/lib/format';
-import { activeAlerts, alertTone, highestAlertLevel, notificationCenterLabel } from '@/lib/alertCenter';
 import { tidyNarrative } from '@/lib/insights';
 import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataState';
 import { QuietSkeleton } from '@/features/today/Skeleton';
 import { TabHeading } from '@/components/TabHeading';
 import { SourceAttribution } from '@/components/SourceAttribution';
-import { withAlpha } from '@/lib/color';
 
 export function HourlyScreen() {
   const insets = useSafeAreaInsets();
@@ -43,7 +41,6 @@ export function HourlyScreen() {
   const now = useNow();
   const [refreshing, setRefreshing] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
-  const sceneRef = useRef<ComponentRef<typeof View>>(null);
   const { data, error, isLoading, refetch, fromSnapshot, isError } = useScreen();
   const refresh = () => {
     setRefreshing(true);
@@ -73,17 +70,9 @@ export function HourlyScreen() {
   const windSpeed = windPeak?.windSpeed ?? data.current.wind.speed;
   const windCompass = windPeak?.windDirection !== undefined ? compassZh(windPeak.windDirection) : data.current.wind.compass;
   const summary = tidyNarrative(data.insights?.hourlySummary, data.place.name, data.current.text);
-  const openAlert = (id: string) => {
-    setAlertsOpen(false);
-    router.push({ pathname: '/alert/[id]', params: { id } });
-  };
-  const liveAlerts = activeAlerts(data.alerts, now);
-  const tone = alertTone(highestAlertLevel(data.alerts, now));
-  const accent = tone === 'blue' ? c.alertBlue : tone === 'yellow' ? c.alertYellow : tone === 'orange' ? c.alertOrange : tone === 'red' ? c.alertRed : c.ink;
-  const openAlerts = () => setAlertsOpen(true);
 
   return (
-    <View ref={sceneRef} collapsable={false} style={{ flex: 1 }}>
+    <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" condition={data.current.condition} />
       <ScrollView
         style={{ flex: 1 }}
@@ -93,10 +82,10 @@ export function HourlyScreen() {
       >
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
 
-        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 14 }}>
+        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
             <TabHeading><T role="largeTitle">逐时</T></TabHeading>
         </View>
-        <AdaptiveColumns columns={columns} style={{ paddingHorizontal: layout.pageMarginList, marginTop: 14 }}>
+        <AdaptiveColumns columns={columns} style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <AdaptiveColumn columns={columns}>
             <Panel variant="hero">
               <PanelHead title={upcoming.length ? `未来 ${upcoming.length} 小时气温` : '逐时气温'} summary={temperaturePeak ? `${localTime(temperaturePeak.at)} · 最高 ${Math.round(temperaturePeak.temperature)}°` : undefined} />
@@ -136,28 +125,10 @@ export function HourlyScreen() {
         </View>
       </ScrollView>
       <StatusBarVeil />
-      <FloatingToolbar
-        width={width}
-        city={placeName}
-        onCityPress={() => router.push('/cities')}
-        actions={[
-          { icon: 'bell', label: notificationCenterLabel(liveAlerts.length), onPress: openAlerts, color: liveAlerts.length ? accent : c.lgLabel, badge: liveAlerts.length > 0, tint: liveAlerts.length ? withAlpha(accent, 0.28) : undefined },
-        ]}
+      <WeatherToolbar
+        width={width} city={placeName} data={data} now={now} hour12={hour12}
+        stale={isError || fromSnapshot} open={alertsOpen} onOpenChange={setAlertsOpen}
       />
-      <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} blurTarget={sceneRef} title="通知中心" summary={liveAlerts.length ? `${liveAlerts.length} 条预警` : data.place.name}>
-        <View>
-          {liveAlerts.length ? <View>
-            {liveAlerts.map((item, index) => <AlertListRow
-              key={item.id}
-              first={index === 0}
-              alert={item}
-              timezone={data.place.tz}
-              hour12={hour12}
-              onPress={() => openAlert(item.id)}
-            />)}
-          </View> : <View style={{ paddingHorizontal: layout.panelPadX }}><T role="note">{isError || fromSnapshot ? '暂无已保存的有效预警。请刷新天气后确认。' : '当前暂无生效的天气预警。'}</T></View>}
-        </View>
-      </Sheet>
     </View>
   );
 }

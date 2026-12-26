@@ -26,7 +26,8 @@ half4 main(float2 xy) {
   if (d > aa * 1.6) {
     return half4(0.0);
   }
-  float scale = max(1.0, min(halfSize.x, halfSize.y) * 0.085);
+  // Keep the specular rim narrow on charts, sheets and tablet panels.
+  float scale = clamp(min(halfSize.x, halfSize.y) * 0.085, 1.0, 2.5);
   float edge = max(0.0, -d / scale);
   float veil = (0.021 + 0.011 * exp(-edge / 16.0)) * max(veilBoost, 0.0);
   float bevel = 0.038 * exp(-edge / 17.0);

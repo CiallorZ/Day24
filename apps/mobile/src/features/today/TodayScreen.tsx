@@ -2,7 +2,7 @@
  * 今日（docs/04 §2）
  * 首屏突出当前气温、天气场景和通知中心，后续空气与生活信息向下展开。
  */
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
@@ -13,12 +13,11 @@ import { useAdaptiveLayout } from '@/design/adaptive';
 import { font } from '@/design/typography';
 import { Icon, weatherIcon } from '@/design/icons';
 import { Panel, Figure, QuickActions, Row, Stamps, T } from '@/components/primitives';
-import { FloatingToolbar, PrimaryButton, toolbarContentTop } from '@/components/chrome';
+import { PrimaryButton, Sheet, toolbarContentTop } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { StatusBarVeil } from '@/components/Immersive';
-import { AlertListRow } from '@/components/AlertListRow';
+import { WeatherToolbar } from '@/components/WeatherToolbar';
 import { TodayCurve } from './TodayCurve';
-import { Sheet } from '@/components/chrome';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
 import { useNow, nowIndexAt } from '@/lib/now';
@@ -35,13 +34,9 @@ import { SourceAttribution } from '@/components/SourceAttribution';
 import { resolveTodayHigh } from '@/lib/todayHigh';
 import { NoticeTicker } from '@/components/NoticeTicker';
 import { buildNoticeTicker } from '@/lib/noticeTicker';
-import { AlertTipCard } from '@/components/AlertTipCard';
-import { activeAlerts, alertTone, notificationCenterLabel, pickIssueTip } from '@/lib/alertCenter';
-import { markAlertTipSeen, readSeenAlertTips } from '@/data/alertTips';
 import { WeatherAnalysisCard } from '@/components/WeatherAnalysisCard';
 import { buildWeatherAnalysis } from '@/lib/weatherAnalysis';
 import { shareAnalysisCard } from '@/lib/shareAnalysis';
-import { withAlpha } from '@/lib/color';
 
 export function TodayScreen() {
   const router = useRouter();
@@ -62,8 +57,6 @@ export function TodayScreen() {
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [seenTips, setSeenTips] = useState<string[]>([]);
-  const [tipReady, setTipReady] = useState(false);
   const listRef = useRef<FlashListRef<WeatherDetailKind>>(null);
   const sceneRef = useRef<ComponentRef<typeof View>>(null);
   const analysisRef = useRef<ComponentRef<typeof View>>(null);
@@ -71,13 +64,6 @@ export function TodayScreen() {
     setRefreshing(true);
     void refetch().finally(() => setRefreshing(false));
   };
-
-  useEffect(() => {
-    void readSeenAlertTips().then((ids) => {
-      setSeenTips(ids);
-      setTipReady(true);
-    });
-  }, []);
 
   const todayHours = data?.todayHours ?? data?.hours ?? [];
   const temperatures = useMemo(() => todayHours.map((hour) => hour.temperature), [todayHours]);
@@ -99,27 +85,10 @@ export function TodayScreen() {
     currentTemperature: data.current.temperature,
     hours: todayHours,
   });
-  const todayLow = todayHours.length ? Math.min(...todayHours.map((hour) => hour.temperature)) : today?.min;
+  const todayLow = today?.min ?? (data.todayHours?.length ? Math.min(...data.todayHours.map((hour) => hour.temperature)) : undefined);
   const peak = data.hours.reduce<(typeof data.hours)[number] | undefined>((best, hour) => hour.pop !== undefined && (!best || hour.pop > (best.pop ?? -1)) ? hour : best, undefined);
-  const liveAlerts = activeAlerts(data.alerts, now);
-  const tone = alertTone(liveAlerts.reduce<typeof liveAlerts[number]['level'] | null>((best, alert) => {
-    const rank = { red: 4, orange: 3, yellow: 2, blue: 1, unknown: 0 };
-    if (!best) return alert.level;
-    return rank[alert.level] > rank[best] ? alert.level : best;
-  }, null));
-  const accent = tone === 'blue' ? c.alertBlue : tone === 'yellow' ? c.alertYellow : tone === 'orange' ? c.alertOrange : tone === 'red' ? c.alertRed : c.ink;
-  const tip = tipReady ? pickIssueTip(data.alerts, now, new Set(seenTips)) : null;
   const notices = buildNoticeTicker(data, now);
   const analysis = buildWeatherAnalysis(data, `${formatClock(data.updatedAt, data.place.tz, hour12)} 更新`);
-  const openAlert = (id: string) => {
-    setAlertsOpen(false);
-    router.push({ pathname: '/alert/[id]', params: { id } });
-  };
-  const openAlerts = () => setAlertsOpen(true);
-  const dismissTip = (id: string) => {
-    setSeenTips((current) => current.includes(id) ? current : [...current, id]);
-    void markAlertTipSeen(id);
-  };
   const temperature = Math.round(data.current.temperature);
   const artWidth = Math.min(156, Math.max(90, (width - layout.pageMarginHero * 2) * 0.43));
   const figureSize = compact || fontScale > 1.35 ? 'panel' : 'hero';
@@ -164,9 +133,6 @@ export function TodayScreen() {
     { key: 'sun', icon: 'sunrise' as const, label: '日出日落', onPress: () => router.push('/sun') },
     { key: 'analysis', icon: 'chart' as const, label: '天气分析', accessibilityLabel: '天气分析', onPress: () => setAnalysisOpen(true) },
   ];
-  const toolbarActions = [
-    { icon: 'bell' as const, label: notificationCenterLabel(liveAlerts.length), onPress: openAlerts, color: liveAlerts.length ? accent : c.lgLabel, badge: liveAlerts.length > 0, tint: liveAlerts.length ? withAlpha(accent, 0.28) : undefined },
-  ];
 
   return (
     <View style={{ flex: 1 }}>
@@ -187,20 +153,7 @@ export function TodayScreen() {
         ListHeaderComponent={<>
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
 
-        {tip ? (
-          <AlertTipCard
-            alert={tip}
-            opensCenter={liveAlerts.length > 1}
-            onOpen={() => {
-              dismissTip(tip.id);
-              if (liveAlerts.length > 1) setAlertsOpen(true);
-              else openAlert(tip.id);
-            }}
-            onDismiss={() => dismissTip(tip.id)}
-          />
-        ) : null}
-
-        <View style={[styles.hero, tightFold && { marginTop: 14 }]} accessible accessibilityLabel={`现在 ${Math.round(data.current.temperature)} 度，${data.current.text}，体感 ${Math.round(data.current.feelsLike)} 度。${notices[0]?.text ?? ''}`}>
+        <View style={[styles.hero, tightFold && { marginTop: layout.panelGap }]} accessible accessibilityLabel={`现在 ${Math.round(data.current.temperature)} 度，${data.current.text}，体感 ${Math.round(data.current.feelsLike)} 度。`}>
           <View style={styles.heroRow}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <TabHeading style={{ flex: 1, minWidth: 0 }}>
@@ -256,18 +209,16 @@ export function TodayScreen() {
 
         </>}
         ListFooterComponent={
-        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 6 }}>
+        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 6 }}>
           <SourceAttribution data={data} prefix={`${formatClock(data.updatedAt, data.place.tz, hour12)} 更新`} />
         </View>
         }
       />
       </View>
       <StatusBarVeil />
-      <FloatingToolbar
-        width={width}
-        city={placeName}
-        onCityPress={() => router.push('/cities')}
-        actions={toolbarActions}
+      <WeatherToolbar
+        width={width} city={placeName} data={data} now={now} hour12={hour12}
+        stale={isError || fromSnapshot} open={alertsOpen} onOpenChange={setAlertsOpen}
       />
 
       <Sheet
@@ -277,7 +228,7 @@ export function TodayScreen() {
         title="紫外线"
         summary={planGuidance && planUvValue !== undefined ? `${uvPlan.label} ${planUvValue} · ${planGuidance.level}` : undefined}
       >
-        <View style={{ paddingHorizontal: 20 }}>
+        <View style={{ paddingHorizontal: layout.pageMarginHero }}>
           {planGuidance && planUvValue !== undefined ? (
             <>
               <Figure size="panel" pairs={[{ n: planUvValue, u: 'UVI', animate: true }]} />
@@ -287,7 +238,7 @@ export function TodayScreen() {
           ) : (
             <T role="rowTitle">这一带暂时没有紫外线数据。</T>
           )}
-          <View style={{ marginTop: 14 }}>
+          <View style={{ marginTop: layout.panelGap }}>
             {[
               { source: 'now' as UvSource, label: '现在', value: uvNow },
               { source: 'todayMax' as UvSource, label: '今日最高', value: todayUvPeak },
@@ -296,37 +247,18 @@ export function TodayScreen() {
               <Row key={item.label} first={index === 0} title={item.label} value={`${Math.round(item.value)} · ${uvGuidance(Math.round(item.value)).level}`} />
             ))}
           </View>
-          <View style={{ marginTop: 18 }}>
+          <View style={{ marginTop: layout.panelPadX }}>
             <PrimaryButton label="好" onPress={() => setUvOpen(false)} />
           </View>
         </View>
       </Sheet>
 
-      <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} blurTarget={sceneRef} title="通知中心" summary={liveAlerts.length ? `${liveAlerts.length} 条预警` : data.place.name}>
-        <View>
-          {liveAlerts.length ? (
-            <View>
-              {liveAlerts.map((item, index) => <AlertListRow
-                key={item.id}
-                first={index === 0}
-                alert={item}
-                timezone={data.place.tz}
-                hour12={hour12}
-                onPress={() => openAlert(item.id)}
-              />)}
-            </View>
-          ) : (
-            <View style={{ paddingHorizontal: layout.panelPadX }}><T role="note">{isError || fromSnapshot ? '暂无已保存的有效预警。请刷新天气后确认。' : '当前暂无生效的天气预警。'}</T></View>
-          )}
-        </View>
-      </Sheet>
-
       <Sheet visible={analysisOpen} onClose={() => setAnalysisOpen(false)} blurTarget={sceneRef} title="天气分析" summary={data.place.name}>
-        <View style={{ paddingHorizontal: 20 }}>
+        <View style={{ paddingHorizontal: layout.pageMarginHero }}>
           <View ref={analysisRef} collapsable={false}>
             <WeatherAnalysisCard analysis={analysis} />
           </View>
-          <View style={{ marginTop: 16 }}>
+          <View style={{ marginTop: layout.panelPadY }}>
             <PrimaryButton
               label={sharing ? '正在准备…' : '分享'}
               icon="share"

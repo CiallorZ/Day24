@@ -815,17 +815,27 @@ body.view-gallery{padding:40px}
 .six-facts{display:flex;flex-wrap:wrap;gap:4px 14px;padding-left:calc(var(--layout-row-icon-column) + var(--layout-row-icon-gap))}
 .six-fact{display:inline-flex;align-items:baseline;gap:4px;flex:none;white-space:nowrap;font-size:var(--type-caption-size);line-height:1.35;color:var(--sys-text-secondary)}
 .six-fact b{font-weight:500;color:var(--sys-text-primary);font-variant-numeric:tabular-nums}
-.alert-row{display:flex;align-items:center;gap:12px;padding:10px 20px;position:relative;cursor:pointer;border:0;background:transparent;width:100%;text-align:left;font-family:inherit;border-radius:var(--radius-ribbon)}
+.alert-row{display:flex;align-items:center;gap:var(--layout-row-icon-gap);padding:var(--layout-panel-gap-tight) var(--layout-panel-pad-x);position:relative;cursor:pointer;border:0;background:transparent;width:100%;text-align:left;font-family:inherit;border-radius:var(--radius-ribbon)}
+.alert-outside{position:absolute;inset:0;background:var(--ref-shadow)}
+.alert-tips{position:absolute;top:var(--tip-top);right:var(--tip-right);width:min(360px,calc(100% - 40px));max-height:calc(100% - var(--tip-top) - 20px);overflow:auto;background:var(--ref-marker-ring);border-radius:var(--radius-panel);padding:6px 0;box-shadow:0 6px 24px var(--ref-shadow);outline:none}
+.d[data-theme="dark"] .alert-tips{background:var(--ref-well)}
+.alert-head{display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 var(--layout-panel-pad-x)}
+.alert-head button{width:44px;height:44px;color:var(--sys-text-secondary);font-size:var(--type-panel-title-size)}
+.alert-tips .note{padding:0 var(--layout-panel-pad-x) var(--layout-panel-gap-tight)}
+.alert-tips .alert-row .t,.alert-tips .alert-row .time{white-space:normal}
 .alert-row + .alert-row::before{content:"";position:absolute;left:62px;right:0;top:0;height:.5px;background:var(--border-hairline)}
 .alert-row .ic{width:var(--layout-row-icon-column);display:flex;justify-content:center;flex:0 0 auto}
 .alert-row .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .alert-row .t{font-size:17px;font-weight:500;color:var(--sys-text-primary);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.alert-row .lv{font-size:var(--type-caption-size);line-height:1.3}
-.alert-row .meta,.alert-row .time{font-size:15px;color:var(--sys-text-secondary);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.alert-row .time{font-variant-numeric:tabular-nums}
+.alert-row .time{color:var(--sys-text-secondary);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alert-row .time{font-size:var(--type-caption-size);font-variant-numeric:tabular-nums}
 .alert-row .chev{color:var(--sys-text-tertiary);display:flex;margin-left:4px}
 .alert-row:active{background:var(--ghost)}
-.alert-detail-head{padding:2px 20px 12px}
+#alert-page{background:var(--ref-canvas)}
+.alert-page-scroll{position:absolute;inset:56px 0 0;overflow:auto;padding-bottom:36px;outline:none}
+.alert-page-scroll .toolbar{background:var(--ref-canvas)}
+#alert-detail-body{max-width:640px;margin:auto;overflow-wrap:anywhere}
+.alert-detail-head{padding:var(--layout-panel-gap) var(--layout-page-margin-hero)}
 .alert-detail-title{font-size:30px;line-height:1.16;font-weight:600;letter-spacing:0;color:var(--sys-text-primary);margin:6px 0 0}
 .alert-detail-panel{margin:0 20px 12px}
 .alert-detail-panel .p-title{display:block;margin-bottom:8px}
@@ -916,7 +926,7 @@ body.view-gallery{padding:40px}
 }
 .tabwrap::before{
   content:"";position:absolute;left:0;right:0;bottom:0;height:118px;z-index:0;pointer-events:none;
-  background:linear-gradient(180deg,transparent 0%,color-mix(in srgb,var(--ref-canvas) 30%,transparent) 32%,color-mix(in srgb,var(--ref-canvas) 64%,transparent) 64%,color-mix(in srgb,var(--ref-canvas) 82%,transparent) 100%);
+  background:linear-gradient(180deg,transparent 0%,color-mix(in srgb,var(--ref-canvas) 94%,transparent) 30%,var(--ref-canvas) 100%);
 }
 .d.is-short-landscape .tabwrap::before{height:96px}
 .tabwrap > *{position:relative;z-index:1}
@@ -936,14 +946,10 @@ body.view-gallery{padding:40px}
 }
 .tab-pill{
   position:absolute;top:4px;bottom:4px;left:4px;width:calc((216px - 8px) / 3);
-  border-radius:9999px;background:linear-gradient(160deg,color-mix(in srgb,var(--ref-glow) 36%,transparent),color-mix(in srgb,var(--ref-marker-ring) 44%,transparent) 52%,color-mix(in srgb,var(--ref-glow) 16%,transparent));
-  border:.5px solid color-mix(in srgb,var(--ref-tint) 28%,transparent);
+  border-radius:var(--radius-capsule);background:var(--ref-lg-highlight);
   transition:transform var(--motion-tab-pill-slide) var(--motion-easing-spring);
 }
-.d[data-theme="dark"] .tab-pill{
-  background:linear-gradient(160deg,color-mix(in srgb,var(--ref-glow) 24%,transparent),color-mix(in srgb,var(--ref-marker-ring) 7%,transparent) 52%,color-mix(in srgb,var(--ref-glow) 10%,transparent));
-  border-color:color-mix(in srgb,var(--ref-tint) 32%,transparent);
-}
+
 .tabbar button{
   all:unset;position:relative;z-index:1;flex:1;height:100%;border-radius:9999px;cursor:pointer;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
@@ -2921,12 +2927,20 @@ const statusBar = () =>
     '</div>' +
   '</div>';
 
+function toolbarAction(action) {
+  const alerts = action.act === 'alert' ? activeAlertsFor(APP.sample) : [];
+  const level = alerts[0]?.level;
+  const color = ['blue','yellow','orange','red'].includes(level) ? 'var(--ref-alert-' + level + ')' : 'var(--ref-tint)';
+  const label = alerts.length ? '通知中心，' + alerts.length + ' 条天气预警' : action.label;
+  const badge = alerts.length ? '<span style="position:absolute;top:9px;right:9px;width:7px;height:7px;border-radius:50%;background:currentColor"></span>' : '';
+  return '<button class="circle" data-act="' + action.act + '" aria-label="' + label + '" style="position:relative;' + (alerts.length ? 'color:' + color : '') + '">' + icon(action.ic, 20) + badge + '</button>';
+}
 const toolbar = ({ back, pill, right }) =>
   '<div class="toolbar">' +
     (back
       ? '<button class="circle" data-act="back" aria-label="返回">' + icon('back', 20) + '</button>'
       : '<button class="pill" data-act="cities" aria-label="切换城市"><span class="glyph">' + icon('pin', 20) + '</span><span class="city-label">' + pill + '</span></button>') +
-    '<div class="toolbar-group">' + right.map((r) => '<button class="circle" data-act="' + r.act + '" aria-label="' + r.label + '">' + icon(r.ic, 20) + '</button>').join('') + '</div>' +
+    '<div class="toolbar-group">' + right.map(toolbarAction).join('') + '</div>' +
   '</div>';
 
 const ridgeSvg = () =>
@@ -2985,31 +2999,36 @@ function tidyNarrative(text, placeName, conditionText) {
 }
 
 function lifeAdvice(item) {
-  const description = `${item.index || ''} ${item.description || ''}`.trim();
-  const includes = (words) => words.some((word) => description.includes(word));
+  const includesAny = (value, words) => words.some(word => value.includes(word));
+  const description = (item.description || '').trim();
+
   if (item.key === 'comfort') {
-    if (includes(['寒冷', '冷'])) return '体感偏冷，出门记得多穿一层，别让风钻进领口。';
-    if (includes(['炎热', '热'])) return '体感偏热，穿透气的衣服，记得随时补水。';
-    if (includes(['舒适', '适宜'])) return '体感舒服，适合慢慢走一段路，晒晒太阳。';
+    if (includesAny(description, ['寒冷', '冷'])) return '体感偏冷，出门多穿一层。';
+    if (includesAny(description, ['炎热', '热'])) return '体感偏热，穿透气衣物，及时补水。';
+    if (includesAny(description, ['舒适', '适宜'])) return '体感舒适，适合散步。';
     return '留意体感变化，热了减一件，凉了加一件。';
   }
+
   if (item.key === 'dressing') {
-    if (includes(['极冷', '寒冷', '严寒'])) return '今天偏冷，厚外套或羽绒服更稳妥，围巾也可以带上。';
-    if (includes(['较冷', '偏凉', '凉'])) return '早晚有点凉，薄外套放在手边，别等冷了才找。';
-    if (includes(['炎热', '较热', '热'])) return '穿轻便透气的衣服就好，室内空调房备一件薄外套。';
+    if (includesAny(description, ['极冷', '寒冷', '严寒'])) return '今天偏冷，穿厚外套或羽绒服。';
+    if (includesAny(description, ['较冷', '偏凉', '凉', '冷'])) return '早晚偏凉，带件薄外套。';
+    if (includesAny(description, ['炎热', '较热', '热'])) return '穿轻薄衣物，进空调房可加件外套。';
     return '按平常穿着出门，早晚多带一件薄外套。';
   }
+
   if (item.key === 'carWashing') {
-    if (includes(['不宜'])) return '今天不太适合洗车，降水或风沙可能会很快弄脏车身。';
-    if (includes(['适宜'])) return '想洗车可以安排，今天条件还不错；洗完记得擦干水痕。';
+    if (includesAny(description, ['不适宜', '不宜'])) return '今天不太适合洗车，建议改天再洗。';
+    if (includesAny(description, ['适宜'])) return '想洗车可以安排在今天。';
     return '如果最近有雨，洗车前再看一眼逐时预报。';
   }
+
   if (item.key === 'coldRisk') {
-    if (includes(['极易发', '易发'])) return '感冒风险偏高，早晚注意保暖，回家先喝口热水。';
-    if (includes(['较易发'])) return '天气变化有点大，别让汗湿的衣服贴身太久。';
-    if (includes(['不易发', '少发'])) return '感冒风险不高，正常作息就好，早晚还是别着凉。';
+    if (includesAny(description, ['不易发', '少发'])) return '感冒风险不高，保持规律作息。';
+    if (includesAny(description, ['较易发'])) return '天气变化有点大，别让汗湿的衣服贴身太久。';
+    if (includesAny(description, ['极易发', '易发'])) return '感冒风险偏高，早晚注意保暖。';
     return '留意早晚温差，及时增减衣物。';
   }
+
   return '天气有变化时，慢一点出门，给自己留点余量。';
 }
 
@@ -3107,13 +3126,14 @@ function weatherScene(code) {
 
 function activeAlertsFor(sample) {
   const now = appNow().getTime();
+  const rank = { red: 4, orange: 3, yellow: 2, blue: 1 };
   return (sample?.alerts ?? []).filter((alert) => {
     const issued = Date.parse(alert.issuedAt);
     if (!Number.isFinite(issued) || issued > now) return false;
     if (!alert.expiresAt) return true;
     const expires = Date.parse(alert.expiresAt);
     return Number.isFinite(expires) ? expires > now : true;
-  });
+  }).sort((a, b) => (rank[b.level] || 0) - (rank[a.level] || 0) || Date.parse(b.issuedAt) - Date.parse(a.issuedAt));
 }
 
 function smartInsightsFor(sample) {
@@ -3218,7 +3238,7 @@ function weatherDetails() {
   ].map(([label, value]) => '<div class="detail-cell"><span class="l">' + label + '</span><span class="v">' + value + '</span></div>').join('');
   const life = sample.insights.lifeIndices
     .filter((item) => item.key !== 'ultraviolet')
-    .map((item) => row({ ic: 'layers', title: item.title, sub: lifeAdvice(item), value: item.index }))
+    .map((item) => row({ ic: 'layers', title: item.title, sub: lifeAdvice(item) }))
     .join('');
   const alerts = sample.insights.coverage.alertsAvailable ? '' : '这一地区的官方预警暂未接入，请同时留意当地气象台。<br>';
   return '<div class="p"><div class="p-head"><span class="p-title">空气质量</span><span class="p-sub">' + sample.air.aqi + ' ' + sample.air.category + ' · 国标</span></div>' +
@@ -3275,12 +3295,10 @@ function screenToday(weather = 'partlyCloudy') {
   const heroLine = isSample
     ? tidyNarrative(sample.insights?.summary, sample.place.name, sample.current.text) ?? '天气平稳，按自己的节奏出门就好'
     : WEATHER_SCENES[weather][0];
-  const liveAlerts = activeAlertsFor(sample);
-  const hasAlert = liveAlerts.length > 0;
   return (
     '<section class="scr" data-screen="today">' +
       '<div style="position:relative">' +
-        toolbar({ pill: APP.city.name, right: [{ ic: 'bell', act: 'alert', label: hasAlert ? '通知中心，' + liveAlerts.length + ' 条天气预警' : '通知中心' }] }) +
+        toolbar({ pill: APP.city.name, right: [{ ic: 'bell', act: 'alert', label: '通知中心' }] }) +
         dataStatePreview() +
         '<div class="hero'+(weather==='thunder'?' is-dense':'')+'"><div class="hero-row"><div class="hero-readings">' +
           '<div class="eyebrow">' + icon(WEATHER_SCENES[weather][1], 18) + ' 现在 · ' + WEATHER_SCENES[weather][0] + '</div>' +
@@ -3520,6 +3538,8 @@ function alertDateTime(iso, tz) {
 function alertShortTitle(alert) {
   const raw = String(alert?.title ?? '').trim().replace(/\s+/g, ' ');
   const type = String(alert?.type ?? '').trim().replace(/\s+/g, ' ');
+  // 英文公告标题常附带整段签发与到期时间，详情页保留原文。
+  if (/\b(?:watch|warning|advisory|statement)$/i.test(type)) return type;
   if (!raw) return type || '天气预警';
   const cleaned = raw.replace(/[（(]?(?:示例|样例)[）)]?$/, '').replace(/(?:蓝色|黄色|橙色|红色|未分级)?预警(?:信号)?$/, '').replace(/[·:：\-\s]+$/, '').trim();
   if (type && type.length <= 12 && !/预警|信号/.test(type)) return type;
@@ -3603,7 +3623,7 @@ function alertGuidanceFor(alert) {
   ];
 }
 
-function sheetAlerts() {
+function alertPopover() {
   const alerts = activeAlertsFor(APP.sample);
   const tz = APP.sample?.place?.tz ?? 'Asia/Shanghai';
   const rows = alerts.map((alert, index) => {
@@ -3612,17 +3632,15 @@ function sheetAlerts() {
     return '<button class="alert-row" type="button" data-act="alert-detail" data-id="' + alertEsc(alert.id || index) + '">' +
       '<span class="ic" style="color:' + accent + '">' + icon('bell', 20) + '</span>' +
       '<span class="txt"><span class="t">' + alertEsc(alertShortTitle(alert)) + '</span>' +
-      '<span class="lv" style="color:' + accent + '">' + level + '预警</span>' +
-      '<span class="meta">' + alertEsc(alert.source || '发布方暂未注明') + '</span>' +
-      '<span class="time">' + alertDateTime(alert.issuedAt, tz) + '</span></span>' +
+      '<span class="time">' + level + '预警 · ' + alertDateTime(alert.issuedAt, tz).slice(5).replace('-', '/') + ' 发布</span></span>' +
       '<span class="chev">' + icon('chevron', 15) + '</span></button>';
   }).join('');
-  return '<div class="sheet-layer" id="sheet-alerts">' +
-    '<div class="scrim" data-act="close"></div>' +
-    '<div class="sheet" role="dialog" aria-modal="true" aria-label="通知中心" tabindex="-1">' +
-      '<div class="grabber"></div>' +
-      '<div class="sheet-head"><span class="sheet-title">通知中心</span><span class="p-sub">' + (alerts.length ? alerts.length + ' 条预警' : alertEsc(APP.city.name)) + '</span></div>' +
-      (alerts.length ? rows : '<div class="note" style="padding:4px 20px 8px">当前暂无生效的天气预警。</div>') +
+  const empty = APP.sample?.insights?.coverage?.alertsAvailable === false ? '暂时无法获取预警信息。' : '当前暂无生效的天气预警。';
+  return '<div class="sheet-layer" id="alert-popover">' +
+    '<div class="alert-outside" data-act="close"></div>' +
+    '<div class="alert-tips" role="dialog" aria-modal="true" aria-label="通知中心" tabindex="-1">' +
+      '<div class="alert-head"><span class="p-title">通知中心</span><button aria-label="关闭通知中心" data-act="close">×</button></div>' +
+      (alerts.length ? rows : '<div class="note">' + empty + '</div>') +
     '</div>' +
   '</div>';
 }
@@ -3649,12 +3667,10 @@ function alertDetailBody(alert) {
     '<div class="alert-detail-foot">预警信息来自' + alertEsc(alert.source || '发布台站') + '，廿四时不修改预警内容。请以气象主管部门发布为准。</div>';
 }
 
-function sheetAlertDetail() {
-  return '<div class="sheet-layer" id="sheet-alert-detail">' +
-    '<div class="scrim" data-act="close"></div>' +
-    '<div class="sheet" role="dialog" aria-modal="true" aria-label="预警详情" tabindex="-1">' +
-      '<div class="grabber"></div>' +
-      '<div class="sheet-head"><span class="sheet-title">预警详情</span><span class="p-sub">官方发布</span></div>' +
+function alertDetailPage() {
+  return '<div class="sheet-layer" id="alert-page">' +
+    '<div class="alert-page-scroll" role="dialog" aria-modal="true" aria-label="预警详情" tabindex="-1">' +
+      '<div class="toolbar"><button class="circle" data-act="close" aria-label="返回">' + icon('back', 20) + '</button></div>' +
       '<div id="alert-detail-body"></div>' +
     '</div>' +
   '</div>';
@@ -3740,7 +3756,7 @@ function device(opts) {
       '<div class="boot-line"></div>' +
       '<div class="boot-slogan">天气预报，不必热闹。</div>' +
     '</div>' +
-    sheetCities() + sheetUv() + sheetAlerts() + sheetAlertDetail();
+    sheetCities() + sheetUv() + alertPopover() + alertDetailPage();
   return el;
 }
 
@@ -3839,7 +3855,15 @@ function wire(d) {
     if (!btn) return;
     const act = btn.dataset.act;
     if (act === 'cities' || act === 'search') return openSheet(d, 'sheet-cities');
-    if (act === 'alert') return openSheet(d, 'sheet-alerts');
+    if (act === 'alert') {
+      const layer = d.querySelector('#alert-popover');
+      const anchor = d.querySelector('.scr.is-active [data-act="alert"]').getBoundingClientRect();
+      const frame = d.getBoundingClientRect();
+      const scale = d.offsetWidth / frame.width;
+      layer.style.setProperty('--tip-top', (anchor.bottom - frame.top) * scale + 12 + 'px');
+      layer.style.setProperty('--tip-right', (frame.right - anchor.right) * scale + 'px');
+      return openSheet(d, 'alert-popover');
+    }
     if (act === 'alert-detail') {
       const returnFocus = d.querySelector('.scr.is-active [data-act="alert"]');
       const alertId = btn.dataset.id;
@@ -3847,7 +3871,8 @@ function wire(d) {
       const alert = activeAlertsFor(APP.sample).find((item, index) => String(item.id ?? index) === String(alertId));
       const body = d.querySelector('#alert-detail-body');
       if (body) body.innerHTML = alertDetailBody(alert);
-      openSheet(d, 'sheet-alert-detail');
+      openSheet(d, 'alert-page');
+      d.querySelector('.alert-page-scroll').scrollTop = 0;
       if (returnFocus instanceof HTMLElement) d.sheetReturnFocus = returnFocus;
       return;
     }
@@ -3941,7 +3966,7 @@ function openSheet(d, id) {
   d.sheetReturnFocus = document.activeElement;
   const el = d.querySelector('#' + id);
   el.classList.add('is-open');
-  el.querySelector('.sheet')?.focus({ preventScroll: true });
+  el.querySelector('[role=dialog]')?.focus({ preventScroll: true });
 }
 function closeSheets(d) {
   const hadOpen = Boolean(d.querySelector('.sheet-layer.is-open'));

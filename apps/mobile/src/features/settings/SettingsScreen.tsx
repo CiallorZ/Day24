@@ -167,7 +167,7 @@ export function SettingsScreen() {
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="largeTitle">设置</T>
           <T role="note" style={{ marginTop: 4 }}>
-            按习惯调整读数
+            外观、单位与天气提醒
           </T>
         </View>
 
@@ -250,7 +250,7 @@ export function SettingsScreen() {
             <View style={styles.switchRow}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <T role="rowTitle">12 小时制</T>
-                <T role="note" style={{ marginTop: 2 }}>关闭则用 24 小时制</T>
+                <T role="note" style={{ marginTop: 2 }}>{s.hour12 ? '当前使用 12 小时制' : '当前使用 24 小时制'}</T>
               </View>
               <LiquidGlassSwitch value={s.hour12} onValueChange={s.setHour12} accessibilityLabel="12 小时制" />
             </View>
