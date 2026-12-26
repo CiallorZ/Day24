@@ -28,7 +28,7 @@ test('一周结论只做聚合判断，雨天多时给出持续带伞的引导',
   ], updatedAt, tz);
   assert.match(outlook?.title ?? '', /降水概率 80%/);
   assert.match(outlook?.detail ?? '', /带伞/);
-  assert.match(outlook?.detail ?? '', /3 天的降水概率/);
+  assert.equal(outlook?.detail, '3 天降水风险偏高，出门记得带伞。');
 });
 
 test('一周只有一天有雨时明确提醒，但不夸大整周天气', () => {

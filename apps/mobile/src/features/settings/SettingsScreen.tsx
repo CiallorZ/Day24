@@ -11,8 +11,9 @@ import { useTheme } from '@/design/theme';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { AdaptiveColumn, AdaptiveColumns } from '@/components/AdaptiveColumns';
 import { Panel, Row, SectionLabel, Segmented, T } from '@/components/primitives';
-import { Toolbar } from '@/components/chrome';
+import { FloatingToolbar, toolbarContentTop } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
+import { StatusBarVeil } from '@/components/Immersive';
 import { useSettings } from '@/data/store';
 import { provider } from '@/data/providers';
 import {
@@ -159,12 +160,10 @@ export function SettingsScreen() {
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" />
       <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', marginLeft: insets.left, marginRight: insets.right, paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
+        style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top), paddingBottom: insets.bottom + 40 }}
         showsVerticalScrollIndicator={false}
       >
-        <Toolbar back={() => router.back()} actions={[]} />
-
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="largeTitle">设置</T>
           <T role="note" style={{ marginTop: 4 }}>
@@ -340,6 +339,8 @@ export function SettingsScreen() {
           </AdaptiveColumn>
         </AdaptiveColumns>
       </ScrollView>
+      <StatusBarVeil />
+      <FloatingToolbar width={width} back={() => router.back()} actions={[]} respectHorizontalInsets />
       <BottomSafeVeil />
     </View>
   );

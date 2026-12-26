@@ -4,27 +4,26 @@
  * 拆分说明：M1 稳定后可把一个文件拆成 components/panel.tsx 等，导出名保持不变即可。
  */
 import { useMotionPreference } from '@/lib/useMotionPreference';
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
   useWindowDimensions,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import Animated, { runOnJS, useSharedValue, withTiming, useAnimatedProps, useAnimatedStyle } from 'react-native-reanimated';
+import Animated, { runOnJS, useSharedValue, withTiming, useAnimatedStyle } from 'react-native-reanimated';
 import { withSpring } from 'react-native-reanimated';
 import { layout, motion, radius, stroke, type as typeScale } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { figureScale, font, tabular, type FigureSize, type TypeRole } from '@/design/typography';
 import { chipShadow } from '@/design/elevation';
 import { Icon, type IconName } from '@/design/icons';
-import { FIGURE_MAX_FONT_SCALE, shouldAnimateCountUp } from '@/lib/figureA11y';
+import { FIGURE_MAX_FONT_SCALE, countUpFrame, shouldAnimateCountUp } from '@/lib/figureA11y';
 import { withAlpha } from '@/lib/color';
 import { GlassPressable, GlassSurface } from './glass';
 import { finiteOr, lgSpring, positiveSize } from '@/lib/liquidGlassMotion';
@@ -133,52 +132,47 @@ export function SectionLabel({ children }: { children: ReactNode }) {
 
 /* ============================ Figure ============================ */
 
-// Reanimated 的 animatedProps 在 TextInput 上不被 RN 类型覆盖，这里给它一个明确的形状
-type AnimatedTextInputProps = {
-  animatedProps: unknown;
-  defaultValue: string;
-  editable: false;
-  underlineColorAndroid?: string;
-  allowFontScaling?: boolean;
-  maxFontSizeMultiplier?: number;
-  style: StyleProp<TextStyle>;
-};
-const AnimatedTextInput = Animated.createAnimatedComponent(TextInput) as unknown as ComponentType<AnimatedTextInputProps>;
-
 function CountUp({ value, style }: { value: number; style: TextStyle }) {
   const reduced = useMotionPreference();
-  const progress = useSharedValue(reduced ? value : 0);
+  const animate = shouldAnimateCountUp(reduced);
+  const target = Math.round(value);
+  const [display, setDisplay] = useState(() => (animate ? 0 : target));
+  const displayRef = useRef(display);
+
   useEffect(() => {
-    if (!shouldAnimateCountUp(reduced)) {
-      progress.value = value;
+    if (!animate) {
+      displayRef.current = target;
+      setDisplay(target);
       return;
     }
-    progress.value = 0;
-    progress.value = withTiming(value, { duration: motion.duration.count });
-  }, [value, progress, reduced]);
+    const from = displayRef.current;
+    if (from === target) return;
+    const startedAt = Date.now();
+    let frame = 0;
+    let cancelled = false;
+    const tick = () => {
+      if (cancelled) return;
+      const elapsed = Date.now() - startedAt;
+      const next = countUpFrame(from, target, elapsed / motion.duration.count);
+      displayRef.current = next;
+      setDisplay(next);
+      if (elapsed < motion.duration.count) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [animate, target]);
 
-  const props = useAnimatedProps(() => ({ text: String(Math.round(progress.value)) }) as never);
-  if (!shouldAnimateCountUp(reduced)) {
-    return (
-      <Text
-        allowFontScaling
-        maxFontSizeMultiplier={FIGURE_MAX_FONT_SCALE}
-        style={[style, { padding: 0 }]}
-      >
-        {Math.round(value)}
-      </Text>
-    );
-  }
   return (
-    <AnimatedTextInput
-      editable={false}
-      underlineColorAndroid="transparent"
+    <Text
       allowFontScaling
       maxFontSizeMultiplier={FIGURE_MAX_FONT_SCALE}
-      animatedProps={props}
-      defaultValue="0"
       style={[style, { padding: 0 }]}
-    />
+    >
+      {display}
+    </Text>
   );
 }
 

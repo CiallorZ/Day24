@@ -1,5 +1,7 @@
 /// <reference types="jest" />
 import { useSettings } from './store';
+import { screenKey } from './queries';
+import { bffProvider } from './providers/bff';
 
 jest.mock('./storage', () => ({
   KEYS: { settings: 'day24.settings.v1' },
@@ -13,12 +15,19 @@ jest.mock('./storage', () => ({
 const singapore = { id: 'sg', name: '新加坡', lat: 1.3521, lon: 103.8198, tz: 'Asia/Singapore' };
 const hongkong = { id: 'hongkong', name: '香港', lat: 22.3193, lon: 114.1694, tz: 'Asia/Hong_Kong' };
 const beijing = { id: 'bj', name: '北京', lat: 39.9042, lon: 116.4074, tz: 'Asia/Shanghai' };
+const foshanSearch = { id: 'om-foshan', name: '佛山市', admin: '广东省', lat: 23.0215, lon: 113.1214, tz: 'Asia/Shanghai' };
+const foshanLocation = { id: '23.02,113.12', name: '佛山市', admin: '广东省', lat: 23.02, lon: 113.12, tz: 'Asia/Shanghai' };
 
 beforeEach(() => {
   useSettings.setState({
     place: singapore,
     places: [singapore, hongkong, beijing],
+    locationOptIn: false,
   });
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
 });
 
 test('可以移除任意非当前城市，当前城市保持不变', () => {
@@ -27,10 +36,113 @@ test('可以移除任意非当前城市，当前城市保持不变', () => {
   expect(useSettings.getState().places.map((item) => item.id)).toEqual(['sg', 'bj']);
 });
 
+test('删除当前定位城市会退出自动定位，避免启动时重新加入', () => {
+  useSettings.setState({ locationOptIn: true });
+  useSettings.getState().removePlace('sg');
+  expect(useSettings.getState().place.id).toBe('hongkong');
+  expect(useSettings.getState().locationOptIn).toBe(false);
+});
+
+test('删除非当前城市不改变自动定位偏好', () => {
+  useSettings.setState({ locationOptIn: true });
+  useSettings.getState().removePlace('hongkong');
+  expect(useSettings.getState().place.id).toBe('sg');
+  expect(useSettings.getState().locationOptIn).toBe(true);
+});
+
 test('上移下移会改收藏顺序，当前城市不变', () => {
   useSettings.getState().movePlace('bj', -1);
   expect(useSettings.getState().places.map((item) => item.id)).toEqual(['sg', 'bj', 'hongkong']);
   expect(useSettings.getState().place.id).toBe('sg');
   useSettings.getState().reorderPlaces(['bj', 'hongkong', 'sg']);
   expect(useSettings.getState().places.map((item) => item.id)).toEqual(['bj', 'hongkong', 'sg']);
+});
+
+test('搜索重复添加同城记录时复用原收藏位置与坐标', () => {
+  useSettings.setState({ place: singapore, places: [singapore, hongkong, foshanSearch] });
+  expect(useSettings.getState().addPlace(foshanLocation)).toBe(true);
+  expect(useSettings.getState().places.map((item) => item.id)).toEqual(['sg', 'hongkong', 'om-foshan']);
+  expect(useSettings.getState().place.id).toBe('om-foshan');
+  expect(useSettings.getState().place).toMatchObject({ lat: 23.0215, lon: 113.1214 });
+});
+
+test('定位授权命中同城收藏时保留收藏身份并采用最新定位坐标', () => {
+  useSettings.setState({ place: singapore, places: [singapore, hongkong, foshanSearch], locationOptIn: false });
+
+  expect(useSettings.getState().setLocatedPlace(foshanLocation)).toBe(true);
+
+  const state = useSettings.getState();
+  expect(state.locationOptIn).toBe(true);
+  expect(state.place).toMatchObject({
+    id: 'om-foshan',
+    name: '佛山市',
+    admin: '广东省',
+    lat: 23.02,
+    lon: 113.12,
+  });
+  expect(state.places.find((item) => item.id === 'om-foshan')).toMatchObject({ lat: 23.0215, lon: 113.1214 });
+
+  const key = screenKey({ ...state.place, units: state.units, aqiScale: state.aqiScale, hours: 48, days: 7 });
+  expect(key[2]).toBe('23.020');
+  expect(key[3]).toBe('113.120');
+
+  // 手动从收藏列表选择城市时仍使用收藏自己的坐标。
+  useSettings.getState().setPlace(state.places.find((item) => item.id === 'om-foshan')!);
+  expect(useSettings.getState().place).toMatchObject({ id: 'om-foshan', lat: 23.0215, lon: 113.1214 });
+  expect(useSettings.getState().locationOptIn).toBe(false);
+});
+
+test('定位更新后的坐标会进入 BFF 查询参数，而不是旧收藏坐标', async () => {
+  useSettings.setState({ place: singapore, places: [singapore, hongkong, foshanSearch], locationOptIn: false });
+  useSettings.getState().setLocatedPlace(foshanLocation);
+  const place = useSettings.getState().place;
+  const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+    ok: true,
+    status: 200,
+    json: async () => ({}),
+  } as Response);
+  jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+  await expect(bffProvider.getScreen({
+    place,
+    units: 'metric',
+    aqiScale: 'cn',
+    hours: 48,
+    days: 7,
+  })).rejects.toMatchObject({ name: 'ZodError' });
+
+  const url = new URL(String(fetchSpy.mock.calls[0]?.[0]));
+  expect(url.searchParams.get('lat')).toBe('23.02');
+  expect(url.searchParams.get('lon')).toBe('113.12');
+  expect(url.searchParams.get('name')).toBe('佛山市');
+});
+
+test('收藏已满时添加同城记录仍成功，新增第 13 个城市被拒绝', () => {
+  const extra = Array.from({ length: 9 }, (_, index) => ({
+    id: `city-${index}`,
+    name: `城市${index}`,
+    admin: '测试省',
+    lat: 20 + index,
+    lon: 100 + index,
+    tz: 'Asia/Shanghai',
+  }));
+  useSettings.setState({ place: singapore, places: [singapore, hongkong, foshanSearch, ...extra] });
+  expect(useSettings.getState().places).toHaveLength(12);
+  expect(useSettings.getState().addPlace(foshanLocation)).toBe(true);
+  expect(useSettings.getState().places).toHaveLength(12);
+  expect(useSettings.getState().addPlace({
+    id: 'new-city',
+    name: '第十三城',
+    lat: 10,
+    lon: 10,
+    tz: 'Africa/Abidjan',
+  })).toBe(false);
+  expect(useSettings.getState().places).toHaveLength(12);
+});
+
+test('直接设置当前城市时也会对齐到已收藏的同城记录', () => {
+  useSettings.setState({ place: singapore, places: [singapore, hongkong, foshanSearch] });
+  useSettings.getState().setPlace(foshanLocation);
+  expect(useSettings.getState().place.id).toBe('om-foshan');
+  expect(useSettings.getState().places).toHaveLength(3);
 });

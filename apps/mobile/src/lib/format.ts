@@ -15,12 +15,12 @@ export function formatPrecipRate(mmPerHour: number, units: Units): string {
   return `${inch.toFixed(2)} in/h`;
 }
 
-/** 小时降水量显示：入参固定 mm，imperial 显示 in 并保留 2 位小数（0.5 mm → 0.02in，不再被 1 位小数抹成 0）。 */
+/** 小时降水量显示：入参固定 mm，imperial 显示 in 并保留 2 位小数（0.5 mm → 0.02 in，不再被 1 位小数抹成 0）。 */
 export function formatPrecipAmount(mm: number, units: Units): string {
-  if (units === 'metric') return `${mm === 0 ? '0' : mm.toFixed(1)}mm`;
+  if (units === 'metric') return `${mm === 0 ? '0' : mm.toFixed(1)} mm`;
   const inch = mm / 25.4;
-  if (mm === 0) return '0in';
-  return inch < 0.01 ? '<0.01in' : `${inch.toFixed(2)}in`;
+  if (mm === 0) return '0 in';
+  return inch < 0.01 ? '<0.01 in' : `${inch.toFixed(2)} in`;
 }
 
 /** 「30°」——大数字里数字与单位分开渲染，这里给的是无障碍与列表用的一体化文本 */
@@ -52,7 +52,7 @@ export const formatDuration = (minutes: number) => {
 function chineseClock(hour: number, minuteText: string): string {
   const normalized = ((Math.trunc(hour) % 24) + 24) % 24;
   const minute = minuteText.padStart(2, '0');
-  if (normalized === 0) return `凌晨12:${minute}`;
+  if (normalized === 0) return `午夜12:${minute}`;
   const period = normalized < 6 ? '凌晨' : normalized < 9 ? '早上' : normalized < 12 ? '上午' : normalized === 12 ? '中午' : normalized < 18 ? '下午' : '晚上';
   return `${period}${normalized % 12 || 12}:${minute}`;
 }

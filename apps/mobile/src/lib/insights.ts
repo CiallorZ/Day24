@@ -100,9 +100,13 @@ export function tidyNarrative(text: string | undefined, placeName?: string, cond
     .replace(/^(清晨|早上|上午|中午|下午|傍晚|晚间|晚上|夜间|凌晨)(?=\d{1,2}点)/, '')
     .replace(/(\d{1,2})点钟/g, '$1点')
     .replace(/转至/g, '转')
+    .replace(/(未来|近)(\d)/g, '$1 $2')
+    .replace(/(\d)(小时|分钟|天)/g, '$1 $2')
     .trim();
   if (!picked) return undefined;
   if (conditionText && (picked === conditionText || picked === `转${conditionText}`)) return undefined;
+  const withoutFutureWindow = picked.replace(/^未来\s*\d+\s*(?:小时|天)\s*/, '');
+  if (conditionText && withoutFutureWindow === conditionText) return undefined;
   return picked.length > 18 ? `${picked.slice(0, 17)}…` : picked;
 }
 
@@ -375,7 +379,7 @@ export function buildSmartInsights(input: InsightInput): SmartInsight[] {
       items.push({
         id: 'rain', eyebrow: '带伞提醒',
         title: '一会儿有雨，伞放在手边',
-        detail: `${clock(nextRain.at)} 前后概率 ${Math.round((nextRainPop ?? 0) * 100)}% · 路上慢一点`,
+        detail: `${clock(nextRain.at)} 前后 · 概率 ${Math.round((nextRainPop ?? 0) * 100)}%`,
         score: 80 + (nextRainPop ?? 0) * 10, action: 'hourly',
       });
     } else {

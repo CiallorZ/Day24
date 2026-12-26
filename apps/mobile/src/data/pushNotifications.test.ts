@@ -169,6 +169,21 @@ test('Android 开启推送时创建双通知渠道并登记订阅', async () => 
   expect(getPushStatusSnapshot()).toEqual({ status: 'enabled' });
 });
 
+test('定位坐标覆盖同城收藏后，推送登记携带最新坐标与稳定收藏 ID', async () => {
+  const locatedFoshan = {
+    id: 'om-foshan',
+    name: '佛山市',
+    admin: '广东省',
+    lat: 23.02,
+    lon: 113.12,
+    tz: 'Asia/Shanghai',
+  };
+  const result = await syncRemotePush({ rain: true, alerts: true }, locatedFoshan, true, { forceTokenRefresh: true });
+
+  expect(result).toEqual({ status: 'enabled' });
+  expect(sentBody(fetchMock.mock.calls[0]!).place).toEqual(locatedFoshan);
+});
+
 test('取新令牌失败时回退已保存令牌继续同步', async () => {
   const storedToken = 'ExponentPushToken[storedtoken1234567890]';
   store.set(KEYS.pushToken, storedToken);

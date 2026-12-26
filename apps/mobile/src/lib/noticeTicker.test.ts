@@ -100,5 +100,34 @@ test('物理等价：香港 57°F 不防暑、北京 14°F 保留结冰，且 mm
   });
   const bjItems = buildNoticeTicker(bj, new Date('2026-12-24T08:00:00Z'));
   expect(bjItems.find((item) => item.id === 'freeze')?.text).toContain('最低 14°');
-  expect(bjItems.find((item) => item.id === 'rain')?.text).toContain('现在细雨');
+  expect(bjItems.find((item) => item.id === 'rain')?.text).toContain('现在小雪');
+});
+
+test('雪、雨夹雪与未来降雪使用对应降水形态文案', () => {
+  const snow = bundle({
+    current: { ...bundle().current, condition: 'snow', text: '雪', precip: { mmPerHour: 2.5, type: 'snow' } },
+    insights: { ...bundle().insights!, minutely: { precipitation: [2.5, 2.5], probability: [0.9], accumulation: [2.5], stepMinutes: 5 } },
+  });
+  expect(buildNoticeTicker(snow, new Date('2026-12-24T08:00:00Z')).find((item) => item.id === 'rain')?.text).toContain('现在中雪');
+
+  const sleet = bundle({
+    current: { ...bundle().current, condition: 'sleet', text: '雨夹雪', precip: { mmPerHour: 0.8, type: 'mixed' } },
+  });
+  expect(buildNoticeTicker(sleet, new Date('2026-12-24T08:00:00Z')).find((item) => item.id === 'rain')?.text).toContain('现在雨夹雪');
+
+  const futureSnow = bundle({
+    current: { ...bundle().current, condition: 'overcast', text: '阴', precip: { mmPerHour: 0, type: 'none' } },
+    hours: [
+      { at: '2026-12-24T08:00:00Z', condition: 'overcast', temperature: 1, feelsLike: 0, pop: 0.1, precipMm: 0, windSpeed: 8 },
+      { at: '2026-12-24T09:00:00Z', condition: 'snow', temperature: -1, feelsLike: -3, pop: 0.8, precipMm: 0.8, windSpeed: 10 },
+    ],
+    insights: undefined,
+  });
+  expect(buildNoticeTicker(futureSnow, new Date('2026-12-24T08:00:00Z')).find((item) => item.id === 'rain')?.text).toBe('接下来几小时可能有雪');
+
+  const minutelySleet = bundle({
+    current: { ...bundle().current, condition: 'overcast', text: '阴', precip: { mmPerHour: 0, type: 'mixed' } },
+    insights: { ...bundle().insights!, minutely: { precipitation: [0, 0.4], probability: [0.5], accumulation: [0.4], stepMinutes: 5 } },
+  });
+  expect(buildNoticeTicker(minutelySleet, new Date('2026-12-24T08:00:00Z')).find((item) => item.id === 'rain')?.text).toBe('约 5 分钟后可能有雨夹雪');
 });

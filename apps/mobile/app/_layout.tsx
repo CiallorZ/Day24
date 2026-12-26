@@ -81,7 +81,9 @@ export default function RootLayout() {
     const synchronize = async () => {
       try {
         const result = await syncSunriseReminder(sunriseReminderEnabled, place);
-        if (active && result.status === 'permission-denied') setSunriseReminderEnabled(false);
+        if (active && (result.status === 'permission-denied' || result.status === 'unavailable')) {
+          setSunriseReminderEnabled(false);
+        }
       } catch {
         // 保留现有系统调度，下次回到前台再重试。
       }

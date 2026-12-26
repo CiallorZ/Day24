@@ -1,4 +1,5 @@
 import { syncSunriseReminder } from './sunriseNotifications';
+import { upcomingSunrises } from '@/lib/sunriseReminders';
 import * as Notifications from 'expo-notifications';
 
 jest.mock('expo-notifications', () => ({
@@ -16,17 +17,19 @@ jest.mock('expo-notifications', () => ({
 }));
 
 jest.mock('@/lib/sunriseReminders', () => ({
-  upcomingSunrises: () => Array.from({ length: 14 }, (_, index) => new Date(Date.now() + (index + 1) * 86400000)),
+  upcomingSunrises: jest.fn(),
 }));
 
 const place = { id: 'bj', name: '北京', lat: 39.9042, lon: 116.4074, tz: 'Asia/Shanghai' };
 const mocked = Notifications as jest.Mocked<typeof Notifications>;
+const mockedSunrises = upcomingSunrises as jest.MockedFunction<typeof upcomingSunrises>;
 
 describe('日出提醒系统调度', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mocked.getPermissionsAsync.mockResolvedValue({ granted: true, canAskAgain: true, status: Notifications.PermissionStatus.GRANTED, expires: 'never' });
     mocked.getAllScheduledNotificationsAsync.mockResolvedValue([]);
+    mockedSunrises.mockReturnValue(Array.from({ length: 14 }, (_, index) => new Date(Date.now() + (index + 1) * 86400000)));
   });
 
   test('已授权时安排未来 14 次，不重复申请权限', async () => {
@@ -74,5 +77,18 @@ describe('日出提醒系统调度', () => {
     expect(result.status).toBe('disabled');
     expect(mocked.cancelScheduledNotificationAsync).toHaveBeenCalledTimes(1);
     expect(mocked.cancelScheduledNotificationAsync).toHaveBeenCalledWith('day24.sunrise.bj.one');
+  });
+
+  test('新城市没有可安排的日出时清理旧城市通知', async () => {
+    mockedSunrises.mockReturnValue([]);
+    mocked.getAllScheduledNotificationsAsync.mockResolvedValue([
+      { identifier: 'day24.sunrise.singapore.old' },
+      { identifier: 'other-notification' },
+    ] as never);
+    const result = await syncSunriseReminder(true, place);
+    expect(result.status).toBe('unavailable');
+    expect(mocked.cancelScheduledNotificationAsync).toHaveBeenCalledTimes(1);
+    expect(mocked.cancelScheduledNotificationAsync).toHaveBeenCalledWith('day24.sunrise.singapore.old');
+    expect(mocked.scheduleNotificationAsync).not.toHaveBeenCalled();
   });
 });

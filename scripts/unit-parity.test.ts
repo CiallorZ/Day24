@@ -168,8 +168,8 @@ test('formatPrecipRate / formatPrecipAmount：0.5 mm/h 在 imperial 显示下不
   assert.equal(formatPrecipRate(0.5, 'imperial'), '0.02 in/h');
   assert.equal(formatPrecipRate(1.2, 'imperial'), '0.05 in/h');
   assert.equal(formatPrecipRate(0.1, 'imperial'), '<0.01 in/h');
-  assert.equal(formatPrecipAmount(0, 'metric'), '0mm');
-  assert.equal(formatPrecipAmount(0.5, 'metric'), '0.5mm');
-  assert.equal(formatPrecipAmount(0.5, 'imperial'), '0.02in');
-  assert.equal(formatPrecipAmount(0, 'imperial'), '0in');
+  assert.equal(formatPrecipAmount(0, 'metric'), '0 mm');
+  assert.equal(formatPrecipAmount(0.5, 'metric'), '0.5 mm');
+  assert.equal(formatPrecipAmount(0.5, 'imperial'), '0.02 in');
+  assert.equal(formatPrecipAmount(0, 'imperial'), '0 in');
 });

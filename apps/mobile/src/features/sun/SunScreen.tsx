@@ -11,7 +11,7 @@ import { layout } from '@/design/tokens';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { useTheme } from '@/design/theme';
 import { Figure, Panel, PanelHead, Row, Stamps, T } from '@/components/primitives';
-import { PrimaryButton, Toolbar } from '@/components/chrome';
+import { FloatingToolbar, PrimaryButton, toolbarContentTop } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { SunArc } from '@/components/charts';
 import { useScreen } from '@/data/queries';
@@ -20,7 +20,7 @@ import { progressOfDay, useNow } from '@/lib/now';
 import { sunDetail } from '@/lib/sunDetail';
 import { useSettings } from '@/data/store';
 import { syncSunriseReminder } from '@/data/sunriseNotifications';
-import { GlassActionBar } from '@/components/Immersive';
+import { GlassActionBar, StatusBarVeil } from '@/components/Immersive';
 
 export function SunScreen() {
   const insets = useSafeAreaInsets();
@@ -41,13 +41,17 @@ export function SunScreen() {
   );
 
   if (!data) return (
-    <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: c.canvas }}>
+    <View style={{ flex: 1, backgroundColor: c.canvas }}>
       <Atmosphere variant="quiet" />
-      <Toolbar back={() => router.back()} actions={[]} />
-      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', width, alignSelf: 'center', paddingHorizontal: layout.pageMarginHero, paddingBottom: insets.bottom + 24, gap: 16 }}>
+      <ScrollView
+        style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}
+        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top), paddingHorizontal: layout.pageMarginHero, paddingBottom: insets.bottom + 24, gap: 16 }}
+      >
         <T role="statement" style={{ textAlign: 'center' }}>{isError ? '暂时无法加载日出日落时间' : '正在加载日出日落时间…'}</T>
         {isError && <PrimaryButton label="重新加载" onPress={() => void refetch()} />}
       </ScrollView>
+      <StatusBarVeil />
+      <FloatingToolbar width={width} back={() => router.back()} actions={[]} respectHorizontalInsets />
     </View>
   );
 
@@ -67,7 +71,10 @@ export function SunScreen() {
           { text: '取消', style: 'cancel' },
           { text: '去设置', onPress: () => void Linking.openSettings() },
         ]);
-      } else Alert.alert('暂时无法安排日出提醒', '极昼、极夜或缺少日出时间时，无法安排提醒。');
+      } else {
+        setReminderEnabled(false);
+        Alert.alert('暂时无法安排日出提醒', '极昼、极夜或缺少日出时间时，无法安排提醒。');
+      }
     } catch {
       Alert.alert('日出提醒设置失败', '请检查通知权限，稍后重试。');
     } finally {
@@ -79,12 +86,10 @@ export function SunScreen() {
     <View style={{ flex: 1 }}>
       <Atmosphere variant={detail?.phase === 'afterSunset' ? 'quiet' : 'warm'} />
       <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', marginLeft: insets.left, marginRight: insets.right, paddingTop: insets.top, paddingBottom: layout.panelGap }}
+        style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top), paddingBottom: layout.panelGap }}
         showsVerticalScrollIndicator={false}
       >
-        <Toolbar back={() => router.back()} actions={[{ icon: 'share', label: '分享', onPress: () => void Share.share({ message: `${data.place.name} · 日出 ${formatLocalClock(data.sun.sunrise, hour12)} · 日落 ${formatLocalClock(data.sun.sunset, hour12)}` }) }]} />
-
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="eyebrow">{polar ? (data.sun.polar === 'midnightSun' ? '极昼' : '极夜') : detail?.eyebrow}</T>
           <View style={{ marginTop: 2 }}>
@@ -119,19 +124,28 @@ export function SunScreen() {
           </Panel>
         </View>
       </ScrollView>
+      <StatusBarVeil />
+      <FloatingToolbar
+        width={width}
+        back={() => router.back()}
+        actions={[{ icon: 'share', label: '分享', onPress: () => void Share.share({ message: `${data.place.name} · 日出 ${formatLocalClock(data.sun.sunrise, hour12)} · 日落 ${formatLocalClock(data.sun.sunset, hour12)}` }) }]}
+        respectHorizontalInsets
+      />
 
       <GlassActionBar>
         <PrimaryButton
-          label={polar ? '这里今天没有日出提醒' : reminderBusy ? '正在设置…' : reminderEnabled ? '关闭日出提醒' : '每天日出提醒我'}
+          label={polar && !reminderEnabled ? '这里今天没有日出提醒' : reminderBusy ? '正在设置…' : reminderEnabled ? '关闭日出提醒' : '每天日出提醒我'}
           icon="bell"
-          disabled={polar || reminderBusy}
+          disabled={(polar && !reminderEnabled) || reminderBusy}
           accessibilityRole="togglebutton"
-          accessibilityState={{ checked: reminderEnabled, disabled: polar || reminderBusy }}
+          accessibilityState={{ checked: reminderEnabled, disabled: (polar && !reminderEnabled) || reminderBusy }}
           onPress={() => void toggleReminder()}
         />
         <T role="caption" color={c.ink2} style={{ marginTop: 8, textAlign: 'center' }}>
           {polar
-            ? (data.sun.polar === 'midnightSun' ? '极昼期间没有日出，暂时无法安排提醒。' : '极夜期间没有日出，暂时无法安排提醒。')
+            ? reminderEnabled
+              ? '当前没有可安排的日出，点按可关闭提醒。'
+              : (data.sun.polar === 'midnightSun' ? '极昼期间没有日出，暂时无法安排提醒。' : '极夜期间没有日出，暂时无法安排提醒。')
             : reminderEnabled ? '已安排未来 14 次日出提醒' : '按当前城市日出时间提醒你，随时可以关闭。'}
         </T>
       </GlassActionBar>

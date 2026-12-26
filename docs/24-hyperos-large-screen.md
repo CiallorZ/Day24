@@ -33,11 +33,11 @@
 
 ## 4. 本轮已执行验证
 
-- `npm run ci`：通过；249 项仓库测试，tokens、类型、设计约束和性能门禁全绿。
+- `npm run ci`：通过；267 项仓库测试，tokens、类型、设计约束和性能门禁全绿。
 - `cd apps/mobile && pnpm exec tsc -p tsconfig.json --noEmit`：通过。
-- `cd apps/mobile && pnpm test -- --runInBand`：21 套、83 项通过，包含 Expo `modResults` 外层包装回归测试。
-- Expo Android prebuild：通过并检查实际 Manifest；发现并已修复插件把内层 Manifest 错赋给外层结果、生成 `<root>` 的问题。
-- prebuild 对既有上传签名、FCM、资源和 Windows 构建设置的覆盖已备份后恢复，最终原生目录只保留本轮 Manifest 适配差异。
+- `npm --prefix apps/mobile test -- --runInBand`：31 套、183 项通过，包含 Expo `modResults` 外层包装、天气数据可靠性与大屏布局回归测试。
+- Expo Android prebuild 已通过并检查实际 Manifest；插件曾把内层 Manifest 错赋给外层结果并生成 `<root>`，该问题已修复并保留回归测试。
+- 构建 `Day24-v1.2.3-build14-arm64-latest.apk`（50,559,578 字节，SHA-256 `0C1FA0F8FD71AB4D1DB6D836D023D94D0FDA4D35A4801A198916B8A02230C256`），arm64、`1.2.3 (14)`、minSdk 24 / targetSdk 36，v2 debug 签名；构建时保留 `android.builtInKotlin=false`、`android.newDsl=false` 与独立 CMake staging 目录。
 
 ## 5. 尚未完成的设备验收
 
@@ -46,6 +46,6 @@
 3. 键盘 Tab/方向键、Escape、鼠标 hover/滚轮/右键、系统返回、TalkBack Escape、输入法与边缘手势。
 4. 大字体、非对称 Safe Area、亮暗主题、减少动态与 TalkBack 的组合场景。
 5. 三 Tab 常驻后的内存、离屏 CPU/GPU、FlashList 双列滚动连续性，以及 15 分钟浸泡。
-6. iPad/iPhone 方向与多任务验收；本轮未构建或安装新 APK，也未执行 Maestro。
+6. iPad/iPhone 方向与多任务验收；本轮已构建 1.2.3 (14) arm64 Release APK，但局域网设备的无线调试停在配对端口阶段，缺少手机端 6 位配对码，尚未覆盖安装，也未执行 Maestro。
 
 以上项目未完成前，T-5.7 保持 🚧，不得标记为“HyperOS 真机适配完成”或“L1 全量合规”。

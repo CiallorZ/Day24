@@ -185,7 +185,7 @@ class GlassDockView(context: Context, appContext: AppContext) : ExpoView(context
 @RequiresApi(31)
 private class BackdropRenderer {
   private val node = RenderNode("Day24GlassBackdrop")
-  private val scale = 0.25f
+  private val scale = 0.35f
   private var effectKey: List<Any>? = null
 
   fun capture(source: View, width: Int, height: Int, offsetX: Int, offsetY: Int, density: Float) {
@@ -202,7 +202,7 @@ private class BackdropRenderer {
     }
     val key = listOf(scaledWidth, scaledHeight, density)
     if (effectKey != key) {
-      val blur = max(1f, 24f * density * scale)
+      val blur = max(1f, 16f * density * scale)
       node.setRenderEffect(RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP))
       effectKey = key
     }
@@ -253,8 +253,8 @@ private class DockRenderer {
       shader.setFloatUniform("panelWidth", panel * scale)
       shader.setFloatUniform("margin", margin)
       shader.setFloatUniform("pixelDensity", density * scale)
-      shader.setFloatUniform("material", Color.red(tint) / 255f, Color.green(tint) / 255f, Color.blue(tint) / 255f, if (dark) 0.46f else 0.44f)
-      val blur = max(1f, 3.5f * density * scale)
+      shader.setFloatUniform("material", Color.red(tint) / 255f, Color.green(tint) / 255f, Color.blue(tint) / 255f, if (dark) 0.38f else 0.32f)
+      val blur = max(1f, 9f * density * scale)
       node.setRenderEffect(RenderEffect.createChainEffect(
         RenderEffect.createRuntimeShaderEffect(shader, "backdrop"),
         RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP)

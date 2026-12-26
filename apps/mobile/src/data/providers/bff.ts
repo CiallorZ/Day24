@@ -2,60 +2,239 @@
  * 走自建 BFF：客户端零密钥，只认 /v1/screen 与 /v1/place/search。
  * 响应必须通过 zod 校验才允许进 UI —— 契约漂移的 bug 在边界就被拦下。
  */
-import { Alert, ScreenBundle, ROUTES, type Place } from '@day24/contract';
+import { Alert, Place, ScreenBundle, ROUTES } from '@day24/contract';
+import { z } from 'zod';
 import type { ScreenRequest, WeatherProvider } from './types';
 import { BFF_CLIENT_KEY, getBffBaseUrls } from '../bffConfig';
+import { normalizeSavedPlaces } from '../placeIdentity';
 
 const TIMEOUT_MS = 15_000;
+const MAX_ERROR_MESSAGE_LENGTH = 160;
+const MAX_ZOD_ISSUES = 3;
 
 class BffHttpError extends Error {
   readonly status: number;
   constructor(status: number) {
     super(`bff ${status}`);
+    this.name = 'BffHttpError';
     this.status = status;
   }
 }
 
-async function getJsonOnce(baseUrl: string, path: string, signal: AbortSignal | undefined, headers?: Record<string, string>): Promise<unknown> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-  const onAbort = () => ctrl.abort();
-  if (signal?.aborted) ctrl.abort();
-  else signal?.addEventListener('abort', onAbort);
+export type BffDiagnosticStage = 'fetch' | 'http' | 'json' | 'zod' | 'ok';
+
+export type BffDiagnosticIssue = Readonly<{
+  code: string;
+  path: string;
+  message: string;
+}>;
+
+export type BffDiagnostic = Readonly<{
+  stage: BffDiagnosticStage;
+  host: string;
+  path: string;
+  attempt: number;
+  totalAttempts: number;
+  elapsedMs: number;
+  timedOut: boolean;
+  callerAborted: boolean;
+  status?: number;
+  errorType?: string;
+  errorMessage?: string;
+  issues?: readonly BffDiagnosticIssue[];
+}>;
+
+type BffTransportMeta = Omit<BffDiagnostic, 'stage' | 'status' | 'errorType' | 'errorMessage' | 'issues'>;
+type BffTransportResult = { value: unknown; meta: BffTransportMeta };
+type AttemptFailure = { stage: 'fetch' | 'http' | 'json'; error: unknown; status?: number };
+
+let lastBffDiagnostic: BffDiagnostic | null = null;
+const diagnosticByError = new WeakMap<object, BffDiagnostic>();
+
+const SearchPlacesResponse = z.object({
+  places: z.array(Place),
+});
+
+function readDiagnosticHost(baseUrl: string): string {
   try {
-    const res = await fetch(`${baseUrl}${path}`, {
-      headers: {
-        ...(BFF_CLIENT_KEY ? { 'x-day24-client': BFF_CLIENT_KEY } : {}),
-        ...headers,
-      },
-      signal: ctrl.signal,
-    });
-    if (!res.ok) throw new BffHttpError(res.status);
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', onAbort);
+    return new URL(baseUrl).host || 'unknown';
+  } catch {
+    return 'invalid-host';
   }
+}
+
+function pathTemplate(path: string): string {
+  const cut = path.search(/[?#]/);
+  return cut >= 0 ? path.slice(0, cut) : path;
+}
+
+function shortMessage(value: string, maxLength = MAX_ERROR_MESSAGE_LENGTH): string {
+  const compact = value
+    .replace(/\b(?:https?|wss?):\/\/[^\s"'<>]+/gi, '[url]')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!compact) return '未知错误';
+  return compact.length > maxLength ? `${compact.slice(0, Math.max(1, maxLength - 1))}…` : compact;
+}
+
+function diagnosticErrorType(error: unknown): string {
+  if (error instanceof Error) return error.name || error.constructor?.name || 'Error';
+  return typeof error;
+}
+
+function diagnosticErrorMessage(error: unknown): string {
+  if (error instanceof Error) return shortMessage(error.message);
+  if (typeof error === 'string') return shortMessage(error);
+  return shortMessage(String(error));
+}
+
+function recordBffDiagnostic(diagnostic: BffDiagnostic): BffDiagnostic {
+  lastBffDiagnostic = diagnostic;
+  if (diagnostic.stage !== 'ok') console.warn('[day24:bff]', diagnostic);
+  return diagnostic;
+}
+
+function attachBffDiagnostic(error: unknown, diagnostic: BffDiagnostic): void {
+  if (typeof error === 'object' && error !== null) diagnosticByError.set(error, diagnostic);
+}
+
+/** 返回最近一次 BFF 请求的脱敏诊断，供「数据说明」页排查连接与契约问题。 */
+export function getLastBffDiagnostic(): BffDiagnostic | null {
+  return lastBffDiagnostic;
+}
+
+/** 返回与具体错误对象绑定的诊断，避免并发请求时把最后一次诊断串到旧错误上。 */
+export function getBffDiagnosticForError(error: unknown): BffDiagnostic | null {
+  return typeof error === 'object' && error !== null ? diagnosticByError.get(error) ?? null : null;
 }
 
 /**
  * 主备地址故障转移：网络不可达（DNS/SNI/TLS 重置等 fetch 拒绝）、单请求超时或 5xx 时尝试下一个 base URL。
  * 调用方主动 abort、4xx 参数错误不切换备用域（换地址也不会成功）。
  */
-async function getJson(path: string, signal?: AbortSignal, headers?: Record<string, string>): Promise<unknown> {
+async function getJson(path: string, signal?: AbortSignal, headers?: Record<string, string>): Promise<BffTransportResult> {
   const bases = getBffBaseUrls();
   let lastError: unknown;
-  for (const baseUrl of bases) {
+  const template = pathTemplate(path);
+  for (let index = 0; index < bases.length; index += 1) {
     if (signal?.aborted) throw lastError ?? new Error('request aborted');
-    try {
-      return await getJsonOnce(baseUrl, path, signal, headers);
-    } catch (error) {
-      lastError = error;
-      if (signal?.aborted) throw error;
-      if (error instanceof BffHttpError && error.status < 500) throw error;
+    const baseUrl = bases[index]!;
+    const startedAt = Date.now();
+    const ctrl = new AbortController();
+    let timedOut = false;
+    let callerAborted = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      ctrl.abort();
+    }, TIMEOUT_MS);
+    const onAbort = () => {
+      callerAborted = true;
+      ctrl.abort();
+    };
+    if (signal?.aborted) {
+      callerAborted = true;
+      ctrl.abort();
+    } else {
+      signal?.addEventListener('abort', onAbort);
     }
+
+    let value: unknown;
+    let failure: AttemptFailure | undefined;
+    try {
+      let res: Response | undefined;
+      try {
+        res = await fetch(`${baseUrl}${path}`, {
+          headers: {
+            ...(BFF_CLIENT_KEY ? { 'x-day24-client': BFF_CLIENT_KEY } : {}),
+            ...headers,
+          },
+          signal: ctrl.signal,
+        });
+      } catch (error) {
+        failure = { stage: 'fetch', error };
+      }
+      if (!failure) {
+        if (!res) {
+          failure = { stage: 'fetch', error: new Error('empty fetch response') };
+        } else if (!res.ok) {
+          failure = { stage: 'http', error: new BffHttpError(res.status), status: res.status };
+        } else {
+          try {
+            value = await res.json();
+          } catch (error) {
+            failure = { stage: 'json', error };
+          }
+        }
+      }
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+    }
+
+    const meta: BffTransportMeta = {
+      host: readDiagnosticHost(baseUrl),
+      path: template,
+      attempt: index + 1,
+      totalAttempts: bases.length,
+      elapsedMs: Math.max(0, Date.now() - startedAt),
+      timedOut,
+      callerAborted,
+    };
+    if (!failure) {
+      recordBffDiagnostic({ ...meta, stage: 'ok' });
+      return { value, meta };
+    }
+
+    lastError = failure.error;
+    const diagnostic = recordBffDiagnostic({
+      ...meta,
+      stage: failure.stage,
+      ...(failure.status !== undefined ? { status: failure.status } : {}),
+      errorType: diagnosticErrorType(failure.error),
+      errorMessage: diagnosticErrorMessage(failure.error),
+    });
+    attachBffDiagnostic(failure.error, diagnostic);
+    if (callerAborted) throw failure.error;
+    if (failure.status !== undefined && failure.status < 500) throw failure.error;
   }
   throw lastError;
+}
+
+function parseWithDiagnostic<TSchema extends z.ZodTypeAny>(
+  schema: TSchema,
+  response: BffTransportResult,
+  label: string,
+): z.infer<TSchema> {
+  const parsed = schema.safeParse(response.value);
+  if (parsed.success) {
+    recordBffDiagnostic({ ...response.meta, stage: 'ok' });
+    return parsed.data;
+  }
+
+  const issues = parsed.error.issues.slice(0, MAX_ZOD_ISSUES).map((issue) => ({
+    code: String(issue.code),
+    path: issue.path.length > 0 ? issue.path.join('.') : '(root)',
+    message: shortMessage(issue.message, 120),
+  }));
+  const diagnostic = recordBffDiagnostic({
+    ...response.meta,
+    stage: 'zod',
+    errorType: diagnosticErrorType(parsed.error),
+    errorMessage: shortMessage(`${label}校验失败：${parsed.error.issues.length} 项`, 120),
+    issues,
+  });
+  attachBffDiagnostic(parsed.error, diagnostic);
+  throw parsed.error;
+}
+
+async function expectSchema<TSchema extends z.ZodTypeAny>(
+  schema: TSchema,
+  path: string,
+  label: string,
+  signal?: AbortSignal,
+  headers?: Record<string, string>,
+): Promise<z.infer<TSchema>> {
+  return parseWithDiagnostic(schema, await getJson(path, signal, headers), label);
 }
 
 export const bffProvider: WeatherProvider = {
@@ -71,7 +250,13 @@ export const bffProvider: WeatherProvider = {
       aqiScale,
       name: place.name,
     });
-    return ScreenBundle.parse(await getJson(`${ROUTES.screen}?${q}`, signal, fresh ? { 'x-day24-refresh': '1', 'cache-control': 'no-cache' } : undefined));
+    return expectSchema(
+      ScreenBundle,
+      `${ROUTES.screen}?${q}`,
+      'ScreenBundle',
+      signal,
+      fresh ? { 'x-day24-refresh': '1', 'cache-control': 'no-cache' } : undefined,
+    );
   },
   async getAlert({ place, hours, days, units, aqiScale, id, signal }: ScreenRequest & { id: string }) {
     const q = new URLSearchParams({
@@ -86,14 +271,20 @@ export const bffProvider: WeatherProvider = {
       id,
     });
     try {
-      return Alert.parse(await getJson(`${ROUTES.alert}?${q}`, signal));
+      return await expectSchema(Alert, `${ROUTES.alert}?${q}`, 'Alert', signal);
     } catch (error) {
       if (error instanceof BffHttpError && error.status === 404) return null;
       throw error;
     }
   },
   async search(query: string, signal?: AbortSignal) {
-    const res = (await getJson(`${ROUTES.search}?q=${encodeURIComponent(query)}`, signal)) as { places?: Place[] };
-    return res.places ?? [];
+    // v=2 绕过旧 Worker 曾缓存的空结果，同时保留服务端按查询词返回静态城市索引。
+    const result = await expectSchema(
+      SearchPlacesResponse,
+      `${ROUTES.search}?q=${encodeURIComponent(query)}&v=2`,
+      '城市搜索',
+      signal,
+    );
+    return normalizeSavedPlaces(result.places);
   },
 };

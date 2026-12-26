@@ -1,29 +1,53 @@
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ScreenBundle } from '@day24/contract';
 import { useTheme } from '@/design/theme';
 import { layout, radius } from '@/design/tokens';
+import { useAdaptiveLayout } from '@/design/adaptive';
 import { dataFreshness } from '@/lib/format';
 import { useNow } from '@/lib/now';
+import { weatherErrorDetail } from '@/lib/weatherErrorCopy';
+import { getBffDiagnosticForError } from '@/data/providers/bff';
 import { T } from './primitives';
 import { Atmosphere } from './Atmosphere';
-import { PrimaryButton, Toolbar } from './chrome';
+import { FloatingToolbar, PrimaryButton, toolbarContentTop } from './chrome';
+import { StatusBarVeil } from './Immersive';
 
-export function WeatherErrorState({ city, onCityPress, onRetry }: { city: string; onCityPress: () => void; onRetry: () => void }) {
+export function WeatherErrorState({ city, error, onCityPress, onRetry }: {
+  city: string;
+  error?: unknown;
+  onCityPress: () => void;
+  onRetry: () => void;
+}) {
   const insets = useSafeAreaInsets();
+  const { contentWidth: width } = useAdaptiveLayout({ navigationRail: true });
+  const detail = weatherErrorDetail(error, getBffDiagnosticForError(error));
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" />
-      <View style={{ flex: 1, paddingTop: insets.top }}>
-        <Toolbar city={city} onCityPress={onCityPress} actions={[]} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: layout.pageMarginHero }}>
-          <T role="statement">暂时无法加载天气</T>
-          <T role="note" style={{ marginTop: 8, textAlign: 'center' }}>请检查网络连接，或稍后重试。</T>
-        </View>
-        <View style={{ paddingHorizontal: layout.pageMarginHero, paddingBottom: layout.scrollBottomInset + insets.bottom }}>
-          <PrimaryButton label="重新加载" onPress={onRetry} />
-        </View>
+      <View style={{ flex: 1, width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top) }}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: 'center',
+            paddingHorizontal: layout.pageMarginHero,
+            paddingTop: 24,
+            paddingBottom: 32 + insets.bottom,
+          }}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={{ width: '100%', maxWidth: 360, alignSelf: 'center', alignItems: 'center' }}>
+            <T role="statement" style={{ textAlign: 'center' }}>暂时无法加载天气</T>
+            <T role="note" style={{ marginTop: 8, textAlign: 'center' }}>{detail}</T>
+            <View style={{ width: '100%', marginTop: 24 }}>
+              <PrimaryButton label="重新加载" onPress={onRetry} />
+            </View>
+          </View>
+        </ScrollView>
       </View>
+      <StatusBarVeil />
+      <FloatingToolbar width={width} city={city} onCityPress={onCityPress} actions={[]} />
     </View>
   );
 }

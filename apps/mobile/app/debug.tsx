@@ -4,11 +4,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layout } from '@/design/tokens';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { Atmosphere } from '@/components/Atmosphere';
-import { Toolbar } from '@/components/chrome';
+import { StatusBarVeil } from '@/components/Immersive';
+import { FloatingToolbar, toolbarContentTop } from '@/components/chrome';
 import { Panel, Row, T } from '@/components/primitives';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
 import { provider } from '@/data/providers';
+import { getLastBffDiagnostic, type BffDiagnosticStage } from '@/data/providers/bff';
 import { deviceTimeZone } from '@/data/location';
 import { dataFreshness, formatClock, formatDateTime } from '@/lib/format';
 import { useNow } from '@/lib/now';
@@ -16,6 +18,13 @@ import { BottomSafeVeil } from '@/components/Immersive';
 
 const precisionLabels = { street: '街道级', district: '区县级', grid: '网格级' };
 const confidenceLabels = { high: '高', medium: '中等', review: '待复核', 'single-source': '单一来源', fallback: '备用来源' };
+const diagnosticStageLabels: Record<BffDiagnosticStage, string> = {
+  fetch: '网络请求',
+  http: 'HTTP 响应',
+  json: 'JSON 解析',
+  zod: '数据校验',
+  ok: '已返回',
+};
 
 export default function DebugPage() {
   const insets = useSafeAreaInsets();
@@ -26,16 +35,16 @@ export default function DebugPage() {
   const { data, dataUpdatedAt, error, isFetching } = useScreen();
   const fusion = data?.insights?.fusion;
   const freshness = data ? dataFreshness(data.updatedAt, now, data.place.tz, hour12) : null;
+  const diagnostic = getLastBffDiagnostic();
 
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" />
       <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', marginLeft: insets.left, marginRight: insets.right, paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
+        style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top), paddingBottom: insets.bottom + 40 }}
         showsVerticalScrollIndicator={false}
       >
-        <Toolbar back={() => router.back()} actions={[]} />
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}><T role="largeTitle">数据说明</T><T role="note" style={{ marginTop: 4 }}>查看天气何时更新，以及各来源的观测结果是否一致。</T></View>
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18, gap: layout.panelGap }}>
           <Panel variant="list" padded={false}>
@@ -44,6 +53,28 @@ export default function DebugPage() {
             <Row title="城市时区" value={place.tz} />
             <Row title="请求状态" value={isFetching ? '刷新中' : error ? '失败' : '正常'} />
             <Row title="本地查询时间" value={dataUpdatedAt ? formatClock(new Date(dataUpdatedAt), deviceTimeZone(), hour12) : '尚无'} />
+          </Panel>
+          <Panel variant="list" padded={false}>
+            <Row
+              first
+              title="最近请求阶段"
+              value={diagnostic ? diagnosticStageLabels[diagnostic.stage] : '尚无'}
+              sub={diagnostic ? `${diagnostic.host}${diagnostic.path}` : '尚未发出天气请求'}
+            />
+            <Row title="耗时 / 尝试序号" value={diagnostic ? `${diagnostic.elapsedMs} ms · ${diagnostic.attempt}/${diagnostic.totalAttempts}` : '尚无'} />
+            <Row
+              title="超时 / 调用方取消"
+              value={diagnostic ? diagnostic.timedOut ? '超时' : diagnostic.callerAborted ? '已取消' : '否' : '尚无'}
+            />
+            <Row title="原始错误类型" value={diagnostic ? diagnostic.errorType ?? '无错误' : '尚无'} />
+            {diagnostic?.status !== undefined ? <Row title="HTTP 状态码" value={String(diagnostic.status)} /> : null}
+            {diagnostic?.errorMessage ? <Row title="错误摘要" sub={diagnostic.errorMessage} /> : null}
+            {diagnostic?.issues?.length ? (
+              <Row
+                title="校验问题（最多 3 项）"
+                sub={diagnostic.issues.map((issue) => `${issue.path} · ${issue.code} · ${issue.message}`).join('\n')}
+              />
+            ) : null}
           </Panel>
           <Panel variant="list" padded={false}>
             <Row first title="城市当地更新时间" sub={data ? formatDateTime(data.updatedAt, data.place.tz, hour12) : '尚无'} />
@@ -67,9 +98,11 @@ export default function DebugPage() {
               value={source.status === 'unavailable' ? '不可用' : source.status === 'used' ? '主来源' : '已接入'}
             />)}
           </Panel> : null}
-          <T role="note">空间精度表示预报覆盖的地理范围。多来源一致性反映不同来源之间的差异。</T>
+          <T role="note">空间精度表示预报覆盖的地理范围。多来源一致性反映不同来源之间的差异。请求诊断仅保留阶段、域名、路径模板与截断后的错误摘要，不记录查询词、城市名或坐标。</T>
         </View>
       </ScrollView>
+      <StatusBarVeil />
+      <FloatingToolbar width={width} back={() => router.back()} actions={[]} respectHorizontalInsets />
       <BottomSafeVeil />
     </View>
   );

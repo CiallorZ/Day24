@@ -1,4 +1,57 @@
 import type { Place } from '../../../packages/contract/src/index.js';
+import { toSimplifiedChinese } from '@day24/core';
+
+const PLACE_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  bj: ['beijing', 'peking'],
+  sh: ['shanghai'],
+  gz: ['guangzhou', 'canton'],
+  sz: ['shenzhen'],
+  cd: ['chengdu'],
+  hz: ['hangzhou'],
+  nj: ['nanjing'],
+  wh: ['wuhan'],
+  xa: ['xian', "xi'an"],
+  cq: ['chongqing'],
+  tj: ['tianjin'],
+  cs: ['changsha'],
+  zz: ['zhengzhou'],
+  jn: ['jinan'],
+  qd: ['qingdao', 'tsingtao'],
+  sy: ['shenyang'],
+  dl: ['dalian'],
+  hrb: ['harbin'],
+  cc: ['changchun'],
+  km: ['kunming'],
+  gy: ['guiyang'],
+  nn: ['nanning'],
+  fz: ['fuzhou'],
+  xm: ['xiamen', 'amoy'],
+  hf: ['hefei'],
+  nc: ['nanchang'],
+  sjz: ['shijiazhuang'],
+  ty: ['taiyuan'],
+  hhht: ['hohhot'],
+  lz: ['lanzhou'],
+  xn: ['xining'],
+  yc: ['yinchuan'],
+  wlmq: ['urumqi'],
+  ls: ['lhasa'],
+  haikou: ['haikou'],
+  sanya: ['sanya'],
+  hongkong: ['hong kong', 'hongkong', 'xianggang'],
+  macau: ['macau', 'macao'],
+  taipei: ['taipei', 'taibei'],
+  sg: ['singapore'],
+  tyo: ['tokyo'],
+};
+
+function normalizeSearchText(value: string): string {
+  return toSimplifiedChinese(value).normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/gu, ' ');
+}
+
+function withoutCitySuffix(value: string): string {
+  return value.replace(/市$/u, '');
+}
 
 /** A small local place catalog keeps city search independent of weather-provider credentials. */
 export const PLACES: Place[] = [
@@ -36,8 +89,9 @@ export const PLACES: Place[] = [
   { id: 'yc', name: '银川', admin: '宁夏回族自治区', lat: 38.4872, lon: 106.2309, tz: 'Asia/Shanghai' },
   { id: 'wlmq', name: '乌鲁木齐', admin: '新疆维吾尔自治区', lat: 43.8256, lon: 87.6168, tz: 'Asia/Shanghai' },
   { id: 'ls', name: '拉萨', admin: '西藏自治区', lat: 29.652, lon: 91.1721, tz: 'Asia/Shanghai' },
-  { id: 'hk', name: '海口', admin: '海南省', lat: 20.044, lon: 110.1999, tz: 'Asia/Shanghai' },
+  { id: 'haikou', name: '海口', admin: '海南省', lat: 20.044, lon: 110.1999, tz: 'Asia/Shanghai' },
   { id: 'sanya', name: '三亚', admin: '海南省', lat: 18.2528, lon: 109.5119, tz: 'Asia/Shanghai' },
+  { id: 'foshan', name: '佛山', admin: '广东省', lat: 23.0215, lon: 113.1214, tz: 'Asia/Shanghai' },
   { id: 'hongkong', name: '香港', admin: '香港特别行政区', lat: 22.3193, lon: 114.1694, tz: 'Asia/Hong_Kong' },
   { id: 'macau', name: '澳门', admin: '澳门特别行政区', lat: 22.1987, lon: 113.5439, tz: 'Asia/Macau' },
   { id: 'taipei', name: '台北', admin: '台湾省', lat: 25.033, lon: 121.5654, tz: 'Asia/Taipei' },
@@ -45,8 +99,32 @@ export const PLACES: Place[] = [
   { id: 'tyo', name: '东京', admin: '日本', lat: 35.6762, lon: 139.6503, tz: 'Asia/Tokyo' },
 ];
 
+/** 本地城市名、拼音或英文别名与查询完全一致时，无需再等待远端模糊检索。 */
+export function matchesPlaceExactly(place: Place, query: string): boolean {
+  const term = normalizeSearchText(query);
+  if (!term) return false;
+  const name = normalizeSearchText(place.name);
+  const admin = normalizeSearchText(place.admin ?? '');
+  const aliases = PLACE_ALIASES[place.id] ?? [];
+  return term === name
+    || withoutCitySuffix(term) === name
+    || term === place.id
+    || term === admin
+    || aliases.includes(term);
+}
+
 export function searchPlaces(query: string): Place[] {
-  const term = query.trim().toLowerCase();
+  const term = normalizeSearchText(query);
   if (!term) return [];
-  return PLACES.filter((place) => place.name.includes(term) || place.id.includes(term) || place.admin?.includes(term)).slice(0, 10);
+  const bareTerm = withoutCitySuffix(term);
+  return PLACES.filter((place) => {
+    const name = normalizeSearchText(place.name);
+    const admin = normalizeSearchText(place.admin ?? '');
+    const aliases = PLACE_ALIASES[place.id] ?? [];
+    return name.includes(term)
+      || (bareTerm.length >= 2 && name === bareTerm)
+      || (term.length >= 2 && place.id.includes(term))
+      || admin.includes(term)
+      || aliases.includes(term);
+  }).slice(0, 10);
 }

@@ -3,13 +3,13 @@
     "name": "廿四时",
     "slug": "day24",
     "scheme": "day24",
-    "version": "1.2.0",
+    "version": "1.2.3",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "app.day24.mobile",
-      "buildNumber": "11",
+      "buildNumber": "14",
       "supportsTablet": true,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "用于获取附近天气。仅在使用期间访问，坐标取整后查询。",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "app.day24.mobile",
-      "versionCode": 11,
+      "versionCode": 14,
       "permissions": [
         "ACCESS_COARSE_LOCATION"
       ]

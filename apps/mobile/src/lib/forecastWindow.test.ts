@@ -1,4 +1,4 @@
-import { forecastAxis, forecastTime, forecastWindow, rainIndex, rainSeries, rainSummary } from './forecastWindow';
+import { forecastAxis, forecastTime, forecastWindow, rainIndex, rainSeries, rainSummary, temperatureAccessibilityLabel } from './forecastWindow';
 
 test('fractional time keeps the current hour and samples from an integer offset', () => {
   const hours = Array.from({length: 15}, (_, i) => i);
@@ -8,11 +8,16 @@ test('fractional time keeps the current hour and samples from an integer offset'
 });
 
 test('labels stop at the last actual sample and adapt to large text', () => {
-  expect(forecastAxis(48, 310, 1, '08:00')).toEqual(['08:00', '+12h', '+24h', '+36h', '+47h']);
-  expect(forecastAxis(3, 310, 1, '08:00')).toEqual(['08:00', '+1h', '+2h']);
+  expect(forecastAxis(48, 310, 1, '08:00')).toEqual(['08:00', '12 小时后', '24 小时后', '36 小时后', '47 小时后']);
+  expect(forecastAxis(3, 310, 1, '08:00')).toEqual(['08:00', '1 小时后', '2 小时后']);
   expect(forecastAxis(48, 250, 2, '08:00')).toHaveLength(2);
-  expect(forecastAxis(48, 240, 2, '凌晨12:00')).toEqual([]);
+  expect(forecastAxis(48, 240, 2, '午夜12:00')).toEqual([]);
   expect(forecastAxis(0, 310, 1, '08:00')).toEqual([]);
+});
+
+test('temperature accessibility stays finite when the upcoming window is empty', () => {
+  expect(temperatureAccessibilityLabel([])).toBeUndefined();
+  expect(temperatureAccessibilityLabel([18.4, 12.5, 20.2])).toBe('未来 3 小时温度，最低 13 度，最高 20 度');
 });
 
 test('same clock on different local dates stays distinguishable', () => {

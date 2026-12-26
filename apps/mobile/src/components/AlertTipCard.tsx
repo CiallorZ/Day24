@@ -2,28 +2,29 @@ import { useMotionPreference } from '@/lib/useMotionPreference';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Alert } from '@day24/contract';
 import { layout, motion, radius } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { Icon } from '@/design/icons';
 import { alertLevelText } from '@/lib/alertGuidance';
-import { alertTone } from '@/lib/alertCenter';
+import { alertShortTitle, alertTone } from '@/lib/alertCenter';
 import { withAlpha } from '@/lib/color';
 import { T } from './primitives';
 import { GlassSurface } from './glass';
 
 export function AlertTipCard({
   alert,
+  opensCenter = false,
   onOpen,
   onDismiss,
 }: {
   alert: Alert;
+  /** 多条生效预警时主按钮会打开通知中心，单条时直接进入详情。 */
+  opensCenter?: boolean;
   onOpen: () => void;
   onDismiss: () => void;
 }) {
   const { c } = useTheme();
-  const insets = useSafeAreaInsets();
   const reduced = useMotionPreference();
   const [openHovered, setOpenHovered] = useState(false);
   const [openFocused, setOpenFocused] = useState(false);
@@ -38,54 +39,67 @@ export function AlertTipCard({
   }, [progress, reduced]);
   const style = useAnimatedStyle(() => ({
     opacity: progress.value,
-    transform: [{ translateY: (1 - progress.value) * -10 }],
+    transform: [{ translateY: (1 - progress.value) * -8 }],
   }));
 
   return (
     <Animated.View
-      pointerEvents="box-none"
-      style={[{ position: 'absolute', left: layout.pageMarginList, right: layout.pageMarginList, top: insets.top + 56, zIndex: 24 }, style]}
+      style={[
+        {
+          marginHorizontal: layout.pageMarginHero,
+          marginTop: layout.panelGap,
+        },
+        style,
+      ]}
     >
-      <GlassSurface tone="floating" material="regular" allowBlur tint={withAlpha(accent, 0.22)} shapeRadius={radius.panel} style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
-        <Pressable
-          onPress={onOpen}
-          accessibilityRole="button"
-          accessibilityLabel={`${alert.title}，打开通知中心`}
-          onHoverIn={() => setOpenHovered(true)}
-          onHoverOut={() => setOpenHovered(false)}
-          onFocus={() => setOpenFocused(true)}
-          onBlur={() => setOpenFocused(false)}
-          style={({ pressed }) => [
-            { borderRadius: radius.panel, borderWidth: 2, borderColor: 'transparent' },
-            (pressed || openHovered) && { backgroundColor: c.lgHighlight },
-            openFocused && { borderColor: c.tint },
-          ]}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View style={{ width: 8, height: 8, borderRadius: radius.circle, backgroundColor: accent }} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <T role="caption" color={accent}>{alertLevelText(alert.level)}预警</T>
-              <T role="panelTitle" numberOfLines={2} style={{ marginTop: 2 }}>{alert.title}</T>
+      <GlassSurface
+        tone="floating"
+        material="regular"
+        tint={withAlpha(accent, 0.18)}
+        shapeRadius={radius.panel}
+        style={{ paddingHorizontal: 10, paddingVertical: 8 }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Pressable
+            onPress={onOpen}
+            accessibilityRole="button"
+            accessibilityLabel={`${alertShortTitle(alert)}，${alertLevelText(alert.level)}预警，${opensCenter ? '打开通知中心' : '查看预警详情'}`}
+            onHoverIn={() => setOpenHovered(true)}
+            onHoverOut={() => setOpenHovered(false)}
+            onFocus={() => setOpenFocused(true)}
+            onBlur={() => setOpenFocused(false)}
+            style={({ pressed }) => [
+              { flex: 1, minWidth: 0, borderRadius: radius.ribbon, borderWidth: 2, borderColor: 'transparent', paddingHorizontal: 4, paddingVertical: 4 },
+              (pressed || openHovered) && { backgroundColor: c.lgHighlight },
+              openFocused && { borderColor: c.tint },
+            ]}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ width: 8, height: 8, borderRadius: radius.circle, backgroundColor: accent }} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <T role="caption" color={accent}>新预警 · {alertLevelText(alert.level)}</T>
+                <T role="panelTitle" numberOfLines={1} style={{ marginTop: 2 }}>{alertShortTitle(alert)}</T>
+              </View>
             </View>
-            <Pressable
-              onPress={onDismiss}
-              accessibilityRole="button"
-              accessibilityLabel="关闭预警提示"
-              hitSlop={8}
-              onHoverIn={() => setDismissHovered(true)}
-              onHoverOut={() => setDismissHovered(false)}
-              onFocus={() => setDismissFocused(true)}
-              onBlur={() => setDismissFocused(false)}
-              style={({ pressed }) => [
-                { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(c.ink, 0.04), borderRadius: radius.circle, borderWidth: 2, borderColor: 'transparent' },
-                (pressed || dismissHovered) && { backgroundColor: c.lgHighlight },
-                dismissFocused && { borderColor: c.tint },
-              ]}
-            >
-              <Icon name="close" size={14} color={c.ink2} />
-            </Pressable>
-          </View>
-        </Pressable>
+          </Pressable>
+          <Pressable
+            onPress={onDismiss}
+            accessibilityRole="button"
+            accessibilityLabel="关闭预警提示"
+            hitSlop={8}
+            onHoverIn={() => setDismissHovered(true)}
+            onHoverOut={() => setDismissHovered(false)}
+            onFocus={() => setDismissFocused(true)}
+            onBlur={() => setDismissFocused(false)}
+            style={({ pressed }) => [
+              { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(c.ink, 0.04), borderRadius: radius.circle, borderWidth: 2, borderColor: 'transparent' },
+              (pressed || dismissHovered) && { backgroundColor: c.lgHighlight },
+              dismissFocused && { borderColor: c.tint },
+            ]}
+          >
+            <Icon name="close" size={14} color={c.ink2} />
+          </Pressable>
+        </View>
       </GlassSurface>
     </Animated.View>
   );

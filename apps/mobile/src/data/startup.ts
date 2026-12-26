@@ -1,4 +1,5 @@
 import { prefetchLatestWeather, primeFromSnapshot } from './queries';
+import { samePlace } from './placeIdentity';
 import { useSettings } from './store';
 import { locateCurrentPlace, locationPermissionError } from './location';
 import * as Location from 'expo-location';
@@ -17,9 +18,9 @@ async function refreshConsentedLocation(): Promise<void> {
   try {
     const next = await locateCurrentPlace(false);
     const current = useSettings.getState().place;
-    if (current.id === next.id && current.lat === next.lat && current.lon === next.lon) return;
+    if (samePlace(current, next) && current.lat === next.lat && current.lon === next.lon) return;
     if (!useSettings.getState().locationOptIn) return;
-    if (useSettings.getState().addPlace(next)) useSettings.getState().setLocationOptIn(true);
+    useSettings.getState().setLocatedPlace(next);
   } catch {
     // 定位失败时使用已选城市，启动流程继续。
   }

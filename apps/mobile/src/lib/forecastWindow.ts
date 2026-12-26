@@ -9,15 +9,20 @@ export function forecastWindow<T>(hours: readonly T[], nowIndex: number) {
   };
 }
 
+export function temperatureAccessibilityLabel(temperatures: readonly number[]) {
+  if (!temperatures.length) return undefined;
+  return `未来 ${temperatures.length} 小时温度，最低 ${Math.round(Math.min(...temperatures))} 度，最高 ${Math.round(Math.max(...temperatures))} 度`;
+}
+
 export function forecastAxis(count: number, width: number, fontScale: number, start: string) {
   const available = width / Math.max(1, fontScale) - (start.length > 5 ? 48 : 0);
-  const size = Math.min(count, 5, Math.floor(available / 56));
+  const size = Math.min(count, 5, Math.floor(available / 60));
   if (size < 2) return [];
   // Prefer whole half-days for a full forecast, never label a nonexistent final hour.
   const span = count % (size - 1) === 0 ? count : count - 1;
   return Array.from({ length: size }, (_, i) => {
     const offset = Math.min(count - 1, Math.round(i * span / (size - 1)));
-    return i === 0 ? start : '+' + offset + 'h';
+    return i === 0 ? start : offset + ' 小时后';
   });
 }
 

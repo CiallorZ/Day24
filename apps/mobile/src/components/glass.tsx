@@ -55,6 +55,7 @@ type GlassSurfaceProps = ViewProps & {
   tone?: GlassTone;
   material?: LiquidGlassMaterial;
   tint?: string;
+  surfaceColor?: string;
   highlight?: SharedValue<number>;
   frostedBackdrop?: boolean;
   glow?: SharedValue<number>;
@@ -78,6 +79,7 @@ export function GlassSurface({
   tone = 'floating',
   material,
   tint,
+  surfaceColor,
   highlight,
   frostedBackdrop = false,
   glow,
@@ -110,7 +112,7 @@ export function GlassSurface({
     styles.shadowWrap,
     {
       borderRadius: shapeRadius,
-      backgroundColor: reduceTransparency ? (isDark ? c.well : c.markerRing) : undefined,
+      backgroundColor: reduceTransparency ? surfaceColor ?? (isDark ? c.well : c.markerRing) : undefined,
       ...glassShadow(c.ink, isDark),
     },
     containerStyle,
@@ -146,7 +148,7 @@ export function GlassSurface({
   if (reduceTransparency) {
     return (
       <View pointerEvents={pointerEvents} style={outerBase} {...rest}>
-        <View pointerEvents={pointerEvents} style={[innerBase, { backgroundColor: isDark ? c.well : c.markerRing }]}>{children}</View>
+        <View pointerEvents={pointerEvents} style={[innerBase, { backgroundColor: surfaceColor ?? (isDark ? c.well : c.markerRing) }]}>{children}</View>
       </View>
     );
   }
@@ -158,7 +160,7 @@ export function GlassSurface({
           glassEffectStyle={resolved === 'clear' ? 'clear' : 'regular'}
           colorScheme={isDark ? 'dark' : 'light'}
           tintColor={tint}
-          style={[innerBase, { backgroundColor: 'transparent' }]}
+          style={[innerBase, { backgroundColor: surfaceColor ?? 'transparent' }]}
           onLayout={(event) => captureSize(event.nativeEvent.layout.width, event.nativeEvent.layout.height)}
         >
           {optics}
@@ -173,7 +175,7 @@ export function GlassSurface({
     <View pointerEvents={pointerEvents} style={outerBase} {...rest}>
       <View
         pointerEvents={pointerEvents}
-        style={[innerBase, { backgroundColor: externalGlass ? 'transparent' : fill }]}
+        style={[innerBase, { backgroundColor: surfaceColor ?? (externalGlass ? 'transparent' : fill) }]}
         onLayout={(event) => captureSize(event.nativeEvent.layout.width, event.nativeEvent.layout.height)}
       >
         {nativeBlur ? (

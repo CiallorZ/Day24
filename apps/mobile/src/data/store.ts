@@ -6,7 +6,7 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import type { AqiScale, Place, Units, WeatherCode } from '@day24/contract';
 import type { ThemePreference } from '@/design/theme';
 import { KEYS, kv } from './storage';
-import { canonicalPlace, normalizeSavedPlaces } from './placeIdentity';
+import { canonicalPlace, normalizeSavedPlaces, reconcilePlaceIdentity, samePlace } from './placeIdentity';
 
 const zustandStorage: StateStorage = {
   getItem: (k) => kv.getItem(k),
@@ -35,6 +35,7 @@ export type SettingsState = {
   setMockAgeMinutes: (minutes: number) => void;
   setPlace: (p: Place) => void;
   addPlace: (p: Place) => boolean;
+  setLocatedPlace: (p: Place) => boolean;
   removePlace: (id: string) => void;
   movePlace: (id: string, direction: -1 | 1) => void;
   reorderPlaces: (ids: string[]) => void;
@@ -67,20 +68,47 @@ export const useSettings = create<SettingsState>()(
       completeOnboarding: () => set({ onboardingComplete: true }),
       setLocationOptIn: (locationOptIn) => set({ locationOptIn }),
       setMockAgeMinutes: (mockAgeMinutes) => set({ mockAgeMinutes }),
-      setPlace: (place) => set({ place: canonicalPlace(place), locationOptIn: false }),
+      setPlace: (place) => {
+        const input = canonicalPlace(place);
+        const matched = get().places.find((item) => samePlace(item, input)) ?? input;
+        set({ place: matched, locationOptIn: false });
+      },
       addPlace: (input) => {
         const p = canonicalPlace(input);
-        const { places } = get();
-        const existing = places.findIndex((item) => item.id === p.id);
+        const places = normalizeSavedPlaces(get().places);
+        const existing = places.findIndex((item) => samePlace(item, p));
         if (existing < 0 && places.length >= 12) return false;
-        set({ places: existing < 0 ? [...places, p] : places.map(item => item.id === p.id ? p : item), place: p, locationOptIn: false });
+        const next = existing < 0 ? [...places, p] : normalizeSavedPlaces([...places, p]);
+        set({ places: next, place: next[existing < 0 ? next.length - 1 : existing] ?? p, locationOptIn: false });
+        return true;
+      },
+      setLocatedPlace: (input) => {
+        const p = canonicalPlace(input);
+        const places = normalizeSavedPlaces(get().places);
+        const existing = places.findIndex((item) => samePlace(item, p));
+        if (existing < 0 && places.length >= 12) return false;
+        if (existing < 0) {
+          set({ places: [...places, p], place: p, locationOptIn: true });
+          return true;
+        }
+        const saved = places[existing]!;
+        set({
+          places,
+          place: { ...saved, lat: p.lat, lon: p.lon },
+          locationOptIn: true,
+        });
         return true;
       },
       removePlace: (id) => {
         const { places, place } = get();
         const remaining = places.filter(item => item.id !== id);
         if (!remaining.length) return;
-        set({ places: remaining, place: place.id === id ? remaining[0]! : place });
+        const removingCurrent = place.id === id;
+        set({
+          places: remaining,
+          place: removingCurrent ? remaining[0]! : place,
+          ...(removingCurrent ? { locationOptIn: false } : {}),
+        });
       },
       movePlace: (id, direction) => {
         const { places } = get();
@@ -116,7 +144,8 @@ export const useSettings = create<SettingsState>()(
       storage: createJSONStorage(() => zustandStorage),
       merge: (persisted, current) => {
         const settings = { ...current, ...(persisted as Partial<SettingsState> | undefined) };
-        return { ...settings, place: canonicalPlace(settings.place), places: normalizeSavedPlaces(settings.places) };
+        const reconciled = reconcilePlaceIdentity(settings.place, settings.places);
+        return { ...settings, place: reconciled.place, places: reconciled.places };
       },
     }
   )

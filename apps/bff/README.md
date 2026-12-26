@@ -92,7 +92,9 @@ npx wrangler secret put UPA_MASTER_SECRET
 
 App 禁止明文 HTTP。生产默认连接 `https://day24-bff.io2oul.workers.dev`，也可用 `EXPO_PUBLIC_BFF_URL` 覆盖（支持 `EXPO_PUBLIC_BFF_FALLBACK_URL` 备用域）。局域网 HTTP 仅限临时测试构建，在仓库外的构建副本单独开启，不把该网络配置带回主工程。
 
-城市搜索使用本地目录优先，随后查询 Open-Meteo Geocoding（GeoNames），远端失败时回退本地目录。返回结果包含稳定 ID、坐标和 IANA 时区。公共接口用于非商业预览，商业发布前需改用 Open-Meteo 商业地理编码端点并配置凭据。
+城市搜索优先使用本地目录并统一简繁、大小写、空白与“市”后缀；支持常见拼音简称和英文别名，查询精确命中本地城市时直接返回，不再等待远端。未精确命中时查询 Open-Meteo Geocoding（GeoNames），常用中文城市名会映射为英文索引词；远端结果只保留城市类型 `PPL*`，地名与行政区统一输出简体中文，并按 25 km 半径合并同城重复记录，最终返回最多 10 条含稳定 ID、坐标和 IANA 时区的结果。远端失败时回退本地结果，未知城市返回空数组而不抛错。`/v1/place/search` 返回 `Cache-Control: public, max-age=300`。公共接口用于非商业预览，商业发布前需改用 Open-Meteo 商业地理编码端点并配置凭据。
+
+2026-12-27 只读实测（本轮新增搜索源码尚未部署生产 Worker）：佛山、纽约、深圳市、sg 四个查询均返回 HTTP 200，响应头 `Cache-Control: public, max-age=300`；生产健康检查路径为 `/healthz`。
 
 ## 工程结构
 

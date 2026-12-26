@@ -12,13 +12,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { layout, radius, stroke } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
-import { Panel, PanelHead, Row, T } from '@/components/primitives';
-import { Sheet, Toolbar } from '@/components/chrome';
+import { Panel, PanelHead, T } from '@/components/primitives';
+import { FloatingToolbar, Sheet, toolbarContentTop } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
+import { StatusBarVeil } from '@/components/Immersive';
+import { AlertListRow } from '@/components/AlertListRow';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
-import { dayLabel, formatDateTime, formatPercent, formatUpdatedAt } from '@/lib/format';
-import { alertLevelText } from '@/lib/alertGuidance';
+import { dayLabel, formatPercent, formatUpdatedAt } from '@/lib/format';
 import { activeAlerts, alertTone, highestAlertLevel, notificationCenterLabel } from '@/lib/alertCenter';
 import { useNow } from '@/lib/now';
 import { Icon, weatherIcon } from '@/design/icons';
@@ -40,13 +41,13 @@ export function WeekScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const sceneRef = useRef<ComponentRef<typeof View>>(null);
-  const { data, isLoading, refetch, fromSnapshot, isError } = useScreen();
+  const { data, error, isLoading, refetch, fromSnapshot, isError } = useScreen();
   const refresh = () => {
     setRefreshing(true);
     void refetch().finally(() => setRefreshing(false));
   };
 
-  if (isError && !data) return <WeatherErrorState city={placeName} onCityPress={() => router.push('/cities')} onRetry={() => void refetch()} />;
+  if (isError && !data) return <WeatherErrorState city={placeName} error={error} onCityPress={() => router.push('/cities')} onRetry={() => void refetch()} />;
   if (isLoading || !data) return <QuietSkeleton insets={insets.top} safeBottom={layout.scrollBottomInset + insets.bottom} />;
 
   const minTemp = Math.min(...data.days.map((d) => d.min));
@@ -69,17 +70,10 @@ export function WeekScreen() {
       <Atmosphere variant="quiet" condition={data.current.condition} />
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: (navigation === 'rail' ? layout.panelGap * 2 : layout.scrollBottomInset) + insets.bottom }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top), paddingBottom: (navigation === 'rail' ? layout.panelGap * 2 : layout.scrollBottomInset) + insets.bottom }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.ink3} progressViewOffset={insets.top} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.ink3} progressViewOffset={toolbarContentTop(insets.top)} />}
       >
-        <Toolbar
-          city={placeName}
-          onCityPress={() => router.push('/cities')}
-          actions={[
-            { icon: 'bell', label: notificationCenterLabel(liveAlerts.length), onPress: openAlerts, color: liveAlerts.length ? accent : c.lgLabel, badge: liveAlerts.length > 0, tint: liveAlerts.length ? withAlpha(accent, 0.28) : undefined },
-          ]}
-        />
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18 }}>
@@ -149,19 +143,27 @@ export function WeekScreen() {
           <SourceAttribution data={data} prefix={formatUpdatedAt(data.updatedAt, data.place.tz, hour12)} />
         </View>
       </ScrollView>
+      <StatusBarVeil />
+      <FloatingToolbar
+        width={width}
+        city={placeName}
+        onCityPress={() => router.push('/cities')}
+        actions={[
+          { icon: 'bell', label: notificationCenterLabel(liveAlerts.length), onPress: openAlerts, color: liveAlerts.length ? accent : c.lgLabel, badge: liveAlerts.length > 0, tint: liveAlerts.length ? withAlpha(accent, 0.28) : undefined },
+        ]}
+      />
       <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} blurTarget={sceneRef} title="通知中心" summary={liveAlerts.length ? `${liveAlerts.length} 条预警` : data.place.name}>
-        <View style={{ paddingHorizontal: 20 }}>
-          {liveAlerts.length ? <Panel variant="list" padded={false}>
-            {liveAlerts.map((item, index) => <Row
+        <View>
+          {liveAlerts.length ? <View>
+            {liveAlerts.map((item, index) => <AlertListRow
               key={item.id}
               first={index === 0}
-              icon="bell"
-              title={item.title}
-              sub={`${alertLevelText(item.level)}预警 · ${formatDateTime(item.issuedAt, data.place.tz, hour12)}`}
-              chevron
+              alert={item}
+              timezone={data.place.tz}
+              hour12={hour12}
               onPress={() => openAlert(item.id)}
             />)}
-          </Panel> : <T role="note">{isError || fromSnapshot ? '暂无已保存的有效预警。请刷新天气后确认。' : '当前暂无生效的天气预警。'}</T>}
+          </View> : <View style={{ paddingHorizontal: layout.panelPadX }}><T role="note">{isError || fromSnapshot ? '暂无已保存的有效预警。请刷新天气后确认。' : '当前暂无生效的天气预警。'}</T></View>}
         </View>
       </Sheet>
     </View>

@@ -43,7 +43,7 @@ test('分析卡片汇总气温、降水、风空气与穿衣建议', () => {
 });
 
 test('主页面数据源署名保持指定短句', () => {
-  expect(MAIN_PAGE_ATTRIBUTION).toBe('部分数据源来源于彩云天气、和风天气。');
+  expect(MAIN_PAGE_ATTRIBUTION).toBe('部分数据来自彩云天气、和风天气。');
 });
 
 test('穿衣建议按摄氏体感阈值判断，imperial 华氏读数不误判冷热', () => {

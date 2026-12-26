@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layout } from '@/design/tokens';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { Atmosphere } from '@/components/Atmosphere';
+import { StatusBarVeil } from '@/components/Immersive';
 import { PrimaryButton } from '@/components/chrome';
 import { Panel, T } from '@/components/primitives';
 import { useSettings } from '@/data/store';
@@ -22,13 +23,12 @@ export default function OnboardingPage() {
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="scenic" />
+      <StatusBarVeil />
       <ScrollView
-        style={{ flex: 1 }}
+        style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}
         contentContainerStyle={{
           width,
           alignSelf: 'center',
-          marginLeft: insets.left,
-          marginRight: insets.right,
           flexGrow: 1,
           paddingTop: insets.top + 32,
           paddingBottom: insets.bottom + layout.heroToPanelTight,

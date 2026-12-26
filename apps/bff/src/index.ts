@@ -105,7 +105,7 @@ export default {
         const q = url.searchParams.get('q');
         if (!q) return fail('bad_request', 400, 'q is required');
         const places = await searchGlobalPlaces(q);
-        return json({ places }, { headers: { 'cache-control': 'public, max-age=86400' } });
+        return json({ places }, { headers: { 'cache-control': 'public, max-age=300' } });
       }
 
       if (url.pathname === ROUTES.timezone) {

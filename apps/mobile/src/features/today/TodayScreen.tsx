@@ -13,8 +13,10 @@ import { useAdaptiveLayout } from '@/design/adaptive';
 import { font } from '@/design/typography';
 import { Icon, weatherIcon } from '@/design/icons';
 import { Panel, Figure, QuickActions, Row, Stamps, T } from '@/components/primitives';
-import { PrimaryButton, Toolbar } from '@/components/chrome';
+import { FloatingToolbar, PrimaryButton, toolbarContentTop } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
+import { StatusBarVeil } from '@/components/Immersive';
+import { AlertListRow } from '@/components/AlertListRow';
 import { TodayCurve } from './TodayCurve';
 import { Sheet } from '@/components/chrome';
 import { useScreen } from '@/data/queries';
@@ -30,7 +32,6 @@ import { weatherDetailItems, type WeatherDetailKind } from './weatherDetailItems
 import { InsightCarousel } from '@/components/InsightCarousel';
 import { buildSmartInsights, buildUvPlan, uvGuidance, type UvSource } from '@/lib/insights';
 import { SourceAttribution } from '@/components/SourceAttribution';
-import { alertLevelText } from '@/lib/alertGuidance';
 import { resolveTodayHigh } from '@/lib/todayHigh';
 import { NoticeTicker } from '@/components/NoticeTicker';
 import { buildNoticeTicker } from '@/lib/noticeTicker';
@@ -55,7 +56,7 @@ export function TodayScreen() {
   const aqiScale = useSettings((state) => state.aqiScale);
   const placeName = useSettings((state) => state.place.name);
   const now = useNow();
-  const { data, isLoading, isError, refetch, fromSnapshot } = useScreen();
+  const { data, error, isLoading, isError, refetch, fromSnapshot } = useScreen();
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [uvOpen, setUvOpen] = useState(false);
   const [analysisOpen, setAnalysisOpen] = useState(false);
@@ -83,7 +84,7 @@ export function TodayScreen() {
   const nowIndex = useMemo(() => nowIndexAt(todayHours, now), [todayHours, now]);
 
   if (isError && !data) {
-    return <WeatherErrorState city={placeName} onCityPress={() => router.push('/cities')} onRetry={() => void refetch()} />;
+    return <WeatherErrorState city={placeName} error={error} onCityPress={() => router.push('/cities')} onRetry={() => void refetch()} />;
   }
 
   if (isLoading || !data) {
@@ -147,11 +148,19 @@ export function TodayScreen() {
   const detailItems = weatherDetailItems(data);
   const scrollToAir = () => {
     const index = detailItems.indexOf('air');
-    if (index >= 0) void listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0 });
+    if (index >= 0) {
+      void listRef.current?.scrollToIndex({
+        index,
+        animated: true,
+        viewPosition: 0,
+        // FlashList 的 viewOffset 正数会把目标继续往上推；取负值才能让卡片顶边停在工具栏下方。
+        viewOffset: -toolbarContentTop(insets.top),
+      });
+    }
   };
   const quickActions = [
     ...(data.air ? [{ key: 'air', icon: 'air' as const, label: '空气质量', accessibilityLabel: '空气质量，查看详情', accent: data.air.aqi >= 100, onPress: scrollToAir }] : []),
-    { key: 'rain', icon: 'umbrella' as const, label: '逐时降水', onPress: () => router.push('/hourly') },
+    { key: 'rain', icon: 'umbrella' as const, label: '逐时天气', accessibilityLabel: '逐时天气，查看未来气温与降水', onPress: () => router.push('/hourly') },
     { key: 'sun', icon: 'sunrise' as const, label: '日出日落', onPress: () => router.push('/sun') },
     { key: 'analysis', icon: 'chart' as const, label: '天气分析', accessibilityLabel: '天气分析', onPress: () => setAnalysisOpen(true) },
   ];
@@ -171,18 +180,25 @@ export function TodayScreen() {
         getItemType={(item) => item}
         renderItem={({ item }) => <WeatherDetailCard kind={item} data={data} width={detailWidth} hour12={hour12} aqiScale={aqiScale} />}
         style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: (navigation === 'rail' ? layout.panelGap : layout.scrollBottomInset) + insets.bottom }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top), paddingBottom: (navigation === 'rail' ? layout.panelGap : layout.scrollBottomInset) + insets.bottom }}
         numColumns={columns}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.ink3} progressViewOffset={insets.top} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.ink3} progressViewOffset={toolbarContentTop(insets.top)} />}
         ListHeaderComponent={<>
-        <Toolbar
-          city={placeName}
-          onCityPress={() => router.push('/cities')}
-          actions={toolbarActions}
-        />
-
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
+
+        {tip ? (
+          <AlertTipCard
+            alert={tip}
+            opensCenter={liveAlerts.length > 1}
+            onOpen={() => {
+              dismissTip(tip.id);
+              if (liveAlerts.length > 1) setAlertsOpen(true);
+              else openAlert(tip.id);
+            }}
+            onDismiss={() => dismissTip(tip.id)}
+          />
+        ) : null}
 
         <View style={[styles.hero, tightFold && { marginTop: 14 }]} accessible accessibilityLabel={`现在 ${Math.round(data.current.temperature)} 度，${data.current.text}，体感 ${Math.round(data.current.feelsLike)} 度。${notices[0]?.text ?? ''}`}>
           <View style={styles.heroRow}>
@@ -245,18 +261,14 @@ export function TodayScreen() {
         </View>
         }
       />
-      {tip ? (
-        <AlertTipCard
-          alert={tip}
-          onOpen={() => {
-            dismissTip(tip.id);
-            if (liveAlerts.length > 1) setAlertsOpen(true);
-            else openAlert(tip.id);
-          }}
-          onDismiss={() => dismissTip(tip.id)}
-        />
-      ) : null}
       </View>
+      <StatusBarVeil />
+      <FloatingToolbar
+        width={width}
+        city={placeName}
+        onCityPress={() => router.push('/cities')}
+        actions={toolbarActions}
+      />
 
       <Sheet
         visible={uvOpen}
@@ -291,21 +303,20 @@ export function TodayScreen() {
       </Sheet>
 
       <Sheet visible={alertsOpen} onClose={() => setAlertsOpen(false)} blurTarget={sceneRef} title="通知中心" summary={liveAlerts.length ? `${liveAlerts.length} 条预警` : data.place.name}>
-        <View style={{ paddingHorizontal: 20 }}>
+        <View>
           {liveAlerts.length ? (
-            <Panel variant="list" padded={false}>
-              {liveAlerts.map((item, index) => <Row
+            <View>
+              {liveAlerts.map((item, index) => <AlertListRow
                 key={item.id}
                 first={index === 0}
-                icon="bell"
-                title={item.title}
-                sub={`${alertLevelText(item.level)}预警 · ${formatDateTime(item.issuedAt, data.place.tz, hour12)}`}
-                chevron
+                alert={item}
+                timezone={data.place.tz}
+                hour12={hour12}
                 onPress={() => openAlert(item.id)}
               />)}
-            </Panel>
+            </View>
           ) : (
-            <T role="note">{isError || fromSnapshot ? '暂无已保存的有效预警。请刷新天气后确认。' : '当前暂无生效的天气预警。'}</T>
+            <View style={{ paddingHorizontal: layout.panelPadX }}><T role="note">{isError || fromSnapshot ? '暂无已保存的有效预警。请刷新天气后确认。' : '当前暂无生效的天气预警。'}</T></View>
           )}
         </View>
       </Sheet>

@@ -12,13 +12,17 @@ describe('formatClock', () => {
     expect(label).not.toMatch(/AM|PM/i);
   });
 
-  it('12 小时制正确区分中午、凌晨与早上', () => {
+  it('12 小时制正确区分午夜、中午、凌晨与早上', () => {
     expect(formatClock('2026-12-23T04:00:00Z', 'Asia/Shanghai', true)).toBe('中午12:00');
-    expect(formatClock('2026-12-23T16:05:00Z', 'Asia/Shanghai', true)).toBe('凌晨12:05');
+    expect(formatClock('2026-12-23T16:00:00Z', 'Asia/Shanghai', true)).toBe('午夜12:00');
+    expect(formatClock('2026-12-23T16:30:00Z', 'Asia/Shanghai', true)).toBe('午夜12:30');
+    expect(formatClock('2026-12-23T16:05:00Z', 'Asia/Shanghai', true)).toBe('午夜12:05');
     expect(formatClock('2026-12-23T23:05:00Z', 'Asia/Shanghai', true)).toBe('早上7:05');
   });
 
   it('本地钟表时间沿用同一套 12 小时制口径', () => {
+    expect(formatLocalClock('00:00', true)).toBe('午夜12:00');
+    expect(formatLocalClock('00:30', true)).toBe('午夜12:30');
     expect(formatLocalClock('07:02', true)).toBe('早上7:02');
     expect(formatLocalClock('13:04', true)).toBe('下午1:04');
     expect(formatLocalClock('19:05', true)).toBe('晚上7:05');
@@ -39,7 +43,10 @@ describe('降水显示格式化（入参固定 mm）', () => {
   it('英制降水保留 2 位小数，0.5 mm 小雨不显示成 0', () => {
     expect(formatPrecipRate(0.5, 'imperial')).toBe('0.02 in/h');
     expect(formatPrecipRate(0.5, 'metric')).toBe('0.5 mm/h');
-    expect(formatPrecipAmount(0.5, 'imperial')).toBe('0.02in');
-    expect(formatPrecipAmount(0, 'metric')).toBe('0mm');
+    expect(formatPrecipAmount(0.5, 'imperial')).toBe('0.02 in');
+    expect(formatPrecipAmount(0.1, 'imperial')).toBe('<0.01 in');
+    expect(formatPrecipAmount(0.5, 'metric')).toBe('0.5 mm');
+    expect(formatPrecipAmount(0, 'metric')).toBe('0 mm');
+    expect(formatPrecipAmount(0, 'imperial')).toBe('0 in');
   });
 });

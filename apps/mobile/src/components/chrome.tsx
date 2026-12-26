@@ -96,6 +96,45 @@ export function Toolbar({
   );
 }
 
+type ToolbarProps = {
+  city?: string;
+  onCityPress?: () => void;
+  back?: () => void;
+  actions: Array<{ icon: IconName; onPress: () => void; label: string; color?: string; badge?: boolean; tint?: string }>;
+};
+
+/** 内容层顶部需要预留的工具栏高度，滚动内容从同一位置开始。 */
+export const toolbarContentTop = (topInset: number) => Math.max(0, topInset) + 8 + layout.toolbarPillHeight;
+
+/**
+ * 固定工具栏：放在滚动层之后，滚动文字不会从状态栏或按钮之间穿出。
+ * width 与页面正文同宽，保证手机、分屏和导航栏模式下的对齐一致。
+ */
+export function FloatingToolbar({ width, respectHorizontalInsets = false, ...props }: ToolbarProps & {
+  width?: number;
+  /** 独立路由不在父级安全区内时，由工具栏自己避让左右刘海和分屏边。 */
+  respectHorizontalInsets?: boolean;
+}) {
+  const { top, left, right } = useSafeAreaInsets();
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[
+        styles.floatingToolbarHost,
+        {
+          paddingTop: top,
+          paddingLeft: respectHorizontalInsets ? left : 0,
+          paddingRight: respectHorizontalInsets ? right : 0,
+        },
+      ]}
+    >
+      <View pointerEvents="box-none" style={{ width, maxWidth: '100%', alignSelf: 'center' }}>
+        <Toolbar {...props} />
+      </View>
+    </View>
+  );
+}
+
 /* ---------------- 标签栏 ---------------- */
 
 export type TabKey = 'today' | 'hourly' | 'week';
@@ -257,8 +296,8 @@ export function TabBar({
     <View pointerEvents="box-none" style={[styles.tabWrap, { paddingBottom: Math.max(bottom, layout.tabBarInsetBottom / 2), paddingLeft: left, paddingRight: right }]}>
       <LinearGradient
         pointerEvents="none"
-        colors={[withAlpha(c.canvas, 0), withAlpha(c.canvas, 0.28), withAlpha(c.canvas, 0.46)]}
-        locations={[0, 0.46, 0.70]}
+        colors={[withAlpha(c.canvas, 0), withAlpha(c.canvas, 0.28), withAlpha(c.canvas, 0.72), withAlpha(c.canvas, 0.96)]}
+        locations={[0, 0.30, 0.66, 1]}
         style={[styles.tabScrim, { height: scrimHeight }]}
       />
       <View pointerEvents="box-none" style={[styles.dockRow, { width: dockWidth }]}>
@@ -438,7 +477,7 @@ export function Sheet({
             style={StyleSheet.absoluteFill}
           />
         ) : null}
-        <Animated.View style={[styles.scrim, { backgroundColor: withAlpha(isDark ? c.canvas : c.ink, isDark ? 0.42 : 0.26) }, scrimStyle]}>
+        <Animated.View style={[styles.scrim, { backgroundColor: withAlpha(c.canvas, isDark ? 0.52 : 0.58) }, scrimStyle]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="关闭弹层" />
         </Animated.View>
         <Animated.View
@@ -454,6 +493,7 @@ export function Sheet({
             material="regular"
             allowBlur
             frostedBackdrop={hasBackdrop}
+            surfaceColor={isDark ? withAlpha(c.well, 0.86) : withAlpha(c.canvas, 0.90)}
             shapeRadius={radius.sheet}
             style={[styles.sheet, { width: sheetWidth, maxHeight: sheetMaxHeight }]}
             containerStyle={{ width: sheetWidth, maxHeight: sheetMaxHeight }}
@@ -586,6 +626,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.pageMarginHero,
     marginTop: 8,
     gap: 10,
+  },
+  floatingToolbarHost: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 40,
   },
   cityWrap: { flexShrink: 1 },
   pill: {

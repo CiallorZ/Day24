@@ -169,7 +169,7 @@ export function CitiesScreen() {
       ) : null}
       <Animated.View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(isDark ? c.canvas : c.ink, isDark ? 0.40 : 0.28) }, scrimStyle]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(c.canvas, isDark ? 0.52 : 0.58) }, scrimStyle]}
       />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 0.72 }]}>
         <Atmosphere variant="quiet" transparent />
@@ -187,17 +187,12 @@ export function CitiesScreen() {
             material="regular"
             allowBlur
             frostedBackdrop={hasBackdrop}
+            surfaceColor={isDark ? withAlpha(c.well, 0.86) : withAlpha(c.canvas, 0.90)}
             shapeRadius={radius.heroPanel}
             style={[styles.panel, { maxHeight: panelMaxHeight }]}
             containerStyle={{ width: '100%', maxHeight: panelMaxHeight }}
           >
-            <ScrollView
-              style={styles.scroll}
-              contentContainerStyle={{ paddingBottom: layout.panelPadY + 8 }}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              showsVerticalScrollIndicator={false}
-            >
+            <View style={styles.fixedToolbar}>
               <Toolbar
                 back={close}
                 actions={[
@@ -205,7 +200,15 @@ export function CitiesScreen() {
                   { icon: 'settings', label: '设置', onPress: () => router.push('/settings') },
                 ]}
               />
+            </View>
 
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={{ paddingTop: 18, paddingBottom: layout.panelPadY + 8 }}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              showsVerticalScrollIndicator={false}
+            >
               <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 18 }}>
                 <T role="largeTitle">城市</T>
                 <T role="note" style={{ marginTop: 4 }}>
@@ -331,6 +334,10 @@ const styles = StyleSheet.create({
   },
   scroll: {
     flexShrink: 1,
+  },
+  fixedToolbar: {
+    flexShrink: 0,
+    paddingBottom: 2,
   },
   search: {
     minHeight: 48,

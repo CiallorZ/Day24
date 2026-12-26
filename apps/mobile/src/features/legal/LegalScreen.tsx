@@ -6,7 +6,8 @@ import { layout } from '@/design/tokens';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { Panel, Row, T } from '@/components/primitives';
 import { Atmosphere } from '@/components/Atmosphere';
-import { Toolbar } from '@/components/chrome';
+import { StatusBarVeil } from '@/components/Immersive';
+import { FloatingToolbar, toolbarContentTop } from '@/components/chrome';
 import { provider } from '@/data/providers';
 import { BottomSafeVeil } from '@/components/Immersive';
 
@@ -41,8 +42,9 @@ const pages: Record<LegalPage, { title: string; subtitle: string; sections: Arra
     sections: [
       { title: '应用框架', body: 'Expo、React、React Native、Expo Router、React Native Safe Area Context 与 Gesture Handler。各自遵循仓库中的开源许可证。' },
       { title: '图形与状态', body: 'React Native Skia、React Native SVG、Reanimated、Worklets、TanStack Query、Zustand 与 Zod。' },
+      { title: '中文转换', body: '城市地名简繁转换字符映射改编自 chinese-s2t 1.0.0（ISC License），Copyright (c) 2017 @foru17。' },
       { title: '数据与地理资料', body: '彩云天气遵循其服务条款。Open-Meteo 与 MET Norway 数据按 CC BY 4.0 署名并经聚合层加权、去重与单位转换。CAMS 数据由 Copernicus 提供。NOAA NWS 数据为美国政府开放数据。商业发布前需确认 Open-Meteo 商业许可。' },
-      { title: '完整许可证', body: '发布构建应随包提供完整第三方许可证清单。当前版本可在项目源码与各依赖包中查阅对应 LICENSE 文件。' },
+      { title: '完整许可证', body: '当前预览构建尚未随包提供完整第三方许可证清单；可在项目源码与各依赖包中查阅对应 LICENSE 文件。正式商业发布前需补齐完整清单并完成法务确认。' },
     ],
   },
   terms: {
@@ -71,11 +73,10 @@ export function LegalScreen({ page }: { page: LegalPage }) {
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" />
       <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', marginLeft: insets.left, marginRight: insets.right, paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
+        style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top), paddingBottom: insets.bottom + 40 }}
         showsVerticalScrollIndicator={false}
       >
-        <Toolbar back={() => router.back()} actions={[]} />
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="largeTitle">{content.title}</T>
           <T role="note" style={{ marginTop: 4 }}>{content.subtitle}</T>
@@ -95,6 +96,8 @@ export function LegalScreen({ page }: { page: LegalPage }) {
           ))}
         </View>
       </ScrollView>
+      <StatusBarVeil />
+      <FloatingToolbar width={width} back={() => router.back()} actions={[]} respectHorizontalInsets />
       <BottomSafeVeil />
     </View>
   );

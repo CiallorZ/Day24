@@ -7,11 +7,11 @@ import { useTheme } from '@/design/theme';
 import { type IconName } from '@/design/icons';
 import { Panel, PanelHead, Row, T } from '@/components/primitives';
 import { Curve } from '@/components/charts';
-import { aqiScaleCaption, formatDateTime, formatPercent, formatPrecipRate, formatVisibility, formatWind, formatWindFull } from '@/lib/format';
+import { aqiScaleCaption, formatDateTime } from '@/lib/format';
 import { quietAirSuggestion } from '@/lib/insights';
 import type { AqiScale } from '@day24/contract';
 import { lifeAdvice } from '@/lib/lifeAdvice';
-import type { WeatherDetailKind } from './weatherDetailItems';
+import { weatherFactDetails, type WeatherDetailKind } from './weatherDetailItems';
 
 const lifeIcons: Record<string, IconName> = { ultraviolet: 'sun', comfort: 'thermometer', dressing: 'layers', carWashing: 'drop', coldRisk: 'air' };
 
@@ -92,21 +92,15 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
     </Panel></View>;
   }
 
+  const facts = weatherFactDetails(data);
   return <View style={styles.item}><Panel>
     <PanelHead title="此刻的天气细节" />
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-      {[
-        ['相对湿度', data.current.humidity === undefined ? '暂缺' : formatPercent(data.current.humidity)],
-        ['风', `${formatWindFull(data.current.wind.compass, data.current.wind.scale)} · ${formatWind(data.current.wind.speed, data.units)}`],
-        ['阵风', data.current.wind.gust === undefined ? '暂缺' : formatWind(data.current.wind.gust, data.units)],
-        ['海平面气压', data.current.pressure === undefined ? '暂缺' : `${Math.round(data.current.pressure)} hPa`],
-        ['能见度', data.current.visibility === undefined ? '暂缺' : formatVisibility(data.current.visibility, data.units)],
-        ['云量', data.current.cloudCover === undefined ? '暂缺' : formatPercent(data.current.cloudCover)],
-        ['露点', data.current.dewPoint === undefined ? '暂缺' : `${Math.round(data.current.dewPoint)}°`],
-        ...(data.current.precip.mmPerHour !== undefined && data.current.precip.mmPerHour > 0
-          ? [['降水强度', formatPrecipRate(data.current.precip.mmPerHour, data.units)]]
-          : []),
-      ].map(([label, value]) => <View key={label} style={{ width: '50%', paddingVertical: 10 }}>
+    <View style={[styles.windRow, { borderBottomColor: c.hairline }]}>
+      <T role="caption" color={c.ink2}>{facts.wind.label}</T>
+      <T role="rowValue" style={{ marginTop: 3 }}>{facts.wind.value}</T>
+    </View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 6 }}>
+      {facts.metrics.map(({ label, value }) => <View key={label} style={{ width: '50%', paddingVertical: 10 }}>
         <T role="caption" color={c.ink2}>{label}</T>
         <T role="rowValue" style={{ marginTop: 3 }}>{value}</T>
       </View>)}
@@ -114,4 +108,7 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
   </Panel></View>;
 });
 
-const styles = StyleSheet.create({ item: { paddingHorizontal: layout.pageMarginHero, marginBottom: layout.panelGap } });
+const styles = StyleSheet.create({
+  item: { paddingHorizontal: layout.pageMarginHero, marginBottom: layout.panelGap },
+  windRow: { paddingBottom: 11, borderBottomWidth: StyleSheet.hairlineWidth },
+});

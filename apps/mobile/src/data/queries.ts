@@ -5,11 +5,12 @@
 import { QueryClient, useQuery } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { ScreenBundle } from '@day24/contract';
+import { ScreenBundle, type Place } from '@day24/contract';
 import { provider } from './providers';
 import { readJSON, writeJSON } from './storage';
 import { useSettings } from './store';
-import { canonicalPlaceId, legacyHongKongSnapshotKey } from './placeIdentity';
+import { canonicalPlaceId, isWithinSamePlaceRadius, legacyHongKongSnapshotKey, samePlace } from './placeIdentity';
+import { canReuseScreenPlaceholder } from '@/lib/screenQueryPlaceholder';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -32,18 +33,133 @@ export const screenKey = (args: {
   days: number;
 }) => ['screen', args.id, args.lat.toFixed(3), args.lon.toFixed(3), args.units, args.aqiScale, args.hours, args.days] as const;
 
-type Snapshot = { key: string; cityId: string; bundle: ScreenBundle };
+export type Snapshot = { key: string; cityId: string; bundle: ScreenBundle };
 type ScreenResult = { bundle: ScreenBundle; fromSnapshot: boolean };
+type SnapshotIdentity = {
+  id: string;
+  lat: number;
+  lon: number;
+  units: string;
+  aqiScale: string;
+  hours: number;
+  days: number;
+};
 // v3：旧 v2 快照在部分源 imperial 下混存了 inch 降水值，升级 key 避免升级后把 inch 当 mm 展示。
 const snapshotKey = 'day24.snapshots.v3';
 let pendingWrite = Promise.resolve();
 
-async function readSnapshot(key: string): Promise<ScreenBundle | undefined> {
+function parseSnapshotIdentity(key: string): SnapshotIdentity | null {
+  try {
+    const parts: unknown = JSON.parse(key);
+    if (
+      !Array.isArray(parts)
+      || parts.length !== 8
+      || parts[0] !== 'screen'
+      || typeof parts[1] !== 'string'
+      || typeof parts[2] !== 'string'
+      || typeof parts[3] !== 'string'
+      || typeof parts[4] !== 'string'
+      || typeof parts[5] !== 'string'
+      || typeof parts[6] !== 'number'
+      || typeof parts[7] !== 'number'
+    ) return null;
+    const lat = Number(parts[2]);
+    const lon = Number(parts[3]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    return {
+      id: parts[1],
+      lat,
+      lon,
+      units: parts[4],
+      aqiScale: parts[5],
+      hours: parts[6],
+      days: parts[7],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function sameSnapshotQuery(a: SnapshotIdentity, b: SnapshotIdentity): boolean {
+  return a.units === b.units
+    && a.aqiScale === b.aqiScale
+    && a.hours === b.hours
+    && a.days === b.days;
+}
+
+function snapshotPlace(identity: SnapshotIdentity, bundle: ScreenBundle): Place {
+  return {
+    id: identity.id,
+    name: bundle.place.name,
+    lat: bundle.place.lat,
+    lon: bundle.place.lon,
+    tz: bundle.place.tz,
+  };
+}
+
+function sameCoordinates(a: Pick<Place, 'lat' | 'lon' | 'tz'>, b: Pick<Place, 'lat' | 'lon' | 'tz'>): boolean {
+  return a.tz === b.tz && Math.abs(a.lat - b.lat) < 0.001 && Math.abs(a.lon - b.lon) < 0.001;
+}
+
+function reusableSnapshot(
+  entry: Snapshot,
+  requestedKey: SnapshotIdentity,
+  place: Place,
+): ScreenBundle | undefined {
+  const stored = parseSnapshotIdentity(entry.key);
+  if (!stored || !sameSnapshotQuery(requestedKey, stored)) return undefined;
+  const parsed = ScreenBundle.safeParse(entry.bundle);
+  if (!parsed.success || parsed.data.units !== requestedKey.units) return undefined;
+  const storedPlace = snapshotPlace(stored, parsed.data);
+  if (sameCoordinates(place, storedPlace)) return parsed.data;
+  if (place.tz === storedPlace.tz && isWithinSamePlaceRadius(place, storedPlace) && samePlace(place, storedPlace)) {
+    return parsed.data;
+  }
+  return undefined;
+}
+
+/** 从离线快照中选出与当前地点和查询口径一致的一条，兼容旧 ID 归并与同城坐标合并。 */
+export function selectReusableSnapshot(entries: Snapshot[], requestedKey: string, place: Place): Snapshot | undefined {
+  const requested = parseSnapshotIdentity(requestedKey);
+  if (!requested) return undefined;
+  const legacyKey = legacyHongKongSnapshotKey(requestedKey);
+  const ordered = [
+    entries.find((entry) => entry.key === requestedKey),
+    legacyKey ? entries.find((entry) => entry.key === legacyKey) : undefined,
+    ...entries.filter((entry) => entry.key !== requestedKey && entry.key !== legacyKey),
+  ].filter((entry): entry is Snapshot => Boolean(entry));
+  for (const entry of ordered) {
+    if (reusableSnapshot(entry, requested, place)) return entry;
+  }
+  return undefined;
+}
+
+function sameSnapshotSlot(a: Snapshot, b: Snapshot): boolean {
+  if (canonicalPlaceId(a.cityId, a.bundle?.place?.tz) === canonicalPlaceId(b.cityId, b.bundle?.place?.tz)) return true;
+  const pa = parseSnapshotIdentity(a.key);
+  const pb = parseSnapshotIdentity(b.key);
+  if (!pa || !pb || !sameSnapshotQuery(pa, pb)) return false;
+  const ba = ScreenBundle.safeParse(a.bundle);
+  const bb = ScreenBundle.safeParse(b.bundle);
+  if (!ba.success || !bb.success) return false;
+  const placeA = snapshotPlace(pa, ba.data);
+  const placeB = snapshotPlace(pb, bb.data);
+  return sameCoordinates(placeA, placeB)
+    || (placeA.tz === placeB.tz && isWithinSamePlaceRadius(placeA, placeB) && samePlace(placeA, placeB));
+}
+
+/** 新快照写入后替换同城旧记录，最多保留三个不同城市。 */
+export function compactSnapshots(saved: Snapshot[], entry: Snapshot): Snapshot[] {
+  const entries = Array.isArray(saved) ? saved : [];
+  return [entry, ...entries.filter((item) => !sameSnapshotSlot(item, entry))].slice(0, 3);
+}
+
+async function readSnapshot(key: string, place: Place): Promise<ScreenBundle | undefined> {
   const entries = await readJSON<Snapshot[]>(snapshotKey);
   if (!Array.isArray(entries)) return undefined;
-  const legacyKey = legacyHongKongSnapshotKey(key);
-  const match = entries.find((entry) => entry.key === key) ?? (legacyKey ? entries.find((entry) => entry.key === legacyKey) : undefined);
-  const parsed = ScreenBundle.safeParse(match?.bundle);
+  const match = selectReusableSnapshot(entries, key, place);
+  if (!match) return undefined;
+  const parsed = ScreenBundle.safeParse(match.bundle);
   return parsed.success ? parsed.data : undefined;
 }
 
@@ -51,11 +167,11 @@ function saveSnapshot(entry: Snapshot) {
   pendingWrite = pendingWrite.then(async () => {
     const saved = await readJSON<Snapshot[]>(snapshotKey);
     const entries = Array.isArray(saved) ? saved : [];
-    await writeJSON(snapshotKey, [entry, ...entries.filter(item => canonicalPlaceId(item.cityId, item.bundle?.place?.tz) !== entry.cityId)].slice(0, 3));
+    await writeJSON(snapshotKey, compactSnapshots(entries, entry));
   });
 }
 
-async function loadScreenResult(args: {
+export async function loadScreenResult(args: {
   place: ReturnType<typeof useSettings.getState>['place'];
   units: ReturnType<typeof useSettings.getState>['units'];
   aqiScale: ReturnType<typeof useSettings.getState>['aqiScale'];
@@ -72,7 +188,7 @@ async function loadScreenResult(args: {
     return { bundle, fromSnapshot: false };
   } catch (err) {
     if (provider.id !== 'bff' || signal.aborted) throw err;
-    const bundle = await readSnapshot(identity);
+    const bundle = await readSnapshot(identity, place);
     if (bundle) return { bundle, fromSnapshot: true };
     throw err;
   }
@@ -92,6 +208,9 @@ export function useScreen() {
   const query = useQuery<ScreenResult>({
     queryKey: key,
     staleTime: (query) => query.state.data?.fromSnapshot ? 0 : 60_000,
+    placeholderData: (previousData, previousQuery) => (
+      canReuseScreenPlaceholder(previousQuery?.queryKey, key) ? previousData : undefined
+    ),
     queryFn: ({ signal }) => loadScreenResult({ place, units, aqiScale, preview, mockAgeMinutes, identity, signal, fresh: forceFresh.current }),
   });
   return {
@@ -118,7 +237,7 @@ export async function primeFromSnapshot(): Promise<boolean> {
   if (provider.id !== 'bff') return false;
   const { place, units, aqiScale } = useSettings.getState();
   const key = screenKey({ id: place.id, lat: place.lat, lon: place.lon, units, aqiScale, hours: 48, days: 7 });
-  const bundle = await readSnapshot(JSON.stringify(key));
+  const bundle = await readSnapshot(JSON.stringify(key), place);
   if (bundle && !queryClient.getQueryData(key)) queryClient.setQueryData<ScreenResult>(key, { bundle, fromSnapshot: true }, { updatedAt: 0 });
   return Boolean(bundle || queryClient.getQueryData(key));
 }

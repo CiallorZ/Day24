@@ -12,9 +12,29 @@ import { withAlpha } from '@/lib/color';
 import { boundedWidth } from '@/lib/adaptiveLayout';
 import { GlassSurface } from './glass';
 
-/** 状态栏与天气画布融合，不再铺一层顶栏遮罩。保留空组件以免旧引用回潮。 */
+/** 状态栏柔光：用 canvas 渐变托住系统图标与顶部工具栏，向下自然融进天气画布。 */
 export function StatusBarVeil() {
-  return null;
+  const { c, isDark } = useTheme();
+  const { top } = useSafeAreaInsets();
+  // 与 FloatingToolbar 的顶部间距、胶囊高度保持一致，滚到工具栏后的正文才会柔和退场。
+  const toolbarBottom = Math.max(0, top) + 8 + layout.toolbarPillHeight;
+  const fadeHeight = 20;
+  const height = Math.max(1, toolbarBottom + fadeHeight);
+  const insetStop = top > 0 ? Math.min(0.72, top / height) : 0.001;
+  const toolbarStop = Math.min(0.94, toolbarBottom / height);
+  return (
+    <LinearGradient
+      pointerEvents="none"
+      colors={[
+        withAlpha(c.canvas, isDark ? 0.97 : 0.96),
+        withAlpha(c.canvas, isDark ? 0.94 : 0.92),
+        withAlpha(c.canvas, isDark ? 0.88 : 0.86),
+        withAlpha(c.canvas, 0),
+      ]}
+      locations={[0, insetStop, toolbarStop, 1]}
+      style={[styles.topVeil, { height }]}
+    />
+  );
 }
 
 export function BottomSafeVeil() {

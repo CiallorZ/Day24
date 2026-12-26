@@ -6,14 +6,15 @@ import type { Alert } from '@day24/contract';
 import { layout } from '@/design/tokens';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { Atmosphere } from '@/components/Atmosphere';
-import { PrimaryButton, Toolbar } from '@/components/chrome';
+import { FloatingToolbar, PrimaryButton, toolbarContentTop } from '@/components/chrome';
 import { Panel, T } from '@/components/primitives';
 import { useScreen } from '@/data/queries';
 import { formatDateTime } from '@/lib/format';
-import { alertGuidance, alertLevelText } from '@/lib/alertGuidance';
+import { alertGuidance } from '@/lib/alertGuidance';
 import { useSettings } from '@/data/store';
 import { WeatherDataState } from '@/components/WeatherDataState';
-import { BottomSafeVeil } from '@/components/Immersive';
+import { BottomSafeVeil, StatusBarVeil } from '@/components/Immersive';
+import { alertDetailHeading, alertShortTitle, resolveAlertForDisplay } from '@/lib/alertCenter';
 import { provider } from '@/data/providers';
 
 type DetailState = {
@@ -39,7 +40,9 @@ export default function AlertPage() {
   const currentDetail = detail?.id === alertId ? detail : null;
   const detailStatus = provider.getAlert ? currentDetail?.status ?? 'loading' : 'ready';
   const detailAlert = currentDetail?.status === 'ready' ? currentDetail.alert : null;
-  const alert = detailAlert ?? summary ?? null;
+  const alert = resolveAlertForDisplay(Boolean(provider.getAlert), detailStatus, detailAlert, summary);
+  const heading = alert ? alertDetailHeading(alert) : null;
+  const shortTitle = alert ? alertShortTitle(alert) : '';
   const timeZone = data?.place.tz ?? place.tz;
 
   useEffect(() => {
@@ -72,17 +75,17 @@ export default function AlertPage() {
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" />
       <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', marginLeft: insets.left, marginRight: insets.right, paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
+        style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top), paddingBottom: insets.bottom + 40 }}
         showsVerticalScrollIndicator={false}
       >
-        <Toolbar back={() => router.back()} actions={[]} />
         {data ? <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} /> : null}
         {alert ? (
           <View style={{ paddingTop: 22, paddingHorizontal: layout.pageMarginHero, gap: layout.panelGap }}>
-            <View><T role="eyebrow">{alertLevelText(alert.level)}预警 · {alert.type || '天气预警'}</T><T role="largeTitle" style={{ marginTop: 8 }}>{alert.title}</T></View>
+            <View><T role="eyebrow">{heading?.eyebrow}</T><T role="largeTitle" style={{ marginTop: 8 }}>{heading?.title}</T></View>
             <Panel>
               <T role="panelTitle">预警原文</T>
+              {alert.title && alert.title !== shortTitle ? <T role="note" style={{ marginTop: 8 }}>发布标题：{alert.title}</T> : null}
               {alert.description ? <T role="note" style={{ marginTop: 8 }}>{alert.description}</T> : null}
               {detailStatus === 'loading' && !detailAlert ? (
                 <T role="note" style={{ marginTop: alert.description ? 10 : 8 }}>正在加载完整正文…</T>
@@ -107,7 +110,7 @@ export default function AlertPage() {
             </Panel>
             <Panel>
               <T role="panelTitle">可以做什么</T>
-              {alertGuidance(alert.type, alert.level).map((line) => <T key={line} role="note" style={{ marginTop: 8 }}>{line}</T>)}
+              {alertGuidance(`${alert.type} ${alert.title}`, alert.level).map((line) => <T key={line} role="note" style={{ marginTop: 8 }}>{line}</T>)}
             </Panel>
             <T role="note">预警信息来自{alert.source || '发布台站'}，廿四时不修改预警内容。请以气象主管部门发布为准。</T>
           </View>
@@ -131,6 +134,8 @@ export default function AlertPage() {
           <View style={{ marginTop: 36, paddingHorizontal: layout.pageMarginHero }}><T role="statement">这条预警已结束或更新。</T><T role="note" style={{ marginTop: 8 }}>返回今日查看最新天气与预警。</T></View>
         )}
       </ScrollView>
+      <StatusBarVeil />
+      <FloatingToolbar width={width} back={() => router.back()} actions={[]} respectHorizontalInsets />
       <BottomSafeVeil />
     </View>
   );

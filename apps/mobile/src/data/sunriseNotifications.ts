@@ -57,9 +57,9 @@ async function updateReminder(enabled: boolean, place: Place, requestPermission:
   await prepareChannel();
   if (!await notificationPermission(requestPermission)) return { status: 'permission-denied' };
   const dates = upcomingSunrises(new Date(), place, REMINDER_COUNT);
+  await cancelExisting();
   if (!dates.length) return { status: 'unavailable' };
 
-  await cancelExisting();
   try {
     for (const date of dates) {
       await Notifications.scheduleNotificationAsync({
