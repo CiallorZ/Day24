@@ -1,5 +1,5 @@
 /// <reference types="jest" />
-import { prepareStartup } from './startup';
+import { prepareStartup, refreshForegroundWeather } from './startup';
 import * as Location from 'expo-location';
 
 const mockPrimeFromSnapshot = jest.fn<Promise<boolean>, []>();
@@ -103,4 +103,25 @@ test('启动定位坐标未变化时即使收藏 ID 不同也不重复写入状�
   await prepareStartup();
 
   expect(setLocatedPlace).not.toHaveBeenCalled();
+});
+
+test('回前台重新确认定位，退出前台后丢弃未完成的定位结果', async () => {
+  const place = { id: 'old', name: '原地点', lat: 23.02, lon: 113.12, tz: 'Asia/Shanghai' };
+  const next = { ...place, id: 'new', lat: 23.4 };
+  const setLocatedPlace = jest.fn();
+  const active = jest.fn(() => true);
+  mockGetSettings.mockReturnValue({ place, locationOptIn: true, setLocatedPlace });
+  mockLocateCurrentPlace.mockResolvedValue(next);
+  jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue({
+    granted: true, status: 'granted', canAskAgain: true,
+  } as Location.LocationPermissionResponse);
+  mockPrefetchLatestWeather.mockResolvedValue(undefined);
+  await refreshForegroundWeather(active);
+  expect(mockLocateCurrentPlace).toHaveBeenCalledWith(false, 60_000);
+  expect(setLocatedPlace).toHaveBeenCalledWith(next);
+  expect(mockPrefetchLatestWeather).toHaveBeenCalledTimes(1);
+  mockLocateCurrentPlace.mockImplementationOnce(async () => { active.mockReturnValue(false); return next; });
+  await refreshForegroundWeather(active);
+  expect(setLocatedPlace).toHaveBeenCalledTimes(1);
+  expect(mockPrefetchLatestWeather).toHaveBeenCalledTimes(1);
 });

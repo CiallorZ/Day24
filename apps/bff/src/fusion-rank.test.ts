@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ScreenBundle, type ScreenBundle as Bundle } from '@day24/contract';
+import type { LocalObservation } from './local-observation.js';
 import { fuseBundleSources } from './weather-fusion.js';
 import { leadWeight, primaryRank, sourceWeight } from './source-catalog.js';
 
@@ -75,4 +76,38 @@ test('和风与彩云差过容差时不平均，保留彩云', () => {
   );
   assert.equal(fused.current.temperature, 10);
   assert.equal(fused.insights?.fusion?.confidence, 'review');
+});
+
+const now = Date.parse('2026-12-24T04:00:00Z');
+const primary = { id: 'caiyun' as const, bundle: bundle(10, '彩云') };
+const localStation: LocalObservation = {
+  source: 'nws', station: 'KNOW', temperature: 5, distanceKm: 2, observedAt: now - 10 * 60_000, elevationM: 44,
+};
+
+test('同海拔的近站将实况从冲突的模型值拉回实际观测，逐时预报不被改写', () => {
+  const forecast = { forecast: { elevation: 50, current: {} } } as NonNullable<Parameters<typeof fuseBundleSources>[0]['openMeteo']>;
+  const sources = [
+    { id: 'nws' as const, bundle: bundle(11, 'NOAA'), observation: localStation },
+    { id: 'open-meteo' as const, bundle: bundle(12, '模式'), openMeteo: forecast },
+  ];
+  const fused = fuseBundleSources(primary, sources, null, now);
+  assert.equal(fused.current.temperature, 5);
+  assert.equal(fused.insights?.fusion?.confidence, 'review');
+  assert.deepEqual(fused.insights?.fusion?.temperatureObservation, {
+    source: 'nws', distanceKm: 2, observedAt: '2026-12-24T03:50:00.000Z',
+  });
+  assert.deepEqual(fused.hours, primary.bundle.hours);
+});
+
+test('同一温度字段的 NOAA 与机场报告只选一票，且海拔差过大时温度回退', () => {
+  const nws = { id: 'nws' as const, bundle: bundle(10, 'NOAA'), observation: { ...localStation, temperature: 10 } };
+  const metar = { icao: 'KNOW', temperature: 10, weight: 0.8, distanceKm: 2, observedAt: now, elevationM: 44 };
+  const paired = fuseBundleSources(primary, [nws], metar, now);
+  assert.equal(paired.insights?.fusion?.sourceCount, 3);
+  assert.equal(paired.insights?.fusion?.temperatureObservation?.source, 'metar');
+
+  const forecast = { forecast: { elevation: 1800, current: {} } } as NonNullable<Parameters<typeof fuseBundleSources>[0]['openMeteo']>;
+  const elevated = fuseBundleSources(primary, [nws, { id: 'open-meteo', bundle: bundle(10, '模式'), openMeteo: forecast }], metar, now);
+  assert.equal(elevated.insights?.fusion?.temperatureObservation, undefined);
+  assert.equal(elevated.current.temperature, 10);
 });

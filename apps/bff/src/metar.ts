@@ -1,5 +1,5 @@
 import { mapDistance, mapSpeed, mapTemperature } from './mappers.js';
-import { observationWeight } from './source-catalog.js';
+import { MAX_STATION_DISTANCE_KM, stationDistanceKm, stationWeight } from './local-observation.js';
 import type { Units } from '@day24/contract';
 import { publicApiHeaders } from './public-api.js';
 
@@ -7,6 +7,7 @@ export type MetarObs = {
   icao: string;
   distanceKm: number;
   weight: number;
+  observedAt: number;
   temperature: number;
   dewPoint?: number;
   windSpeed?: number;
@@ -30,7 +31,6 @@ type RawMetar = {
   elev?: number;
 };
 
-const MAX_AGE_MS = 90 * 60 * 1000;
 const CAVOK_MILES = 10 / 1.609344;
 
 /**
@@ -61,27 +61,20 @@ export function parseMetarVisibilityMiles(raw: unknown): number | undefined {
   return Number.isFinite(numeric) && numeric >= 0 ? numeric : undefined;
 }
 
-function haversineKm(lat: number, lon: number, otherLat: number, otherLon: number): number {
-  const radians = Math.PI / 180;
-  const dLat = (otherLat - lat) * radians;
-  const dLon = (otherLon - lon) * radians;
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat * radians) * Math.cos(otherLat * radians) * Math.sin(dLon / 2) ** 2;
-  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
-}
-
-/** 从一组 METAR 里留下最近、最新、35 km 内的一条。风速节转 km/h，能见度英里转 km，再按请求单位换算。 */
+/** 距离与观测时刻共同决定权重，旧报和远站直接过滤。 */
 export function selectMetar(body: unknown, lat: number, lon: number, units: Units, nowMs: number): MetarObs | null {
   if (!Array.isArray(body)) return null;
-  let best: { raw: RawMetar; distanceKm: number } | null = null;
+  let best: { raw: RawMetar; distanceKm: number; weight: number } | null = null;
   for (const item of body) {
     if (!item || typeof item !== 'object') continue;
     const raw = item as RawMetar;
     if (!raw.icaoId || !Number.isFinite(raw.temp) || !Number.isFinite(raw.lat) || !Number.isFinite(raw.lon) || !Number.isFinite(raw.obsTime)) continue;
-    if (nowMs - raw.obsTime! * 1000 > MAX_AGE_MS) continue;
-    const distanceKm = haversineKm(lat, lon, raw.lat!, raw.lon!);
-    const weight = observationWeight(distanceKm);
+    const distanceKm = stationDistanceKm(lat, lon, raw.lat!, raw.lon!);
+    const weight = stationWeight(distanceKm, raw.obsTime! * 1000, nowMs);
     if (!weight) continue;
-    if (!best || distanceKm < best.distanceKm) best = { raw, distanceKm };
+    if (!best || weight > best.weight || (weight === best.weight && raw.obsTime! > best.raw.obsTime!)) {
+      best = { raw, distanceKm, weight };
+    }
   }
   if (!best) return null;
   const { raw, distanceKm } = best;
@@ -91,7 +84,8 @@ export function selectMetar(body: unknown, lat: number, lon: number, units: Unit
   return {
     icao: raw.icaoId!,
     distanceKm: Math.round(distanceKm * 10) / 10,
-    weight: observationWeight(distanceKm),
+    weight: best.weight,
+    observedAt: raw.obsTime! * 1000,
     temperature: mapTemperature({ value: raw.temp!, unit: '°C' }, units),
     ...(Number.isFinite(raw.dewp) ? { dewPoint: mapTemperature({ value: raw.dewp!, unit: '°C' }, units) } : {}),
     ...(Number.isFinite(raw.wspd) ? { windSpeed: mapSpeed({ value: raw.wspd! * 1.852, unit: 'km/h' }, units) } : {}),
@@ -102,18 +96,30 @@ export function selectMetar(body: unknown, lat: number, lon: number, units: Unit
   };
 }
 
+// 按实际公里数换算纬度与经度范围，高纬区扩大经度跨度，跨日期变更线拆成两段。
+export function metarBounds(lat: number, lon: number): string[] {
+  const angle = MAX_STATION_DISTANCE_KM / 6371;
+  const rad = Math.PI / 180;
+  const south = Math.max(-90, lat - angle / rad);
+  const north = Math.min(90, lat + angle / rad);
+  const lonDelta = south === -90 || north === 90 ? 180 : Math.asin(Math.sin(angle) / Math.cos(lat * rad)) / rad;
+  const west = lon - lonDelta;
+  const east = lon + lonDelta;
+  const segments = lonDelta === 180 ? [[-180, 180]]
+    : west < -180 ? [[west + 360, 180], [-180, east]]
+      : east > 180 ? [[west, 180], [-180, east - 360]] : [[west, east]];
+  const min = (value: number) => (Math.floor(value * 100) / 100).toFixed(2);
+  const max = (value: number) => (Math.ceil(value * 100) / 100).toFixed(2);
+  return segments.map(([left, right]) => `${min(south)},${min(left!)},${max(north)},${max(right!)}`);
+}
+
 /** 附近机场实况。接口抖动或没有站点时返回 null，不拖垮整屏。 */
 export async function fetchNearestMetar(lat: number, lon: number, units: Units, contact?: string): Promise<MetarObs | null> {
-  const minLat = (lat - 0.4).toFixed(2);
-  const minLon = (lon - 0.55).toFixed(2);
-  const maxLat = (lat + 0.4).toFixed(2);
-  const maxLon = (lon + 0.55).toFixed(2);
-  const url = `https://aviationweather.gov/api/data/metar?format=json&bbox=${minLat},${minLon},${maxLat},${maxLon}`;
-  try {
+  const results = await Promise.allSettled(metarBounds(lat, lon).map(async (bounds) => {
+    const url = `https://aviationweather.gov/api/data/metar?format=json&bbox=${bounds}`;
     const response = await fetch(url, { headers: publicApiHeaders(contact), signal: AbortSignal.timeout(6500) });
-    if (!response.ok) return null;
-    return selectMetar(await response.json(), lat, lon, units, Date.now());
-  } catch {
-    return null;
-  }
+    return response.ok ? await response.json() as unknown : null;
+  }));
+  const reports = results.flatMap((result) => result.status === 'fulfilled' && Array.isArray(result.value) ? result.value : []);
+  return selectMetar(reports, lat, lon, units, Date.now());
 }

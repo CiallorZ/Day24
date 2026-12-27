@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseMetarVisibilityMiles, selectMetar } from './metar.js';
+import { metarBounds, parseMetarVisibilityMiles, selectMetar } from './metar.js';
 import { leadWeight } from './source-catalog.js';
 
 const now = Date.parse('2026-12-24T05:00:00.000Z');
@@ -55,4 +55,25 @@ test('短时局地权重大，一天以后全球模式超过衰减后的彩云',
   assert.ok(modelLater > caiyunLater);
   assert.ok(leadWeight('nws', 40.7, -74, 36) > modelLater);
   assert.ok(leadWeight('met-norway', 1.3, 103.8, 36) < leadWeight('open-meteo', 1.3, 103.8, 36));
+});
+
+test('近站旧报遇到稍远的新报时优先新报，未来报告与非法经纬度不参与', () => {
+  const report = { temp: 9, obsTime: now / 1000, lat: 39.9 };
+  const selected = selectMetar([
+    { ...report, icaoId: 'OLD', lon: 116.41, obsTime: report.obsTime - 85 * 60 },
+    { ...report, icaoId: 'FUTURE', lon: 116.41, obsTime: report.obsTime + 15 * 60 },
+    { ...report, icaoId: 'INVALID', lon: 116.41 + 360 },
+    { ...report, icaoId: 'FRESH', lon: 116.51 },
+  ], 39.9, 116.41, 'metric', now);
+  assert.equal(selected?.icao, 'FRESH');
+});
+
+test('机场边界框按纬度扩展，覆盖跨日期变更线的近站', () => {
+  const [west, east] = metarBounds(80, 179.95).map(bounds => bounds.split(',').map(Number));
+  assert.ok(west && east);
+  assert.equal(west[3], 180);
+  assert.equal(east[1], -180);
+  assert.ok((west[1] ?? 180) < 178.5);
+  assert.ok((east[3] ?? -180) > -178.5);
+  assert.equal(metarBounds(90, 0).length, 1);
 });

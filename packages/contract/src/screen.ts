@@ -193,6 +193,11 @@ export const WeatherInsights = z.object({
     temperatureSpreadC: z.number().min(0).nullable(),
     sourceCount: z.number().int().min(0).optional(),
     rejectedCount: z.number().int().min(0).optional(),
+    temperatureObservation: z.object({
+      source: z.enum(['metar', 'nws']),
+      distanceKm: z.number().min(0).max(35),
+      observedAt: z.string().datetime({ offset: true }),
+    }).optional(),
     agreement: z.enum(['consistent', 'mixed', 'divergent']).optional(),
   }).optional(),
 });

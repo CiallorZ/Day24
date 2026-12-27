@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { ScreenBundle, type ScreenQuery } from '@day24/contract';
 import { buildMetNorwayBundle, type MetNorwayData } from './met-norway.js';
-import { buildNwsBundle, isNwsCovered, type NwsData } from './nws.js';
+import { buildNwsBundle, fetchNws, isNwsCovered, nwsLocalObservation, type NwsData } from './nws.js';
 import { clearPublicApiCache, getPublicJson } from './public-api.js';
 import { buildFusedBundle, fuseBundleSources } from './weather-fusion.js';
 
@@ -163,6 +163,42 @@ test('公共上游按 max-age 复用响应，避免重复消耗配额', async ()
     assert.deepEqual(await getPublicJson(url), { value: 20 });
     assert.deepEqual(await getPublicJson(url), { value: 20 });
     assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('NWS 按实际站点坐标选近站，跳过过期观测、远站和失败项', async () => {
+  const original = globalThis.fetch;
+  const now = Date.parse('2026-12-23T12:00:00Z');
+  const requested: string[] = [];
+  const station = (id: string, offset: number) => ({
+    id: 'https://api.weather.gov/stations/' + id,
+    geometry: { coordinates: [query.lon, query.lat + offset] },
+    properties: { elevation: { value: 32, unitCode: 'wmoUnit:m' } },
+  });
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes('/points/')) return Response.json({ properties: { forecastHourly: 'https://api.weather.gov/hourly', observationStations: 'https://api.weather.gov/stations' } });
+    if (url.endsWith('/hourly')) return Response.json(nwsData.hourly);
+    if (url.includes('/alerts/')) return Response.json(nwsData.alerts);
+    if (url.endsWith('/stations')) return Response.json({ features: [
+      station('FAR', 0.6), station('FRESH', 0.12), station('FAILED', 0.01), station('OLD', 0.001),
+    ] });
+    const name = url.split('/').at(-3)!;
+    requested.push(name);
+    if (name === 'FAILED') return new Response('unavailable', { status: 503 });
+    if (name === 'OLD') return Response.json({ properties: { timestamp: '2026-12-23T09:00:00Z' } });
+    if (name === 'FRESH') return Response.json(nwsData.observation);
+    throw new Error('unexpected station request');
+  };
+  try {
+    const data = await fetchNws(query, undefined, now);
+    assert.ok(data);
+    assert.equal(data.station?.id, 'FRESH');
+    assert.equal(data.stationElevationM, 32);
+    assert.equal(nwsLocalObservation(data, query)?.temperature, 20);
+    assert.deepEqual(requested.sort(), ['FAILED', 'FRESH', 'OLD']);
   } finally {
     globalThis.fetch = original;
   }

@@ -13,8 +13,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '@/design/theme';
 import { useSettings } from '@/data/store';
-import { queryClient, prefetchLatestWeather } from '@/data/queries';
-import { prepareStartup } from '@/data/startup';
+import { queryClient } from '@/data/queries';
+import { prepareStartup, refreshForegroundWeather } from '@/data/startup';
 import { BootSplash } from '@/components/BootSplash';
 import { syncSunriseReminder } from '@/data/sunriseNotifications';
 import { notificationDeepLink, syncRemotePush } from '@/data/pushNotifications';
@@ -52,14 +52,19 @@ export default function RootLayout() {
   useEffect(() => {
     if (!startupReady) return;
     let background = AppState.currentState === 'background';
+    let generation = 0;
     const subscription = AppState.addEventListener('change', state => {
-      if (state === 'background') background = true;
+      if (state === 'background') {
+        background = true;
+        generation += 1;
+      }
       if (state === 'active' && background) {
         background = false;
-        void prefetchLatestWeather().catch(() => undefined);
+        const request = ++generation;
+        void refreshForegroundWeather(() => request === generation && AppState.currentState === 'active').catch(() => undefined);
       }
     });
-    return () => subscription.remove();
+    return () => { generation += 1; subscription.remove(); };
   }, [startupReady]);
   const [bootVisible, setBootVisible] = useState(true);
   const [bootPainted, setBootPainted] = useState(false);

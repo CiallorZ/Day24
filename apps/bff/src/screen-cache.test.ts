@@ -46,7 +46,7 @@ function sampleBundle(temperature: number) {
 }
 
 test('屏幕缓存按语言分开，下拉刷新不复用旧包', async () => {
-  assert.match(screenCacheKey(query), /^screen:v13:multi-source:/);
+  assert.match(screenCacheKey(query), /^screen:v14:multi-source:/);
   assert.notEqual(screenCacheKey({ ...query, lang: 'zh' }), screenCacheKey({ ...query, lang: 'en' }));
   const kv = memoryKv();
   const env = { DAY24_CACHE: kv } as unknown as Env;
@@ -107,4 +107,18 @@ test('超过陈旧窗口后同步重建，不再返回过期包', async () => {
   assert.equal(rebuilt.cache, 'miss');
   assert.equal(rebuilt.bundle.current.temperature, 2);
   assert.equal(builds, 2);
+});
+
+test('同格请求统一在网格中心融合，缓存命中仍使用请求地点名', async () => {
+  const kv = memoryKv();
+  const env = { DAY24_CACHE: kv } as unknown as Env;
+  const load = async (_env: Env, requested: typeof query) => {
+    assert.equal(requested.lat, 1.3);
+    assert.equal(requested.lon, 103.8);
+    return sampleBundle(20);
+  };
+  await getScreenBundle(env, { ...query, lat: 1.303, lon: 103.801 }, '地点甲', { load, cacheApi: null });
+  const result = await getScreenBundle(env, { ...query, lat: 1.299, lon: 103.797 }, '地点乙', { load, cacheApi: null });
+  assert.equal(result.cache, 'hit');
+  assert.equal(result.bundle.place.name, '地点乙');
 });

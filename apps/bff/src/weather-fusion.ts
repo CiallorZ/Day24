@@ -2,11 +2,12 @@ import { compassZh } from '@day24/core';
 import { ScreenBundle, type DayPoint, type HourPoint, type ScreenBundle as Bundle, type ScreenQuery, type Units, type WeatherCode, type WeatherInsights } from '@day24/contract';
 import { buildCaiyunBundle } from './caiyun-bundle.js';
 import { buildMetNorwayBundle, fetchMetNorway } from './met-norway.js';
-import { buildNwsBundle, fetchNws } from './nws.js';
+import { buildNwsBundle, fetchNws, nwsLocalObservation } from './nws.js';
 import { buildOpenMeteoBundle, fetchOpenMeteo, type OpenMeteoData } from './open-meteo.js';
 import { buildQweatherBundle, qweatherConfigured } from './qweather-bundle.js';
 import { SOURCE_INFO, leadWeight, primaryRank, sourceStatus, type SourceId } from './source-catalog.js';
 import { fetchNearestMetar, type MetarObs } from './metar.js';
+import { chooseObservation, stationDistanceKm, type LocalObservation, type ObservationField } from './local-observation.js';
 import type { Env } from './types.js';
 import { robustEstimate, roundEstimate, type EstimateResult, type EstimateSample } from './weather-estimator.js';
 import { withPrimaryPollutant } from './hj633.js';
@@ -15,8 +16,8 @@ import { hourPressurePair, metarQnhVote, reduceStationPressure, type PressurePai
 import { plausibleUv } from './uv-plausibility.js';
 import { clampGust, dropModelVisibility, isWetCondition, reconcileCurrentWeather, reconcileDayBounds, reconcileDayForecast, reconcileMinutelyWithCurrent, reconcileObservedVisibility } from './weather-semantics.js';
 
-type SourcedBundle = { id: SourceId; bundle: Bundle; openMeteo?: OpenMeteoData };
-type Row<T> = { id: SourceId; value: T };
+type SourcedBundle = { id: SourceId; bundle: Bundle; openMeteo?: OpenMeteoData; observation?: LocalObservation };
+type Row<T> = { id: SourceId; value: T; spatialWeight?: number };
 type ToleranceKind = 'temperature' | 'speed' | 'precipitation' | 'other';
 
 function localDate(iso: string, format: Intl.DateTimeFormat): string {
@@ -31,22 +32,20 @@ function toleranceFor(kind: ToleranceKind, value: number, units: Units): number 
   return value;
 }
 
-function estimate<T>(rows: Row<T>[], read: (value: T) => number | undefined, tolerance: number, units: Units, lat: number, lon: number, kind: ToleranceKind = 'other', excluded?: ReadonlySet<SourceId>, leadHours = 0, extras: Array<{ source: string; value: number; weight: number }> = []): EstimateResult | null {
+function estimate<T>(rows: Row<T>[], read: (value: T) => number | undefined, tolerance: number, units: Units, lat: number, lon: number, kind: ToleranceKind = 'other', excluded?: ReadonlySet<SourceId>, leadHours = 0, extra?: EstimateSample, anchored = false): EstimateResult | null {
   const samples: EstimateSample[] = rows.flatMap((row) => {
     if (excluded?.has(row.id)) return [];
     const value = read(row.value);
-    return value === undefined ? [] : [{ source: row.id, value, weight: leadWeight(row.id, lat, lon, leadHours) }];
+    return value === undefined ? [] : [{ source: row.id, value, weight: leadWeight(row.id, lat, lon, leadHours) * (row.spatialWeight ?? 1) }];
   });
-  for (const extra of extras) {
-    if (Number.isFinite(extra.value) && extra.weight > 0) samples.push(extra);
-  }
-  return robustEstimate(samples, toleranceFor(kind, tolerance, units));
+  if (extra) samples.push(extra);
+  return robustEstimate(samples, toleranceFor(kind, tolerance, units), anchored ? extra : undefined);
 }
 
 function direction(rows: Row<Bundle>[], lat: number, lon: number, leadHours = 0, extra?: { degree: number; weight: number }): number | undefined {
   const vectors = rows.map((row) => {
     const radians = row.value.current.wind.degree * Math.PI / 180;
-    const weight = leadWeight(row.id, lat, lon, leadHours);
+    const weight = leadWeight(row.id, lat, lon, leadHours) * (row.spatialWeight ?? 1);
     return { x: Math.cos(radians) * weight, y: Math.sin(radians) * weight };
   });
   if (extra && extra.weight > 0) {
@@ -59,24 +58,50 @@ function direction(rows: Row<Bundle>[], lat: number, lon: number, leadHours = 0,
   return ((Math.round(Math.atan2(y, x) * 180 / Math.PI) % 360) + 360) % 360;
 }
 
-function fuseCurrent(primary: SourcedBundle, supplements: SourcedBundle[], nowcastRateMmH?: number, metar?: MetarObs | null): { current: Bundle['current']; temperature?: EstimateResult | null; rejectedCount: number } {
-  const rows = [primary, ...supplements].map((source) => ({ id: source.id, value: source.bundle }));
+function fuseCurrent(primary: SourcedBundle, supplements: SourcedBundle[], nowcastRateMmH: number | undefined, metar: MetarObs | null | undefined, now: number) {
+  const sources = [primary, ...supplements];
   const current = { ...primary.bundle.current, wind: { ...primary.bundle.current.wind }, precip: { ...primary.bundle.current.precip } };
   const units = primary.bundle.units;
   const { lat, lon } = primary.bundle.place;
-  const obs = (value: number | undefined) => value === undefined || !metar?.weight ? [] : [{ source: 'metar', value, weight: metar.weight }];
-  const qnh = metarQnhVote(metar?.pressureHpa, metar?.elevationM);
+  const rows = sources.map((source) => {
+    const grid = source.openMeteo?.forecast;
+    const offset = grid?.latitude !== undefined && grid.longitude !== undefined
+      ? stationDistanceKm(lat, lon, grid.latitude, grid.longitude) : 0;
+    // 格点中心偏了半个网格仍属常见现象。越过 10 km 才逐步降低实况票重。
+    const spatialWeight = Number.isFinite(offset) ? 1 / (1 + Math.max(0, offset - 10) / 20) : 1;
+    return { id: source.id, value: source.bundle, spatialWeight };
+  });
+  const observations = sources.flatMap((source) => source.observation ? [source.observation] : []);
+  if (metar) observations.push({
+    source: 'metar', station: metar.icao, distanceKm: metar.distanceKm, observedAt: metar.observedAt, elevationM: metar.elevationM,
+    temperature: metar.temperature, dewPoint: metar.dewPoint, windSpeed: metar.windSpeed, windDegree: metar.windDegree,
+    pressure: metarQnhVote(metar.pressureHpa, metar.elevationM), visibility: metar.visibility,
+  });
+  const elevation = sources.find((source) => source.openMeteo)?.openMeteo?.forecast.elevation;
+  const stationFor = (field: ObservationField) => chooseObservation(observations, field, now, elevation);
+  const tempStation = stationFor('temperature');
+  const visibilityStation = stationFor('visibility');
+  const windStation = stationFor('windDegree');
+  const currentNumber = (
+    field: (bundle: Bundle) => number | undefined,
+    tolerance: number,
+    kind: ToleranceKind = 'other',
+    station?: ReturnType<typeof stationFor>,
+  ) => {
+    const extra = station ? { source: station.observation.source + '-station', value: station.value, weight: station.weight } : undefined;
+    return estimate(rows, field, tolerance, units, lat, lon, kind, undefined, 0, extra, station?.anchors);
+  };
   const results = {
-    temperature: estimate(rows, (bundle) => bundle.current.temperature, 3, units, lat, lon, 'temperature', undefined, 0, obs(metar?.temperature)),
-    feelsLike: estimate(rows, (bundle) => bundle.current.feelsLike, 3, units, lat, lon, 'temperature'),
-    humidity: estimate(rows, (bundle) => bundle.current.humidity, 0.15, units, lat, lon),
-    dewPoint: estimate(rows, (bundle) => bundle.current.dewPoint, 3, units, lat, lon, 'temperature', undefined, 0, obs(metar?.dewPoint)),
-    pressure: estimate(rows, (bundle) => bundle.current.pressure, 8, units, lat, lon, 'other', undefined, 0, obs(qnh)),
-    cloudCover: estimate(rows, (bundle) => bundle.current.cloudCover, 0.35, units, lat, lon),
-    visibility: estimate(rows, (bundle) => dropModelVisibility(bundle.current.condition, metar?.visibility, bundle.current.visibility, units), 5, units, lat, lon, 'speed', undefined, 0, obs(metar?.visibility)),
-    windSpeed: estimate(rows, (bundle) => bundle.current.wind.speed, 12, units, lat, lon, 'speed', undefined, 0, obs(metar?.windSpeed)),
-    windGust: estimate(rows, (bundle) => bundle.current.wind.gust, 15, units, lat, lon, 'speed'),
-    precipitation: estimate(rows, (bundle) => bundle.current.precip.mmPerHour, 2, units, lat, lon, 'precipitation'),
+    temperature: currentNumber((bundle) => bundle.current.temperature, 3, 'temperature', tempStation),
+    feelsLike: currentNumber((bundle) => bundle.current.feelsLike, 3, 'temperature'),
+    humidity: currentNumber((bundle) => bundle.current.humidity, 0.15, 'other', stationFor('humidity')),
+    dewPoint: currentNumber((bundle) => bundle.current.dewPoint, 3, 'temperature', stationFor('dewPoint')),
+    pressure: currentNumber((bundle) => bundle.current.pressure, 8, 'other', stationFor('pressure')),
+    cloudCover: currentNumber((bundle) => bundle.current.cloudCover, 0.35, 'other', stationFor('cloudCover')),
+    visibility: currentNumber((bundle) => dropModelVisibility(bundle.current.condition, visibilityStation?.value, bundle.current.visibility, units), 5, 'speed', visibilityStation),
+    windSpeed: currentNumber((bundle) => bundle.current.wind.speed, 12, 'speed', stationFor('windSpeed')),
+    windGust: currentNumber((bundle) => bundle.current.wind.gust, 15, 'speed', stationFor('windGust')),
+    precipitation: currentNumber((bundle) => bundle.current.precip.mmPerHour, 2, 'precipitation'),
   };
   if (results.temperature) current.temperature = roundEstimate(results.temperature.value);
   if (results.feelsLike) current.feelsLike = roundEstimate(results.feelsLike.value);
@@ -89,7 +114,7 @@ function fuseCurrent(primary: SourcedBundle, supplements: SourcedBundle[], nowca
   if (results.windGust) current.wind.gust = clampGust(current.wind.speed, roundEstimate(results.windGust.value));
   else if (current.wind.gust !== undefined) current.wind.gust = clampGust(current.wind.speed, current.wind.gust);
   if (results.precipitation) current.precip.mmPerHour = roundEstimate(results.precipitation.value);
-  const degree = direction(rows, lat, lon, 0, metar?.windDegree !== undefined ? { degree: metar.windDegree, weight: metar.weight } : undefined);
+  const degree = direction(rows, lat, lon, 0, windStation ? { degree: windStation.value, weight: windStation.weight } : undefined);
   if (degree !== undefined) {
     current.wind.degree = degree;
     current.wind.compass = compassZh(degree);
@@ -104,7 +129,13 @@ function fuseCurrent(primary: SourcedBundle, supplements: SourcedBundle[], nowca
     if (realUv?.bundle.current.uvIndex !== undefined) current.uvIndex = realUv.bundle.current.uvIndex;
   }
   const rejectedCount = Object.values(results).reduce((sum, result) => sum + (result?.rejected.length ?? 0), 0);
-  return { current: reconcileCurrentWeather(current, units, nowcastRateMmH), temperature: results.temperature, rejectedCount };
+  const temperatureObservation = tempStation && !results.temperature?.rejected.includes(tempStation.observation.source + '-station')
+    ? tempStation.observation : undefined;
+  const reconciled = reconcileCurrentWeather(current, units, nowcastRateMmH);
+  return {
+    current: reconcileObservedVisibility(reconciled, visibilityStation?.value, units),
+    temperature: results.temperature, temperatureObservation, rejectedCount,
+  };
 }
 
 function voteHourCondition(
@@ -301,7 +332,7 @@ function withReducedPressures(primary: SourcedBundle, supplements: SourcedBundle
   return { primary: mapSource(primary), supplements: supplements.map(mapSource) };
 }
 
-export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBundle[], metar?: MetarObs | null): Bundle {
+export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBundle[], metar?: MetarObs | null, now = Date.now()): Bundle {
   const reduced = withReducedPressures(primary, supplements);
   primary = reduced.primary;
   supplements = reduced.supplements;
@@ -310,8 +341,7 @@ export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBu
   const observedDay = localDate(primary.bundle.current.observedAt, dayFormat);
   const minutelySource = [...sources].sort((left, right) => minutelyRank(left) - minutelyRank(right)).find((source) => minutelyRank(source) < 9);
   const rawMinutely = minutelySource?.bundle.insights?.minutely;
-  const current = fuseCurrent(primary, supplements, rawMinutely?.precipitation[0], metar);
-  current.current = reconcileObservedVisibility(current.current, metar?.visibility, primary.bundle.units);
+  const current = fuseCurrent(primary, supplements, rawMinutely?.precipitation[0], metar, now);
   const minutely = reconcileMinutelyWithCurrent(rawMinutely, current.current, primary.bundle.units);
   const hours = fuseHours(primary, supplements);
   const todayHours = civilDayHours(primary, supplements, hours, observedDay, dayFormat);
@@ -324,7 +354,7 @@ export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBu
   const air = withPrimaryPollutant(airCarrier?.bundle.air ?? null);
   const temperatureSpreadC = current.temperature ? roundEstimate(current.temperature.spread / (primary.bundle.units === 'imperial' ? 1.8 : 1)) : null;
   const agreement: NonNullable<WeatherInsights['fusion']>['agreement'] = temperatureSpreadC === null ? undefined : temperatureSpreadC <= 1.5 ? 'consistent' : temperatureSpreadC <= 3 ? 'mixed' : 'divergent';
-  const confidence = sources.length === 1
+  const confidence = sources.length === 1 && (current.temperature?.sampleCount ?? 0) <= 1
     ? primary.id === 'caiyun' || primary.id === 'qweather' ? 'single-source' : 'fallback'
     : (current.temperature?.rejected.length ?? 0) > 0 || (temperatureSpreadC ?? 0) > 3 ? 'review'
       : (current.temperature?.sampleCount ?? 0) >= 3 ? 'high' : 'medium';
@@ -335,7 +365,7 @@ export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBu
     ...primary.bundle, current: current.current, hours, days, alerts,
     todayHours,
     air,
-    attribution: { text: `${sources.map((source) => SOURCE_INFO[source.id].name).join(' · ')}${metar ? ' · 机场观测' : ''}`, url: SOURCE_INFO[primary.id].url },
+    attribution: { text: `${sources.map((source) => SOURCE_INFO[source.id].name).join(' · ')}${current.temperatureObservation?.source === 'metar' ? ' · 机场观测' : ''}`, url: SOURCE_INFO[primary.id].url },
     insights: {
       ...primary.bundle.insights,
       ...(minutely ? { minutely } : {}),
@@ -353,6 +383,13 @@ export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBu
         sourceCount: current.temperature?.sampleCount ?? 0,
         rejectedCount: current.rejectedCount,
         ...(agreement ? { agreement } : {}),
+        ...(current.temperatureObservation ? {
+          temperatureObservation: {
+            source: current.temperatureObservation.source,
+            distanceKm: roundEstimate(current.temperatureObservation.distanceKm),
+            observedAt: new Date(current.temperatureObservation.observedAt).toISOString(),
+          },
+        } : {}),
       },
     },
   });
@@ -370,7 +407,11 @@ export async function buildFusedBundle(env: Env, query: ScreenQuery, name: strin
     buildCaiyunBundle(env, query, name).then((bundle) => ({ id: 'caiyun', bundle }) satisfies SourcedBundle),
     fetchOpenMeteo(query).then((data) => ({ id: 'open-meteo', bundle: buildOpenMeteoBundle(data, query, name), openMeteo: data }) satisfies SourcedBundle),
     fetchMetNorway(query, env.PUBLIC_API_CONTACT).then((data) => ({ id: 'met-norway', bundle: buildMetNorwayBundle(data, query, name) }) satisfies SourcedBundle),
-    fetchNws(query, env.PUBLIC_API_CONTACT).then((data) => data ? ({ id: 'nws', bundle: buildNwsBundle(data, query, name) }) satisfies SourcedBundle : null),
+    fetchNws(query, env.PUBLIC_API_CONTACT).then((data) => data ? ({
+      id: 'nws',
+      bundle: buildNwsBundle({ ...data, observation: undefined }, query, name),
+      observation: nwsLocalObservation(data, query),
+    }) satisfies SourcedBundle : null),
   ] as const;
   const metarPromise = fetchNearestMetar(query.lat, query.lon, query.units, env.PUBLIC_API_CONTACT);
   const results = await Promise.allSettled(requests);

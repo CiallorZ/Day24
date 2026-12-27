@@ -2,8 +2,8 @@ import { ScreenBundle, gridKey, type ScreenBundle as Bundle, type ScreenQuery } 
 import type { Env } from './types.js';
 import { buildFusedBundle } from './weather-fusion.js';
 
-// v13：降水字段固定为毫米（此前 v12 在部分源 imperial 下混存 inch），升前缀避免命中旧语义缓存。
-export const SCREEN_CACHE_PREFIX = 'screen:v13:multi-source:';
+// v14 固定网格中心取数，并启用附近站点实况融合。
+export const SCREEN_CACHE_PREFIX = 'screen:v14:multi-source:';
 export const SCREEN_CACHE_TTL = 300;
 export const SCREEN_CACHE_STALE_TTL = 900;
 
@@ -96,7 +96,8 @@ function rebuild(
 ): Promise<Bundle> {
   let flight = inflight.get(key);
   if (!flight) {
-    flight = load(env, query, name)
+    const [lat, lon] = gridKey(query.lat, query.lon).split(',').map(Number) as [number, number];
+    flight = load(env, { ...query, lat, lon }, name)
       .then(async (bundle) => {
         const parsed = ScreenBundle.parse(bundle);
         await writeCaches(env, key, { storedAt: now(), bundle: parsed }, cache);
@@ -124,23 +125,25 @@ export async function getScreenBundle(
   const now = options.now ?? Date.now;
   const cache = edgeCache(options.cacheApi);
   const load = options.load ?? buildFusedBundle;
+  // 一个网格内的天气可以复用，显示地点名仍由这一次请求决定。
+  const named = (bundle: Bundle): Bundle => ({ ...bundle, place: { ...bundle.place, name } });
 
   if (!options.fresh) {
     const envelope = await readEdge(cache, key) ?? await readKv(env, key);
     if (envelope) {
       const ageMs = now() - envelope.storedAt;
-      if (ageMs <= SCREEN_CACHE_TTL * 1000) return { bundle: envelope.bundle, cache: 'hit' };
+      if (ageMs <= SCREEN_CACHE_TTL * 1000) return { bundle: named(envelope.bundle), cache: 'hit' };
       if (ageMs <= SCREEN_CACHE_STALE_TTL * 1000) {
         const refresh = rebuild(env, query, name, key, load, cache, now).catch((error) => {
           console.warn('screen cache refresh failed', error instanceof Error ? error.message : String(error));
         });
         if (options.waitUntil) options.waitUntil(refresh);
         else void refresh;
-        return { bundle: envelope.bundle, cache: 'stale' };
+        return { bundle: named(envelope.bundle), cache: 'stale' };
       }
     }
   }
 
   const bundle = await rebuild(env, query, name, key, load, cache, now);
-  return { bundle, cache: options.fresh ? 'refresh' : 'miss' };
+  return { bundle: named(bundle), cache: options.fresh ? 'refresh' : 'miss' };
 }

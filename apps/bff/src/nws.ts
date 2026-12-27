@@ -2,6 +2,7 @@ import { compassZh, sunTimes } from '@day24/core';
 import { WeatherText, type Alert, type CurrentWeather, type HourPoint, type ScreenBundle, type ScreenQuery, type WeatherCode } from '@day24/contract';
 import { aggregateForecastDays } from './forecast-days.js';
 import { mapDistance, mapPrecipitation, mapPressure, mapSpeed, mapTemperature, mapWindScaleValue } from './mappers.js';
+import { MAX_STATION_DISTANCE_KM, stationDistanceKm, stationWeight, type LocalObservation } from './local-observation.js';
 import { getPublicJson } from './public-api.js';
 import { sourceStatus } from './source-catalog.js';
 import { nwsSeaLevelPressure } from './pressure-reference.js';
@@ -20,6 +21,12 @@ type Period = {
   windDirection?: string;
   shortForecast?: string;
 };
+type Station = {
+  id: string;
+  geometry?: { coordinates?: [number, number] };
+  properties?: { elevation?: Quantity };
+};
+
 type Observation = {
   properties: {
     timestamp: string;
@@ -43,6 +50,7 @@ export type NwsData = {
   hourly: { properties: { updateTime?: string; periods: Period[] } };
   observation?: Observation;
   stationElevationM?: number;
+  station?: { id: string; distanceKm: number };
   alerts?: { features: Array<{ id: string; properties: { event?: string; severity?: string; headline?: string; sent?: string; effective?: string; expires?: string; ends?: string; description?: string; instruction?: string; senderName?: string } }> };
 };
 
@@ -54,36 +62,54 @@ export function isNwsCovered(lat: number, lon: number): boolean {
   return conus || alaska || hawaii || puertoRico;
 }
 
-export async function fetchNws(query: ScreenQuery, contact?: string): Promise<NwsData | null> {
+export async function fetchNws(query: ScreenQuery, contact?: string, now = Date.now()): Promise<NwsData | null> {
   if (!isNwsCovered(query.lat, query.lon)) return null;
   const point = await getPublicJson<{ properties: { forecastHourly: string; observationStations: string } }>(`https://api.weather.gov/points/${query.lat.toFixed(4)},${query.lon.toFixed(4)}`, contact);
   const alertsUrl = `https://api.weather.gov/alerts/active?point=${query.lat.toFixed(4)},${query.lon.toFixed(4)}`;
   const [hourly, alerts, stations] = await Promise.allSettled([
     getPublicJson<NwsData['hourly']>(point.properties.forecastHourly, contact),
     getPublicJson<NonNullable<NwsData['alerts']>>(alertsUrl, contact),
-    getPublicJson<{ features: Array<{ id: string }> }>(point.properties.observationStations, contact),
+    getPublicJson<{ features: Station[] }>(point.properties.observationStations, contact),
   ]);
   if (hourly.status === 'rejected') throw hourly.reason;
-  let observation: Observation | undefined;
-  let stationElevationM: number | undefined;
-  const station = stations.status === 'fulfilled' ? stations.value.features[0]?.id : undefined;
-  if (station) {
-    try {
-      observation = await getPublicJson<Observation>(`${station}/observations/latest`, contact);
-    } catch {
-      observation = undefined;
-    }
-    try {
-      const meta = await getPublicJson<{ properties?: { elevation?: { value?: number | null; unitCode?: string } } }>(station, contact);
-      const elevation = meta.properties?.elevation;
-      if (elevation?.value != null && Number.isFinite(elevation.value)) {
-        stationElevationM = elevation.unitCode?.includes('ft') ? elevation.value * 0.3048 : elevation.value;
-      }
-    } catch {
-      stationElevationM = undefined;
-    }
-  }
-  return { hourly: hourly.value, alerts: alerts.status === 'fulfilled' ? alerts.value : undefined, observation, stationElevationM };
+  const nearby = (stations.status === 'fulfilled' ? stations.value.features : [])
+    .flatMap((station) => {
+      const coordinates = station.geometry?.coordinates;
+      const id = /^https:\/\/api\.weather\.gov\/stations\/([a-z0-9]+)$/i.exec(station.id)?.[1];
+      if (!coordinates || !id) return [];
+      const [lon, lat] = coordinates;
+      const distanceKm = stationDistanceKm(query.lat, query.lon, lat, lon);
+      return distanceKm <= MAX_STATION_DISTANCE_KM ? [{ station, id, distanceKm }] : [];
+    })
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .slice(0, 3);
+
+  const reports = await Promise.allSettled(nearby.map(async (candidate) => ({
+    ...candidate,
+    observation: await getPublicJson<Observation>(`${candidate.station.id}/observations/latest`, contact),
+  })));
+  const local = reports.flatMap((result) => {
+    if (result.status !== 'fulfilled') return [];
+    const report = result.value;
+    const observedAt = Date.parse(report.observation.properties?.timestamp ?? '');
+    const weight = stationWeight(report.distanceKm, observedAt, now);
+    return weight ? [{ ...report, weight }] : [];
+  }).sort((a, b) => b.weight - a.weight || a.distanceKm - b.distanceKm)[0];
+
+  const elevation = local?.station.properties?.elevation;
+  const stationElevationM = elevation?.value != null && Number.isFinite(elevation.value)
+    ? elevation.unitCode?.includes('ft') ? elevation.value * 0.3048 : elevation.value
+    : undefined;
+
+  return {
+    hourly: hourly.value,
+    alerts: alerts.status === 'fulfilled' ? alerts.value : undefined,
+    ...(local ? {
+      observation: local.observation,
+      station: { id: local.id, distanceKm: local.distanceKm },
+      stationElevationM,
+    } : {}),
+  };
 }
 
 export function nwsWeatherCode(text = ''): WeatherCode {
@@ -182,6 +208,34 @@ function observationCurrent(observation: Observation, period: Period, query: Scr
     wind: { speed: speed(value.windSpeed, query) ?? windString(period.windSpeed, query) ?? 0, gust: speed(value.windGust, query), scale: mapWindScaleValue(speed(value.windSpeed, query) ?? windString(period.windSpeed, query) ?? 0, query.units), degree, compass: compassZh(degree) },
     precip: { mmPerHour: precipitation(value.precipitationLastHour), type: 'none' },
   }, query.units);
+}
+
+export function nwsLocalObservation(data: NwsData, query: ScreenQuery): LocalObservation | undefined {
+  if (!data.observation || !data.station) return undefined;
+  const value = data.observation.properties;
+  const stationTempC = temperature(value.temperature, { ...query, units: 'metric' });
+  const pressure = nwsSeaLevelPressure({
+    seaLevelHpa: value.seaLevelPressure?.value == null ? undefined : mapPressure(value.seaLevelPressure.value),
+    stationHpa: value.barometricPressure?.value == null ? undefined : mapPressure(value.barometricPressure.value),
+    stationTempC,
+    elevationM: data.stationElevationM,
+  });
+  return {
+    source: 'nws',
+    station: data.station.id,
+    distanceKm: data.station.distanceKm,
+    observedAt: Date.parse(value.timestamp),
+    elevationM: data.stationElevationM,
+    temperature: temperature(value.temperature, query),
+    dewPoint: temperature(value.dewpoint, query),
+    humidity: percentage(value.relativeHumidity),
+    pressure,
+    visibility: value.visibility?.value == null ? undefined : mapDistance({ value: value.visibility.value, unit: 'm' }, query.units),
+    windSpeed: speed(value.windSpeed, query),
+    windGust: speed(value.windGust, query),
+    cloudCover: cloudCover(value.cloudLayers),
+    windDegree: direction(value.windDirection?.value),
+  };
 }
 
 function forecastCurrent(period: Period, query: ScreenQuery, observedAt: string): CurrentWeather {

@@ -34,6 +34,7 @@ export default function DebugPage() {
   const { place, hour12 } = useSettings();
   const { data, dataUpdatedAt, error, isFetching } = useScreen();
   const fusion = data?.insights?.fusion;
+  const station = fusion?.temperatureObservation;
   const freshness = data ? dataFreshness(data.updatedAt, now, data.place.tz, hour12) : null;
   const diagnostic = getLastBffDiagnostic();
 
@@ -85,9 +86,13 @@ export default function DebugPage() {
           </Panel>
           <Panel variant="list" padded={false}>
             <Row first title="多来源一致性" value={fusion ? confidenceLabels[fusion.confidence] : '未提供'} />
+            {station && data ? <Row title="附近温度观测"
+              value={station.distanceKm + ' km'}
+              sub={(station.source === 'metar' ? '机场观测' : 'NOAA NWS') + ' · ' + formatDateTime(station.observedAt, data.place.tz, hour12)}
+            /> : null}
             <Row title="来源间温差" value={data?.insights?.fusion?.temperatureSpreadC != null ? `${data.insights.fusion.temperatureSpreadC.toFixed(1)}℃` : '未提供'} />
-            <Row title="参与计算的来源" value={fusion?.sourceCount?.toString() ?? '未提供'} />
-            <Row title="排除的异常来源" value={fusion?.rejectedCount?.toString() ?? '未提供'} />
+            <Row title="实况温度样本数" value={fusion?.sourceCount?.toString() ?? '未提供'} />
+            <Row title="排除的实况读数" value={fusion?.rejectedCount?.toString() ?? '未提供'} />
           </Panel>
           {data?.insights?.sources?.length ? <Panel variant="list" padded={false}>
             {data.insights.sources.map((source, index) => <Row

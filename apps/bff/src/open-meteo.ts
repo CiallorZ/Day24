@@ -22,6 +22,8 @@ export type OpenMeteoAir = {
 };
 
 export type OpenMeteoForecast = {
+  latitude?: number;
+  longitude?: number;
   timezone: string;
   elevation?: number;
   current: {

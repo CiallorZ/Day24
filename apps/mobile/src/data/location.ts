@@ -15,16 +15,16 @@ export function locationPermissionError(permission: PermissionResult): string | 
     : '位置权限已经在系统里关掉了。去设置里打开，或者手动选择城市都可以。';
 }
 
-export async function getAndroidCoarsePosition(): Promise<{ latitude: number; longitude: number }> {
+export async function getAndroidCoarsePosition(maxAgeMs = LOCATION_MAX_AGE_MS): Promise<{ latitude: number; longitude: number }> {
   // Framework LocationManager works without GMS and does not open the Google
   // Location Accuracy dialog for a coarse-weather request.
   NextLocation.setLocationProvider(LocationProvider.Android());
-  const position = await NextLocation.getPosition({ profile: LocationProfile.LOW_POWER, maxCachedAge: 600, timeout: 12 });
+  const position = await NextLocation.getPosition({ profile: LocationProfile.LOW_POWER, maxCachedAge: Math.floor(maxAgeMs / 1000), timeout: 12 });
   if (!position) throw new Error('这次没拿到位置。确认手机定位开着，再试一次就好。');
   return position.coordinates;
 }
 
-export async function locateCurrentPlace(requestPermission: boolean): Promise<Place> {
+export async function locateCurrentPlace(requestPermission: boolean, maxAgeMs = LOCATION_MAX_AGE_MS): Promise<Place> {
   let permission = await Location.getForegroundPermissionsAsync();
   if (requestPermission && !permission.granted && permission.status !== Location.PermissionStatus.GRANTED) {
     permission = await Location.requestForegroundPermissionsAsync();
@@ -36,8 +36,8 @@ export async function locateCurrentPlace(requestPermission: boolean): Promise<Pl
     throw new Error('手机的定位服务好像关着，打开后再试一次吧。');
   }
 
-  const coordinates = Platform.OS === 'android' ? await getAndroidCoarsePosition() : await (async () => {
-    const cached = await Location.getLastKnownPositionAsync({ maxAge: LOCATION_MAX_AGE_MS }).catch(() => null);
+  const coordinates = Platform.OS === 'android' ? await getAndroidCoarsePosition(maxAgeMs) : await (async () => {
+    const cached = await Location.getLastKnownPositionAsync({ maxAge: maxAgeMs }).catch(() => null);
     const position = cached ?? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Lowest });
     return position.coords;
   })();

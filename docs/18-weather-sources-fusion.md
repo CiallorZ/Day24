@@ -13,7 +13,7 @@
 | MET Norway Locationforecast 2.0 | 挪威气象局官方服务。北欧与北极使用区域高分辨率模型，其他地区使用 ECMWF 全球后处理预报 | 免费开放，无固定每日额度；应用总流量低于 20 req/s，必须标识 UA、缓存并遵守 `Expires`；坐标最多四位小数 | 温度、体感、露点、湿度、云量、海平面气压、风向风速、阵风、晴空 UV、1/6 小时降水与天气码、逐时/逐日 |
 | NOAA NWS | 美国国家气象局官方观测、网格预报和 CAP 预警。当前代码覆盖美国本土、阿拉斯加、夏威夷和波多黎各 | 免费开放，无需密钥；官方未公布固定限流值，要求可识别 UA，429 后按窗口重试 | 站点温度、体感、露点、湿度、气压、能见度、云层、风/阵风、过去一小时降水、逐时温度/湿度/露点/降水概率、官方预警 |
 
-官方资料：[彩云文档](https://docs.caiyunapp.com/weather-api/index.html)、[Open-Meteo 条款](https://open-meteo.com/en/terms)、[Open-Meteo 字段](https://open-meteo.com/en/docs)、[MET 数据模型](https://docs.api.met.no/doc/locationforecast/datamodel.html)、[MET 服务条款](https://docs.api.met.no/doc/TermsOfService.html)、[NWS API](https://www.weather.gov/documentation/services-web-api)、[NWS Alerts](https://www.weather.gov/documentation/services-web-alerts)。
+官方资料：[彩云文档](https://docs.caiyunapp.com/weather-api/index.html)、[Open-Meteo 条款](https://open-meteo.com/en/terms)、[Open-Meteo 字段](https://open-meteo.com/en/docs)、[MET 数据模型](https://docs.api.met.no/doc/locationforecast/datamodel.html)、[MET 服务条款](https://docs.api.met.no/doc/TermsOfService.html)、[NWS API](https://www.weather.gov/documentation/services-web-api)、[NWS Alerts](https://www.weather.gov/documentation/services-web-alerts)、[航空气象中心 METAR](https://aviationweather.gov/data/api/)。
 
 Open-Meteo 与 MET Norway 数据按 CC BY 4.0 署名，本应用进行了单位换算、聚合和融合。NWS 为美国政府开放数据。来源链接随天气页面展示。
 
@@ -31,7 +31,7 @@ Open-Meteo 与 MET Norway 数据按 CC BY 4.0 署名，本应用进行了单位�
 2. 三个及以上样本先求普通中位数，再以 `max(字段容差, 3 × MAD)` 为边界剔除离群值。中心不加权，避免一个高权重来源在自己离群时把中心拉走。
 3. 双源分歧超过字段容差时没有第三个裁判，保留可信度权重较高的来源，另一个记为剔除样本。
 4. 接受样本按**坐标和预报时效**加权，不是固定票。0–3 小时彩云、和风保持高权重，全球模式只做小幅核对；时效按 18 小时 e 倍衰减局地源，Open-Meteo 在约 12 小时后升到与局地源同一量级，48 小时后模式主导日变化。美国 NWS、北欧 MET 作为当地官方，全时效保持原权重。区外 MET Norway 与 Open-Meteo 同属 ECMWF 家族，不随时效升权，避免一家模式投两票。
-5. 当前时刻额外读取 35 km 内、90 分钟内的 METAR 机场观测（温度、露点、风、能见度；QNH 仅在海拔已知且低于 800 m 时投票）。它不进入来源列表，也不改逐时时间轴，只给「现在」加一票；距离越远权重越低。没有站点或接口失败时整屏照常返回。请求超时 6.5 s。
+5. 实况查询按 0.01° 网格中心取数。METAR 机场观测和 NOAA NWS 站点用球面距离与观测时刻筛选。站距上限 35 km、观测时限 90 分钟，越远、越旧权重越低。NWS 在覆盖区最多并行查询三个附近站。每个实况字段只从站点选取一票，避免 NOAA 与 METAR 转报重复计权。两地海拔差超过 200 m 时排除该站的温湿度等读数；12 km 内、45 分钟内、海拔差不超过 120 m 的可信观测可作为融合中心。海平面气压已经归一，不按海拔差重复降权，METAR QNH 仍受原有海拔限制。Open-Meteo 的模式格点中心偏离查询点超过 10 km 时降低实况权重。逐时和逐日预测各自按时效融合。可用站点实际进入温度计算时，数据说明显示来源、观测时刻和距离。
 6. 温度、体感与露点容差 3°C；湿度 15 个百分点；气压 8 hPa；云量 35 个百分点；能见度 5 km；风速 12 km/h；阵风 15 km/h；降水强度 2 mm/h。英制请求先换算容差。
 7. 风向使用同一套位置权重做矢量合成，预警按 ID 去重合并，官方预警正文不做数值平均。空气与生活指数优先保留彩云，彩云没有时用和风，再没有才用其他来源的实际字段。国标空气在 `primary` 缺测时按 HJ 633 补齐首要污染物。
 8. 气压统一到海平面：和风与 MET Norway 保持原值；彩云本站气压优先用同一 Open-Meteo 格点的 `pressure_msl / surface_pressure` 比值订正，缺成对气压时用海拔与气温做静力学订正；已明显更接近海平面的值不二次订正。NWS 优先用自带海平面气压，否则仅在站点海拔已知时订正。Open-Meteo 只贡献 `pressure_msl`。
@@ -74,6 +74,7 @@ Open-Meteo 与 MET Norway 数据按 CC BY 4.0 署名，本应用进行了单位�
 
 ## 6. 验证
 
+- 1.2.6 本地 Worker 接公共上游验证了纽约、北京、拉萨与新加坡。四城均返回 48 小时与 7 天的预报，同格复查命中缓存并保留本次地点名称。2026-12-27 的纽约两个采样点分别匹配到 1.0 km 和 3.2 km 外的不同机场站，既有城市级名称不会把这两组观测合并。彩云与和风未在这次公共上游验证中提供凭据，相关融合与回退由测试夹具覆盖。
 - `public-sources.test.ts` 覆盖 MET/NWS 映射、缺测、单位、夜间、预警、三源离群剔除、部分失败、全部失败与公共缓存。
 - `open-meteo.test.ts` 覆盖独立兜底、CAMS 美标空气、趋势、UV/阵风缺测、15 分钟降水换算、短时降水融合兜底与彩云主源优先。
 - `weather-semantics.test.ts` 覆盖 0.2 mm/h 阈值与英制换算、痕迹量不升级、三档强度升级、雨雪 / 雨夹雪 / 雷雨类型、临近降水共用证据及雾霾特例；`open-meteo.test.ts` 与 `push-events.test.ts` 验证 Open-Meteo 映射、融合层、短时文案与降雨推送均使用同一阈值。

@@ -13,11 +13,23 @@ function median(values: number[]): number {
 }
 
 /** 多源稳健估计：先检查物理有效性，再用不受单票绑架的中位数剔除离群值。 */
-export function robustEstimate(input: EstimateSample[], tolerance: number): EstimateResult | null {
+export function robustEstimate(input: EstimateSample[], tolerance: number, anchor?: EstimateSample): EstimateResult | null {
   const samples = input.filter((sample) => Number.isFinite(sample.value) && sample.weight > 0);
   if (!samples.length) return null;
   const spread = Math.max(...samples.map((sample) => sample.value)) - Math.min(...samples.map((sample) => sample.value));
   if (samples.length === 1) return { value: samples[0]!.value, spread: 0, rejected: [], sampleCount: 1 };
+
+  // 足够近且新鲜的站点提供参考中心。只融合与它相符的样本，避免区域模式投票盖过局地实况。
+  if (anchor && samples.includes(anchor)) {
+    const usable = samples.filter((sample) => Math.abs(sample.value - anchor.value) <= tolerance);
+    const weight = usable.reduce((sum, sample) => sum + sample.weight, 0);
+    return {
+      value: usable.reduce((sum, sample) => sum + sample.value * sample.weight, 0) / weight,
+      spread,
+      rejected: samples.filter((sample) => !usable.includes(sample)).map((sample) => sample.source),
+      sampleCount: samples.length,
+    };
+  }
 
   // 双源没有第三个裁判，分歧过大时保留高可信源，避免平均出不存在的天气。
   if (samples.length === 2 && spread > tolerance) {
