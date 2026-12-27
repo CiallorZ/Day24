@@ -1,3 +1,4 @@
+import { useTheme } from '@/design/theme';
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -10,11 +11,10 @@ import { FloatingToolbar, PrimaryButton, toolbarContentTop } from '@/components/
 import { Panel, T } from '@/components/primitives';
 import { useScreen } from '@/data/queries';
 import { formatDateTime } from '@/lib/format';
-import { alertGuidance } from '@/lib/alertGuidance';
 import { useSettings } from '@/data/store';
 import { WeatherDataState } from '@/components/WeatherDataState';
 import { BottomSafeVeil, StatusBarVeil } from '@/components/Immersive';
-import { alertDetailHeading, alertShortTitle, resolveAlertForDisplay } from '@/lib/alertCenter';
+import { resolveAlertForDisplay } from '@/lib/alertCenter';
 import { provider } from '@/data/providers';
 
 type DetailState = {
@@ -28,6 +28,7 @@ export default function AlertPage() {
   const insets = useSafeAreaInsets();
   const { readingWidth: width } = useAdaptiveLayout();
   const router = useRouter();
+  const { c } = useTheme();
   const { data, isLoading, isError, refetch, fromSnapshot } = useScreen();
   const hour12 = useSettings((state) => state.hour12);
   const place = useSettings((state) => state.place);
@@ -41,8 +42,6 @@ export default function AlertPage() {
   const detailStatus = provider.getAlert ? currentDetail?.status ?? 'loading' : 'ready';
   const detailAlert = currentDetail?.status === 'ready' ? currentDetail.alert : null;
   const alert = resolveAlertForDisplay(Boolean(provider.getAlert), detailStatus, detailAlert, summary);
-  const heading = alert ? alertDetailHeading(alert) : null;
-  const shortTitle = alert ? alertShortTitle(alert) : '';
   const timeZone = data?.place.tz ?? place.tz;
 
   useEffect(() => {
@@ -82,11 +81,9 @@ export default function AlertPage() {
         {data ? <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} /> : null}
         {alert ? (
           <View style={{ paddingTop: 22, paddingHorizontal: layout.pageMarginHero, gap: layout.panelGap }}>
-            <View><T role="eyebrow">{heading?.eyebrow}</T><T role="largeTitle" style={{ marginTop: 8 }}>{heading?.title}</T></View>
+            <T role="statement">{alert.title || alert.type}</T>
             <Panel>
-              <T role="panelTitle">预警原文</T>
-              {alert.title && alert.title !== shortTitle ? <T role="note" style={{ marginTop: 8 }}>发布标题：{alert.title}</T> : null}
-              {alert.description ? <T role="note" style={{ marginTop: 8 }}>{alert.description}</T> : null}
+              {alert.description ? <T role="note" color={c.ink} style={{ marginTop: 8 }}>{alert.description}</T> : null}
               {detailStatus === 'loading' && !detailAlert ? (
                 <T role="note" style={{ marginTop: alert.description ? 10 : 8 }}>正在加载完整正文…</T>
               ) : null}
@@ -103,16 +100,10 @@ export default function AlertPage() {
               ) : null}
             </Panel>
             <Panel>
-              <T role="panelTitle">发布信息</T>
-              <T role="note" style={{ marginTop: 8 }}>发布台站：{alert.source || '发布方暂未注明'}</T>
-              <T role="note" style={{ marginTop: 6 }}>发布时间：{formatDateTime(alert.issuedAt, timeZone, hour12)}</T>
-              <T role="note" style={{ marginTop: 6 }}>有效期至：{alert.expiresAt ? formatDateTime(alert.expiresAt, timeZone, hour12) : '以发布方后续信息为准'}</T>
+              {alert.source ? <T role="note">{alert.source}</T> : null}
+              <T role="note" style={{ marginTop: 6 }}>{formatDateTime(alert.issuedAt, timeZone, hour12)} 发布</T>
+              {alert.expiresAt ? <T role="note" style={{ marginTop: 6 }}>有效至 {formatDateTime(alert.expiresAt, timeZone, hour12)}</T> : null}
             </Panel>
-            <Panel>
-              <T role="panelTitle">可以做什么</T>
-              {alertGuidance(`${alert.type} ${alert.title}`, alert.level).map((line) => <T key={line} role="note" style={{ marginTop: 8 }}>{line}</T>)}
-            </Panel>
-            <T role="note">预警信息来自{alert.source || '发布台站'}，廿四时不修改预警内容。请以气象主管部门发布为准。</T>
           </View>
         ) : isError && !data ? (
           <View style={{ marginTop: 36, paddingHorizontal: layout.pageMarginHero }}>

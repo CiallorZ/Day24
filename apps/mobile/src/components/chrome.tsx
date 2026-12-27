@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { cancelAnimation, Easing, Extrapolation, interpolate, interpolateColor, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, Extrapolation, interpolate, interpolateColor, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { layout, motion, radius, stroke, sys } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { font } from '@/design/typography';
@@ -33,6 +33,20 @@ const NativeGlassDock = Platform.OS === 'android' && Number(Platform.Version) >=
 
 /* ---------------- 工具条 ---------------- */
 
+function BellMotion({ event, children }: { event?: string; children: ReactNode }) {
+  const reduced = useMotionPreference();
+  const angle = useSharedValue(0);
+  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${angle.value}deg` }] }));
+  useEffect(() => {
+    angle.value = 0;
+    if (event && !reduced) {
+      angle.value = withSequence(...[14, -12, 9, -6, 3, 0].map(value => withTiming(value, { duration: 85 })));
+    }
+    return () => cancelAnimation(angle);
+  }, [angle, event, reduced]);
+  return <Animated.View style={style}>{children}</Animated.View>;
+}
+
 export function Toolbar({
   city,
   onCityPress,
@@ -42,7 +56,7 @@ export function Toolbar({
   city?: string;
   onCityPress?: () => void;
   back?: () => void;
-  actions: Array<{ icon: IconName; onPress: () => void; label: string; color?: string; badge?: boolean; tint?: string }>;
+  actions: Array<{ icon: IconName; onPress: () => void; label: string; color?: string; badge?: boolean; badgeColor?: string; shakeKey?: string; tint?: string }>;
 }) {
   const { c } = useTheme();
   return (
@@ -87,8 +101,10 @@ export function Toolbar({
             tint={a.tint}
             style={styles.circle}
           >
-            <Icon name={a.icon} size={layout.toolbarGlyph} color={a.color ?? c.lgLabel} />
-            {a.badge ? <View style={{ position: 'absolute', top: 9, right: 9, width: 7, height: 7, borderRadius: radius.circle, backgroundColor: a.color ?? c.tint }} /> : null}
+            <BellMotion event={a.shakeKey}>
+              <Icon name={a.icon} size={layout.toolbarGlyph} color={a.color ?? c.lgLabel} />
+            </BellMotion>
+            {a.badge ? <View style={{ position: 'absolute', top: 9, right: 9, width: 7, height: 7, borderRadius: radius.circle, backgroundColor: a.badgeColor ?? c.tint }} /> : null}
           </GlassPressable>
         ))}
       </View>
@@ -100,7 +116,7 @@ type ToolbarProps = {
   city?: string;
   onCityPress?: () => void;
   back?: () => void;
-  actions: Array<{ icon: IconName; onPress: () => void; label: string; color?: string; badge?: boolean; tint?: string }>;
+  actions: Array<{ icon: IconName; onPress: () => void; label: string; color?: string; badge?: boolean; badgeColor?: string; shakeKey?: string; tint?: string }>;
 };
 
 /** 内容层顶部需要预留的工具栏高度，滚动内容从同一位置开始。 */

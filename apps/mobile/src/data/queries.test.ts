@@ -4,6 +4,7 @@ import {
   compactSnapshots,
   loadScreenResult,
   primeFromSnapshot,
+  prefetchLatestWeather,
   queryClient,
   screenKey,
   selectReusableSnapshot,
@@ -208,4 +209,16 @@ test('网络失败时可用旧海口别名快照兜底，口径不符则不伪�
     identity: keyFor(haikou, 'imperial'),
     signal: controller.signal,
   })).rejects.toThrow('offline');
+});
+
+test('短时间再次进入也请求最新天气，同一时刻的请求合并', async () => {
+  queryClient.clear();
+  const place = { id: 'sg', name: '新加坡', tz: 'Asia/Singapore', lat: 1.35, lon: 103.82 };
+  mockGetState.mockReturnValue({ place, units: 'metric', aqiScale: 'cn' });
+  mockGetScreen.mockReset().mockResolvedValue(makeBundle(place));
+  await prefetchLatestWeather();
+  await Promise.all([prefetchLatestWeather(), prefetchLatestWeather()]);
+  expect(mockGetScreen).toHaveBeenCalledTimes(2);
+  expect(mockGetScreen).toHaveBeenLastCalledWith(expect.objectContaining({ fresh: true }));
+  queryClient.clear();
 });

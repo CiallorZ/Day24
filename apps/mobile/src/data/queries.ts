@@ -250,8 +250,8 @@ export async function prefetchLatestWeather(): Promise<void> {
   const identity = JSON.stringify(key);
   await queryClient.prefetchQuery({
     queryKey: key,
-    queryFn: ({ signal }) => loadScreenResult({ place, units, aqiScale, preview: undefined, mockAgeMinutes: 0, identity, signal }),
-    staleTime: 60_000,
+    queryFn: ({ signal }) => loadScreenResult({ place, units, aqiScale, preview: undefined, mockAgeMinutes: 0, identity, signal, fresh: true }),
+    staleTime: 0,
     retry: 0,
   });
 }

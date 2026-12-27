@@ -4,16 +4,14 @@ import { useIsFocused } from 'expo-router';
 import type { ScreenBundle } from '@day24/contract';
 import { layout } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
-import { type IconName } from '@/design/icons';
-import { Panel, PanelHead, Row, T } from '@/components/primitives';
+import { Icon } from '@/design/icons';
+import { Panel, PanelHead, T } from '@/components/primitives';
 import { Curve } from '@/components/charts';
 import { aqiScaleCaption, formatDateTime } from '@/lib/format';
 import { quietAirSuggestion } from '@/lib/insights';
 import type { AqiScale } from '@day24/contract';
-import { lifeAdvice } from '@/lib/lifeAdvice';
-import { weatherFactDetails, type WeatherDetailKind } from './weatherDetailItems';
+import { lifeTiles, weatherFactDetails, type WeatherDetailKind } from './weatherDetailItems';
 
-const lifeIcons: Record<string, IconName> = { ultraviolet: 'sun', comfort: 'thermometer', dressing: 'layers', carWashing: 'drop', coldRisk: 'air' };
 
 export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, width, hour12, aqiScale }: {
   kind: WeatherDetailKind;
@@ -77,17 +75,19 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
     </Panel></View>;
   }
 
-  const lifeIndices = insights?.lifeIndices.filter((item) => item.key !== 'ultraviolet') ?? [];
-  if (kind === 'life' && lifeIndices.length) {
-    return <View style={styles.item}><Panel variant="list" padded={false}>
-      <View style={{ paddingHorizontal: layout.panelPadX, paddingTop: layout.panelPadY, paddingBottom: 4 }}><T role="panelTitle">今天的生活建议</T></View>
-      {lifeIndices.map((item, index) => <Row
-        key={item.key}
-        first={index === 0}
-        icon={lifeIcons[item.key] ?? 'sun'}
-        title={item.title}
-        sub={lifeAdvice(item)}
-      />)}
+  if (kind === 'life') {
+    return <View style={styles.item}><Panel>
+      <PanelHead title="生活建议" />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: layout.panelGap }}>
+        {lifeTiles(data).map(([icon, label, advice]) => (
+          <View key={label} accessible accessibilityLabel={label + '，' + advice}
+            style={{ width: '33.33%', alignItems: 'center', gap: 6, paddingHorizontal: 2 }}>
+            <Icon name={icon} size={30} color={c.tint} />
+            <T role="caption">{label}</T>
+            <T role="rowValue" color={c.ink} style={{ textAlign: 'center' }}>{advice}</T>
+          </View>
+        ))}
+      </View>
     </Panel></View>;
   }
 

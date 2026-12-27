@@ -1,3 +1,4 @@
+import { imminentRain, lifeTiles } from './weatherDetailItems';
 /// <reference types="jest" />
 import type { ScreenBundle } from '@day24/contract';
 import { weatherFactDetails } from './weatherDetailItems';
@@ -54,4 +55,13 @@ test('露点与阵风缺测时显示暂缺而不是编造读数', () => {
   });
   expect(facts.metrics).toContainEqual({ label: '露点', value: '暂缺' });
   expect(facts.metrics).toContainEqual({ label: '阵风', value: '暂缺' });
+});
+
+test('生活九格不把缺测当成晴天，临近降水优先提示带伞', () => {
+  const data = { ...bundle('metric', -2, 0), hours: [] };
+  expect(lifeTiles(data)).toHaveLength(9);
+  expect(lifeTiles(data)[4][2]).toBe('关注降雨');
+  const rain = { ...data, insights: { lifeIndices: [], minutely: { precipitation: [0, 0.2] } } } as unknown as ScreenBundle;
+  expect(imminentRain(rain)).toBe(true);
+  expect(lifeTiles(rain)[4][2]).toBe('记得带伞');
 });

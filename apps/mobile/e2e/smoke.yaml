@@ -80,10 +80,14 @@ appId: app.day24.mobile
 # 多预警列表与第二条预警详情
 - tapOn: "预览雷阵雨"
 - tapOn: "通知中心.*"
+- swipe:
+    from:
+      text: "雷阵雨.*黄色预警.*查看详情"
+    direction: LEFT
 - assertVisible: "大风.*蓝色预警.*查看详情"
 - takeScreenshot: e2e/screens/06-alert-list
 - tapOn: "大风.*蓝色预警.*查看详情"
-- assertVisible: "预警原文"
-- assertVisible: "发布台站：本地示例发布台站"
-- assertVisible: "可以做什么"
+- assertVisible: ".*大风.*"
+- assertVisible: "本地示例发布台站"
+- assertNotVisible: "可以做什么"
 - takeScreenshot: e2e/screens/07-alert-detail

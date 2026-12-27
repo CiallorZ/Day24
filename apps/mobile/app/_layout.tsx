@@ -13,7 +13,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '@/design/theme';
 import { useSettings } from '@/data/store';
-import { queryClient } from '@/data/queries';
+import { queryClient, prefetchLatestWeather } from '@/data/queries';
 import { prepareStartup } from '@/data/startup';
 import { BootSplash } from '@/components/BootSplash';
 import { syncSunriseReminder } from '@/data/sunriseNotifications';
@@ -21,7 +21,7 @@ import { notificationDeepLink, syncRemotePush } from '@/data/pushNotifications';
 import { SceneCaptureProvider } from '@/components/SceneCapture';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
-SplashScreen.setOptions({ duration: 280, fade: true });
+SplashScreen.setOptions({ duration: 0, fade: false });
 
 function StatusBarSync() {
   const { isDark } = useTheme();
@@ -49,6 +49,18 @@ export default function RootLayout() {
   const setSunriseReminderEnabled = useSettings((s) => s.setSunriseReminderEnabled);
   const [hydrated, setHydrated] = useState(() => useSettings.persist.hasHydrated());
   const [startupReady, setStartupReady] = useState(false);
+  useEffect(() => {
+    if (!startupReady) return;
+    let background = AppState.currentState === 'background';
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'background') background = true;
+      if (state === 'active' && background) {
+        background = false;
+        void prefetchLatestWeather().catch(() => undefined);
+      }
+    });
+    return () => subscription.remove();
+  }, [startupReady]);
   const [bootVisible, setBootVisible] = useState(true);
   const [bootPainted, setBootPainted] = useState(false);
   const [pendingDeepLink, setPendingDeepLink] = useState<string | null>(null);
@@ -192,7 +204,7 @@ export default function RootLayout() {
                 <Stack.Screen name="settings" options={{ animation: 'slide_from_right' }} />
               </Stack>
             ) : <View style={{ flex: 1 }} />}
-            {bootVisible ? <BootSplash exiting={startupReady} onFinished={finishBoot} onPainted={markBootPainted} /> : null}
+            {hydrated && bootVisible ? <BootSplash exiting={startupReady} onFinished={finishBoot} onPainted={markBootPainted} /> : null}
             </SceneCaptureProvider>
           </QueryClientProvider>
           </NavigationCanvas>

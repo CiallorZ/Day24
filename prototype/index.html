@@ -1128,6 +1128,13 @@ body[data-theme="dark"] .caption{color:#98989F}
 .d[data-theme="dark"] .sheet{background:color-mix(in srgb,var(--ref-well) 86%,transparent)}
 .sheet-layer.is-open .sheet{transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){.nav-rail button{transition:none}.nav-rail button:active{transform:none}}
+.data-coverage img{vertical-align:middle;border-radius:50%}
+.alert-pages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+.alert-pages>.alert-row{flex:0 0 100%;scroll-snap-align:start}
+.alert-tips{backdrop-filter:blur(24px) saturate(150%)}
+@media(prefers-reduced-motion:no-preference){.circle:has(span[style*="top:9px"]) svg{animation:notify .55s}.alert-row{animation:slideAlert .24s ease-out}}
+@keyframes notify{20%,60%{transform:rotate(13deg)}40%,80%{transform:rotate(-10deg)}}
+@keyframes slideAlert{from{transform:translateX(16px);opacity:0}}
 </style>
 </head>
 <body>
@@ -2932,8 +2939,8 @@ function toolbarAction(action) {
   const level = alerts[0]?.level;
   const color = ['blue','yellow','orange','red'].includes(level) ? 'var(--ref-alert-' + level + ')' : 'var(--ref-tint)';
   const label = alerts.length ? '通知中心，' + alerts.length + ' 条天气预警' : action.label;
-  const badge = alerts.length ? '<span style="position:absolute;top:9px;right:9px;width:7px;height:7px;border-radius:50%;background:currentColor"></span>' : '';
-  return '<button class="circle" data-act="' + action.act + '" aria-label="' + label + '" style="position:relative;' + (alerts.length ? 'color:' + color : '') + '">' + icon(action.ic, 20) + badge + '</button>';
+  const badge = alerts.length ? '<span style="position:absolute;top:9px;right:9px;width:7px;height:7px;border-radius:50%;background:' + color + '"></span>' : '';
+  return '<button class="circle" data-act="' + action.act + '" aria-label="' + label + '" style="position:relative;">' + icon(action.ic, 20) + badge + '</button>';
 }
 const toolbar = ({ back, pill, right }) =>
   '<div class="toolbar">' +
@@ -3236,16 +3243,15 @@ function weatherDetails() {
     ['云量', Math.round(sample.current.cloudCover * 100) + '%'], ['露点', Math.round(sample.current.dewPoint) + '°'],
     ...(Number(sample.current.precip.mmPerHour) > 0 ? [['降水强度', Number(sample.current.precip.mmPerHour).toFixed(1) + ' mm/h']] : [])
   ].map(([label, value]) => '<div class="detail-cell"><span class="l">' + label + '</span><span class="v">' + value + '</span></div>').join('');
-  const life = sample.insights.lifeIndices
-    .filter((item) => item.key !== 'ultraviolet')
-    .map((item) => row({ ic: 'layers', title: item.title, sub: lifeAdvice(item) }))
-    .join('');
+  const life = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px 4px;padding:16px;text-align:center">' +
+    [['layers','宜穿厚外套'],['sun','注意防晒'],['air','宜室内运动'],['drop','暂缓洗车'],['umbrella','留意降雨'],['thermometer','注意温差'],['wind','留意风力'],['sun','留意雨情'],['humidity','注意湿度']]
+    .map(([ic,label]) => '<div>'+icon(ic,30)+'<div class="note">'+label+'</div></div>').join('') + '</div>';
   const alerts = sample.insights.coverage.alertsAvailable ? '' : '这一地区的官方预警暂未接入，请同时留意当地气象台。<br>';
   return '<div class="p"><div class="p-head"><span class="p-title">空气质量</span><span class="p-sub">' + sample.air.aqi + ' ' + sample.air.category + ' · 国标</span></div>' +
     tempChart(trend, 0, { h: 76 }) + '<div class="axis"><span>现在</span><span>12 小时后</span><span>23 小时后</span></div><div class="pollutants">' + pollutants + '</div></div>' +
-    (life ? '<div class="p p--list"><div class="p-head"><span class="p-title">今天的生活建议</span></div>' + life + '</div>' : '') +
+    (life ? '<div class="p p--list"><div class="p-head"><span class="p-title">生活建议</span></div>' + life + '</div>' : '') +
     '<div class="p"><div class="p-head"><span class="p-title">此刻的天气细节</span></div><div class="weather-facts">' + facts + '</div></div>' +
-    '<div class="data-coverage">部分数据来自彩云天气、和风天气。</div>';
+    '<div class="data-coverage">部分气象数据来自 <img width="16" height="16" src="../apps/mobile/assets/847764912.jpg" alt=""> 彩云天气、<img width="16" height="16" src="../apps/mobile/assets/1461458147.jpg" alt=""> 和风天气</div>';
 }
 
 function todayChart(values, sample) {
@@ -3307,11 +3313,15 @@ function screenToday(weather = 'partlyCloudy') {
           '<div class="note">体感 ' + (N.feels+offset) + '° · ' + N.windDir + '风 ' + N.windScale + ' 级</div>' +
         '</div>' +
         '<div class="stack" style="margin-top:var(--layout-hero-to-panel-tight)">' +
+          (activeAlertsFor(sample).length ?
+            '<button class="p p--hero" data-act="alert" style="text-align:left"><span class="eyebrow">生效中的天气预警</span><div class="p-title">' + alertEsc(alertShortTitle(activeAlertsFor(sample)[0])) + '</div><span class="note">查看通知</span></button>' :
+            sample?.insights?.minutely?.precipitation?.some(rate => rate >= .2) ?
+            '<div class="p p--hero"><div class="p-title">短时降水</div><div class="note">' + alertEsc(sample.insights.minutely.description || '未来两小时有降水') + '</div></div>' :
           '<div class="p p--hero">' +
-            '<div class="p-head"><span class="p-title">今日气温</span><span class="p-sub">'+(today.min+offset)+'° – '+(today.max+offset)+'°</span></div>' +
+            '<div class="p-head"><span class="p-title">今日气温</span></div>' +
             todayChart(temps, isSample ? sample : null) +
-            stamps([[uvPlan.stampLabel, uvPlan.value === undefined ? '暂缺' : String(Math.round(uvPlan.value)), 'uv'], ['最高 ' + hh(hottest.index), Math.round(hottest.value)+'°']]) +
-          '</div>' +
+            stamps([[uvPlan.stampLabel, uvPlan.value === undefined ? '暂缺' : String(Math.round(uvPlan.value)), 'uv'], ['相对湿度', sample?.current?.humidity == null ? '暂缺' : Math.round(sample.current.humidity*100)+'%']]) +
+          '</div>') +
           '<div class="qa">' +
             '<button class="tile" data-act="scroll-air"><span class="glow-glyph">' + icon('air', 22) + '</span><span>空气质量</span></button>' +
             '<button class="tile" data-act="radar">' + icon('umbrella', 22) + '<span>逐时天气</span></button>' +
@@ -3640,7 +3650,7 @@ function alertPopover() {
     '<div class="alert-outside" data-act="close"></div>' +
     '<div class="alert-tips" role="dialog" aria-modal="true" aria-label="通知中心" tabindex="-1">' +
       '<div class="alert-head"><span class="p-title">通知中心</span><button aria-label="关闭通知中心" data-act="close">×</button></div>' +
-      (alerts.length ? rows : '<div class="note">' + empty + '</div>') +
+      (alerts.length ? '<div class="alert-pages">'+rows+'</div>' : '<div class="note">' + empty + '</div>') +
     '</div>' +
   '</div>';
 }
@@ -3654,17 +3664,10 @@ function alertDetailBody(alert) {
   const eyebrow = kind && kind !== title ? level + '预警 · ' + kind : level + '预警';
   const issued = alertDateTime(alert.issuedAt, tz);
   const expires = alert.expiresAt ? alertDateTime(alert.expiresAt, tz) : '以发布方后续信息为准';
-  const actions = alertGuidanceFor(alert).map((line) => '<div class="note">' + alertEsc(line) + '</div>').join('');
-  return '<div class="alert-detail-head"><div class="eyebrow">' + alertEsc(eyebrow) + '</div><h2 class="alert-detail-title">' + alertEsc(title) + '</h2></div>' +
-    '<div class="p alert-detail-panel"><span class="p-title">预警原文</span>' +
-      (alert.title && alert.title !== title ? '<div class="note">发布标题：' + alertEsc(alert.title) + '</div>' : '') +
-      '<div class="note">' + alertEsc(alert.description || '发布方未提供正文。') + '</div></div>' +
-    '<div class="p alert-detail-panel"><span class="p-title">发布信息</span>' +
-      '<div class="note">发布台站：' + alertEsc(alert.source || '发布方暂未注明') + '</div>' +
-      '<div class="note">发布时间：' + issued + '</div>' +
-      '<div class="note">有效期至：' + expires + '</div></div>' +
-    '<div class="p alert-detail-panel"><span class="p-title">可以做什么</span>' + actions + '</div>' +
-    '<div class="alert-detail-foot">预警信息来自' + alertEsc(alert.source || '发布台站') + '，廿四时不修改预警内容。请以气象主管部门发布为准。</div>';
+  return '<h2 class="alert-detail-title">' + alertEsc(alert.title || alert.type) + '</h2>' +
+    '<div class="p alert-detail-panel"><div class="note" style="white-space:pre-wrap">' + alertEsc(alert.description || '') + '</div></div>' +
+    '<div class="p alert-detail-panel"><div class="note">' + alertEsc(alert.source || '') + '</div>' +
+    '<div class="note">' + issued + ' 发布</div>' + (alert.expiresAt ? '<div class="note">有效至 ' + expires + '</div>' : '') + '</div>';
 }
 
 function alertDetailPage() {

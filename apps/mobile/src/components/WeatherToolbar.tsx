@@ -1,9 +1,13 @@
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { AccessibilityInfo, AppState } from 'react-native';
 import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ScreenBundle } from '@day24/contract';
 import { useAdaptiveLayout } from '@/design/adaptive';
-import { glassShadow } from '@/design/elevation';
+import Animated, { FadeInRight } from 'react-native-reanimated';
+import { useMotionPreference } from '@/lib/useMotionPreference';
+import { GlassSurface } from './glass';
 import { Icon } from '@/design/icons';
 import { useTheme } from '@/design/theme';
 import { layout, radius, stroke } from '@/design/tokens';
@@ -27,6 +31,7 @@ type Props = {
 };
 
 export function WeatherToolbar({ width, city, data, now, hour12, stale, open, onOpenChange }: Props) {
+  const reduced = useMotionPreference();
   const router = useRouter();
   const { c, isDark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -45,6 +50,28 @@ export function WeatherToolbar({ width, city, data, now, hour12, stale, open, on
   const top = toolbarContentTop(insets.top) + layout.panelGapTight;
   const gutter = Math.max(0, windowWidth - insets.left - insets.right - railWidth - width) / 2;
   const right = insets.right + gutter + layout.pageMarginHero;
+  const cardWidth = Math.min(360, width - layout.pageMarginHero * 2);
+  const pageWidth = cardWidth - 2 * stroke.rim;
+  const pager = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [page, setPage] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const ids = alerts.map(a => a.id + a.level).join('|');
+  useEffect(() => {
+    setPage(0);
+    setPaused(false);
+    pager.current?.scrollTo({ x: 0, animated: false });
+  }, [open, ids, cardWidth]);
+  useEffect(() => {
+    if (!open || paused || reduced || alerts.length < 2) return;
+    let reader = true;
+    void AccessibilityInfo.isScreenReaderEnabled().then(value => { reader = value; });
+    const subscription = AccessibilityInfo.addEventListener('screenReaderChanged', value => { reader = value; });
+    const timer = setInterval(() => {
+      if (reader || AppState.currentState !== 'active') return;
+      pager.current?.scrollTo({ x: ((page + 1) % alerts.length) * pageWidth, animated: true });
+    }, 5500);
+    return () => { clearInterval(timer); subscription.remove(); };
+  }, [alerts.length, pageWidth, open, page, paused, reduced]);
   const maxHeight = Math.max(0, height - top - insets.bottom - layout.pageMarginList);
 
   return (
@@ -55,8 +82,8 @@ export function WeatherToolbar({ width, city, data, now, hour12, stale, open, on
         onCityPress={() => router.push('/cities')}
         actions={[{
           ...alertToolbarAction(alerts, () => onOpenChange(true)),
-          color: alerts.length ? accent : c.lgLabel, badge: alerts.length > 0,
-          tint: alerts.length ? withAlpha(accent, 0.22) : undefined,
+          badge: alerts.length > 0, badgeColor: accent,
+          shakeKey: ids,
         }]}
       />
       {open ? (
@@ -64,28 +91,36 @@ export function WeatherToolbar({ width, city, data, now, hour12, stale, open, on
           <View style={styles.overlay} onAccessibilityEscape={close}
             onKeyDown={event => { if (event.nativeEvent.key === 'Escape') close(); }}>
             <Pressable accessible={false} onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: c.shadow }]} />
-            <View accessibilityViewIsModal style={[styles.popover, {
-              top, right, maxHeight, width: Math.min(360, width - layout.pageMarginHero * 2),
-              backgroundColor: isDark ? c.well : c.markerRing, borderColor: c.hairline,
-              ...glassShadow(c.ink, isDark),
-            }]}>
+            <View accessibilityViewIsModal style={{ position: 'absolute',
+              top, right, maxHeight, width: cardWidth,
+            }}>
+              <GlassSurface allowBlur material="regular" shapeRadius={radius.panel}
+                surfaceColor={withAlpha(isDark ? c.well : c.markerRing, 0.985)} style={{ maxHeight }}>
               <ScrollView bounces={false} contentContainerStyle={styles.content}>
                 <View style={styles.header}>
                   <T role="panelTitle" style={styles.heading}>通知中心</T>
+                  {alerts.length > 1 ? <T role="caption" tabularNums>{page + 1} / {alerts.length}</T> : null}
                   <Pressable accessibilityRole="button" accessibilityLabel="关闭通知中心" onPress={close}
                     style={({ pressed }) => [styles.close, pressed && { backgroundColor: c.lgHighlight }]}>
                     <Icon name="close" size={16} color={c.ink2} />
                   </Pressable>
                 </View>
                 {status ? <T role="note" color={c.ink2} style={styles.message}>{status}</T> : null}
+                <ScrollView horizontal pagingEnabled ref={pager} showsHorizontalScrollIndicator={false}
+                  onTouchStart={() => setPaused(true)}
+                  onMomentumScrollEnd={event => setPage(Math.round(event.nativeEvent.contentOffset.x / pageWidth))}>
                 {alerts.map((alert, index) => (
-                  <AlertListRow key={alert.id} first={index === 0} alert={alert}
+                  <Animated.View key={alert.id} style={{ width: pageWidth }} entering={reduced ? undefined : FadeInRight.duration(220).delay(Math.min(index, 4) * 55)}>
+                  <AlertListRow first alert={alert}
                     timezone={data.place.tz} hour12={hour12} onPress={() => {
                       close();
                       router.push({ pathname: '/alert/[id]', params: { id: alert.id } });
                     }} />
+                  </Animated.View>
                 ))}
+                </ScrollView>
               </ScrollView>
+              </GlassSurface>
             </View>
           </View>
         </Modal>
@@ -96,7 +131,6 @@ export function WeatherToolbar({ width, city, data, now, hour12, stale, open, on
 
 const styles = StyleSheet.create({
   overlay: { flex: 1 },
-  popover: { position: 'absolute', borderRadius: radius.panel, borderWidth: stroke.hairline, overflow: 'hidden' },
   content: { paddingVertical: 6 },
   header: { flexDirection: 'row', alignItems: 'center', paddingLeft: layout.panelPadX, paddingRight: 6 },
   heading: { flex: 1 },

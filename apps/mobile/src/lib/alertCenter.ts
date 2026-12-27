@@ -1,6 +1,6 @@
 import type { Alert, ScreenBundle } from '@day24/contract';
 
-export const MAIN_PAGE_ATTRIBUTION = '部分数据来自彩云天气、和风天气。';
+export const MAIN_PAGE_ATTRIBUTION = '部分气象数据来自 彩云天气、和风天气';
 
 const LEVEL_RANK: Record<Alert['level'], number> = {
   red: 4,

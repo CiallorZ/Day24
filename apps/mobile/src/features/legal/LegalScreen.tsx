@@ -16,11 +16,12 @@ export type LegalPage = 'about' | 'privacy' | 'licenses' | 'terms';
 const pages: Record<LegalPage, { title: string; subtitle: string; sections: Array<{ title: string; body: string }> }> = {
   about: {
     title: '关于廿四时',
-    subtitle: '天气预报，不必热闹。',
+    subtitle: '查看当地实况、逐时变化和未来七天的天气。',
     sections: [
-      { title: '一眼看懂今天', body: '先看此刻与今天，细节再向下展开。' },
-      { title: '数据来源', body: '配置后的和风天气提供实况、预报、空气和预警，彩云天气提供本地实况、生活指数与分钟降水，Open-Meteo 提供多模型预报补充及基于 GeoNames 的全球城市搜索，Copernicus CAMS 提供紫外线与空气能力，MET Norway 提供全球预报，NOAA NWS 在美国覆盖地区提供观测、预报与官方预警。聚合层会标注来源、缺测与融合置信状态。预警正文保持原样。' },
-      { title: '精度说明', body: '天气数据来自多源预报与观测融合，受时间与空间分辨率影响，属于辅助信息，不构成官方预报。请以气象主管部门发布的信息为准。' },
+      { title: '实况与预报', body: '彩云天气 · 实况、短时降水与生活指数\n和风天气 · 实况、预报、空气质量与预警\nOpen-Meteo、MET Norway · 全球预报' },
+      { title: '空气与环境', body: 'Copernicus CAMS 提供空气质量与紫外线数据。城市搜索使用 GeoNames 地名数据。' },
+      { title: '天气预警', body: '美国覆盖地区的观测、预报和预警来自 NOAA NWS。各地预警以当地气象主管部门发布的原文为准。' },
+      { title: '位置与精度', body: '预报反映附近区域的天气。受观测站距离和预报网格影响，同一街区的实际天气也可能不同。' },
     ],
   },
   privacy: {

@@ -1,3 +1,4 @@
+import { SourceAttribution } from '@/components/SourceAttribution';
 /**
  * 设置：只放真正影响观感与读数的开关。规范要求「克制」—— 没有主题皮肤、没有字体选择。
  */
@@ -317,13 +318,6 @@ export function SettingsScreen() {
         </View>
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-          <SectionLabel>数据来源</SectionLabel>
-          <Panel style={{ marginTop: 6 }}>
-            <T role="note">彩云天气提供本地实况、生活指数与分钟降水。和风天气在配置后提供实况、预报、空气和预警。Open-Meteo、MET Norway、CAMS 与美国地区的 NOAA NWS 作为补充来源参与融合。缺测会标明，预警正文保持原样。</T>
-          </Panel>
-        </View>
-
-        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <SectionLabel>关于</SectionLabel>
           <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
             <Row first icon="info" title="关于廿四时" chevron onPress={() => router.push('/about')} />
@@ -332,9 +326,7 @@ export function SettingsScreen() {
             <Row icon="layers" title="数据说明" sub="更新时间、空间精度与数据来源" chevron onPress={() => router.push('/debug')} />
           </Panel>
           <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>版本 {versionLabel}</T>
-          <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>
-            天气预报，不必热闹。
-          </T>
+          <View style={{ marginTop: layout.panelGap }}><SourceAttribution /></View>
         </View>
           </AdaptiveColumn>
         </AdaptiveColumns>

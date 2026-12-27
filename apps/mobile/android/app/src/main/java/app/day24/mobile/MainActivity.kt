@@ -21,6 +21,7 @@ class MainActivity : ReactActivity() {
     SplashScreenManager.registerOnActivity(this)
     // @generated end expo-splashscreen
     super.onCreate(null)
+    window.setBackgroundDrawableResource(R.color.splashscreen_background)
   }
 
   /**
