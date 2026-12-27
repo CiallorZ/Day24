@@ -13,13 +13,23 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/CiallorZ/Day24/releases/download/v1.2.0/Day24-v1.2.0-build11-production-arm64.apk"><img src="mockups/readme/download.png" width="234" alt="下载 Android 体验版 APK"></a>
+  <a href="https://github.com/CiallorZ/Day24/releases/download/v2026.12.27/Day24-v2026.12.27-build20261227-production-arm64.apk"><img src="mockups/readme/download.png" width="234" alt="下载 Android 体验版 APK"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/CiallorZ/Day24/releases/tag/v1.2.0"><strong>v1.2.0</strong></a> &nbsp;·&nbsp; Android 7.0+ &nbsp;·&nbsp; 仅限 arm64<br>
-  <sub>29.15 MiB　调试签名　<a href="https://github.com/CiallorZ/Day24/releases/download/v1.2.0/Day24-v1.2.0-build11-production-arm64.apk.sha256">SHA-256 校验</a></sub>
+  <a href="https://github.com/CiallorZ/Day24/releases/tag/v2026.12.27"><strong>2026.12.27</strong></a> &nbsp;·&nbsp; Android 7.0+ &nbsp;·&nbsp; 仅限 arm64-v8a<br>
+  <sub>54.41 MiB　Day24 Upload 固定签名　<a href="https://github.com/CiallorZ/Day24/releases/download/v2026.12.27/Day24-v2026.12.27-build20261227-production-arm64.apk.sha256">SHA-256 校验</a></sub>
 </p>
+
+<details>
+<summary>安装与校验</summary>
+
+版本 2026.12.27，构建号 20261227。此前使用调试签名的 APK 无法直接覆盖安装。卸载会清除本机收藏和设置，请先记录。已安装相同固定签名的旧版本可直接更新。
+
+SHA-256
+`c68ee26952cc50d3c8ecbf92b4f2e638bed06358692a9437d175fd0216534184`
+
+</details>
 
 ## 早上少云，出门要带伞吗？
 
@@ -49,7 +59,9 @@
 
 气温旁边，云缓缓飘过，雨丝斜落，雪花落得更慢。下方的气温曲线上，琥珀色圆点标出「现在」。切到后台、打开弹层或开启系统的「减少动态效果」时，天气动效会暂停。
 
-往下滑，可以看空气质量趋势、六种污染物和生活指数。点按今日、逐时或预报页右上角的铃铛，在提示中选择一条预警，即可查看原文、发布台站和有效期。
+左右滑动温度下方的卡片，可以切换「今日气温」「短时降水」和「出行建议」。有临近降水时，优先展示雨情。往下滑可以看空气质量和九项生活建议。
+
+铃铛上的圆点表示有生效中的天气预警，颜色对应预警级别。点按铃铛，再选择一条预警，就能查看原文、发布台站和有效期。
 
 ## 关于数据和提醒
 
@@ -58,7 +70,7 @@
 
 廿四时对照彩云天气、和风天气、Open-Meteo 和 MET Norway 等来源的预报，剔除明显偏离的数值。空气质量还会参考 CAMS，美国部分地区可用 NOAA NWS 的观测与预警。实际来源随地区和数据项而变。
 
-「今日」底部可以查看更新时间，设置里有数据来源说明。想了解各家预报不一致时如何取舍，可以看[数据来源与融合说明](docs/18-weather-sources-fusion.md)。
+「今日」底部可以查看更新时间，「设置 → 数据说明」列出各来源及本次取数状态。想了解各家预报不一致时如何取舍，可以看[数据来源与融合说明](docs/18-weather-sources-fusion.md)。
 
 </details>
 
@@ -79,7 +91,7 @@
 <details>
 <summary><strong>手机会收到哪些提醒？</strong></summary>
 
-打开「每天日出提醒我」后，手机会按当前城市的日出时间安排本地通知。v1.2.0 体验版的降雨和预警推送尚未完成真机送达测试，请在应用内查看预警。
+打开「每天日出提醒我」后，手机会按当前城市的日出时间安排本地通知。当前版本的降雨和预警推送尚未完成真机送达测试，请在应用内查看预警。
 
 </details>
 
