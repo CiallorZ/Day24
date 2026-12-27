@@ -28,7 +28,8 @@ test('设置与关于共用数据说明，来源署名只在数据说明页出�
   expect(settings).not.toContain('expoConfig?.version');
   expect(legal).toContain('title="版本"');
   expect(dataPage.match(/<SectionLabel>数据来源<\/SectionLabel>/g)).toHaveLength(1);
-  expect(dataPage.match(/<SourceAttribution\b/g)).toHaveLength(1);
+  expect(dataPage).not.toContain('<SourceAttribution');
+  expect(dataPage).toContain('<SourceLogo id={source.id}');
 });
 
 test('设置保留关于和法律页面入口，许可页保留数据及开源署名', () => {

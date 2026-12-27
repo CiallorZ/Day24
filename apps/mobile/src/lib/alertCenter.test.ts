@@ -75,7 +75,7 @@ test('详情接口明确返回 404 后不再展示旧摘要', () => {
   expect(resolveAlertForDisplay(false, 'ready', null, summary)).toBe(summary);
 });
 
-test('只有数据可用时才显示无预警，缓存中的提示保留时效说明', () => {
+test('无预警时区分缓存与缺测，有预警时不叠加补充说明', () => {
   expect(notificationStatus(0, true, true)).toContain('无法确认');
   expect(notificationStatus(0, false, false)).toContain('无法获取');
   expect(notificationStatus(0, false, true)).toContain('暂无生效');

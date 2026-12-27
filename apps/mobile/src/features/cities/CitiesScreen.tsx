@@ -323,26 +323,27 @@ export function CitiesScreen() {
                               <TextButton label="取消" onPress={() => setRemoving(undefined)} />
                             </View>
                           ) : (
-                          <GlassSurface tone="control" containerStyle={{ alignSelf: 'flex-end' }}
-                            style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 4 }}>
-                          <TextButton
-                            label="上移"
-                            onPress={() => movePlace(p.id, -1)}
-                            disabled={i === 0}
-                            accessibilityLabel={`上移 ${p.name}`}
-                          />
-                          <TextButton
-                            label="下移"
-                            onPress={() => movePlace(p.id, 1)}
-                            disabled={i === places.length - 1}
-                            accessibilityLabel={`下移 ${p.name}`}
-                          />
-                          <TextButton
-                            label="移除"
-                            onPress={() => setRemoving(p.id)}
-                            accessibilityLabel={`从常用城市中移除 ${p.name}`}
-                          />
-                          </GlassSurface>)}
+                            <GlassSurface tone="control" containerStyle={{ alignSelf: 'flex-end' }}
+                              style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 4 }}>
+                              <TextButton
+                                label="上移"
+                                onPress={() => movePlace(p.id, -1)}
+                                disabled={i === 0}
+                                accessibilityLabel={`上移 ${p.name}`}
+                              />
+                              <TextButton
+                                label="下移"
+                                onPress={() => movePlace(p.id, 1)}
+                                disabled={i === places.length - 1}
+                                accessibilityLabel={`下移 ${p.name}`}
+                              />
+                              <TextButton
+                                label="移除"
+                                onPress={() => setRemoving(p.id)}
+                                accessibilityLabel={`从常用城市中移除 ${p.name}`}
+                              />
+                            </GlassSurface>
+                          )}
                         </View>
                       ) : null}
                     </View>

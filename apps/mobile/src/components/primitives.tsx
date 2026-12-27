@@ -251,6 +251,7 @@ export function Figure({
 /* ============================ Row ============================ */
 
 export type RowProps = {
+  titleIcon?: ReactNode;
   icon?: IconName;
   title: string;
   sub?: string;
@@ -263,7 +264,7 @@ export type RowProps = {
 };
 
 /** 行：54pt 单行 / 66pt 带副行；分隔线 0.5pt、左缩进 60、最后一行不画 */
-export function Row({ icon, title, sub, value, current, past, chevron, onPress, first }: RowProps) {
+export function Row({ icon, titleIcon, title, sub, value, current, past, chevron, onPress, first }: RowProps) {
   const { c } = useTheme();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -280,7 +281,7 @@ export function Row({ icon, title, sub, value, current, past, chevron, onPress, 
       ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <T role={current ? 'rowTitleCurrent' : 'rowTitle'} color={past ? c.ink2 : undefined}>
-          {title}
+          {titleIcon ? <>{titleIcon} </> : null}{title}
         </T>
         {sub ? (
           <T role="note" color={current ? c.tint : c.ink2} style={{ marginTop: 2 }}>

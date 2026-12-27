@@ -7,7 +7,7 @@ import { Atmosphere } from '@/components/Atmosphere';
 import { StatusBarVeil } from '@/components/Immersive';
 import { Toolbar } from '@/components/chrome';
 import { Panel, Row, SectionLabel, T } from '@/components/primitives';
-import { SourceAttribution } from '@/components/SourceAttribution';
+import { SourceLogo } from '@/components/SourceAttribution';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
 import { provider } from '@/data/providers';
@@ -91,11 +91,12 @@ export default function DebugPage() {
                   const onPress = sourceLink(source.name, source.url);
                   const detail = source.status === 'unavailable'
                     ? source.reason ? unavailableReasons[source.reason] : source.detail
-                    : source.detail ?? sourceRoles[source.id];
+                    : source.detail?.replace('按 15 分钟粒度兜底', '每 15 分钟一条') ?? sourceRoles[source.id];
                   return (
                     <Row
                       key={source.id}
                       first={index === 0}
+                      titleIcon={source.id === 'caiyun' || source.id === 'qweather' ? <SourceLogo id={source.id} /> : undefined}
                       title={source.name}
                       sub={detail === sourceStatus[source.status] ? undefined : detail}
                       value={sourceStatus[source.status]}
@@ -109,11 +110,8 @@ export default function DebugPage() {
               <Panel variant="list" padded={false}>
                 <Row first title={attribution.text} chevron={!!attributionLink} onPress={attributionLink} />
               </Panel>
-            ) : null}
-            {isExample ? (
-              <T role="note">本地示例，仅用于预览天气动效。</T>
             ) : (
-              <SourceAttribution data={data} />
+              <T role="note">{isExample ? '本地示例，仅用于预览天气动效。' : '暂时没有来源信息。'}</T>
             )}
           </View>
           <Panel variant="list" padded={false}>

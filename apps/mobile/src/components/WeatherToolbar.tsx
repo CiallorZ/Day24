@@ -83,15 +83,15 @@ export function WeatherToolbar({ width, city, data, now, hour12, stale, open, on
   return (
     <>
       <View ref={anchor} collapsable={false}>
-      <Toolbar
-        city={city}
-        onCityPress={() => router.push('/cities')}
-        actions={[{
-          ...alertToolbarAction(alerts, show),
-          badge: alerts.length > 0, badgeColor: accent,
-          shakeKey: ids,
-        }]}
-      />
+        <Toolbar
+          city={city}
+          onCityPress={() => router.push('/cities')}
+          actions={[{
+            ...alertToolbarAction(alerts, show),
+            badge: alerts.length > 0, badgeColor: accent,
+            shakeKey: ids,
+          }]}
+        />
       </View>
       {open ? (
         <Modal transparent statusBarTranslucent animationType="none" onRequestClose={close}>
