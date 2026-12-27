@@ -4,6 +4,11 @@ import { toSimplifiedChinese } from '@day24/core';
 const SAME_PLACE_RADIUS_KM = 25;
 const EARTH_RADIUS_KM = 6371;
 const ADMIN_SUFFIX = /(?:特别行政区|自治区|省|市)$/u;
+const GEO_LOCALITY_ALIASES = new Map([
+  ['singapore', '新加坡'],
+  ['newyork', '纽约'],
+  ['newyorkcity', '纽约'],
+]);
 
 /** Built-in Hong Kong once shared Haikou's `hk` ID; the timezone distinguishes legacy records. */
 export function canonicalPlaceId(id: string, timezone: string | undefined): string {
@@ -25,22 +30,24 @@ export function canonicalPlace(place: Place): Place {
 }
 
 function localityKey(name: string): string {
-  return toSimplifiedChinese(name)
+  const key = toSimplifiedChinese(name)
     .normalize('NFKC')
     .trim()
     .toLocaleLowerCase()
     .replace(/\s+/gu, '')
     .replace(/市$/u, '');
+  return GEO_LOCALITY_ALIASES.get(key) ?? key;
 }
 
 function adminRegionKey(admin: string | undefined): string | undefined {
   const cleaned = cleanPlaceText(admin);
   const first = cleaned?.split('·')[0]?.trim();
   if (!first) return undefined;
-  return first
+  const key = first
     .toLocaleLowerCase()
     .replace(/\s+/gu, '')
     .replace(ADMIN_SUFFIX, '');
+  return GEO_LOCALITY_ALIASES.get(key) ?? key;
 }
 
 function distanceKm(a: Pick<Place, 'lat' | 'lon'>, b: Pick<Place, 'lat' | 'lon'>): number {

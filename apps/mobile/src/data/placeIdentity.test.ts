@@ -57,6 +57,15 @@ describe('place identity', () => {
     expect(reconciled.places.find((item) => item.id === 'om-foshan')).toMatchObject({ lat: 23.0215, lon: 113.1214 });
   });
 
+  it('系统返回的英文地址归并到中文收藏，并保留本次定位坐标', () => {
+    const nyc = { id: 'nyc', name: '纽约市', admin: '纽约州 · 美国', lat: 40.71, lon: -74.006, tz: 'America/New_York' };
+    const liveNyc = { ...nyc, id: '40.66,-73.79', name: 'New York City', admin: 'New York', lat: 40.66, lon: -73.79 };
+    const liveSingapore = { ...singapore, id: '1.35,103.82', name: 'Singapore', admin: 'Singapore', lat: 1.35, lon: 103.82 };
+    expect(normalizeSavedPlaces([singapore, nyc, liveSingapore, liveNyc])).toEqual([singapore, nyc]);
+    expect(reconcilePlaceIdentity(liveNyc, [singapore, nyc]).place).toEqual({ ...nyc, lat: 40.66, lon: -73.79 });
+    expect(samePlace(nyc, { ...liveNyc, lat: 41.7 })).toBe(false);
+  });
+
   it('同名异地城市不会因英文名相同被误合并', () => {
     const londonUk = { id: 'om-gb', name: '倫敦', admin: '英格兰 · 英国', lat: 51.50853, lon: -0.12574, tz: 'Europe/London' };
     const londonCa = { id: 'om-ca', name: '伦敦', admin: '安大略 · 加拿大', lat: 42.98339, lon: -81.23304, tz: 'America/Toronto' };
