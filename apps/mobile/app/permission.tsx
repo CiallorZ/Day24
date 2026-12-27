@@ -6,7 +6,7 @@ import { layout } from '@/design/tokens';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { Atmosphere } from '@/components/Atmosphere';
 import { StatusBarVeil } from '@/components/Immersive';
-import { FloatingToolbar, PrimaryButton, toolbarContentTop } from '@/components/chrome';
+import { Toolbar, PrimaryButton } from '@/components/chrome';
 import { Panel, T, TextButton } from '@/components/primitives';
 import { useSettings } from '@/data/store';
 import { locateCurrentPlace } from '@/data/location';
@@ -42,10 +42,11 @@ export default function PermissionPage() {
       <Atmosphere variant="quiet" />
       <ScrollView
         style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top), paddingBottom: layout.panelGap }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: layout.panelGap }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        <Toolbar back={() => router.back()} actions={[]} />
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="largeTitle">使用我的位置</T>
           <T role="note" style={{ marginTop: 8 }}>查询附近天气时，坐标会取整到约 1 公里。</T>
@@ -57,7 +58,6 @@ export default function PermissionPage() {
         </View>
       </ScrollView>
       <StatusBarVeil />
-      <FloatingToolbar width={width} back={() => router.back()} actions={[]} respectHorizontalInsets />
       <GlassActionBar>
         <PrimaryButton label={busy ? '正在获取位置' : '允许并定位'} icon="pin" onPress={() => { if (!busy) void locate(); }} />
         <TextButton label="手动选择城市" onPress={() => router.replace('/cities')} />

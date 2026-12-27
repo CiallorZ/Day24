@@ -1,12 +1,13 @@
-import { ScrollView, View } from 'react-native';
+import { Alert, Linking, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layout } from '@/design/tokens';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { Atmosphere } from '@/components/Atmosphere';
 import { StatusBarVeil } from '@/components/Immersive';
-import { FloatingToolbar, toolbarContentTop } from '@/components/chrome';
-import { Panel, Row, T } from '@/components/primitives';
+import { Toolbar } from '@/components/chrome';
+import { Panel, Row, SectionLabel, T } from '@/components/primitives';
+import { SourceAttribution } from '@/components/SourceAttribution';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
 import { provider } from '@/data/providers';
@@ -18,6 +19,21 @@ import { BottomSafeVeil } from '@/components/Immersive';
 
 const precisionLabels = { street: '街道级', district: '区县级', grid: '网格级' };
 const confidenceLabels = { high: '高', medium: '中等', review: '待复核', 'single-source': '单一来源', fallback: '备用来源' };
+const sourceRoles = {
+  caiyun: '实况、短时降水与生活指数',
+  qweather: '实况、预报、空气质量与预警',
+  'open-meteo': '全球天气预报',
+  'met-norway': '全球天气预报',
+  cams: '空气质量与紫外线',
+  nws: '美国部分地区的观测、预报与预警',
+};
+const unavailableReasons = {
+  'out-of-coverage': '暂未覆盖此地',
+  'not-configured': '服务尚未开通',
+  'request-failed': '未能获取数据',
+  partial: '部分数据缺失',
+};
+const sourceStatus = { used: '主要', fallback: '补充', unavailable: '不可用' };
 const diagnosticStageLabels: Record<BffDiagnosticStage, string> = {
   fetch: '网络请求',
   http: 'HTTP 响应',
@@ -26,13 +42,28 @@ const diagnosticStageLabels: Record<BffDiagnosticStage, string> = {
   ok: '已返回',
 };
 
+function sourceLink(name: string, url: string) {
+  if (!url.startsWith('https://')) return undefined;
+  return () => {
+    void Linking.openURL(url).catch((error) => {
+      console.warn('无法打开数据来源', name, error);
+      Alert.alert('无法打开链接', '请稍后再试。');
+    });
+  };
+}
+
 export default function DebugPage() {
   const insets = useSafeAreaInsets();
   const { readingWidth: width } = useAdaptiveLayout();
   const router = useRouter();
   const now = useNow();
   const { place, hour12 } = useSettings();
-  const { data, dataUpdatedAt, error, isFetching } = useScreen();
+  const { data, dataUpdatedAt, error, isFetching, fromSnapshot } = useScreen();
+  const sources = data?.insights?.sources;
+  const isExample = provider.id === 'mock';
+  const attribution = data?.attribution;
+  const attributionLink = attribution && !sources?.length ? sourceLink(attribution.text, attribution.url) : undefined;
+  const refreshStatus = isFetching ? '刷新中' : fromSnapshot ? '使用缓存' : error ? '失败' : data ? '已完成' : '尚未刷新';
   const fusion = data?.insights?.fusion;
   const station = fusion?.temperatureObservation;
   const freshness = data ? dataFreshness(data.updatedAt, now, data.place.tz, hour12) : null;
@@ -43,71 +74,105 @@ export default function DebugPage() {
       <Atmosphere variant="quiet" />
       <ScrollView
         style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top), paddingBottom: insets.bottom + 40 }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}><T role="largeTitle">数据说明</T><T role="note" style={{ marginTop: 4 }}>查看天气何时更新，以及各来源的观测结果是否一致。</T></View>
+        <Toolbar back={() => router.back()} actions={[]} />
+        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
+          <T role="largeTitle">数据说明</T>
+          <T role="note" style={{ marginTop: 4 }}>{place.name}</T>
+        </View>
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18, gap: layout.panelGap }}>
-          <Panel variant="list" padded={false}>
-            <Row first title="数据源" value={provider.id === 'mock' ? '本地示例' : '在线天气服务'} />
-            <Row title="位置（取整）" value={`${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`} />
-            <Row title="城市时区" value={place.tz} />
-            <Row title="请求状态" value={isFetching ? '刷新中' : error ? '失败' : '正常'} />
-            <Row title="本地查询时间" value={dataUpdatedAt ? formatClock(new Date(dataUpdatedAt), deviceTimeZone(), hour12) : '尚无'} />
-          </Panel>
+          <View style={{ gap: 6 }}>
+            <SectionLabel>数据来源</SectionLabel>
+            {!isExample && sources?.length ? (
+              <Panel variant="list" padded={false}>
+                {sources.map((source, index) => {
+                  const onPress = sourceLink(source.name, source.url);
+                  const detail = source.status === 'unavailable'
+                    ? source.reason ? unavailableReasons[source.reason] : source.detail
+                    : source.detail ?? sourceRoles[source.id];
+                  return (
+                    <Row
+                      key={source.id}
+                      first={index === 0}
+                      title={source.name}
+                      sub={detail === sourceStatus[source.status] ? undefined : detail}
+                      value={sourceStatus[source.status]}
+                      chevron={!!onPress}
+                      onPress={onPress}
+                    />
+                  );
+                })}
+              </Panel>
+            ) : !isExample && attribution?.text ? (
+              <Panel variant="list" padded={false}>
+                <Row first title={attribution.text} chevron={!!attributionLink} onPress={attributionLink} />
+              </Panel>
+            ) : null}
+            {isExample ? (
+              <T role="note">本地示例，仅用于预览天气动效。</T>
+            ) : (
+              <SourceAttribution data={data} />
+            )}
+          </View>
           <Panel variant="list" padded={false}>
             <Row
               first
-              title="最近请求阶段"
-              value={diagnostic ? diagnosticStageLabels[diagnostic.stage] : '尚无'}
-              sub={diagnostic ? `${diagnostic.host}${diagnostic.path}` : '尚未发出天气请求'}
+              title="天气更新（当地时间）"
+              sub={data ? formatDateTime(data.updatedAt, data.place.tz, hour12) : '尚无'}
+              value={freshness ? (freshness.ageMinutes ? `${freshness.ageMinutes} 分钟前` : '刚刚') : undefined}
             />
-            <Row title="耗时 / 尝试序号" value={diagnostic ? `${diagnostic.elapsedMs} ms · ${diagnostic.attempt}/${diagnostic.totalAttempts}` : '尚无'} />
-            <Row
-              title="超时 / 调用方取消"
-              value={diagnostic ? diagnostic.timedOut ? '超时' : diagnostic.callerAborted ? '已取消' : '否' : '尚无'}
-            />
-            <Row title="原始错误类型" value={diagnostic ? diagnostic.errorType ?? '无错误' : '尚无'} />
-            {diagnostic?.status !== undefined ? <Row title="HTTP 状态码" value={String(diagnostic.status)} /> : null}
-            {diagnostic?.errorMessage ? <Row title="错误摘要" sub={diagnostic.errorMessage} /> : null}
-            {diagnostic?.issues?.length ? (
-              <Row
-                title="校验问题（最多 3 项）"
-                sub={diagnostic.issues.map((issue) => `${issue.path} · ${issue.code} · ${issue.message}`).join('\n')}
-              />
+            <Row title="上次查询（设备时间）" value={dataUpdatedAt ? formatClock(new Date(dataUpdatedAt), deviceTimeZone(), hour12) : '尚无'} />
+            {!isExample ? <Row title="刷新状态" value={refreshStatus} /> : null}
+          </Panel>
+          <Panel variant="list" padded={false}>
+            <Row first title="取整坐标" sub={`${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`} />
+            <Row title="城市时区" sub={place.tz} />
+            <Row title="空间精度" value={data?.precision ? precisionLabels[data.precision.grade] : '未提供'} />
+            {data?.precision ? (
+              <>
+                <Row title="温度可能偏差" value={`±${data.precision.sigmaC.toFixed(1)}℃`} />
+                <Row title="地形修正" value={data.precision.corrected ? '已应用' : '未应用'} />
+              </>
             ) : null}
           </Panel>
-          <Panel variant="list" padded={false}>
-            <Row first title="城市当地更新时间" sub={data ? formatDateTime(data.updatedAt, data.place.tz, hour12) : '尚无'} />
-            <Row title="距上次更新" value={freshness ? `${freshness.ageMinutes} 分钟` : '尚无'} />
-            <Row title="空间精度" value={data?.precision ? precisionLabels[data.precision.grade] : '未提供'} />
-            <Row title="温度可能偏差" value={data?.precision ? `±${data.precision.sigmaC.toFixed(1)}℃` : '未提供'} />
-            <Row title="地形修正" value={data?.precision ? (data.precision.corrected ? '已应用' : '未应用') : '未提供'} />
-          </Panel>
-          <Panel variant="list" padded={false}>
-            <Row first title="多来源一致性" value={fusion ? confidenceLabels[fusion.confidence] : '未提供'} />
+          {fusion ? <Panel variant="list" padded={false}>
+            <Row first title="多来源一致性" value={confidenceLabels[fusion.confidence]} />
             {station && data ? <Row title="附近温度观测"
               value={station.distanceKm + ' km'}
               sub={(station.source === 'metar' ? '机场观测' : 'NOAA NWS') + ' · ' + formatDateTime(station.observedAt, data.place.tz, hour12)}
             /> : null}
-            <Row title="来源间温差" value={data?.insights?.fusion?.temperatureSpreadC != null ? `${data.insights.fusion.temperatureSpreadC.toFixed(1)}℃` : '未提供'} />
-            <Row title="实况温度样本数" value={fusion?.sourceCount?.toString() ?? '未提供'} />
-            <Row title="排除的实况读数" value={fusion?.rejectedCount?.toString() ?? '未提供'} />
-          </Panel>
-          {data?.insights?.sources?.length ? <Panel variant="list" padded={false}>
-            {data.insights.sources.map((source, index) => <Row
-              key={source.id}
-              first={index === 0}
-              title={source.name}
-              sub={source.detail ?? (source.status === 'unavailable' ? '不可用' : source.status === 'used' ? '提供主要天气数据' : '参与补充与交叉校验')}
-              value={source.status === 'unavailable' ? '不可用' : source.status === 'used' ? '主来源' : '已接入'}
-            />)}
+            <Row title="来源间温差" value={fusion.temperatureSpreadC != null ? `${fusion.temperatureSpreadC.toFixed(1)}℃` : '未提供'} />
+            <Row title="实况温度样本数" value={fusion.sourceCount?.toString() ?? '未提供'} />
+            <Row title="排除的实况读数" value={fusion.rejectedCount?.toString() ?? '未提供'} />
           </Panel> : null}
-          <T role="note">空间精度表示预报覆盖的地理范围。多来源一致性反映不同来源之间的差异。请求诊断仅保留阶段、域名、路径模板与截断后的错误摘要，不记录查询词、城市名或坐标。</T>
+          <T role="note">空间精度表示预报覆盖的范围。受地形和观测站距离影响，实况可能与所在街区有差异。</T>
+          {diagnostic ? <Panel variant="list" padded={false}>
+            <Row
+              first
+              title="最近请求"
+              value={diagnosticStageLabels[diagnostic.stage]}
+              sub={`${diagnostic.host}${diagnostic.path}`}
+            />
+            <Row title="耗时 / 请求次数" value={`${diagnostic.elapsedMs} ms · ${diagnostic.attempt}/${diagnostic.totalAttempts}`} />
+            {diagnostic.timedOut || diagnostic.callerAborted ? (
+              <Row title="中断原因" value={diagnostic.timedOut ? '超时' : '已取消'} />
+            ) : null}
+            {diagnostic.errorType ? <Row title="错误类型" value={diagnostic.errorType} /> : null}
+            {diagnostic.status !== undefined ? <Row title="HTTP 状态码" value={String(diagnostic.status)} /> : null}
+            {diagnostic.errorMessage ? <Row title="错误摘要" sub={diagnostic.errorMessage} /> : null}
+            {diagnostic.issues?.length ? (
+              <Row
+                title="校验问题"
+                sub={diagnostic.issues.map((issue) => `${issue.path} · ${issue.code} · ${issue.message}`).join('\n')}
+              />
+            ) : null}
+          </Panel> : null}
+          {diagnostic ? <T role="note">请求诊断不记录搜索词、城市名或坐标。</T> : null}
         </View>
       </ScrollView>
       <StatusBarVeil />
-      <FloatingToolbar width={width} back={() => router.back()} actions={[]} respectHorizontalInsets />
       <BottomSafeVeil />
     </View>
   );

@@ -1,12 +1,11 @@
 import type { ScreenBundle } from '@day24/contract';
 import { formatPercent, formatPrecipRate, formatTemp, formatVisibility, formatWind, formatWindFull } from '../../lib/format';
 
-export type WeatherDetailKind = 'minutely' | 'air' | 'life' | 'facts';
+export type WeatherDetailKind = 'air' | 'life' | 'facts';
 export type WeatherFact = { label: string; value: string };
 
 export function weatherDetailItems(data: ScreenBundle): WeatherDetailKind[] {
   return [
-    data.insights?.minutely ? 'minutely' : null,
     data.air ? 'air' : null,
     'life',
     'facts',
@@ -46,19 +45,39 @@ export function lifeTiles(data: ScreenBundle) {
   const temp = data.units === 'imperial' ? (current.feelsLike - 32) / 1.8 : current.feelsLike;
   const wind = current.wind.speed * (data.units === 'imperial' ? 1.609344 : 1);
   const next = hours.slice(0, 6);
-  const wet = imminentRain(data) || (current.precip.mmPerHour ?? 0) > 0 || ['rain', 'drizzle', 'snow', 'sleet', 'thunder'].includes(current.condition) || next.some(h => (h.pop ?? 0) >= 0.4 || (h.precipMm ?? 0) >= 0.2);
+  const wet = imminentRain(data) || (current.precip.mmPerHour ?? 0) > 0 || ['rain', 'heavyRain', 'drizzle', 'snow', 'heavySnow', 'sleet', 'thunder'].includes(current.condition) || next.some(h => (h.pop ?? 0) >= 0.4 || (h.precipMm ?? 0) >= 0.2);
   const dry = !wet && next.length === 6 && next.every(h => h.pop !== undefined && h.pop < 0.2);
   const uv = current.uvIndex;
   const indoor = wet || wind >= 39 || temp >= 32 || temp < 0 || (data.air?.aqi ?? 0) > 100;
   return [
-    ['layers', '穿衣', /严寒|极冷|寒冷/.test(dress) || temp < 8 ? '宜穿厚外套' : temp < 19 ? '带件薄外套' : '穿轻便衣物'],
+    ['shirt', '穿衣', /严寒|极冷|寒冷/.test(dress) || temp < 8 ? '宜穿厚外套' : temp < 19 ? '带件薄外套' : '穿轻便衣物'],
     ['uv', '防晒', uv === undefined ? '指数暂缺' : uv >= 3 ? '注意防晒' : '紫外线弱'],
-    ['air', '运动', indoor ? '宜室内运动' : '可适量活动'],
-    ['drop', '洗车', wet || /不宜|不适宜/.test(wash) ? '暂缓洗车' : /适宜/.test(wash) ? '适宜洗车' : '留意雨情'],
+    ['activity', '运动', indoor ? '宜室内运动' : '可适量活动'],
+    ['car', '洗车', wet || /不宜|不适宜/.test(wash) ? '暂缓洗车' : /适宜/.test(wash) ? '适宜洗车' : '留意雨情'],
     ['umbrella', '雨具', wet ? '记得带伞' : dry ? '可不带伞' : '关注降雨'],
     ['thermometer', '感冒', /不易|少发/.test(cold) ? '不易感冒' : /易发/.test(cold) ? '较易感冒' : '注意温差'],
     ['wind', '出行', wind >= 39 ? '注意强风' : wet ? '小心路滑' : '留意路况'],
-    ['sun', '晾晒', wet || wind >= 39 ? '宜室内晾晒' : dry ? '可户外晾晒' : '留意雨情'],
+    ['hanger', '晾晒', wet || wind >= 39 ? '宜室内晾晒' : dry ? '可户外晾晒' : '留意雨情'],
     ['humidity', '舒适度', current.humidity === undefined ? '湿度暂缺' : current.humidity < 0.3 ? '室内加湿' : current.humidity > 0.8 ? '注意防潮' : '湿度适中'],
   ] as const;
+}
+
+/** 出行只看尚未过去的三小时，缺测不视为零降水。 */
+export function travelOutlook(data: ScreenBundle, now: Date) {
+  const hours = data.hours.filter(hour => {
+    const delta = Date.parse(hour.at) - now.getTime();
+    return delta >= 0 && delta <= 3 * 3600_000;
+  }).slice(0, 3);
+  const { current } = data;
+  const wet = imminentRain(data) || (current.precip.mmPerHour ?? 0) >= 0.2
+    || hours.some(h => (h.pop ?? 0) >= 0.4 || (h.precipMm ?? 0) >= 0.2);
+  const conditions = [current.condition, ...hours.map(h => h.condition)];
+  const title = conditions.includes('thunder') ? '有雷雨，尽量避开露天路段'
+    : conditions.some(c => c === 'snow' || c === 'heavySnow' || c === 'sleet') ? '有雨雪，出行留足时间'
+    : current.wind.scale >= 6 ? '风力较强，尽量少骑行'
+    : wet || conditions.some(c => c === 'rain' || c === 'drizzle' || c === 'heavyRain') ? '出门带伞，留意路滑'
+    : (current.uvIndex ?? 0) >= 6 ? '阳光强，出门做好遮挡'
+    : hours.length === 3 && hours.every(h => h.pop !== undefined && h.pop < 0.2) ? '未来三小时降水可能性小'
+    : '出门前留意天气变化';
+  return { hours, title };
 }

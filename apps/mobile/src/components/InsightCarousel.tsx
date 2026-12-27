@@ -88,9 +88,9 @@ export function InsightCarousel({ items, onAction }: { items: SmartInsight[]; on
   return (
     <View>
       <GestureDetector gesture={swipe}><Animated.View style={style}>
-        <SingleRowPanel icon={icon} title={active.title} sub={`${active.eyebrow} · ${active.detail}`} onPress={() => { resumeAt.current = Date.now() + 12000; onAction(active); }} />
+        <SingleRowPanel icon={icon} title={active.title} sub={active.detail} onPress={() => { resumeAt.current = Date.now() + 12000; onAction(active); }} />
       </Animated.View></GestureDetector>
-      <View accessibilityLabel={`${active.eyebrow}，第 ${activeIndex + 1} 张，共 ${items.length} 张`} style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 8 }}>
+      {items.length > 1 && <View accessibilityLabel={`${active.eyebrow}，第 ${activeIndex + 1} 张，共 ${items.length} 张`} style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 8 }}>
         {items.map((item, itemIndex) => (
           <CarouselDot
             key={item.id}
@@ -99,7 +99,7 @@ export function InsightCarousel({ items, onAction }: { items: SmartInsight[]; on
             onPress={() => select(itemIndex)}
           />
         ))}
-      </View>
+      </View>}
     </View>
   );
 }

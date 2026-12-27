@@ -21,8 +21,8 @@ test('response/damping 换成 Reanimated 弹簧物理量', () => {
 
 test('按压缩放是放大而不是缩小', () => {
   expect(pressScaleForSize(44)).toBeGreaterThan(1);
-  expect(pressGrowthPx(44)).toBe(12);
-  expect(pressGrowthPx(120)).toBe(4);
+  expect(pressGrowthPx(44)).toBeCloseTo(3.52);
+  expect(pressGrowthPx(120)).toBe(6);
 });
 
 test('指尖高光半径按短边收敛', () => {
@@ -48,4 +48,11 @@ test('非有限尺寸与位移被收敛，弹簧仍可在 worklet 侧调用', ()
   expect(Number.isFinite(rubberBand(Number.POSITIVE_INFINITY))).toBe(true);
   expect(pressScaleForSize(Number.NaN)).toBeGreaterThan(1);
   expect(lgSpring('lensMove').stiffness).toBeGreaterThan(0);
+});
+
+test('跟手位移从按下位置计算，大胶囊内滑动不移动整个按钮', () => {
+  expect(leanTowardFinger(40, 160, 60)).toBe(0);
+  expect(leanTowardFinger(-70, 160, 60)).toBeLessThan(0);
+  expect(leanTowardFinger(1000, 44)).toBeLessThan(11);
+  expect(lgSpring('lensMove').stiffness).toBeCloseTo(196, 0);
 });

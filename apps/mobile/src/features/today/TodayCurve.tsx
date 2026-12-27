@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Curve } from '@/components/charts';
-import { PanelHead } from '@/components/primitives';
 import { useTheme } from '@/design/theme';
 import { font } from '@/design/typography';
 import { formatClock } from '@/lib/format';
@@ -16,11 +15,10 @@ type Props = {
   width: number;
   height: number;
   nowIndex: number;
-  summary?: string;
   accessibilityLabel: string;
 };
 
-export function TodayCurve({ hours, values, timezone, hour12, fontScale, width, height, nowIndex, summary, accessibilityLabel }: Props) {
+export function TodayCurve({ hours, values, timezone, hour12, fontScale, width, height, nowIndex, accessibilityLabel }: Props) {
   const { c } = useTheme();
   const [selected, select] = useState<number | null>(null);
   const clocks = useMemo(() => hours.map(hour => formatClock(hour.at, timezone, hour12)), [hours, timezone, hour12]);
@@ -33,7 +31,6 @@ export function TodayCurve({ hours, values, timezone, hour12, fontScale, width, 
 
   return (
     <>
-      <PanelHead title="今日气温" summary={reading ?? summary} />
       <View accessible accessibilityRole="adjustable" accessibilityLabel={accessibilityLabel}
         accessibilityHint="上下轻扫逐小时查看，激活返回当前气温"
         accessibilityValue={{ text: reading ?? '现在' }}
@@ -51,6 +48,8 @@ export function TodayCurve({ hours, values, timezone, hour12, fontScale, width, 
       >
         <View pointerEvents="none">
           <Curve values={values} width={width} height={height} nowIndex={nowIndex} />
+          {reading && <Text style={[font('caption'), { position: 'absolute', top: 0, zIndex: 1, color: c.ink, backgroundColor: c.canvas, paddingHorizontal: 6,
+            ...(index! > last / 2 ? { left: 0 } : { right: 0 }) }]}>{reading}</Text>}
           {index !== null && <View style={{ position: 'absolute', top: 4, height: height - 12, left: x(index), width: 1, backgroundColor: c.tint }} />}
           {ticks.length > 0 && <View style={{ height: 19 * Math.max(1, fontScale) }}>
             {ticks.map(i => {

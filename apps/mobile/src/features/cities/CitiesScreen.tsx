@@ -2,6 +2,9 @@
  * 城市（透明模态玻璃面板）
  * 搜索框 → 已添加城市 → 搜索结果。列表行复用 Row，不做另一套视觉。
  */
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { confirmSlideProgress } from '@/lib/glassGesture';
+import { lgSpring } from '@/lib/liquidGlassMotion';
 import { useMotionPreference } from '@/lib/useMotionPreference';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import {
@@ -26,6 +29,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
+  withSpring,
 } from 'react-native-reanimated';
 import type { Place } from '@day24/contract';
 import { layout, motion, radius } from '@/design/tokens';
@@ -45,6 +49,46 @@ import { withAlpha } from '@/lib/color';
 import { canBlurChrome, chromeBlurRadius } from '@/lib/deviceTier';
 import { boundedSheetWidth } from '@/lib/adaptiveLayout';
 
+function RemoveSlider({ name, confirm }: { name: string; confirm: () => void }) {
+  const { c } = useTheme();
+  const reduced = useMotionPreference();
+  const thumb = layout.controlMinTarget;
+  const track = useSharedValue(0);
+  const origin = useSharedValue(0);
+  const progress = useSharedValue(0);
+  const position = useAnimatedStyle(() => ({
+    transform: [{ translateX: Math.max(0, track.value - thumb) * progress.value }],
+  }));
+  const fade = useAnimatedStyle(() => ({ opacity: 1 - progress.value }));
+  const slide = Gesture.Pan().activeOffsetX(6).failOffsetY([-10, 10])
+    .onBegin(event => { origin.value = event.x; })
+    .onUpdate(event => {
+      progress.value = confirmSlideProgress(origin.value, event.translationX, track.value, thumb);
+    })
+    .onEnd(() => { if (progress.value >= 0.94) runOnJS(confirm)(); })
+    .onFinalize(() => { progress.value = reduced ? 0 : withSpring(0, lgSpring('lensMove')); });
+  return (
+    <GestureDetector gesture={slide}>
+      <View accessible accessibilityRole="button" accessibilityLabel={'确认移除' + name}
+        accessibilityActions={[{ name: 'activate' }]}
+        onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'activate') confirm(); }}
+        onKeyDown={event => { if (event.nativeEvent.key === 'Enter') confirm(); }}
+        onLayout={e => { track.value = e.nativeEvent.layout.width; }}
+        style={{ flex: 1, minHeight: thumb, justifyContent: 'center', backgroundColor: c.lgTrack, borderRadius: radius.capsule }}>
+        <Animated.View style={[{ marginLeft: thumb }, fade]}>
+          <T role="callout" color={c.ink} style={{ textAlign: 'center' }}>向右滑动移除</T>
+        </Animated.View>
+        <Animated.View style={[{ position: 'absolute', left: 0 }, position]}>
+          <GlassSurface tone="control" material="regular"
+            style={{ width: thumb, height: thumb, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="chevron" size={18} color={c.alertRed} />
+          </GlassSurface>
+        </Animated.View>
+      </View>
+    </GestureDetector>
+  );
+}
+
 export function CitiesScreen() {
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
@@ -54,6 +98,7 @@ export function CitiesScreen() {
   const reduceTransparency = useReduceTransparency();
   const sceneTarget = useSceneCaptureTarget();
   const { places, place, addPlace, setPlace, removePlace, movePlace } = useSettings();
+  const [removing, setRemoving] = useState<string>();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [message, setMessage] = useState('');
@@ -192,7 +237,13 @@ export function CitiesScreen() {
             style={[styles.panel, { maxHeight: panelMaxHeight }]}
             containerStyle={{ width: '100%', maxHeight: panelMaxHeight }}
           >
-            <View style={styles.fixedToolbar}>
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={{ paddingTop: 2, paddingBottom: layout.panelPadY + 8 }}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              showsVerticalScrollIndicator={false}
+            >
               <Toolbar
                 back={close}
                 actions={[
@@ -200,15 +251,6 @@ export function CitiesScreen() {
                   { icon: 'settings', label: '设置', onPress: () => router.push('/settings') },
                 ]}
               />
-            </View>
-
-            <ScrollView
-              style={styles.scroll}
-              contentContainerStyle={{ paddingTop: 18, paddingBottom: layout.panelPadY + 8 }}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              showsVerticalScrollIndicator={false}
-            >
               <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 18 }}>
                 <T role="largeTitle">城市</T>
                 <T role="note" style={{ marginTop: 4 }}>
@@ -219,7 +261,7 @@ export function CitiesScreen() {
               <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 14 }}>
                 <GlassSurface
                   tone="control"
-                  material="clear"
+                  material="regular"
                   shapeRadius={radius.capsule}
                   style={[
                     styles.search,
@@ -232,7 +274,7 @@ export function CitiesScreen() {
                   <Icon name="search" size={18} color={searchFocused ? c.tint : c.ink2} />
                   <TextInput
                     value={query}
-                    onChangeText={setQuery}
+                    onChangeText={text => { setRemoving(undefined); setQuery(text); }}
                     onFocus={() => setSearchFocused(true)}
                     onBlur={() => setSearchFocused(false)}
                     placeholder="搜索城市或地区"
@@ -274,7 +316,15 @@ export function CitiesScreen() {
                         }}
                       />
                       {!searching && places.length > 1 ? (
-                        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 18, paddingBottom: 8, gap: 12 }}>
+                        <View style={{ paddingHorizontal: layout.panelPadX, paddingBottom: 8 }}>
+                          {removing === p.id ? (
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                              <RemoveSlider name={p.name} confirm={() => { setRemoving(undefined); removePlace(p.id); }} />
+                              <TextButton label="取消" onPress={() => setRemoving(undefined)} />
+                            </View>
+                          ) : (
+                          <GlassSurface tone="control" containerStyle={{ alignSelf: 'flex-end' }}
+                            style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 4 }}>
                           <TextButton
                             label="上移"
                             onPress={() => movePlace(p.id, -1)}
@@ -289,9 +339,10 @@ export function CitiesScreen() {
                           />
                           <TextButton
                             label="移除"
-                            onPress={() => removePlace(p.id)}
+                            onPress={() => setRemoving(p.id)}
                             accessibilityLabel={`从常用城市中移除 ${p.name}`}
                           />
+                          </GlassSurface>)}
                         </View>
                       ) : null}
                     </View>
@@ -306,7 +357,7 @@ export function CitiesScreen() {
                       first
                       icon="settings"
                       title="设置与提醒"
-                      sub="外观、单位、提醒与数据来源"
+                      sub="外观、单位与提醒"
                       chevron
                       onPress={() => router.push('/settings')}
                     />
@@ -334,10 +385,6 @@ const styles = StyleSheet.create({
   },
   scroll: {
     flexShrink: 1,
-  },
-  fixedToolbar: {
-    flexShrink: 0,
-    paddingBottom: 2,
   },
   search: {
     minHeight: 48,

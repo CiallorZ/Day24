@@ -55,9 +55,8 @@ export function lgSpring(kind: 'held' | 'heldLarge' | 'release' | 'releaseLarge'
 }
 
 export function pressGrowthPx(shorterSide: number): number {
-  if (shorterSide <= 48) return motion.lgPressGrowSmall;
-  if (shorterSide <= 88) return (motion.lgPressGrowSmall + motion.lgPressGrowLarge) / 2;
-  return motion.lgPressGrowLarge;
+  // Liquid Glass UI 的按压增幅与短边成比例，大按钮只增长到上限。
+  return Math.min(motion.lgPressGrowthLimit, positiveSize(shorterSide) * motion.lgPressGrowthRatio);
 }
 
 export function pressScaleForSize(shorterSide: number): number {
@@ -92,7 +91,13 @@ export function rubberBand(value: number, limit = layout.lgOverdrag): number {
   return sign * (cap + (cap * extra) / (cap + extra));
 }
 
-export function leanTowardFinger(translation: number, limit = layout.lgOverdrag): number {
+// 按 Liquid Glass UI 的 PULL 模型，小按钮跟随起点，大按钮越过边缘才跟随。
+export function leanTowardFinger(translation: number, length = 44, origin = 0, axis = length): number {
   'worklet';
-  return clampOverdrag(finiteOr(translation, 0) * 0.18, limit);
+  const delta = finiteOr(translation, 0);
+  const small = length <= 72;
+  const reach = small ? 4 + 0.15 * length : Math.min(10, 3 + 0.04 * length);
+  const outside = Math.min(0, origin + delta) + Math.max(0, origin + delta - axis);
+  const pull = small ? delta : outside;
+  return reach * pull / (Math.abs(pull) + reach / 0.55);
 }

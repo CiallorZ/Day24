@@ -1,5 +1,15 @@
 import type { LifeIndex } from '@day24/contract';
 
+/** 九格省略可见分类，读屏时补全短语里没有的分类。 */
+export function lifeTileCopy(label: string, advice: string) {
+  let text = advice;
+  if (label === '洗车' && advice === '留意雨情') text = '洗车看雨情';
+  if (label === '晾晒' && advice === '留意雨情') text = '晾晒防雨';
+  if (label === '防晒' && advice === '指数暂缺') text = '紫外线暂缺';
+  if (label === '运动' && advice === '可适量活动') text = '适量运动';
+  return { text, accessibilityLabel: text.includes(label) ? text : `${label}，${text}` };
+}
+
 const includesAny = (value: string, words: readonly string[]) => words.some((word) => value.includes(word));
 
 /**

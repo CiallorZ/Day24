@@ -7,8 +7,7 @@ import { useAdaptiveLayout } from '@/design/adaptive';
 import { Panel, Row, T } from '@/components/primitives';
 import { Atmosphere } from '@/components/Atmosphere';
 import { StatusBarVeil } from '@/components/Immersive';
-import { FloatingToolbar, toolbarContentTop } from '@/components/chrome';
-import { provider } from '@/data/providers';
+import { Toolbar } from '@/components/chrome';
 import { BottomSafeVeil } from '@/components/Immersive';
 
 export type LegalPage = 'about' | 'privacy' | 'licenses' | 'terms';
@@ -16,13 +15,8 @@ export type LegalPage = 'about' | 'privacy' | 'licenses' | 'terms';
 const pages: Record<LegalPage, { title: string; subtitle: string; sections: Array<{ title: string; body: string }> }> = {
   about: {
     title: '关于廿四时',
-    subtitle: '查看当地实况、逐时变化和未来七天的天气。',
-    sections: [
-      { title: '实况与预报', body: '彩云天气 · 实况、短时降水与生活指数\n和风天气 · 实况、预报、空气质量与预警\nOpen-Meteo、MET Norway · 全球预报' },
-      { title: '空气与环境', body: 'Copernicus CAMS 提供空气质量与紫外线数据。城市搜索使用 GeoNames 地名数据。' },
-      { title: '天气预警', body: '美国覆盖地区的观测、预报和预警来自 NOAA NWS。各地预警以当地气象主管部门发布的原文为准。' },
-      { title: '位置与精度', body: '预报反映附近区域的天气。受观测站距离和预报网格影响，同一街区的实际天气也可能不同。' },
-    ],
+    subtitle: '查看当地实况、逐时预报和未来七天天气。',
+    sections: [],
   },
   privacy: {
     title: '隐私政策',
@@ -41,10 +35,11 @@ const pages: Record<LegalPage, { title: string; subtitle: string; sections: Arra
     title: '开源许可',
     subtitle: '主要依赖与署名',
     sections: [
+      { title: 'Liquid Glass UI', body: "MIT License\n\nCopyright (c) 2026 Bilal Abdullah Gürşen\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE." },
       { title: '应用框架', body: 'Expo、React、React Native、Expo Router、React Native Safe Area Context 与 Gesture Handler。各自遵循仓库中的开源许可证。' },
       { title: '图形与状态', body: 'React Native Skia、React Native SVG、Reanimated、Worklets、TanStack Query、Zustand 与 Zod。' },
       { title: '中文转换', body: '城市地名简繁转换字符映射改编自 chinese-s2t 1.0.0（ISC License），Copyright (c) 2017 @foru17。' },
-      { title: '数据与地理资料', body: '彩云天气遵循其服务条款。Open-Meteo 与 MET Norway 数据按 CC BY 4.0 署名并经聚合层加权、去重与单位转换。CAMS 数据由 Copernicus 提供。NOAA NWS 数据为美国政府开放数据。商业发布前需确认 Open-Meteo 商业许可。' },
+      { title: '数据与地理资料', body: '彩云天气、和风天气分别遵循各自的服务条款。Open-Meteo 与 MET Norway 数据按 CC BY 4.0 署名并经聚合层加权、去重与单位转换。CAMS 数据由 Copernicus 提供。NOAA NWS 数据为美国政府开放数据。城市搜索使用 GeoNames 地名数据。商业发布前需确认 Open-Meteo 商业许可。' },
       { title: '完整许可证', body: '当前预览构建尚未随包提供完整第三方许可证清单；可在项目源码与各依赖包中查阅对应 LICENSE 文件。正式商业发布前需补齐完整清单并完成法务确认。' },
     ],
   },
@@ -67,17 +62,16 @@ export function LegalScreen({ page }: { page: LegalPage }) {
   const router = useRouter();
   const content = pages[page];
   const version = Constants.expoConfig?.version ?? '—';
-  const build = Constants.expoConfig?.android?.versionCode ?? Constants.expoConfig?.ios?.buildNumber;
-  const versionLabel = build === undefined ? version : `${version} (${build})`;
 
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" />
       <ScrollView
         style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top), paddingBottom: insets.bottom + 40 }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
         showsVerticalScrollIndicator={false}
       >
+        <Toolbar back={() => router.back()} actions={[]} />
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="largeTitle">{content.title}</T>
           <T role="note" style={{ marginTop: 4 }}>{content.subtitle}</T>
@@ -85,8 +79,9 @@ export function LegalScreen({ page }: { page: LegalPage }) {
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18, gap: layout.panelGap }}>
           {page === 'about' ? (
             <Panel variant="list" padded={false}>
-              <Row first icon="info" title="版本" value={versionLabel} />
-              <Row icon="cloud" title="当前数据模式" value={provider.id === 'mock' ? '本地示例' : '天气服务'} />
+              <Row first icon="info" title="版本" value={version} />
+              <Row icon="layers" title="数据说明" chevron onPress={() => router.push('/debug')} />
+              <Row icon="book" title="开源许可" chevron onPress={() => router.push('/licenses')} />
             </Panel>
           ) : null}
           {content.sections.map((section) => (
@@ -98,7 +93,6 @@ export function LegalScreen({ page }: { page: LegalPage }) {
         </View>
       </ScrollView>
       <StatusBarVeil />
-      <FloatingToolbar width={width} back={() => router.back()} actions={[]} respectHorizontalInsets />
       <BottomSafeVeil />
     </View>
   );

@@ -10,7 +10,7 @@ import { weatherErrorDetail } from '@/lib/weatherErrorCopy';
 import { getBffDiagnosticForError } from '@/data/providers/bff';
 import { T } from './primitives';
 import { Atmosphere } from './Atmosphere';
-import { FloatingToolbar, PrimaryButton, toolbarContentTop } from './chrome';
+import { Toolbar, PrimaryButton } from './chrome';
 import { StatusBarVeil } from './Immersive';
 
 export function WeatherErrorState({ city, error, onCityPress, onRetry }: {
@@ -25,19 +25,18 @@ export function WeatherErrorState({ city, error, onCityPress, onRetry }: {
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" />
-      <View style={{ flex: 1, width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top) }}>
+      <View style={{ flex: 1, width, alignSelf: 'center' }}>
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{
             flexGrow: 1,
-            justifyContent: 'center',
-            paddingHorizontal: layout.pageMarginHero,
-            paddingTop: 24,
+            paddingTop: insets.top,
             paddingBottom: 32 + insets.bottom,
           }}
           showsVerticalScrollIndicator={false}
         >
-          <View style={{ width: '100%', maxWidth: 360, alignSelf: 'center', alignItems: 'center' }}>
+          <Toolbar city={city} onCityPress={onCityPress} actions={[]} />
+          <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: layout.pageMarginHero, width: '100%', maxWidth: 360, alignSelf: 'center', alignItems: 'center' }}>
             <T role="statement" style={{ textAlign: 'center' }}>暂时无法加载天气</T>
             <T role="note" style={{ marginTop: 8, textAlign: 'center' }}>{detail}</T>
             <View style={{ width: '100%', marginTop: 24 }}>
@@ -47,7 +46,6 @@ export function WeatherErrorState({ city, error, onCityPress, onRetry }: {
         </ScrollView>
       </View>
       <StatusBarVeil />
-      <FloatingToolbar width={width} city={city} onCityPress={onCityPress} actions={[]} />
     </View>
   );
 }

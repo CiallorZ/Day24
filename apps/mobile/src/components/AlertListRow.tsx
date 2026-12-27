@@ -6,7 +6,7 @@ import { layout, radius, stroke } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { Icon } from '@/design/icons';
 import { alertLevelText } from '@/lib/alertGuidance';
-import { alertShortTitle, alertTone } from '@/lib/alertCenter';
+import { alertTone } from '@/lib/alertCenter';
 import { formatDateTime } from '@/lib/format';
 import { T } from './primitives';
 
@@ -28,7 +28,7 @@ export function AlertListRow({
   const [focused, setFocused] = useState(false);
   const tone = alertTone(alert.level);
   const accent = tone === 'blue' ? c.alertBlue : tone === 'yellow' ? c.alertYellow : tone === 'orange' ? c.alertOrange : tone === 'red' ? c.alertRed : c.tint;
-  const shortTitle = alertShortTitle(alert);
+  const title = alert.title || alert.type;
   const issued = formatDateTime(alert.issuedAt, timezone, hour12);
   const stamp = issued.replace(/^\d{4}-(\d{2})-(\d{2}) /, '$1/$2 ');
   return (
@@ -39,7 +39,7 @@ export function AlertListRow({
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       accessibilityRole="button"
-      accessibilityLabel={`${shortTitle}，${alertLevelText(alert.level)}预警，${issued}，查看详情`}
+      accessibilityLabel={`${title}，${alertLevelText(alert.level)}预警，${issued}，查看详情`}
       style={({ pressed }) => [
         styles.row,
         (pressed || hovered) && { backgroundColor: c.lgHighlight },
@@ -48,11 +48,11 @@ export function AlertListRow({
     >
       {!first ? <View style={[styles.separator, { backgroundColor: c.hairline, left: layout.rowSeparatorInset, right: layout.panelPadX }]} /> : null}
       <View style={[styles.iconColumn, { width: layout.rowIconColumn }]}>
-        <Icon name="bell" size={layout.rowIconSize} color={accent} />
+        <View style={{ width: 10, height: 10, borderRadius: radius.circle, backgroundColor: accent }} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <T role="rowTitle">{shortTitle}</T>
-        <T role="caption" color={c.ink2} tabularNums style={{ marginTop: 3 }}>{alertLevelText(alert.level)}预警 · {stamp} 发布</T>
+        <T role="rowTitle" numberOfLines={3}>{title}</T>
+        {!/issued|发布/i.test(title) && <T role="caption" color={c.ink2} tabularNums style={{ marginTop: 3 }}>{stamp} 发布</T>}
       </View>
       <View style={styles.chevron}>
         <Icon name="chevron" size={15} color={c.ink3} />

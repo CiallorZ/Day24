@@ -1,6 +1,7 @@
 /// <reference types="jest" />
 import {
   clampIndex,
+  confirmSlideProgress,
   segmentedIndexAfterSwipe,
   sheetDragOffset,
   sheetShouldClose,
@@ -55,4 +56,12 @@ test('滑条与弹层拖动夹住进度并识别关闭阈值', () => {
   expect(sheetShouldClose(80, 0)).toBe(true);
   expect(sheetShouldClose(10, 1200)).toBe(true);
   expect(sheetShouldClose(10, 10)).toBe(false);
+});
+
+test('移除城市需要从滑块起步且向右拖动，空轨道和越界起点不能确认', () => {
+  expect(confirmSlideProgress(22, 164, 208, 44)).toBe(1);
+  expect(confirmSlideProgress(22, 82, 208, 44)).toBe(0.5);
+  expect(confirmSlideProgress(130, 190, 208, 44)).toBe(0);
+  expect(confirmSlideProgress(22, 100, 0, 44)).toBe(0);
+  expect(confirmSlideProgress(22, -100, 208, 44)).toBe(0);
 });

@@ -12,27 +12,17 @@ import { withAlpha } from '@/lib/color';
 import { boundedWidth } from '@/lib/adaptiveLayout';
 import { GlassSurface } from './glass';
 
-/** 状态栏柔光：用 canvas 渐变托住系统图标与顶部工具栏，向下自然融进天气画布。 */
-export function StatusBarVeil({ compact = false }: { compact?: boolean }) {
-  const { c, isDark } = useTheme();
+/** 只托住系统图标，工具栏与天气背景一起滚动。 */
+export function StatusBarVeil() {
+  const { c } = useTheme();
   const { top } = useSafeAreaInsets();
-  // 与 FloatingToolbar 的顶部间距、胶囊高度保持一致，滚到工具栏后的正文才会柔和退场。
-  const toolbarBottom = Math.max(0, top) + (compact ? 1 : 8 + layout.toolbarPillHeight);
-  const fadeHeight = 20;
-  const height = Math.max(1, toolbarBottom + fadeHeight);
-  const insetStop = top > 0 ? Math.min(0.72, top / height) : 0.001;
-  const toolbarStop = Math.min(0.94, toolbarBottom / height);
+  if (top <= 0) return null;
   return (
     <LinearGradient
       pointerEvents="none"
-      colors={[
-        withAlpha(c.canvas, isDark ? 1 : 0.99),
-        c.canvas,
-        withAlpha(c.canvas, isDark ? 0.99 : 0.97),
-        withAlpha(c.canvas, 0),
-      ]}
-      locations={[0, insetStop, toolbarStop, 1]}
-      style={[styles.topVeil, { height }]}
+      colors={[withAlpha(c.canvas, 0.92), withAlpha(c.canvas, 0.72), withAlpha(c.canvas, 0)]}
+      locations={[0, 0.55, 1]}
+      style={[styles.topVeil, { height: top + 6 }]}
     />
   );
 }

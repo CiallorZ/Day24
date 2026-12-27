@@ -23,7 +23,7 @@ export default function OnboardingPage() {
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="scenic" />
-      <StatusBarVeil compact />
+      <StatusBarVeil />
       <ScrollView
         style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}
         contentContainerStyle={{

@@ -59,10 +59,14 @@ export function WeekScreen() {
       <Atmosphere variant="quiet" condition={data.current.condition} />
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top), paddingBottom: (navigation === 'rail' ? layout.panelGap * 2 : layout.scrollBottomInset) + insets.bottom }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: (navigation === 'rail' ? layout.panelGap * 2 : layout.scrollBottomInset) + insets.bottom }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.ink3} progressViewOffset={toolbarContentTop(insets.top)} />}
       >
+        <WeatherToolbar
+          width={width} city={placeName} data={data} now={now} hour12={hour12}
+          stale={isError || fromSnapshot} open={alertsOpen} onOpenChange={setAlertsOpen}
+        />
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
@@ -133,10 +137,6 @@ export function WeekScreen() {
         </View>
       </ScrollView>
       <StatusBarVeil />
-      <WeatherToolbar
-        width={width} city={placeName} data={data} now={now} hour12={hour12}
-        stale={isError || fromSnapshot} open={alertsOpen} onOpenChange={setAlertsOpen}
-      />
     </View>
   );
 }

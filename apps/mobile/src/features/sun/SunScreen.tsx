@@ -11,7 +11,7 @@ import { layout } from '@/design/tokens';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { useTheme } from '@/design/theme';
 import { Figure, Panel, PanelHead, Row, Stamps, T } from '@/components/primitives';
-import { FloatingToolbar, PrimaryButton, toolbarContentTop } from '@/components/chrome';
+import { Toolbar, PrimaryButton } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { SunArc } from '@/components/charts';
 import { useScreen } from '@/data/queries';
@@ -45,13 +45,15 @@ export function SunScreen() {
       <Atmosphere variant="quiet" />
       <ScrollView
         style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}
-        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top), paddingHorizontal: layout.pageMarginHero, paddingBottom: insets.bottom + 24, gap: 16 }}
+        contentContainerStyle={{ flexGrow: 1, width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: insets.bottom + 24, gap: 16 }}
       >
+        <Toolbar back={() => router.back()} actions={[]} />
+        <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: layout.pageMarginHero, gap: layout.panelGap }}>
         <T role="statement" style={{ textAlign: 'center' }}>{isError ? '暂时无法加载日出日落时间' : '正在加载日出日落时间…'}</T>
         {isError && <PrimaryButton label="重新加载" onPress={() => void refetch()} />}
+        </View>
       </ScrollView>
       <StatusBarVeil />
-      <FloatingToolbar width={width} back={() => router.back()} actions={[]} respectHorizontalInsets />
     </View>
   );
 
@@ -87,9 +89,13 @@ export function SunScreen() {
       <Atmosphere variant={detail?.phase === 'afterSunset' ? 'quiet' : 'warm'} />
       <ScrollView
         style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top), paddingBottom: layout.panelGap }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: layout.panelGap }}
         showsVerticalScrollIndicator={false}
       >
+        <Toolbar
+          back={() => router.back()}
+          actions={[{ icon: 'share', label: '分享', onPress: () => void Share.share({ message: `${data.place.name} · 日出 ${formatLocalClock(data.sun.sunrise, hour12)} · 日落 ${formatLocalClock(data.sun.sunset, hour12)}` }) }]}
+        />
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="eyebrow">{polar ? (data.sun.polar === 'midnightSun' ? '极昼' : '极夜') : detail?.eyebrow}</T>
           <View style={{ marginTop: 2 }}>
@@ -125,12 +131,6 @@ export function SunScreen() {
         </View>
       </ScrollView>
       <StatusBarVeil />
-      <FloatingToolbar
-        width={width}
-        back={() => router.back()}
-        actions={[{ icon: 'share', label: '分享', onPress: () => void Share.share({ message: `${data.place.name} · 日出 ${formatLocalClock(data.sun.sunrise, hour12)} · 日落 ${formatLocalClock(data.sun.sunset, hour12)}` }) }]}
-        respectHorizontalInsets
-      />
 
       <GlassActionBar>
         <PrimaryButton

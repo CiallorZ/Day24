@@ -36,8 +36,8 @@ export function alertTone(level: Alert['level'] | null): AlertTone {
 }
 
 export function notificationStatus(count: number, stale: boolean, available?: boolean): string | null {
-  if (stale) return count ? '以下为上次更新的预警，请刷新确认。' : '无法确认最新预警，请刷新天气。';
   if (count) return null;
+  if (stale) return '无法确认最新预警。';
   return available === false ? '暂时无法获取预警信息。' : '当前暂无生效的天气预警。';
 }
 

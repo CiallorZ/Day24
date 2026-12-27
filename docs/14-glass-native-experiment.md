@@ -1,5 +1,13 @@
 # 14 · v0.2.2 玻璃材质借鉴与模拟器性能
 
+## 2026.12.27 · 原生控件
+
+按 [Liquid Glass UI 组件文档](https://liquidglass.onemorethink.dev/docs/ai) 和 [上游引擎与镜片参数](https://liquidglass.onemorethink.dev/r/glass-tabs.json) 适配。上游以 HTMLCanvasElement、DOM 快照和 WebGL2 为基础。移动端沿用原生 iOS GlassView、Android 原生底栏、Skia 光学层与 Reanimated。许可见应用内开源许可。
+
+- 按钮跟随按下起点，长胶囊越界后才发生弹性位移。增长比例 8%，上限 6 pt。按压与分段滑块以 2π / ω 换算响应时间，分别采用 ω=16、ζ=0.6 和 ω=14、ζ=0.75。开关、滑块、标签与按钮组共用物理参数，主操作按钮加入按压扫光。
+- 工具栏加入滚动容器，滚动时仅在系统状态栏留渐隐。通知和城市菜单各自使用一层玻璃面，系统减少动态效果时停用弹跳与自动翻页，减少透明度时使用实底。
+
+
 2026-12-22。实验构建 v0.2.2 / build 4，APK SHA-256 `8B25914C08C284C6F23C74EBA0C8D9F760E91E31E77B4CFEC11648A8C01F2D56`。源码变更在工作区，基线为 v0.2.1 build 3 / 提交 `03329b4`；候选源码对应 `372ea30` / v0.2.2 build 4。
 
 ## 上游经验与适配

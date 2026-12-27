@@ -66,7 +66,7 @@ export function Toolbar({
           onPress={back}
           accessibilityLabel="返回"
           accessibilityRole="button"
-          material="clear"
+          material="regular"
           allowBlur
           style={styles.circle}
         >
@@ -77,7 +77,7 @@ export function Toolbar({
           onPress={onCityPress}
           accessibilityRole="button"
           accessibilityLabel={`当前城市 ${city ?? ''}，点按切换`}
-          material="clear"
+          material="regular"
           allowBlur
           containerStyle={styles.cityWrap}
           style={styles.pill}
@@ -96,7 +96,7 @@ export function Toolbar({
             onPress={a.onPress}
             accessibilityLabel={a.label}
             accessibilityRole="button"
-            material="clear"
+            material="regular"
             allowBlur
             tint={a.tint}
             style={styles.circle}
@@ -104,7 +104,7 @@ export function Toolbar({
             <BellMotion event={a.shakeKey}>
               <Icon name={a.icon} size={layout.toolbarGlyph} color={a.color ?? c.lgLabel} />
             </BellMotion>
-            {a.badge ? <View style={{ position: 'absolute', top: 9, right: 9, width: 7, height: 7, borderRadius: radius.circle, backgroundColor: a.badgeColor ?? c.tint }} /> : null}
+            {a.badge ? <View style={{ position: 'absolute', top: 7, right: 7, width: 10, height: 10, borderWidth: stroke.rim, borderColor: c.canvas, borderRadius: radius.circle, backgroundColor: a.badgeColor ?? c.tint }} /> : null}
           </GlassPressable>
         ))}
       </View>
@@ -112,44 +112,8 @@ export function Toolbar({
   );
 }
 
-type ToolbarProps = {
-  city?: string;
-  onCityPress?: () => void;
-  back?: () => void;
-  actions: Array<{ icon: IconName; onPress: () => void; label: string; color?: string; badge?: boolean; badgeColor?: string; shakeKey?: string; tint?: string }>;
-};
-
-/** 内容层顶部需要预留的工具栏高度，滚动内容从同一位置开始。 */
+/** 下拉刷新指示器和通知弹层的初始安全偏移。 */
 export const toolbarContentTop = (topInset: number) => Math.max(0, topInset) + 8 + layout.toolbarPillHeight;
-
-/**
- * 固定工具栏：放在滚动层之后，滚动文字不会从状态栏或按钮之间穿出。
- * width 与页面正文同宽，保证手机、分屏和导航栏模式下的对齐一致。
- */
-export function FloatingToolbar({ width, respectHorizontalInsets = false, ...props }: ToolbarProps & {
-  width?: number;
-  /** 独立路由不在父级安全区内时，由工具栏自己避让左右刘海和分屏边。 */
-  respectHorizontalInsets?: boolean;
-}) {
-  const { top, left, right } = useSafeAreaInsets();
-  return (
-    <View
-      pointerEvents="box-none"
-      style={[
-        styles.floatingToolbarHost,
-        {
-          paddingTop: top,
-          paddingLeft: respectHorizontalInsets ? left : 0,
-          paddingRight: respectHorizontalInsets ? right : 0,
-        },
-      ]}
-    >
-      <View pointerEvents="box-none" style={{ width, maxWidth: '100%', alignSelf: 'center' }}>
-        <Toolbar {...props} />
-      </View>
-    </View>
-  );
-}
 
 /* ---------------- 标签栏 ---------------- */
 
@@ -598,7 +562,10 @@ export function PrimaryButton({
     const p = reduced ? 0 : press.value;
     return { transform: [{ scale: 1 + (grow - 1) * p }] };
   });
-  const shineStyle = useAnimatedStyle(() => ({ opacity: press.value * (isDark ? 0.16 : 0.30) }));
+  const shineStyle = useAnimatedStyle(() => ({
+    opacity: press.value * (isDark ? 0.24 : 0.38),
+    transform: [{ translateX: reduced ? 0 : (press.value - 1) * COMPONENT_MAX_WIDTH }],
+  }));
   const labelStyle = useAnimatedStyle(() => ({ opacity: reduced ? 1 : 1 - press.value * (1 - motion.pressOpacity) }));
   return (
     <Pressable
@@ -628,7 +595,10 @@ export function PrimaryButton({
           style={StyleSheet.absoluteFill}
         />
         {hovered ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.lgHighlight }]} /> : null}
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(c.markerRing, 0.34) }, shineStyle]} />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, shineStyle]}>
+          <LinearGradient colors={[withAlpha(c.markerRing, 0), c.markerRing, withAlpha(c.markerRing, 0)]}
+            start={{ x: 0.15, y: 0 }} end={{ x: 0.85, y: 1 }} style={StyleSheet.absoluteFill} />
+        </Animated.View>
         <Animated.View style={[styles.primaryContent, labelStyle]}>
           {icon ? <Icon name={icon} size={17} color={sys.text.onGlow} /> : null}
           <Text style={[font('button'), { color: sys.text.onGlow, marginLeft: icon ? layout.lgButtonGap : 0 }]}>{label}</Text>
@@ -649,13 +619,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.pageMarginHero,
     marginTop: 8,
     gap: 10,
-  },
-  floatingToolbarHost: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 40,
   },
   cityWrap: { flexShrink: 1 },
   pill: {

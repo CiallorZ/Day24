@@ -7,12 +7,11 @@ import type { Alert } from '@day24/contract';
 import { layout } from '@/design/tokens';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { Atmosphere } from '@/components/Atmosphere';
-import { FloatingToolbar, PrimaryButton, toolbarContentTop } from '@/components/chrome';
+import { Toolbar, PrimaryButton } from '@/components/chrome';
 import { Panel, T } from '@/components/primitives';
 import { useScreen } from '@/data/queries';
 import { formatDateTime } from '@/lib/format';
 import { useSettings } from '@/data/store';
-import { WeatherDataState } from '@/components/WeatherDataState';
 import { BottomSafeVeil, StatusBarVeil } from '@/components/Immersive';
 import { resolveAlertForDisplay } from '@/lib/alertCenter';
 import { provider } from '@/data/providers';
@@ -29,7 +28,7 @@ export default function AlertPage() {
   const { readingWidth: width } = useAdaptiveLayout();
   const router = useRouter();
   const { c } = useTheme();
-  const { data, isLoading, isError, refetch, fromSnapshot } = useScreen();
+  const { data, isLoading, isError, refetch } = useScreen();
   const hour12 = useSettings((state) => state.hour12);
   const place = useSettings((state) => state.place);
   const units = useSettings((state) => state.units);
@@ -75,10 +74,10 @@ export default function AlertPage() {
       <Atmosphere variant="quiet" />
       <ScrollView
         style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top), paddingBottom: insets.bottom + 40 }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
         showsVerticalScrollIndicator={false}
       >
-        {data ? <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} /> : null}
+        <Toolbar back={() => router.back()} actions={[]} />
         {alert ? (
           <View style={{ paddingTop: 22, paddingHorizontal: layout.pageMarginHero, gap: layout.panelGap }}>
             <T role="statement">{alert.title || alert.type}</T>
@@ -126,7 +125,6 @@ export default function AlertPage() {
         )}
       </ScrollView>
       <StatusBarVeil />
-      <FloatingToolbar width={width} back={() => router.back()} actions={[]} respectHorizontalInsets />
       <BottomSafeVeil />
     </View>
   );

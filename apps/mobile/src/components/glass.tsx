@@ -3,7 +3,7 @@
  * 内容面板只合成光学层，不做实时模糊。内部保持超薄面纱，避免乳白叠层把页面洗成不通透。
  */
 import { useMotionPreference } from '@/lib/useMotionPreference';
-import { useEffect, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
   AccessibilityInfo,
   Platform,
@@ -112,7 +112,7 @@ export function GlassSurface({
     styles.shadowWrap,
     {
       borderRadius: shapeRadius,
-      backgroundColor: reduceTransparency ? surfaceColor ?? (isDark ? c.well : c.markerRing) : undefined,
+      backgroundColor: reduceTransparency ? isDark ? c.well : c.markerRing : undefined,
       ...(Platform.OS === 'android' ? {} : glassShadow(c.ink, isDark)),
     },
     containerStyle,
@@ -158,7 +158,7 @@ export function GlassSurface({
     return (
       <View pointerEvents={pointerEvents} style={outerBase} {...rest}>
         {androidShadow}
-        <View pointerEvents={pointerEvents} style={[innerBase, { backgroundColor: surfaceColor ?? (isDark ? c.well : c.markerRing) }]}>{children}</View>
+        <View pointerEvents={pointerEvents} style={[innerBase, { backgroundColor: isDark ? c.well : c.markerRing }]}>{children}</View>
       </View>
     );
   }
@@ -262,11 +262,14 @@ export function GlassPressable({
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [side, setSide] = useState<number>(layout.lgButtonHeight);
+  const start = useRef({ x: 0, y: 0, width: side, height: side });
   const grow = pressScaleForSize(side);
 
   const pressIn = (event: GestureResponderEvent) => {
     touchX.value = finiteOr(event.nativeEvent.locationX, 0);
     touchY.value = finiteOr(event.nativeEvent.locationY, 0);
+    start.current.x = touchX.value;
+    start.current.y = touchY.value;
     press.value = reduced ? 1 : withSpring(1, lgSpring(large ? 'heldLarge' : 'held'));
     glow.value = reduced ? 0 : withSpring(1, lgSpring('glowIn'));
   };
@@ -301,8 +304,10 @@ export function GlassPressable({
       onPressOut={pressOut}
       onTouchMove={(event) => {
         if (reduced) return;
-        leanX.value = leanTowardFinger(finiteOr(event.nativeEvent.locationX, 0) - touchX.value);
-        leanY.value = leanTowardFinger(finiteOr(event.nativeEvent.locationY, 0) - touchY.value);
+        const { x, y, width, height } = start.current;
+        const length = Math.max(width, height);
+        leanX.value = leanTowardFinger(event.nativeEvent.locationX - x, length, x, width);
+        leanY.value = leanTowardFinger(event.nativeEvent.locationY - y, length, y, height);
         touchX.value = finiteOr(event.nativeEvent.locationX, touchX.value);
         touchY.value = finiteOr(event.nativeEvent.locationY, touchY.value);
       }}
@@ -315,6 +320,8 @@ export function GlassPressable({
       testID={testID}
       onLayout={(event) => {
         const { width, height } = event.nativeEvent.layout;
+        start.current.width = width;
+        start.current.height = height;
         setSide(Math.min(finiteOr(width, layout.lgButtonHeight), finiteOr(height, layout.lgButtonHeight)) || layout.lgButtonHeight);
       }}
       style={[styles.pressLayout, containerStyle, disabled && { opacity: motion.pressDisabledOpacity }]}

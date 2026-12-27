@@ -85,3 +85,10 @@ export function sheetDragOffset(start: number, translationY: number): number {
   'worklet';
   return Math.max(0, finiteOr(start, 0) + finiteOr(translationY, 0));
 }
+
+/** 只有从滑块起步并拖到轨道末端才确认，防止误触行尾。 */
+export function confirmSlideProgress(startX: number, delta: number, width: number, thumb: number) {
+  'worklet';
+  if (!Number.isFinite(startX) || startX < 0 || startX > thumb || width <= thumb) return 0;
+  return sliderProgressFromX(delta, width - thumb);
+}

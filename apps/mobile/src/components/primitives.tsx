@@ -25,6 +25,7 @@ import { chipShadow } from '@/design/elevation';
 import { Icon, type IconName } from '@/design/icons';
 import { FIGURE_MAX_FONT_SCALE, countUpFrame, shouldAnimateCountUp } from '@/lib/figureA11y';
 import { withAlpha } from '@/lib/color';
+import { LinearGradient } from 'expo-linear-gradient';
 import { GlassPressable, GlassSurface } from './glass';
 import { finiteOr, lgSpring, positiveSize } from '@/lib/liquidGlassMotion';
 import { clampIndex, segmentedIndexAfterSwipe } from '@/lib/glassGesture';
@@ -504,7 +505,10 @@ export function Segmented<T extends string>({
                 ...chipShadow(c.ink, isDark),
               },
             ]}
-          />
+          >
+            <LinearGradient pointerEvents="none" colors={[withAlpha(c.markerRing, isDark ? 0.16 : 0.54), withAlpha(c.markerRing, 0), withAlpha(c.lgAccent, 0.06)]}
+              start={{ x: 0.24, y: 0 }} end={{ x: 0.76, y: 1 }} style={StyleSheet.absoluteFill} />
+          </Animated.View>
           {items.map((it) => (
             <SegmentedOption key={it.key} label={it.label} selected={it.key === value} onPress={() => onChange(it.key)} />
           ))}
@@ -637,7 +641,7 @@ const styles = StyleSheet.create({
   },
   segmentHost: { width: '100%' },
   segmentPill: { position: 'absolute', top: 2, bottom: 2, left: 2, overflow: 'hidden', borderWidth: stroke.hairline },
-  segmentItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 5, paddingHorizontal: 4, borderRadius: radius.capsule, borderWidth: 2, borderColor: 'transparent' },
+  segmentItem: { flex: 1, minHeight: layout.controlMinTarget, alignItems: 'center', justifyContent: 'center', paddingVertical: 5, paddingHorizontal: 4, borderRadius: radius.capsule, borderWidth: 2, borderColor: 'transparent' },
   textButton: { minHeight: layout.controlMinTarget, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: radius.capsule, borderWidth: 2, borderColor: 'transparent' },
   qaRow: { flexDirection: 'row', gap: 10, width: '100%', maxWidth: COMPONENT_MAX_WIDTH, alignSelf: 'center' },
   qaTileWrap: { flex: 1, minWidth: 0 },

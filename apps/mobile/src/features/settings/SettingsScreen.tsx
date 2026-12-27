@@ -1,4 +1,3 @@
-import { SourceAttribution } from '@/components/SourceAttribution';
 /**
  * 设置：只放真正影响观感与读数的开关。规范要求「克制」—— 没有主题皮肤、没有字体选择。
  */
@@ -6,13 +5,12 @@ import { useSyncExternalStore, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import Constants from 'expo-constants';
 import { layout, motion, radius } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { AdaptiveColumn, AdaptiveColumns } from '@/components/AdaptiveColumns';
 import { Panel, Row, SectionLabel, Segmented, T } from '@/components/primitives';
-import { FloatingToolbar, toolbarContentTop } from '@/components/chrome';
+import { Toolbar } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { StatusBarVeil } from '@/components/Immersive';
 import { useSettings } from '@/data/store';
@@ -76,7 +74,7 @@ function WeatherPreviewButton({ weather, selected, onPress }: {
   );
 }
 
-function pushStatusNote(status: PushStatusSnapshot): string {
+function pushStatusNote(status: PushStatusSnapshot): string | null {
   if (status.status === 'syncing') return '正在同步通知设置…';
   if (status.status === 'enabled') return '已开启 · 22:30–07:00 静默，每日最多 4 条';
   if (status.status === 'permission-denied') return '请在系统设置中允许廿四时发送通知。';
@@ -91,7 +89,7 @@ function pushStatusNote(status: PushStatusSnapshot): string {
       ? '已在本机关闭，退订会在网络恢复后再同步。'
       : '上次同步没有成功，回到前台时会自动重试。';
   }
-  return '只在你主动开启后，才会在下雨前和预警变化时提醒你。';
+  return null;
 }
 
 function showPushFailure(result: PushSyncResult): void {
@@ -128,10 +126,8 @@ export function SettingsScreen() {
   const { c } = useTheme();
   const s = useSettings();
   const pushStatus = useSyncExternalStore(subscribePushStatus, getPushStatusSnapshot, getPushStatusSnapshot);
+  const pushNote = pushStatusNote(pushStatus);
   const [pushBusy, setPushBusy] = useState(false);
-  const version = Constants.expoConfig?.version ?? '—';
-  const build = Constants.expoConfig?.android?.versionCode ?? Constants.expoConfig?.ios?.buildNumber;
-  const versionLabel = build === undefined ? version : `${version} (${build})`;
   const togglePush = async (kind: 'rain' | 'alerts', enabled: boolean) => {
     if (pushBusy) return;
     const rain = kind === 'rain' ? enabled : s.pushRainEnabled;
@@ -162,9 +158,10 @@ export function SettingsScreen() {
       <Atmosphere variant="quiet" />
       <ScrollView
         style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top), paddingBottom: insets.bottom + 40 }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: insets.bottom + 40 }}
         showsVerticalScrollIndicator={false}
       >
+        <Toolbar back={() => router.back()} actions={[]} />
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="largeTitle">设置</T>
           <T role="note" style={{ marginTop: 4 }}>
@@ -304,9 +301,7 @@ export function SettingsScreen() {
               />
             </View>
           </Panel>
-          <T role="note" style={{ marginTop: 8, paddingHorizontal: 4 }}>
-            {pushStatusNote(pushStatus)}
-          </T>
+          {pushNote ? <T role="note" style={{ marginTop: 8, paddingHorizontal: 4 }}>{pushNote}</T> : null}
         </View>
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
@@ -323,16 +318,13 @@ export function SettingsScreen() {
             <Row first icon="info" title="关于廿四时" chevron onPress={() => router.push('/about')} />
             <Row icon="book" title="开源许可" chevron onPress={() => router.push('/licenses')} />
             <Row icon="file" title="服务条款" chevron onPress={() => router.push('/terms')} />
-            <Row icon="layers" title="数据说明" sub="更新时间、空间精度与数据来源" chevron onPress={() => router.push('/debug')} />
+            <Row icon="layers" title="数据说明" chevron onPress={() => router.push('/debug')} />
           </Panel>
-          <T role="note" style={{ marginTop: 10, textAlign: 'center' }}>版本 {versionLabel}</T>
-          <View style={{ marginTop: layout.panelGap }}><SourceAttribution /></View>
         </View>
           </AdaptiveColumn>
         </AdaptiveColumns>
       </ScrollView>
       <StatusBarVeil />
-      <FloatingToolbar width={width} back={() => router.back()} actions={[]} respectHorizontalInsets />
       <BottomSafeVeil />
     </View>
   );

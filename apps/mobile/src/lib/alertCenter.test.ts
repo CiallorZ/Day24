@@ -79,6 +79,6 @@ test('只有数据可用时才显示无预警，缓存中的提示保留时效�
   expect(notificationStatus(0, true, true)).toContain('无法确认');
   expect(notificationStatus(0, false, false)).toContain('无法获取');
   expect(notificationStatus(0, false, true)).toContain('暂无生效');
-  expect(notificationStatus(1, true)).toContain('上次更新');
+  expect(notificationStatus(1, true)).toBeNull();
   expect(notificationStatus(2, false, true)).toBeNull();
 });

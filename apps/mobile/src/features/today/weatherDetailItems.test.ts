@@ -1,4 +1,4 @@
-import { imminentRain, lifeTiles } from './weatherDetailItems';
+import { imminentRain, lifeTiles, travelOutlook, weatherDetailItems } from './weatherDetailItems';
 /// <reference types="jest" />
 import type { ScreenBundle } from '@day24/contract';
 import { weatherFactDetails } from './weatherDetailItems';
@@ -64,4 +64,18 @@ test('生活九格不把缺测当成晴天，临近降水优先提示带伞', ()
   const rain = { ...data, insights: { lifeIndices: [], minutely: { precipitation: [0, 0.2] } } } as unknown as ScreenBundle;
   expect(imminentRain(rain)).toBe(true);
   expect(lifeTiles(rain)[4][2]).toBe('记得带伞');
+});
+
+test('出行窗口按预报时间过滤，过去的降雨不影响当前建议，缺值不报晴', () => {
+  const now = new Date('2026-12-27T09:30:00Z');
+  const hours = [9, 10, 11, 12, 13].map(h => ({
+    at: new Date(Date.UTC(2026, 11, 27, h)).toISOString(), condition: 'cloudy', pop: h === 9 || h === 13 ? 1 : 0,
+  })) as ScreenBundle['hours'];
+  const data = { ...bundle('metric', 1), hours };
+  expect(travelOutlook(data, now).hours).toEqual(hours.slice(1, 4));
+  expect(travelOutlook(data, now).title).toContain('降水可能性小');
+  expect(travelOutlook({ ...data, hours: [] }, now).title).not.toContain('降水可能性小');
+  const rainy = { ...data, insights: { minutely: { precipitation: [0, 0.3] } } } as ScreenBundle;
+  expect(travelOutlook(rainy, now).title).toContain('带伞');
+  expect(weatherDetailItems(rainy)).not.toContain('minutely');
 });

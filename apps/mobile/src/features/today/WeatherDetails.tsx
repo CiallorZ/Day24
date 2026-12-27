@@ -9,6 +9,7 @@ import { Panel, PanelHead, T } from '@/components/primitives';
 import { Curve } from '@/components/charts';
 import { aqiScaleCaption, formatDateTime } from '@/lib/format';
 import { quietAirSuggestion } from '@/lib/insights';
+import { lifeTileCopy } from '@/lib/lifeAdvice';
 import type { AqiScale } from '@day24/contract';
 import { lifeTiles, weatherFactDetails, type WeatherDetailKind } from './weatherDetailItems';
 
@@ -25,32 +26,6 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
   const insights = data.insights;
   const chartWidth = width - layout.pageMarginHero * 2 - layout.panelPadX * 2;
   const trend = insights?.airTrend ?? [];
-
-  if (kind === 'minutely' && insights?.minutely) {
-    const minutely = insights.minutely;
-    const stepMinutes = minutely.stepMinutes ?? 1;
-    const spanMinutes = Math.max(stepMinutes, (minutely.precipitation.length - 1) * stepMinutes);
-    const axisLabels = spanMinutes >= 90
-      ? ['现在', '1 小时后', '2 小时后']
-      : ['现在', `${Math.round(spanMinutes / 2)} 分钟后`, `${spanMinutes} 分钟后`];
-    return <View style={styles.item}><Panel>
-      <PanelHead title="短时降水" />
-      <T role="statement">{minutely.description ?? '未来两小时雨情'}</T>
-      {minutely.precipitation.length > 4 ? <View style={{ marginTop: 10 }}>
-        {focused ? <Curve
-          values={minutely.precipitation}
-          nowIndex={0}
-          width={chartWidth}
-          height={58}
-          accessibilityLabel={`未来两小时降水强度曲线${stepMinutes > 1 ? `，${stepMinutes} 分钟粒度` : ''}`}
-        /> : <View style={{ height: 58 }} />}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 }}>
-          {axisLabels.map((label) => <T key={label} role="axis">{label}</T>)}
-        </View>
-        {stepMinutes > 1 ? <T role="caption" style={{ marginTop: 6 }}>按 {stepMinutes} 分钟粒度预估，适合看趋势；短时阵雨可能晚一步。</T> : null}
-      </View> : null}
-    </Panel></View>;
-  }
 
   if (kind === 'air' && data.air) {
     const airSuggestion = quietAirSuggestion(data.air.aqi);
@@ -78,15 +53,17 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
   if (kind === 'life') {
     return <View style={styles.item}><Panel>
       <PanelHead title="生活建议" />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: layout.panelGap }}>
-        {lifeTiles(data).map(([icon, label, advice]) => (
-          <View key={label} accessible accessibilityLabel={label + '，' + advice}
-            style={{ width: '33.33%', alignItems: 'center', gap: 6, paddingHorizontal: 2 }}>
-            <Icon name={icon} size={30} color={c.tint} />
-            <T role="caption">{label}</T>
-            <T role="rowValue" color={c.ink} style={{ textAlign: 'center' }}>{advice}</T>
-          </View>
-        ))}
+      <View style={styles.lifeGrid}>
+        {lifeTiles(data).map(([icon, label, advice]) => {
+          const { text, accessibilityLabel } = lifeTileCopy(label, advice);
+          return (
+            <View key={label} accessible accessibilityRole="text" accessibilityLabel={accessibilityLabel}
+              style={styles.lifeTile}>
+              <Icon name={icon} size={40} strokeWidth={1.6} color={c.tint} />
+              <T role="callout" style={styles.lifeText}>{text}</T>
+            </View>
+          );
+        })}
       </View>
     </Panel></View>;
   }
@@ -109,5 +86,8 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
 
 const styles = StyleSheet.create({
   item: { paddingHorizontal: layout.pageMarginHero, marginBottom: layout.panelGap },
+  lifeGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: layout.panelPadX, paddingVertical: 4 },
+  lifeTile: { width: '33.333%', alignItems: 'center', gap: 6, paddingHorizontal: 2 },
+  lifeText: { textAlign: 'center' },
   windRow: { paddingBottom: 11, borderBottomWidth: StyleSheet.hairlineWidth },
 });

@@ -1,10 +1,9 @@
-import { activeAlerts, alertShortTitle } from '@/lib/alertCenter';
 /**
  * 今日（docs/04 §2）
  * 首屏突出当前气温、天气场景和通知中心，后续空气与生活信息向下展开。
  */
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +12,7 @@ import { useTheme } from '@/design/theme';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { font } from '@/design/typography';
 import { Icon, weatherIcon } from '@/design/icons';
-import { Panel, Figure, QuickActions, Row, Stamps, T } from '@/components/primitives';
+import { Figure, QuickActions, Row, Stamps, T } from '@/components/primitives';
 import { PrimaryButton, Sheet, toolbarContentTop } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { StatusBarVeil } from '@/components/Immersive';
@@ -22,13 +21,14 @@ import { TodayCurve } from './TodayCurve';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
 import { useNow, nowIndexAt } from '@/lib/now';
-import { formatClock, formatDateTime } from '@/lib/format';
+import { formatClock } from '@/lib/format';
 import { CloudySkeleton } from './Skeleton';
 import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataState';
 import { WeatherMotion } from '@/components/WeatherMotion';
 import { TabHeading } from '@/components/TabHeading';
 import { WeatherDetailCard } from './WeatherDetails';
-import { imminentRain, weatherDetailItems, type WeatherDetailKind } from './weatherDetailItems';
+import { WeatherPager } from './WeatherPager';
+import { weatherDetailItems, type WeatherDetailKind } from './weatherDetailItems';
 import { InsightCarousel } from '@/components/InsightCarousel';
 import { buildSmartInsights, buildUvPlan, uvGuidance, type UvSource } from '@/lib/insights';
 import { SourceAttribution } from '@/components/SourceAttribution';
@@ -87,8 +87,7 @@ export function TodayScreen() {
     hours: todayHours,
   });
   const todayLow = today?.min ?? (data.todayHours?.length ? Math.min(...data.todayHours.map((hour) => hour.temperature)) : undefined);
-  const peak = data.hours.reduce<(typeof data.hours)[number] | undefined>((best, hour) => hour.pop !== undefined && (!best || hour.pop > (best.pop ?? -1)) ? hour : best, undefined);
-  const notices = buildNoticeTicker(data, now);
+  const notices = buildNoticeTicker(data, now).filter(item => item.id !== 'rain' || !data.insights?.minutely);
   const analysis = buildWeatherAnalysis(data, `${formatClock(data.updatedAt, data.place.tz, hour12)} 更新`);
   const temperature = Math.round(data.current.temperature);
   const artWidth = Math.min(156, Math.max(90, (width - layout.pageMarginHero * 2) * 0.43));
@@ -112,12 +111,11 @@ export function TodayScreen() {
   const smartInsights = buildSmartInsights({
     now, timezone: data.place.tz, minTemp: today?.min ?? data.current.temperature, maxTemp: today?.max ?? data.current.temperature,
     feelsLike: data.current.feelsLike, upcoming: data.hours, humidity: data.current.humidity,
-    nextDayPop: nextDay?.pop ?? peak?.pop, nextDayMin: nextDay?.min, nextDayMax: nextDay?.max, nextDayText: nextDay?.text,
-    peakPop: peak?.pop, uvIndex: data.current.uvIndex, aqi: data.air?.aqi, units: data.units,
+    nextDayPop: nextDay?.pop, nextDayMin: nextDay?.min, nextDayMax: nextDay?.max, nextDayText: nextDay?.text,
+    uvIndex: data.current.uvIndex, aqi: data.air?.aqi, units: data.units,
   });
-  const warning = activeAlerts(data.alerts, now)[0];
-  const showRain = !warning && imminentRain(data);
-  const detailItems = weatherDetailItems(data).filter(kind => !showRain || kind !== 'minutely');
+  const extraInsights = smartInsights.filter(item => item.id === 'temperature' || item.eyebrow === '明日有雨');
+  const detailItems = weatherDetailItems(data);
   const scrollToAir = () => {
     const index = detailItems.indexOf('air');
     if (index >= 0) {
@@ -125,8 +123,7 @@ export function TodayScreen() {
         index,
         animated: true,
         viewPosition: 0,
-        // FlashList 的 viewOffset 正数会把目标继续往上推；取负值才能让卡片顶边停在工具栏下方。
-        viewOffset: -toolbarContentTop(insets.top),
+        viewOffset: -(insets.top + layout.panelGap),
       });
     }
   };
@@ -149,11 +146,15 @@ export function TodayScreen() {
         getItemType={(item) => item}
         renderItem={({ item }) => <WeatherDetailCard kind={item} data={data} width={detailWidth} hour12={hour12} aqiScale={aqiScale} />}
         style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: toolbarContentTop(insets.top), paddingBottom: (navigation === 'rail' ? layout.panelGap : layout.scrollBottomInset) + insets.bottom }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: (navigation === 'rail' ? layout.panelGap : layout.scrollBottomInset) + insets.bottom }}
         numColumns={columns}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.ink3} progressViewOffset={toolbarContentTop(insets.top)} />}
         ListHeaderComponent={<>
+        <WeatherToolbar
+          width={width} city={placeName} data={data} now={now} hour12={hour12}
+          stale={isError || fromSnapshot} open={alertsOpen} onOpenChange={setAlertsOpen}
+        />
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
 
         <View style={[styles.hero, tightFold && { marginTop: layout.panelGap }]} accessible accessibilityLabel={`现在 ${Math.round(data.current.temperature)} 度，${data.current.text}，体感 ${Math.round(data.current.feelsLike)} 度。`}>
@@ -177,18 +178,8 @@ export function TodayScreen() {
         </View>
 
         <View style={{ marginTop: heroToPanel }}>
-        {showRain ? <WeatherDetailCard kind="minutely" data={data} width={width} hour12={hour12} /> :
-        <View style={{ paddingHorizontal: layout.pageMarginHero }}>
-        {warning ? (
-          <Pressable accessibilityRole="button" onPress={() => setAlertsOpen(true)}>
-            <Panel variant="hero">
-              <T role="eyebrow">生效中的天气预警</T>
-              <T role="statement" style={{ marginTop: 6 }}>{alertShortTitle(warning)}</T>
-              <T role="note" style={{ marginTop: 6 }}>{formatClock(warning.issuedAt, data.place.tz, hour12)} 发布 · 查看通知</T>
-            </Panel>
-          </Pressable>
-        ) : (
-          <Panel variant="hero">
+          <WeatherPager key={data.place.lat + ',' + data.place.lon} data={data} now={now} hour12={hour12}
+            commute={smartInsights.find(item => item.id === 'commute')}>
             {todayHours.length > 0 ? (
               <TodayCurve
                 key={data.place.tz + todayHours[0]!.at}
@@ -202,23 +193,22 @@ export function TodayScreen() {
                 height={tightFold ? 82 : 96}
                 accessibilityLabel={`今日温度曲线，最低 ${Math.round(todayLow ?? todayHigh.value)} 度，最高 ${Math.round(todayHigh.value)} 度，现在 ${Math.round(data.current.temperature)} 度。`}
               />
-            ) : <T role="note">今日气温 · 逐时数据暂缺</T>}
+            ) : <T role="note">逐时气温暂缺</T>}
             <Stamps
               items={[
                 { label: uvPlan.stampLabel, value: uvPlan.value === undefined ? '暂缺' : String(Math.round(uvPlan.value)), accent: planUvValue !== undefined && planUvValue >= 6, onPress: () => setUvOpen(true), accessibilityHint: '查看防晒建议' },
                 { label: '相对湿度', value: data.current.humidity === undefined ? '暂缺' : Math.round(data.current.humidity * 100) + '%' },
               ]}
             />
-          </Panel>)}
-        </View>}
+          </WeatherPager>
         </View>
 
-        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: showRain ? 0 : sectionGap }}>
+        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: sectionGap }}>
           <QuickActions items={quickActions} />
         </View>
 
-        {smartInsights.length ? <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: sectionGap }}>
-          <InsightCarousel items={smartInsights} onAction={(insight) => insight.id === 'air' ? scrollToAir() : router.push('/hourly')} />
+        {extraInsights.length ? <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: sectionGap }}>
+          <InsightCarousel items={extraInsights} onAction={() => router.push('/hourly')} />
         </View> : null}
 
         <View style={{ height: sectionGap }} />
@@ -231,10 +221,6 @@ export function TodayScreen() {
       />
       </View>
       <StatusBarVeil />
-      <WeatherToolbar
-        width={width} city={placeName} data={data} now={now} hour12={hour12}
-        stale={isError || fromSnapshot} open={alertsOpen} onOpenChange={setAlertsOpen}
-      />
 
       <Sheet
         visible={uvOpen}
