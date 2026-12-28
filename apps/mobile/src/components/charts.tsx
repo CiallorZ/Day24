@@ -14,6 +14,7 @@ import { motion, stroke } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { font } from '@/design/typography';
 import { withAlpha } from '@/lib/color';
+import { CURVE_INSET } from '@/lib/forecastWindow';
 import { deviceTier } from '@/lib/deviceTier';
 
 /* ---------------- 温度曲线 ---------------- */
@@ -21,6 +22,7 @@ import { deviceTier } from '@/lib/deviceTier';
 export const Curve = memo(function Curve({
   values,
   nowIndex,
+  selectedIndex,
   width,
   height,
   padTop = 16,
@@ -30,6 +32,7 @@ export const Curve = memo(function Curve({
 }: {
   values: number[];
   nowIndex: number;
+  selectedIndex?: number;
   width: number;
   height: number;
   padTop?: number;
@@ -39,13 +42,14 @@ export const Curve = memo(function Curve({
 }) {
   const { c, isDark } = useTheme();
   const focused = useIsFocused();
-  const inset = 10;
+  const inset = CURVE_INSET;
   const plotWidth = width - inset * 2;
 
   const geo = useMemo(
     () => splitAtNow(values, nowIndex, plotWidth, height, padTop, padBottom),
     [values, nowIndex, plotWidth, height, padTop, padBottom]
   );
+  const selected = selectedIndex === undefined ? undefined : geo.points[selectedIndex];
   const baseY = height - padBottom + 4;
   const pastPath = useMemo(() => smoothPath(geo.past), [geo.past]);
   const futurePath = useMemo(() => smoothPath(geo.future), [geo.future]);
@@ -89,7 +93,13 @@ export const Curve = memo(function Curve({
       <Circle cx={0} cy={geo.points[0]![1]} r={4} color={c.ink3} style="stroke" strokeWidth={stroke.endPoint} />
       <Circle cx={plotWidth} cy={geo.points[geo.points.length - 1]![1]} r={4} color={c.ink3} style="stroke" strokeWidth={stroke.endPoint} />
 
-      <NowMarker x={geo.now[0]} y={geo.now[1]} radius={20} active={focused} />
+      {selected ? (
+        <>
+          <Path path={'M' + selected[0] + ' 0V' + baseY} style="stroke" strokeWidth={stroke.chartBaseline} color={c.tint} />
+          <Circle cx={selected[0]} cy={selected[1]} r={8} color={c.markerRing} />
+          <Circle cx={selected[0]} cy={selected[1]} r={5} color={c.tint} />
+        </>
+      ) : <NowMarker x={geo.now[0]} y={geo.now[1]} radius={20} active={focused} />}
       </Group>
     </Canvas>
   );

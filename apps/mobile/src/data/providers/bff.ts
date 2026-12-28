@@ -48,6 +48,7 @@ type BffTransportMeta = Omit<BffDiagnostic, 'stage' | 'status' | 'errorType' | '
 type BffTransportResult = { value: unknown; meta: BffTransportMeta };
 type AttemptFailure = { stage: 'fetch' | 'http' | 'json'; error: unknown; status?: number };
 
+let lastWeatherDiagnostic: BffDiagnostic | null = null;
 let lastBffDiagnostic: BffDiagnostic | null = null;
 const diagnosticByError = new WeakMap<object, BffDiagnostic>();
 
@@ -90,6 +91,7 @@ function diagnosticErrorMessage(error: unknown): string {
 
 function recordBffDiagnostic(diagnostic: BffDiagnostic): BffDiagnostic {
   lastBffDiagnostic = diagnostic;
+  if (diagnostic.path === ROUTES.screen) lastWeatherDiagnostic = diagnostic;
   if (diagnostic.stage !== 'ok') console.warn('[day24:bff]', diagnostic);
   return diagnostic;
 }
@@ -99,6 +101,10 @@ function attachBffDiagnostic(error: unknown, diagnostic: BffDiagnostic): void {
 }
 
 /** 返回最近一次 BFF 请求的脱敏诊断，供「数据说明」页排查连接与契约问题。 */
+export function getLastWeatherDiagnostic() {
+  return lastWeatherDiagnostic;
+}
+
 export function getLastBffDiagnostic(): BffDiagnostic | null {
   return lastBffDiagnostic;
 }

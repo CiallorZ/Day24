@@ -19,24 +19,26 @@ const settings = readFileSync(resolve(__dirname, '../features/settings/SettingsS
 const legal = readFileSync(resolve(__dirname, '../features/legal/LegalScreen.tsx'), 'utf8');
 const dataPage = readFileSync(resolve(__dirname, '../../app/debug.tsx'), 'utf8');
 
-test('设置与关于共用数据说明，来源署名只在数据说明页出现一次', () => {
-  for (const page of [settings, legal]) {
-    expect(page).toMatch(/title="数据说明"[^>]*=> router\.push\('\/debug'\)/);
-    expect(page).not.toContain('SourceAttribution');
-  }
+test('设置提供唯一的数据说明入口，来源清单不再重复展示', () => {
+  expect(settings).toMatch(/title="数据说明"[^>]*=> router\.push\('\/debug'\)/);
+  expect((settings + legal).match(/router\.push\('\/debug'\)/g)).toHaveLength(1);
+  expect(settings + legal).not.toContain('SourceAttribution');
   expect(settings).not.toContain('数据来源');
   expect(settings).not.toContain('expoConfig?.version');
-  expect(legal).toContain('title="版本"');
+  expect(legal).toContain('版本 {version}');
   expect(dataPage.match(/<SectionLabel>数据来源<\/SectionLabel>/g)).toHaveLength(1);
   expect(dataPage).not.toContain('<SourceAttribution');
   expect(dataPage).toContain('<SourceLogo id={source.id}');
 });
 
 test('设置保留关于和法律页面入口，许可页保留数据及开源署名', () => {
-  for (const path of ['about', 'licenses', 'terms', 'privacy']) {
+  for (const path of ['about', 'privacy']) {
     expect(settings).toContain(`router.push('/${path}')`);
   }
-  expect(legal).toContain("router.push('/licenses')");
+  for (const path of ['terms', 'licenses']) {
+    expect(legal).toContain("router.push('/" + path + "')");
+    expect(settings).not.toContain("router.push('/" + path + "')");
+  }
   const licenses = legal.slice(legal.indexOf('  licenses: {'), legal.indexOf('  terms: {'));
   for (const credit of ['彩云天气', '和风天气', 'Open-Meteo', 'MET Norway', 'CC BY 4.0', 'Copernicus', 'NOAA NWS', 'GeoNames', 'ISC License']) {
     expect(licenses).toContain(credit);

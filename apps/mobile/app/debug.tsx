@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Alert, Linking, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,12 +7,12 @@ import { useAdaptiveLayout } from '@/design/adaptive';
 import { Atmosphere } from '@/components/Atmosphere';
 import { StatusBarVeil } from '@/components/Immersive';
 import { Toolbar } from '@/components/chrome';
-import { Panel, Row, SectionLabel, T } from '@/components/primitives';
+import { Panel, Row, SectionLabel, T, TextButton } from '@/components/primitives';
 import { SourceLogo } from '@/components/SourceAttribution';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
 import { provider } from '@/data/providers';
-import { getLastBffDiagnostic, type BffDiagnosticStage } from '@/data/providers/bff';
+import { getLastWeatherDiagnostic, type BffDiagnosticStage } from '@/data/providers/bff';
 import { deviceTimeZone } from '@/data/location';
 import { dataFreshness, formatClock, formatDateTime } from '@/lib/format';
 import { useNow } from '@/lib/now';
@@ -57,17 +58,21 @@ export default function DebugPage() {
   const { readingWidth: width } = useAdaptiveLayout();
   const router = useRouter();
   const now = useNow();
-  const { place, hour12 } = useSettings();
+  const { place, hour12, units } = useSettings();
+  const temperatureDifference = (celsius: number) => units === 'imperial'
+    ? (celsius * 1.8).toFixed(1) + '℉'
+    : celsius.toFixed(1) + '℃';
   const { data, dataUpdatedAt, error, isFetching, fromSnapshot } = useScreen();
   const sources = data?.insights?.sources;
   const isExample = provider.id === 'mock';
   const attribution = data?.attribution;
   const attributionLink = attribution && !sources?.length ? sourceLink(attribution.text, attribution.url) : undefined;
-  const refreshStatus = isFetching ? '刷新中' : fromSnapshot ? '使用缓存' : error ? '失败' : data ? '已完成' : '尚未刷新';
+  const refreshStatus = isFetching ? '刷新中' : error ? (data ? '刷新失败，显示缓存' : '刷新失败') : fromSnapshot ? '使用缓存' : data ? '已完成' : '尚未刷新';
   const fusion = data?.insights?.fusion;
   const station = fusion?.temperatureObservation;
   const freshness = data ? dataFreshness(data.updatedAt, now, data.place.tz, hour12) : null;
-  const diagnostic = getLastBffDiagnostic();
+  const [showDetails, setShowDetails] = useState(false);
+  const diagnostic = getLastWeatherDiagnostic();
 
   return (
     <View style={{ flex: 1 }}>
@@ -127,10 +132,10 @@ export default function DebugPage() {
           <Panel variant="list" padded={false}>
             <Row first title="取整坐标" sub={`${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`} />
             <Row title="城市时区" sub={place.tz} />
-            <Row title="空间精度" value={data?.precision ? precisionLabels[data.precision.grade] : '未提供'} />
             {data?.precision ? (
               <>
-                <Row title="温度可能偏差" value={`±${data.precision.sigmaC.toFixed(1)}℃`} />
+                <Row title="空间精度" value={precisionLabels[data.precision.grade]} />
+                <Row title="温度可能偏差" value={'±' + temperatureDifference(data.precision.sigmaC)} />
                 <Row title="地形修正" value={data.precision.corrected ? '已应用' : '未应用'} />
               </>
             ) : null}
@@ -138,18 +143,21 @@ export default function DebugPage() {
           {fusion ? <Panel variant="list" padded={false}>
             <Row first title="多来源一致性" value={confidenceLabels[fusion.confidence]} />
             {station && data ? <Row title="附近温度观测"
-              value={station.distanceKm + ' km'}
+              value={units === 'imperial' ? (station.distanceKm * 0.621371).toFixed(1) + ' mi' : station.distanceKm + ' km'}
               sub={(station.source === 'metar' ? '机场观测' : 'NOAA NWS') + ' · ' + formatDateTime(station.observedAt, data.place.tz, hour12)}
             /> : null}
-            <Row title="来源间温差" value={fusion.temperatureSpreadC != null ? `${fusion.temperatureSpreadC.toFixed(1)}℃` : '未提供'} />
+            <Row title="来源间温差" value={fusion.temperatureSpreadC != null ? temperatureDifference(fusion.temperatureSpreadC) : '未提供'} />
             <Row title="实况温度样本数" value={fusion.sourceCount?.toString() ?? '未提供'} />
             <Row title="排除的实况读数" value={fusion.rejectedCount?.toString() ?? '未提供'} />
           </Panel> : null}
-          <T role="note">空间精度表示预报覆盖的范围。受地形和观测站距离影响，实况可能与所在街区有差异。</T>
-          {diagnostic ? <Panel variant="list" padded={false}>
+          <T role="note">地形和观测站距离会影响读数，街区实况可能略有不同。</T>
+          {diagnostic ? (
+            <TextButton label={showDetails ? '收起请求详情' : '查看请求详情'} onPress={() => setShowDetails(value => !value)} />
+          ) : null}
+          {diagnostic && showDetails ? <Panel variant="list" padded={false}>
             <Row
               first
-              title="最近请求"
+              title="最近天气请求"
               value={diagnosticStageLabels[diagnostic.stage]}
               sub={`${diagnostic.host}${diagnostic.path}`}
             />
@@ -167,7 +175,7 @@ export default function DebugPage() {
               />
             ) : null}
           </Panel> : null}
-          {diagnostic ? <T role="note">请求诊断不记录搜索词、城市名或坐标。</T> : null}
+          {diagnostic && showDetails ? <T role="note">请求诊断不记录搜索词、城市名或坐标。</T> : null}
         </View>
       </ScrollView>
       <StatusBarVeil />

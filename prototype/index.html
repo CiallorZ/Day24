@@ -1057,7 +1057,7 @@ body.view-gallery{padding:40px}
 .stamp .v{font-size:var(--type-stamp-value-size);font-weight:500;color:var(--sys-text-primary);font-variant-numeric:tabular-nums}
 
 /* ---------- charts ---------- */
-.rain-hours{touch-action:pan-y;user-select:none;cursor:crosshair}
+.temperature-hours,.rain-hours{touch-action:pan-y;user-select:none;cursor:crosshair}
 .rain-hours:not(.inspecting) .peak,.rain-hours .active{opacity:1;fill:var(--ref-tint)}
 .chart{display:block;width:100%;overflow:visible}
 .axis{display:flex;justify-content:space-between;margin-top:7px;font-size:12px;color:var(--sys-text-secondary);font-variant-numeric:tabular-nums}
@@ -2988,7 +2988,7 @@ function rainPanel(values, labels, times) {
   const flat = known.every(v => v === peak);
   const summary = !known.length ? '' : known.length === 1 ? times[at]+' · '+peak+'%' :
     flat ? (complete ? '各时段均为 ' : '已知时段均为 ')+peak+'%' : times[at]+' · 最高 '+peak+'%';
-  const head = '<div class="p-head" style="flex-wrap:wrap;row-gap:4px"><span class="p-title">降水概率</span><span class="p-sub">'+summary+'</span></div>';
+  const head = '<div class="p-head" style="flex-direction:column;align-items:flex-start;gap:4px"><span class="p-title">降水概率</span><span class="p-sub">'+summary+'</span></div>';
   if (!known.length) return head + '<div class="note">暂无逐时降水概率。</div>';
   if (known.length === 1) return head + (complete ? '' : '<div class="note">仅有一个时段的数据。</div>');
   if (flat && complete) return head;
@@ -3006,25 +3006,41 @@ function rainPanel(values, labels, times) {
     '<div class="note" style="font-size:12px;margin-top:8px">'+(complete ? '每柱代表一小时，按住滑动查看。' : '空白时段暂无数据，按住滑动查看。')+'</div>';
 }
 document.addEventListener('pointerdown', e => {
-  const chart = e.target.closest('.rain-hours');
+  const chart = e.target.closest('.rain-hours,.temperature-hours');
   if (!chart || !e.isPrimary) return;
-  const title = chart.previousElementSibling.querySelector('.p-sub');
+  const title = chart.closest('.p').querySelector('.p-sub');
   const summary = title.textContent;
   const readings = chart.dataset.readings.split('|');
-  const bars = chart.querySelector('g').children;
+  const bars = chart.querySelector('g')?.children;
+  const svg = chart.querySelector('svg');
+  const cursor = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  if (!bars) {
+    cursor.setAttribute('stroke', 'var(--ref-tint)');
+    cursor.setAttribute('y2', '82');
+    svg.append(cursor);
+  }
   const rect = chart.getBoundingClientRect();
   chart.setPointerCapture(e.pointerId);
   chart.classList.add('inspecting');
   let active;
   chart.onpointermove = event => {
-    const i = Math.max(0,Math.min(bars.length-1,Math.floor((event.clientX-rect.left)*bars.length/rect.width)));
-    active?.classList.remove('active');
-    active = bars[i];
-    active.classList.add('active');
+    const pos = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const last = readings.length - 1;
+    const i = bars ? Math.min(last, Math.floor(pos * readings.length)) : Math.round(pos * last);
+    if (bars) {
+      active?.classList.remove('active');
+      active = bars[i];
+      active.classList.add('active');
+    } else {
+      const x = svg.viewBox.baseVal.width * i / Math.max(1, last);
+      cursor.setAttribute('x1', x);
+      cursor.setAttribute('x2', x);
+    }
     title.textContent = readings[i];
   };
   chart.onlostpointercapture = () => {
     active?.classList.remove('active');
+    cursor.remove();
     chart.classList.remove('inspecting');
     title.textContent = summary;
     chart.onpointermove = null;
@@ -3300,7 +3316,7 @@ function shundeSample(preview) {
   }
   APP.nowIndex = hourIndexAt(sample.todayHours ?? sample.hours, appNow());
   const sampleDate = new Intl.DateTimeFormat('sv-SE', {timeZone:sample.place.tz}).format(new Date(sample.updatedAt));
-  APP.week = sample.days.map(day => ({ date:day.date, uv:day.uvIndexMax, d: day.date === sampleDate ? '今天' : '周'+'日一二三四五六'[new Date(day.date).getUTCDay()], text: day.text, ic: WEATHER_SCENES[day.condition][1], min: Math.round(day.min), max: Math.round(day.max), pop: day.pop }));
+  APP.week = sample.days.map(day => ({ date:day.date, uv:day.uvIndexMax, d: day.date === sampleDate ? '今天' : Date.parse(day.date) - Date.parse(sampleDate) === 86400000 ? '明天' : '周'+'日一二三四五六'[new Date(day.date).getUTCDay()], text: day.text, ic: WEATHER_SCENES[day.condition][1], min: Math.round(day.min), max: Math.round(day.max), pop: day.pop }));
   APP.cities[0] = { name: sample.place.name, temp: Math.round(sample.current.temperature), cond: sample.current.text, ic: WEATHER_SCENES[sample.current.condition][1], current: true };
 }
 // 日轮、外层光芒和前景薄雾各自运动，减少动态效果时保留完整静帧。
@@ -3682,7 +3698,7 @@ function screenHourly() {
   });
   const date = new Intl.DateTimeFormat('en-CA', {timeZone:sample?.place?.tz ?? 'Asia/Shanghai'});
   const weekday = new Intl.DateTimeFormat('zh-CN', {timeZone:sample?.place?.tz ?? 'Asia/Shanghai',weekday:'short'});
-  const localTime = at => (date.format(new Date(at)) === date.format(new Date(start)) ? '今天' : weekday.format(new Date(at))) + ' ' + clock(at);
+  const localTime = at => (date.format(new Date(at)) === date.format(new Date(start)) ? '今天' : Date.parse(date.format(new Date(at))) - Date.parse(date.format(new Date(start))) === 86400000 ? '明天' : weekday.format(new Date(at))) + ' ' + clock(at);
   const highAt = sample?.hours?.[temps.indexOf(Math.max(...temps))]?.at;
   const times = APP.hourlyPop.map((_, i) => sample?.hours?.[i] ? localTime(sample.hours[i].at) : hh(i));
   const detailHours = (sample?.hours ?? []).filter((_, index) => index % 6 === 0).slice(0, 8);
@@ -3695,13 +3711,15 @@ function screenHourly() {
         '<div class="stack stack--list adaptive-columns" style="margin-top:14px">' +
           '<div class="adaptive-column">' +
           '<div class="p" style="border-radius:var(--radius-hero-panel);padding-top:16px">' +
-            '<div class="p-head" style="flex-wrap:wrap;row-gap:4px"><span class="p-title">未来 ' + temps.length + ' 小时气温</span><span class="p-sub">' + (highAt ? localTime(highAt)+' · ' : '') + '最高 ' + Math.round(Math.max(...temps)) + '°</span></div>' +
+            '<div class="p-head" style="flex-direction:column;align-items:flex-start;gap:4px"><span class="p-title">未来 ' + temps.length + ' 小时气温</span><span class="p-sub">' + (highAt ? localTime(highAt)+' · ' : '') + '最高 ' + Math.round(Math.max(...temps)) + '°</span></div>' +
             (() => {
               const summary = tidyNarrative(sample?.insights?.hourlySummary ?? sample?.insights?.summary, sample?.place?.name, sample?.current?.text);
               return summary ? '<div class="note" style="margin-bottom:10px">' + summary + '</div>' : '';
             })() +
-            tempChart(temps, APP.nowIndex, { h: 96 }) +
+            '<div class="temperature-hours" data-readings="' + temps.map((v,i) => (times[i] || hh(i)) + ' · ' + Math.round(v) + '°').join('|') + '">' +
+            tempChart(temps, APP.nowIndex, { h: 96 }) + '</div>' +
             '<div class="axis">' + axis(temps.length, 1).map(label => '<span>'+label+'</span>').join('') + '</div>' +
+            '<div class="note" style="font-size:12px;margin-top:8px">按住曲线滑动，查看各时段气温。</div>' +
           '</div>' +
           '<div class="p">' +
             rainPanel(APP.hourlyPop, axis(APP.hourlyPop.length, 1), times) +
@@ -3760,7 +3778,7 @@ function screenWeek() {
           '</div>' +
           '</div><div class="adaptive-column">' +
           (outlook ? '<div class="p"><div class="p-head"><span class="p-title">' + '天气趋势' + '</span></div><div class="statement">' + outlook.title + '</div><div class="note" style="margin-top:6px">' + outlook.detail + '</div></div>' : '') +
-          (APP.week.some(day => day.uv != null) ? '<div class="p"><div class="p-head"><span class="p-title">每日紫外线指数峰值</span></div>' +
+          (APP.week.some(day => day.uv != null) ? '<div class="p"><div class="p-head"><span class="p-title">每日最高紫外线指数</span></div>' +
             APP.week.map(day => '<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 0;font-variant-numeric:tabular-nums"><span class="note">' +
               day.d+' · '+day.date.slice(5).replace('-','/')+'</span><span>'+(day.uv == null ? '暂缺' : Math.round(day.uv))+'</span></div>').join('') + '</div>' : '') +
           '<div class="p week-detail"><div class="p-head"><span class="p-title">今日细节</span><span class="p-sub">' + APP.week[0].text + '</span></div><div class="weather-facts">' +
@@ -3845,7 +3863,7 @@ function sheetCities() {
     '<div class="scrim" data-act="close"></div>' +
     '<div class="sheet" role="dialog" aria-modal="true" aria-label="城市" tabindex="-1">' +
       '<div class="grabber"></div>' +
-      '<div class="sheet-head"><span class="sheet-title">城市</span><span class="p-sub">4 个</span></div>' +
+      '<div class="sheet-head"><span class="sheet-title">城市</span><span class="p-sub">常用城市 · '+APP.cities.length+' / 12</span></div>' +
       '<div class="p p--list" style="padding:0 0 6px">' +
         APP.cities.map((c) => row({ ic: 'pin', title: c.name, sub: c.cond, value: c.temp + '°', state: c.current ? 'current' : '', act: 'pick-city', chev: true })).join('') +
       '</div>' +

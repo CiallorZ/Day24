@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { windForce } from '../packages/core/src/num.js';
 import { mockProvider } from '../apps/mobile/src/data/providers/mock.js';
-import { alertAge, forecastDayName, hourlyPlot, rainWindow } from '../apps/mobile/src/features/today/homeForecast.js';
+import { forecastDayName } from '../apps/mobile/src/lib/format.js';
+import { alertAge, hourlyPlot, rainWindow } from '../apps/mobile/src/features/today/homeForecast.js';
 import { airTrendForChart, lifeTiles } from '../apps/mobile/src/features/today/weatherDetailItems.js';
 
 const now = new Date('2026-12-28T07:24:36+08:00');
@@ -70,4 +71,21 @@ test('整段零值和缺小时不画误导性趋势，独立零值仍保留', as
   assert.equal(airTrendForChart(data).length, 6);
   trend.splice(2, 1);
   assert.deepEqual(airTrendForChart(data), []);
+});
+
+test('短时降水按实际区间计时，扣除首段已过时间并覆盖最后一段', async () => {
+  const data = await sample();
+  const rain = data.insights!.minutely!;
+  rain.stepMinutes = 15;
+  rain.precipitation = [0, 0, 1, 1, 0, 0, 0, 2];
+  rain.description = '未来两小时无降水';
+  const full = rainWindow(data, now);
+  assert.equal(full.title, '约 30 分钟后有降水');
+  assert.equal(full.minutes, 120);
+  assert.equal(full.rates[120], 2);
+  const partial = rainWindow(data, new Date(+now + 600_000));
+  assert.equal(partial.title, '约 20 分钟后有降水');
+  assert.equal(partial.minutes, 110);
+  assert.equal(partial.rates[19], 0);
+  assert.equal(partial.rates[20], 1);
 });

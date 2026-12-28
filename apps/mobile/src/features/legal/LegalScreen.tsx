@@ -1,8 +1,8 @@
-import { ScrollView, View } from 'react-native';
+import { Image, ScrollView, View } from 'react-native';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { layout } from '@/design/tokens';
+import { layout, radius } from '@/design/tokens';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { Panel, Row, T } from '@/components/primitives';
 import { Atmosphere } from '@/components/Atmosphere';
@@ -14,8 +14,8 @@ export type LegalPage = 'about' | 'privacy' | 'licenses' | 'terms';
 
 const pages: Record<LegalPage, { title: string; subtitle: string; sections: Array<{ title: string; body: string }> }> = {
   about: {
-    title: '关于廿四时',
-    subtitle: '查看当地实况、逐时预报和未来七天天气。',
+    title: '廿四时',
+    subtitle: '当地实况、逐时预报与多日趋势',
     sections: [],
   },
   privacy: {
@@ -72,15 +72,23 @@ export function LegalScreen({ page }: { page: LegalPage }) {
         showsVerticalScrollIndicator={false}
       >
         <Toolbar back={() => router.back()} actions={[]} />
-        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
-          <T role="largeTitle">{content.title}</T>
-          <T role="note" style={{ marginTop: 4 }}>{content.subtitle}</T>
-        </View>
+        {page === 'about' ? (
+          <View style={{ alignItems: 'center', paddingHorizontal: layout.pageMarginHero, marginVertical: 28, gap: 8 }}>
+            <Image source={require('../../../assets/icon.png')} style={{ width: 84, height: 84, borderRadius: radius.tile }} />
+            <T role="largeTitle">{content.title}</T>
+            <T role="note">版本 {version}</T>
+            <T role="rowTitle" style={{ textAlign: 'center', marginTop: 8 }}>{content.subtitle}</T>
+          </View>
+        ) : (
+          <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
+            <T role="largeTitle">{content.title}</T>
+            <T role="note" style={{ marginTop: 4 }}>{content.subtitle}</T>
+          </View>
+        )}
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18, gap: layout.panelGap }}>
           {page === 'about' ? (
             <Panel variant="list" padded={false}>
-              <Row first icon="info" title="版本" value={version} />
-              <Row icon="layers" title="数据说明" chevron onPress={() => router.push('/debug')} />
+              <Row first icon="file" title="服务条款" chevron onPress={() => router.push('/terms')} />
               <Row icon="book" title="开源许可" chevron onPress={() => router.push('/licenses')} />
             </Panel>
           ) : null}

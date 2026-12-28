@@ -10,10 +10,10 @@ import { GlassPressable } from '@/components/glass';
 import { Icon, weatherIcon } from '@/design/icons';
 import { useTheme } from '@/design/theme';
 import { layout, radius } from '@/design/tokens';
-import { formatClock } from '@/lib/format';
+import { formatClock, forecastDayName, localDay } from '@/lib/format';
 import { temperatureRange } from '@/lib/weekOutlook';
 import { withAlpha } from '@/lib/color';
-import { alertAge, forecastDayName, hourlyPlot, localDay } from './homeForecast';
+import { alertAge, hourlyPlot } from './homeForecast';
 
 type Props = { data: ScreenBundle; now: Date };
 
@@ -41,9 +41,20 @@ export function WarningCard({ alert, now }: { alert: Alert; now: Date }) {
   );
 }
 
+export function MoreForecastButton() {
+  const router = useRouter();
+  const { c } = useTheme();
+  return (
+    <GlassPressable accessibilityLabel="查看近14日天气" onPress={() => router.push('/forecast')}
+      containerStyle={{ marginTop: 8 }} style={styles.link}>
+      <T role="button" color={c.lgLabel}>查看近14日天气</T>
+      <Icon name="chevron" color={c.ink2} size={14} />
+    </GlassPressable>
+  );
+}
+
 export function DailyCard({ data, now }: Props) {
   const { c } = useTheme();
-  const router = useRouter();
   const { fontScale } = useWindowDimensions();
   const [width, setWidth] = useState(0);
   const today = localDay(now, data.place.tz);
@@ -79,11 +90,7 @@ export function DailyCard({ data, now }: Props) {
           </View>;
         })}
       </View>
-      <GlassPressable accessibilityLabel="查看近14日天气" onPress={() => router.push('/forecast')}
-        containerStyle={{ marginTop: 8 }} style={styles.link}>
-        <T role="button" color={c.lgLabel}>查看近14日天气</T>
-        <Icon name="chevron" color={c.ink2} size={14} />
-      </GlassPressable>
+      <MoreForecastButton />
     </Panel>
   );
 }

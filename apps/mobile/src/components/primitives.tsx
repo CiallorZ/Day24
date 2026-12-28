@@ -108,9 +108,9 @@ export function Panel({
 }
 
 /** 面板头：左标题 / 右摘要（15pt 灰，tabular） */
-export function PanelHead({ title, summary }: { title: string; summary?: string }) {
+export function PanelHead({ title, summary, separateSummary = false }: { title: string; summary?: string; separateSummary?: boolean }) {
   const { width, fontScale } = useWindowDimensions();
-  const stacked = summary !== undefined && (width < 360 || fontScale > 1.2 || summary.length > 14);
+  const stacked = summary !== undefined && (separateSummary || width < 360 || fontScale > 1.2 || summary.length > 14);
   return (
     <View style={[styles.panelHead, stacked && { flexDirection: 'column', alignItems: 'stretch', gap: 4 }]}>
       <T role="panelTitle" style={{ flexShrink: 1, minWidth: 0 }}>{title}</T>

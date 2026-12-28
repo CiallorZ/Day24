@@ -113,12 +113,16 @@ export function dataFreshness(iso: string, now: Date, tz: string, hour12 = false
 }
 
 /** 本地日期 → 今天/明天/周几 */
-export function dayLabel(dateIso: string, nowIso: string, tz: string): string {
-  const day = dateIso.slice(0, 10);
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(nowIso));
-  if (day === today) return '今天';
-  const d = new Date(`${day}T12:00:00Z`);
-  return `周${'日一二三四五六'[d.getUTCDay()] ?? '—'}`;
+export function localDay(now: Date, tz: string) {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  return ['year', 'month', 'day'].map(type => parts.find(p => p.type === type)?.value).join('-');
+}
+
+export function forecastDayName(date: string, now: Date, tz: string) {
+  const today = localDay(now, tz);
+  if (date === today) return '今天';
+  if (Date.parse(date) - Date.parse(today) === 86_400_000) return '明天';
+  return '周' + ('日一二三四五六'[new Date(date).getUTCDay()] ?? '—');
 }
 
 /** 「东南风 3 级」 */

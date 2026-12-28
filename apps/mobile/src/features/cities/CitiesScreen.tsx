@@ -97,7 +97,8 @@ export function CitiesScreen() {
   const reduced = useMotionPreference();
   const reduceTransparency = useReduceTransparency();
   const sceneTarget = useSceneCaptureTarget();
-  const { places, place, addPlace, setPlace, removePlace, movePlace } = useSettings();
+  const { places, place, locationOptIn, addPlace, setPlace, removePlace, movePlace } = useSettings();
+  const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState<string>();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[]>([]);
@@ -253,9 +254,6 @@ export function CitiesScreen() {
               />
               <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 18 }}>
                 <T role="largeTitle">城市</T>
-                <T role="note" style={{ marginTop: 4 }}>
-                  选择搜索结果即可添加，最多保存 12 个城市。
-                </T>
               </View>
 
               <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 14 }}>
@@ -274,7 +272,8 @@ export function CitiesScreen() {
                   <Icon name="search" size={18} color={searchFocused ? c.tint : c.ink2} />
                   <TextInput
                     value={query}
-                    onChangeText={text => { setRemoving(undefined); setQuery(text); }}
+                    accessibilityLabel="搜索城市或地区"
+                    onChangeText={text => { setEditing(false); setRemoving(undefined); setQuery(text); }}
                     onFocus={() => setSearchFocused(true)}
                     onBlur={() => setSearchFocused(false)}
                     placeholder="搜索城市或地区"
@@ -289,8 +288,16 @@ export function CitiesScreen() {
                 </GlassSurface>
               </View>
 
-              <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 20 }}>
-                <SectionLabel>{searching ? '搜索结果' : '常用城市'}</SectionLabel>
+              <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 12 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: layout.controlMinTarget }}>
+                  <SectionLabel>{searching ? '搜索结果' : '常用城市 · ' + places.length + ' / 12'}</SectionLabel>
+                  {!searching && places.length > 1 ? (
+                    <TextButton label={editing ? '完成' : '编辑'} onPress={() => {
+                      setRemoving(undefined);
+                      setEditing(value => !value);
+                    }} />
+                  ) : null}
+                </View>
                 {searching && pending ? <T role="note" style={{ marginTop: 8 }}>正在搜索…</T> : null}
                 {message ? <T role="note" style={{ marginTop: 8 }}>{message}</T> : null}
                 {searching && searchFailed && <TextButton label="重新搜索" onPress={() => setRetry(value => value + 1)} />}
@@ -303,23 +310,23 @@ export function CitiesScreen() {
                         sub={placeSubtitle(p)}
                         current={p.id === place.id}
                         icon="pin"
-                        value={p.id === place.id ? '当前' : undefined}
-                        chevron={p.id !== place.id}
-                        onPress={() => {
+                        value={p.id === place.id ? (locationOptIn ? '当前位置' : '当前') : undefined}
+                        chevron={!editing && p.id !== place.id}
+                        onPress={editing ? undefined : () => {
                           if (searching) {
                             if (!addPlace(p)) {
                               setMessage('已保存 12 个城市。请先移除一个，再添加新城市。');
                               return;
                             }
-                          } else setPlace(p);
+                          } else if (p.id !== place.id) setPlace(p);
                           close();
                         }}
                       />
-                      {!searching && places.length > 1 ? (
+                      {editing && places.length > 1 ? (
                         <View style={{ paddingHorizontal: layout.panelPadX, paddingBottom: 8 }}>
                           {removing === p.id ? (
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                              <RemoveSlider name={p.name} confirm={() => { setRemoving(undefined); removePlace(p.id); }} />
+                              <RemoveSlider name={p.name} confirm={() => { setRemoving(undefined); if (places.length === 2) setEditing(false); removePlace(p.id); }} />
                               <TextButton label="取消" onPress={() => setRemoving(undefined)} />
                             </View>
                           ) : (
@@ -350,21 +357,6 @@ export function CitiesScreen() {
                   ))}
                 </Panel> : null}
               </View>
-
-              {!searching ? (
-                <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-                  <Panel variant="list" padded={false}>
-                    <Row
-                      first
-                      icon="settings"
-                      title="设置与提醒"
-                      sub="外观、单位与提醒"
-                      chevron
-                      onPress={() => router.push('/settings')}
-                    />
-                  </Panel>
-                </View>
-              ) : null}
             </ScrollView>
           </GlassSurface>
         </Animated.View>

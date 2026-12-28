@@ -1,4 +1,4 @@
-import { forecastAxis, forecastTime, forecastWindow, rainIndex, rainSeries, rainSummary, temperatureAccessibilityLabel } from './forecastWindow';
+import { firstForecastIndex, temperatureIndex, forecastAxis, forecastTime, forecastWindow, rainIndex, rainSeries, rainSummary, temperatureAccessibilityLabel } from './forecastWindow';
 
 test('fractional time keeps the current hour and samples from an integer offset', () => {
   const hours = Array.from({length: 15}, (_, i) => i);
@@ -22,7 +22,7 @@ test('temperature accessibility stays finite when the upcoming window is empty',
 
 test('same clock on different local dates stays distinguishable', () => {
   const now = new Date('2026-12-25T15:45:00Z');
-  expect(forecastTime('2026-12-25T16:00:00Z', now, 'Asia/Shanghai', false)).toBe('周六 00:00');
+  expect(forecastTime('2026-12-25T16:00:00Z', now, 'Asia/Shanghai', false)).toBe('明天 00:00');
   expect(forecastTime('2026-12-25T16:00:00Z', now, 'UTC', false)).toBe('今天 16:00');
 });
 
@@ -51,4 +51,16 @@ test('missing hours keep their slots, while zero and 100% remain distinct', () =
   });
   expect(rainSeries([{ at: 'a' }]).peak).toBe(-1);
   expect([-4, 0, 5, 235, 240, 300].map(x => rainIndex(x, 240, 48))).toEqual([0, 0, 1, 47, 47, 47]);
+});
+
+test('气温滑动命中首末采样点和中间采样点，边缘读数不越界', () => {
+  expect([-5, 10, 80, 150, 220, 290, 310].map(x => temperatureIndex(x, 300, 5))).toEqual([0, 0, 1, 2, 3, 4, 4]);
+  expect(temperatureIndex(210, 300, 1)).toBe(0);
+});
+
+test('逐时预报越过过期快照和当前缺测的小时', () => {
+  const hours = [{ at: '2026-12-28T06:00:00Z' }, { at: '2026-12-28T08:00:00Z' }];
+  expect(firstForecastIndex(hours, new Date('2026-12-28T06:59:00Z'))).toBe(0);
+  expect(firstForecastIndex(hours, new Date('2026-12-28T07:00:00Z'))).toBe(1);
+  expect(firstForecastIndex(hours, new Date('2026-12-28T09:00:00Z'))).toBe(2);
 });

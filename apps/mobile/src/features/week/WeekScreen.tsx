@@ -19,7 +19,8 @@ import { StatusBarVeil } from '@/components/Immersive';
 import { WeatherToolbar } from '@/components/WeatherToolbar';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
-import { dayLabel, formatPercent, formatUpdatedAt } from '@/lib/format';
+import { MoreForecastButton } from '@/features/today/ForecastCards';
+import { forecastDayName, localDay, formatPercent, formatUpdatedAt } from '@/lib/format';
 import { useNow } from '@/lib/now';
 import { Icon, weatherIcon } from '@/design/icons';
 import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataState';
@@ -44,15 +45,18 @@ export function WeekScreen({ extended = false }: { extended?: boolean } = {}) {
     void refetch().finally(() => setRefreshing(false));
   };
 
-  if (isError && !data) return <WeatherErrorState city={placeName} error={error} onCityPress={() => router.push('/cities')} onRetry={() => void refetch()} />;
-  if (isLoading || !data) return <QuietSkeleton insets={insets.top} safeBottom={layout.scrollBottomInset + insets.bottom} />;
+  const back = extended ? () => router.back() : undefined;
+  if (isError && !data) return <WeatherErrorState onBack={back} city={placeName} error={error} onCityPress={() => router.push('/cities')} onRetry={() => void refetch()} />;
+  if (isLoading || !data) return <QuietSkeleton onBack={back} insets={insets.top} safeBottom={layout.scrollBottomInset + insets.bottom} />;
 
-  const minTemp = Math.min(...data.days.map((d) => d.min));
-  const maxTemp = Math.max(...data.days.map((d) => d.max));
+  const todayKey = localDay(now, data.place.tz);
+  const days = data.days.filter(d => d.date >= todayKey);
+  const minTemp = Math.min(...days.map((d) => d.min));
+  const maxTemp = Math.max(...days.map((d) => d.max));
   const rowWidth = (width - 2 * layout.pageMarginList - (columns - 1) * layout.panelGap) / columns - 2 * layout.panelPadX;
   const scale = Math.max(1, fontScale);
   const stackedRows = rowWidth < 282 * scale || fontScale > 1.25;
-  const outlook = buildWeekOutlook(data.days, now.toISOString(), data.place.tz);
+  const outlook = buildWeekOutlook(days, now.toISOString(), data.place.tz, data.units);
 
   return (
     <View style={{ flex: 1 }}>
@@ -70,17 +74,17 @@ export function WeekScreen({ extended = false }: { extended?: boolean } = {}) {
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-          <TabHeading><T role="largeTitle">{data.days.length ? `${data.days.length} 日预报` : '多日预报'}</T></TabHeading>
+          <TabHeading><T role="largeTitle">{days.length ? `${days.length} 日预报` : '多日预报'}</T></TabHeading>
             {extended && <T role="note" style={{ marginTop: 6 }}>
-              {data.place.name}{data.days.length < 14 ? ' · 暂无完整的 14 日预报' : ''}
+              {data.place.name}{days.length > 1 ? ' · ' + days[0]!.date.slice(5).replace('-', '/') + ' – ' + days[days.length - 1]!.date.slice(5).replace('-', '/') : ''}
             </T>}
         </View>
         <AdaptiveColumns columns={columns} style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <AdaptiveColumn columns={columns}>
           <Panel variant="list" padded={false} style={{ paddingVertical: 6 }}>
-            {data.days.length === 0 ? <T role="note" style={{ padding: 16 }}>暂无多日预报，请稍后下拉刷新。</T> : null}
-            {data.days.map((d, i) => {
-              const label = dayLabel(d.date, now.toISOString(), data.place.tz);
+            {days.length === 0 ? <T role="note" style={{ padding: 16 }}>暂无多日预报，请稍后下拉刷新。</T> : null}
+            {days.map((d, i) => {
+              const label = forecastDayName(d.date, now, data.place.tz);
               const today = label === '今天';
               const date = d.date.slice(5, 10).replace('-', '/');
               const { left, width: length } = temperatureRange(d.min, d.max, minTemp, maxTemp);
@@ -115,6 +119,7 @@ export function WeekScreen({ extended = false }: { extended?: boolean } = {}) {
                 </View>
               );
             })}
+            {!extended && <View style={{ paddingHorizontal: layout.panelPadX, paddingBottom: 8 }}><MoreForecastButton /></View>}
           </Panel>
           </AdaptiveColumn>
           <AdaptiveColumn columns={columns}>
@@ -123,11 +128,11 @@ export function WeekScreen({ extended = false }: { extended?: boolean } = {}) {
               <T role="statement">{outlook.title}</T>
               <T role="note" style={{ marginTop: 6 }}>{outlook.detail}</T>
             </Panel> : null}
-            {data.days.some(d => d.uvIndexMax !== undefined) ? <Panel>
-              <PanelHead title="每日紫外线指数峰值" />
-              {data.days.map(d => (
+            {days.some(d => d.uvIndexMax !== undefined) ? <Panel>
+              <PanelHead title="每日最高紫外线指数" />
+              {days.map(d => (
                 <View key={d.date} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }}>
-                  <T role="note" tabularNums style={{ flex: 1 }}>{dayLabel(d.date, now.toISOString(), data.place.tz)} · {d.date.slice(5).replace('-', '/')}</T>
+                  <T role="note" tabularNums style={{ flex: 1 }}>{forecastDayName(d.date, now, data.place.tz)} · {d.date.slice(5).replace('-', '/')}</T>
                   <T role="rowTitle" tabularNums>{d.uvIndexMax === undefined ? '暂缺' : Math.round(d.uvIndexMax)}</T>
                 </View>
               ))}

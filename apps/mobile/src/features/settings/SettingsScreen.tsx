@@ -1,7 +1,7 @@
 /**
  * 设置：只放真正影响观感与读数的开关。规范要求「克制」—— 没有主题皮肤、没有字体选择。
  */
-import { useSyncExternalStore, useState } from 'react';
+import { useEffect, useSyncExternalStore, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -17,6 +17,7 @@ import { useSettings } from '@/data/store';
 import { provider } from '@/data/providers';
 import {
   getPushStatusSnapshot,
+  remotePushConfigured,
   subscribePushStatus,
   syncRemotePush,
   type PushStatusSnapshot,
@@ -128,8 +129,20 @@ export function SettingsScreen() {
   const pushStatus = useSyncExternalStore(subscribePushStatus, getPushStatusSnapshot, getPushStatusSnapshot);
   const pushNote = pushStatusNote(pushStatus);
   const [pushBusy, setPushBusy] = useState(false);
+  const [pushReady, setPushReady] = useState<boolean | null>(null);
+  useEffect(() => {
+    let active = true;
+    remotePushConfigured().then(ready => {
+      if (active) setPushReady(ready);
+    }).catch(error => {
+      console.warn('无法检查推送通道', error);
+      if (active) setPushReady(false);
+    });
+    return () => { active = false; };
+  }, []);
+  const showPushControls = pushReady || s.pushRainEnabled || s.pushAlertsEnabled;
   const togglePush = async (kind: 'rain' | 'alerts', enabled: boolean) => {
-    if (pushBusy) return;
+    if (pushBusy || (enabled && !pushReady)) return;
     const rain = kind === 'rain' ? enabled : s.pushRainEnabled;
     const alerts = kind === 'alerts' ? enabled : s.pushAlertsEnabled;
     const next = { rain, alerts };
@@ -164,9 +177,6 @@ export function SettingsScreen() {
         <Toolbar back={() => router.back()} actions={[]} />
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="largeTitle">设置</T>
-          <T role="note" style={{ marginTop: 4 }}>
-            外观、单位与天气提醒
-          </T>
         </View>
 
         <AdaptiveColumns columns={columns}>
@@ -243,15 +253,13 @@ export function SettingsScreen() {
         </View>
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-          <SectionLabel>读数</SectionLabel>
-          <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <T role="rowTitle">12 小时制</T>
-                <T role="note" style={{ marginTop: 2 }}>{s.hour12 ? '当前使用 12 小时制' : '当前使用 24 小时制'}</T>
-              </View>
-              <LiquidGlassSwitch value={s.hour12} onValueChange={s.setHour12} accessibilityLabel="12 小时制" />
-            </View>
+          <SectionLabel>时间格式</SectionLabel>
+          <Panel style={{ marginTop: 6 }}>
+            <Segmented
+              items={[{ key: '24', label: '24 小时制' }, { key: '12', label: '12 小时制' }]}
+              value={s.hour12 ? '12' : '24'}
+              onChange={value => s.setHour12(value === '12')}
+            />
           </Panel>
         </View>
 
@@ -264,25 +272,27 @@ export function SettingsScreen() {
               first
               icon="bell"
               title="日出提醒"
-              sub="在当地日出时提醒"
               value={s.sunriseReminderEnabled ? '已开启' : '未开启'}
               chevron
               onPress={() => router.push('/sun')}
             />
+            {!showPushControls && pushReady === false ? (
+              <Row icon="info" title="降雨与预警推送暂不可用" sub="逐时页查看降水，首页铃铛查看预警。" />
+            ) : null}
           </Panel>
         </View>
 
-        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
+        {showPushControls ? <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <SectionLabel>消息推送</SectionLabel>
           <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
             <View style={styles.switchRow}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <T role="rowTitle">降雨提醒</T>
-                <T role="note" style={{ marginTop: 2 }}>开始下雨前和雨快停时，各提醒一次</T>
+                <T role="note" style={{ marginTop: 2 }}>在降雨开始和结束前提醒</T>
               </View>
               <LiquidGlassSwitch
                 value={s.pushRainEnabled}
-                disabled={pushBusy}
+                disabled={pushBusy || (!pushReady && !s.pushRainEnabled)}
                 onValueChange={(value) => void togglePush('rain', value)}
                 accessibilityLabel="降雨提醒"
               />
@@ -291,23 +301,23 @@ export function SettingsScreen() {
             <View style={styles.switchRow}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <T role="rowTitle">天气预警</T>
-                <T role="note" style={{ marginTop: 2 }}>官方发布或升级预警时提醒，红色预警不静默</T>
+                <T role="note" style={{ marginTop: 2 }}>收到新预警或预警升级时提醒</T>
               </View>
               <LiquidGlassSwitch
                 value={s.pushAlertsEnabled}
-                disabled={pushBusy}
+                disabled={pushBusy || (!pushReady && !s.pushAlertsEnabled)}
                 onValueChange={(value) => void togglePush('alerts', value)}
                 accessibilityLabel="天气预警"
               />
             </View>
           </Panel>
           {pushNote ? <T role="note" style={{ marginTop: 8, paddingHorizontal: 4 }}>{pushNote}</T> : null}
-        </View>
+        </View> : null}
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <SectionLabel>位置与隐私</SectionLabel>
           <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
-            <Row first icon="pin" title="使用我的位置" sub="也可以手动选择城市" chevron onPress={() => router.push('/permission')} />
+            <Row first icon="pin" title="天气位置" sub={(s.locationOptIn ? '自动定位 · ' : '手动选择 · ') + s.place.name} chevron onPress={() => router.push('/permission')} />
             <Row icon="settings" title="隐私政策" chevron onPress={() => router.push('/privacy')} />
           </Panel>
         </View>
@@ -316,8 +326,6 @@ export function SettingsScreen() {
           <SectionLabel>关于</SectionLabel>
           <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
             <Row first icon="info" title="关于廿四时" chevron onPress={() => router.push('/about')} />
-            <Row icon="book" title="开源许可" chevron onPress={() => router.push('/licenses')} />
-            <Row icon="file" title="服务条款" chevron onPress={() => router.push('/terms')} />
             <Row icon="layers" title="数据说明" chevron onPress={() => router.push('/debug')} />
           </Panel>
         </View>

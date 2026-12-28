@@ -40,3 +40,12 @@ test('等温日和极值日的区间标记保持在轨道内', () => {
   assert.deepEqual(temperatureRange(-6, 4, -6, 4), { left: 0, width: 100 });
   assert.deepEqual(temperatureRange(-6, -6, -6, 4), { left: 0, width: 6 });
 });
+
+test('跨周预报用日期消除歧义，华氏温差按同一物理阈值判断', () => {
+  const start = '2026-12-23T00:00:00Z';
+  const days = Array.from({ length: 8 }, (_, i) => day('2026-12-' + (23 + i), i === 7 ? 0.8 : 0, 0));
+  assert.match(buildWeekOutlook(days, start, 'UTC')!.title, /12\/30 周三/);
+  const dry = [days[0]!, { ...days[1]!, max: 11 }];
+  assert.match(buildWeekOutlook(dry, start, 'UTC')!.title, /明天明显转凉/);
+  assert.doesNotMatch(buildWeekOutlook(dry, start, 'UTC', 'imperial')!.title, /明显转凉/);
+});

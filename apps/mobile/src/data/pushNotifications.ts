@@ -111,7 +111,7 @@ function validUpaCid(value: unknown): value is string {
 async function storedUpaCid(): Promise<string | null> {
   const fromEnv = process.env.EXPO_PUBLIC_UPA_CID?.trim();
   if (validUpaCid(fromEnv)) return fromEnv;
-  const stored = await kv.getItem(KEYS.upaCid).catch(() => null);
+  const stored = await kv.getItem(KEYS.upaCid);
   return validUpaCid(stored) ? stored : null;
 }
 
@@ -163,33 +163,46 @@ async function postJson(path: string, body: unknown): Promise<unknown> {
   }
 }
 
+// 先确认有可用推送通道，避免无配置的构建弹出系统授权框。
+async function pushChannel() {
+  const platform = currentPlatform();
+  if (!platform) return { reason: 'unsupported-platform' } as const;
+  const cid = platform === 'android' ? await storedUpaCid() : null;
+  if (cid) return { platform, cid } as const;
+  const projectId = projectIdFromConfig();
+  if (!projectId) return { reason: 'missing-project-id' } as const;
+  return { platform, projectId } as const;
+}
+
+export async function remotePushConfigured() {
+  return !('reason' in await pushChannel());
+}
+
 async function enableRemotePush(
   preferences: RemotePushPreferences,
   place: Place,
   requestPermission: boolean,
   forceTokenRefresh: boolean,
 ): Promise<PushSyncResult> {
-  const platform = currentPlatform();
-  if (!platform) return { status: 'unavailable', reason: 'unsupported-platform' };
+  const config = await pushChannel();
+  if (config.reason) return { status: 'unavailable', reason: config.reason };
+  const { platform, cid } = config;
   if (!await notificationPermission(requestPermission)) return { status: 'permission-denied' };
   await prepareChannels();
   const previous = validSubscriptionToken(sessionToken)
     ? sessionToken
     : await kv.getItem(KEYS.pushToken).catch(() => null);
 
-  const cid = platform === 'android' ? await storedUpaCid() : null;
   let token: string;
   let channel: 'upa' | undefined;
-  if (cid) {
+  if (cid !== undefined) {
     token = cid;
     channel = 'upa';
     sessionToken = cid;
     await kv.setItem(KEYS.pushToken, cid).catch(() => undefined);
     await kv.setItem(KEYS.upaCid, cid).catch(() => undefined);
   } else {
-    const projectId = projectIdFromConfig();
-    if (!projectId) return { status: 'unavailable', reason: 'missing-project-id' };
-    const resolved = await resolveToken(projectId, forceTokenRefresh);
+    const resolved = await resolveToken(config.projectId, forceTokenRefresh);
     if ('reason' in resolved) return { status: 'unavailable', reason: resolved.reason };
     token = resolved.token;
   }

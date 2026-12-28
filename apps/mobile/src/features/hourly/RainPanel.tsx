@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
+import { HourInspector } from './HourInspector';
 import { Bars } from '@/components/charts';
 import { Panel, PanelHead, T } from '@/components/primitives';
 import { rainIndex, rainSeries, rainSummary, type RainHour } from '@/lib/forecastWindow';
@@ -26,33 +27,14 @@ export function RainPanel({ hours, width, labels, time }: Props) {
 
   return (
     <Panel>
-      <PanelHead title="降水概率" summary={reading} />
+      <PanelHead title="降水概率" separateSummary summary={reading} />
       {showChart ? (
-        <View
-          accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel="逐小时降水概率"
-          accessibilityValue={{ text: reading }}
-          accessibilityHint="上下轻扫切换小时，激活返回摘要"
-          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }]}
-          onAccessibilityAction={({ nativeEvent: { actionName } }) => {
-            if (actionName === 'activate') select(null);
-            else select(Math.min(hours.length - 1, Math.max(0, index + (actionName === 'increment' ? 1 : -1))));
-          }}
-          onStartShouldSetResponder={() => true}
-          onResponderGrant={event => inspect(event.nativeEvent.locationX)}
-          onResponderMove={event => inspect(event.nativeEvent.locationX)}
-          onResponderRelease={() => select(null)}
-          onResponderTerminationRequest={() => true}
-          onResponderTerminate={() => select(null)}
-        >
-          <View pointerEvents="none">
-            <Bars values={values} width={width} height={74} selected={selected === null && flat ? -1 : index} />
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 7 }}>
-              {labels.map(label => <T key={label} role="axis">{label}</T>)}
-            </View>
+        <HourInspector label="逐小时降水概率" reading={reading} count={hours.length} index={index} select={select} inspect={inspect}>
+          <Bars values={values} width={width} height={74} selected={selected === null && flat ? -1 : index} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 7 }}>
+            {labels.map(label => <T key={label} role="axis">{label}</T>)}
           </View>
-        </View>
+        </HourInspector>
       ) : null}
       {!known ? <T role="note">暂无逐时降水概率。</T> : null}
       {known === 1 && !complete ? <T role="note">仅有一个时段的数据。</T> : null}

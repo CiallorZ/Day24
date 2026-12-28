@@ -40,7 +40,7 @@ function Radar({ wet }: { wet: boolean }) {
   </View>;
 }
 
-function Rain({ rain, width, step }: { rain: RainOutlook; width: number; step: number }) {
+function Rain({ rain, width }: { rain: RainOutlook; width: number }) {
   const { c } = useTheme();
   const router = useRouter();
   if (!rain.rates.length) return (
@@ -49,7 +49,7 @@ function Rain({ rain, width, step }: { rain: RainOutlook; width: number; step: n
       <T role="note" color={c.tint}>{rain.hint} ›</T>
     </Pressable>
   );
-  const minutes = (rain.rates.length - 1) * step;
+  const { minutes } = rain;
   const label = (n: number) => n % 60 === 0 ? n / 60 + ' 小时后' : n + ' 分钟后';
   return <>
     <View style={{ justifyContent: 'center', minHeight: rain.dry ? 132 : 94 }}>
@@ -59,7 +59,7 @@ function Rain({ rain, width, step }: { rain: RainOutlook; width: number; step: n
         <T role="note" color={c.ink2}>{rain.hint}</T>
       </View>
     </View>
-    {!rain.dry && minutes > 0 && <>
+    {!rain.dry && rain.rates.some(value => value > 0) && minutes > 0 && <>
       <Curve values={rain.rates} width={width} height={66} nowIndex={0}
         accessibilityLabel={'未来 ' + minutes + ' 分钟降水强度曲线'} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -109,7 +109,7 @@ export function WeatherPager({ data, now, hour12, commute, children, rain }: Pro
           onMomentumScrollEnd={e => setIndex(Math.min(pages.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / width))))}>
           {pages.map(({ key }, i) => <View key={key} style={{ width, justifyContent: 'center', overflow: 'hidden' }}
             accessibilityElementsHidden={i !== index} importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}>
-            {key === 'temperature' ? children : key === 'rain' ? <Rain rain={rain} step={data.insights?.minutely?.stepMinutes ?? 1} width={width} />
+            {key === 'temperature' ? children : key === 'rain' ? <Rain rain={rain} width={width} />
               : <Travel data={data} now={now} hour12={hour12} commute={commute} />}
           </View>)}
         </ScrollView>}

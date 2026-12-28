@@ -2,18 +2,6 @@ import type { HourPoint, ScreenBundle } from '@day24/contract';
 import { activeAlerts } from '../../lib/alertCenter';
 
 const hourMs = 3600_000;
-export function localDay(now: Date, tz: string) {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
-  return ['year', 'month', 'day'].map(type => parts.find(p => p.type === type)?.value).join('-');
-}
-
-export function forecastDayName(date: string, now: Date, tz: string) {
-  const today = localDay(now, tz);
-  if (date === today) return '今天';
-  if (Date.parse(date) - Date.parse(today) === 24 * hourMs) return '明天';
-  return '周' + ('日一二三四五六'[new Date(date).getUTCDay()] ?? '—');
-}
-
 export function alertAge(issuedAt: string, now: Date) {
   const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(issuedAt)) / 60_000));
   if (!Number.isFinite(minutes)) return '';
@@ -43,20 +31,25 @@ export function rainWindow(data: ScreenBundle, now: Date) {
   const step = raw?.stepMinutes ?? 1;
   const age = Math.max(0, Math.floor((now.getTime() - Date.parse(data.updatedAt)) / 60000));
   const offset = Math.floor(age / step);
-  const rates = raw?.precipitation.slice(offset, offset + Math.ceil(120 / step)) ?? [];
-  const minutes = Math.min(120, rates.length * step - age % step);
-  const wet = rates.some(rate => rate > 0) || (data.current.precip.mmPerHour ?? 0) > 0
+  const remainder = age % step;
+  const rates = raw?.precipitation.slice(offset, offset + Math.ceil((120 + remainder) / step)) ?? [];
+  const minutes = Math.min(120, rates.length * step - remainder);
+  const wetNow = (data.current.precip.mmPerHour ?? 0) > 0
     || ['rain', 'heavyRain', 'sleet', 'drizzle', 'snow', 'heavySnow', 'thunder'].includes(data.current.condition);
   const complete = minutes >= 120;
   const caution = activeAlerts(data.alerts, now).length > 0 || data.current.wind.scale >= 6
     || (data.air?.aqi ?? 0) > 100 || ['dust', 'fog', 'haze'].includes(data.current.condition);
   if (minutes <= 0 || rates.some(rate => !Number.isFinite(rate) || rate < 0) || !Number.isFinite(age) || age > 60 || data.insights?.coverage.minutelyAvailable === false) {
-    return { title: '短时降水暂缺', hint: '查看逐时降水概率', rates: [], dry: false };
+    return { title: '短时降水暂缺', hint: '查看逐时降水概率', rates: [], minutes: 0, dry: false };
   }
   const span = minutes === 120 ? '2 小时' : minutes + ' 分钟';
-  const dry = !wet && rates.every(rate => rate === 0);
-  const title = dry ? span + '内无降雨' : rates.every(rate => rate === 0) ? '当前有降水'
-    : (offset === 0 && raw?.description) || span + '内有降水';
+  const dry = !wetNow && rates.every(rate => rate === 0);
+  const firstWet = rates.findIndex(rate => rate > 0);
+  const title = dry ? span + '内无降雨' : firstWet < 0 || (wetNow && firstWet > 0) ? '当前有降水'
+    : firstWet > 0 ? '约 ' + (firstWet * step - remainder) + ' 分钟后有降水' : span + '内有降水';
   const hint = !dry ? '出行留意路面湿滑' : !complete ? '请留意后续雨情' : caution ? '出行前留意天气变化' : '放心出行吧';
-  return { title, hint, rates, dry };
+  // 预报值覆盖整个采样区间，末点对应区间末尾，首段扣除已过去的时间。
+  const curve = dry ? rates : Array.from({ length: minutes + 1 }, (_, i) =>
+    rates[Math.floor((Math.min(i, minutes - 1) + remainder) / step)]!);
+  return { title, hint, rates: curve, minutes, dry };
 }

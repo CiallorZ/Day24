@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { AdaptiveColumn, AdaptiveColumns } from '@/components/AdaptiveColumns';
+import { WeatherText, type HourPoint } from '@day24/contract';
 import { compassZh } from '@day24/core';
 import { layout } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
@@ -17,11 +18,12 @@ import { Atmosphere } from '@/components/Atmosphere';
 import { StatusBarVeil } from '@/components/Immersive';
 import { WeatherToolbar } from '@/components/WeatherToolbar';
 import { SixHourRow } from '@/components/SixHourRow';
+import { HourInspector } from './HourInspector';
 import { RainPanel } from './RainPanel';
 import { Curve, Dial } from '@/components/charts';
 import { useScreen } from '@/data/queries';
 import { useSettings } from '@/data/store';
-import { forecastAxis, forecastTime, forecastWindow, temperatureAccessibilityLabel } from '@/lib/forecastWindow';
+import { firstForecastIndex, temperatureIndex, forecastAxis, forecastTime, forecastWindow, temperatureAccessibilityLabel } from '@/lib/forecastWindow';
 import { nowIndexAt, useNow } from '@/lib/now';
 import { formatClock, formatWind } from '@/lib/format';
 import { tidyNarrative } from '@/lib/insights';
@@ -29,6 +31,36 @@ import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataSta
 import { QuietSkeleton } from '@/features/today/Skeleton';
 import { TabHeading } from '@/components/TabHeading';
 import { SourceAttribution } from '@/components/SourceAttribution';
+
+function TemperaturePanel({ hours, width, nowIndex, labels, time, summary }: {
+  hours: HourPoint[]; width: number; nowIndex: number; labels: string[];
+  time: (at: string) => string; summary?: string;
+}) {
+  const [selected, select] = useState<number | null>(null);
+  const values = useMemo(() => hours.map(hour => hour.temperature), [hours]);
+  const peak = values.indexOf(Math.max(...values));
+  const index = selected ?? peak;
+  const hour = hours[index];
+  const reading = hour && (selected === null
+    ? time(hour.at) + ' · 最高 ' + Math.round(hour.temperature) + '°'
+    : time(hour.at) + ' · ' + WeatherText[hour.condition] + ' ' + Math.round(hour.temperature) + '°');
+  return (
+    <Panel variant="hero">
+      <PanelHead title={hours.length ? '未来 ' + hours.length + ' 小时气温' : '逐时气温'} separateSummary summary={reading} />
+      {summary && hours.length ? <T role="note" style={{ marginBottom: 10 }}>{summary}</T> : null}
+      {hours.length > 1 ? (
+        <HourInspector label={temperatureAccessibilityLabel(values)!} reading={reading} count={hours.length}
+          index={index} select={select} inspect={x => select(temperatureIndex(x, width, hours.length))}>
+          <Curve values={values} nowIndex={nowIndex} selectedIndex={selected ?? undefined} width={width} height={96} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            {labels.map((label, i) => <T key={label} role={i === 0 ? 'axisCurrent' : 'axis'}>{label}</T>)}
+          </View>
+        </HourInspector>
+      ) : <T role="note">{hours.length ? '仅有一个时段的气温数据。' : '暂无逐时气温数据。'}</T>}
+      {hours.length > 1 ? <T role="caption" style={{ marginTop: 8 }}>按住曲线滑动，查看各时段气温。</T> : null}
+    </Panel>
+  );
+}
 
 export function HourlyScreen() {
   const insets = useSafeAreaInsets();
@@ -49,9 +81,8 @@ export function HourlyScreen() {
 
   const nowIndex = useMemo(() => (data ? nowIndexAt(data.hours, now) : 0), [data, now]);
   const hours = useMemo(() => data?.hours ?? [], [data?.hours]);
-  const startIndex = Math.floor(nowIndex);
+  const startIndex = firstForecastIndex(hours, now);
   const { upcoming, details } = useMemo(() => forecastWindow(hours, startIndex), [hours, startIndex]);
-  const temperatures = useMemo(() => upcoming.map((hour) => hour.temperature), [upcoming]);
   if (isError && !data) return <WeatherErrorState city={placeName} error={error} onCityPress={() => router.push('/cities')} onRetry={() => void refetch()} />;
   if (isLoading || !data) return <QuietSkeleton insets={insets.top} safeBottom={layout.scrollBottomInset + insets.bottom} />;
 
@@ -60,7 +91,6 @@ export function HourlyScreen() {
   const start = upcoming[0] ? formatClock(upcoming[0].at, data.place.tz, hour12) : '';
   const labels = forecastAxis(upcoming.length, chartW, fontScale, start);
   const localTime = (at: string) => forecastTime(at, now, data.place.tz, hour12);
-  const temperaturePeak = upcoming.reduce<(typeof hours)[number] | undefined>((best, hour) => !best || hour.temperature > best.temperature ? hour : best, undefined);
   const windWindow = upcoming.slice(0, 12);
   const windPeak = windWindow.reduce<(typeof hours)[number] | undefined>((best, hour) => {
     if (hour.windDirection === undefined || !Number.isFinite(hour.windSpeed)) return best;
@@ -91,12 +121,8 @@ export function HourlyScreen() {
         </View>
         <AdaptiveColumns columns={columns} style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <AdaptiveColumn columns={columns}>
-            <Panel variant="hero">
-              <PanelHead title={upcoming.length ? `未来 ${upcoming.length} 小时气温` : '逐时气温'} summary={temperaturePeak ? `${localTime(temperaturePeak.at)} · 最高 ${Math.round(temperaturePeak.temperature)}°` : undefined} />
-              {summary ? <T role="note" style={{ marginBottom: 10 }}>{summary}</T> : null}
-              {upcoming.length > 1 ? <Curve values={temperatures} nowIndex={nowIndex % 1} width={chartW} height={96} accessibilityLabel={temperatureAccessibilityLabel(temperatures)} /> : <T role="note">{upcoming.length === 1 ? '仅有当前时段的气温数据。' : '暂无逐时气温数据。'}</T>}
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{labels.map((label, i) => <T key={i} role={i === 0 ? 'axisCurrent' : 'axis'}>{label}</T>)}</View>
-            </Panel>
+            <TemperaturePanel key={data.place.lat + ',' + data.place.lon + upcoming[0]?.at} hours={upcoming} width={chartW}
+              nowIndex={Math.max(0, nowIndex - startIndex)} labels={labels} time={localTime} summary={summary || undefined} />
             <RainPanel key={data.place.tz + upcoming[0]?.at} hours={upcoming} width={chartW} labels={labels} time={localTime} />
           </AdaptiveColumn>
           <AdaptiveColumn columns={columns}>

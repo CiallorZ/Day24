@@ -5,6 +5,7 @@ import { KEYS, kv } from './storage';
 import {
   getPushStatusSnapshot,
   notificationDeepLink,
+  remotePushConfigured,
   syncRemotePush,
 } from './pushNotifications';
 
@@ -92,9 +93,20 @@ afterAll(() => {
   globalThis.fetch = originalFetch;
 });
 
+test('进入提醒设置只检查通道配置，不触发系统权限和推送注册', async () => {
+  expect(await remotePushConfigured()).toBe(true);
+  mockedConstants.easConfig = null;
+  expect(await remotePushConfigured()).toBe(false);
+  expect(mockedNotifications.getPermissionsAsync).not.toHaveBeenCalled();
+  expect(mockedNotifications.requestPermissionsAsync).not.toHaveBeenCalled();
+  expect(mockedNotifications.setNotificationChannelAsync).not.toHaveBeenCalled();
+  expect(mockedNotifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
+});
+
 test('缺少 Expo 项目 ID 时明确不可用，不申请权限也不请求令牌', async () => {
   mockedConstants.easConfig = null;
   mockedConstants.expoConfig = { extra: {} };
+  mockedNotifications.getPermissionsAsync.mockResolvedValue(undetermined);
   const result = await syncRemotePush({ rain: true, alerts: false }, place, true, { forceTokenRefresh: true });
   expect(result).toEqual({ status: 'unavailable', reason: 'missing-project-id' });
   expect(mockedNotifications.requestPermissionsAsync).not.toHaveBeenCalled();

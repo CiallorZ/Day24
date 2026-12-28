@@ -20,8 +20,8 @@ export function StatusBarVeil() {
   return (
     <LinearGradient
       pointerEvents="none"
-      colors={[withAlpha(c.canvas, 0.92), withAlpha(c.canvas, 0.72), withAlpha(c.canvas, 0)]}
-      locations={[0, 0.55, 1]}
+      colors={[withAlpha(c.canvas, 0.96), withAlpha(c.canvas, 0.90), withAlpha(c.canvas, 0)]}
+      locations={[0, 0.68, 1]}
       style={[styles.topVeil, { height: top + 6 }]}
     />
   );

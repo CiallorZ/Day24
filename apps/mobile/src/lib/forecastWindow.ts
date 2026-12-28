@@ -1,4 +1,4 @@
-import { dayLabel, formatClock, formatPercent } from './format';
+import { forecastDayName, localDay, formatClock, formatPercent } from './format';
 
 export function forecastWindow<T>(hours: readonly T[], nowIndex: number) {
   const start = Math.max(0, Math.floor(nowIndex));
@@ -27,8 +27,8 @@ export function forecastAxis(count: number, width: number, fontScale: number, st
 }
 
 export function forecastTime(at: string, now: Date, tz: string, hour12: boolean) {
-  const date = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(at));
-  return dayLabel(date, now.toISOString(), tz) + ' ' + formatClock(at, tz, hour12);
+  const date = localDay(new Date(at), tz);
+  return forecastDayName(date, now, tz) + ' ' + formatClock(at, tz, hour12);
 }
 
 export type RainHour = { at: string; pop?: number };
@@ -61,4 +61,18 @@ export function rainSummary(hours: readonly RainHour[], time: (at: string) => st
 
 export function rainIndex(x: number, width: number, count: number) {
   return Math.max(0, Math.min(count - 1, Math.floor(x * count / Math.max(1, width))));
+}
+
+export const CURVE_INSET = 10;
+
+/** 温度按折线采样点定位，首尾留白不参与均分。 */
+export function temperatureIndex(x: number, width: number, count: number) {
+  const fraction = (x - CURVE_INSET) / Math.max(1, width - 2 * CURVE_INSET);
+  return Math.max(0, Math.min(count - 1, Math.round(fraction * (count - 1))));
+}
+
+/** 过期快照或小时缺口不把上一条记录当成当前时段。 */
+export function firstForecastIndex(hours: readonly RainHour[], now: Date) {
+  const index = hours.findIndex(hour => Date.parse(hour.at) > now.getTime() - 3_600_000);
+  return index < 0 ? hours.length : index;
 }

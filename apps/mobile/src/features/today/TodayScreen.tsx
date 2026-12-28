@@ -2,7 +2,7 @@
  * 今日（docs/04 §2）
  * 首屏突出当前气温、天气场景和通知中心，后续空气与生活信息向下展开。
  */
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
@@ -35,7 +35,8 @@ import { SourceAttribution } from '@/components/SourceAttribution';
 import { resolveTodayHigh } from '@/lib/todayHigh';
 import { activeAlerts } from '@/lib/alertCenter';
 import { DailyCard, HourlyCard, WarningCard } from './ForecastCards';
-import { localDay, rainWindow } from './homeForecast';
+import { localDay } from '@/lib/format';
+import { rainWindow } from './homeForecast';
 import { MetricGrid } from './MetricGrid';
 import { WeatherAnalysisCard } from '@/components/WeatherAnalysisCard';
 import { buildWeatherAnalysis } from '@/lib/weatherAnalysis';
@@ -53,6 +54,7 @@ export function TodayScreen() {
   const { c } = useTheme();
   const hour12 = useSettings((state) => state.hour12);
   const aqiScale = useSettings((state) => state.aqiScale);
+  const placeId = useSettings((state) => state.place.id);
   const placeName = useSettings((state) => state.nearbyLabel ?? state.place.name);
   const now = useNow();
   const { data, error, isLoading, isError, refetch, fromSnapshot } = useScreen();
@@ -66,6 +68,12 @@ export function TodayScreen() {
   const listRef = useRef<FlashListRef<HomeCard>>(null);
   const sceneRef = useRef<ComponentRef<typeof View>>(null);
   const analysisRef = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    setHeroVisible(true);
+    setAlertsOpen(false);
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [placeId]);
+
   const refresh = () => {
     setRefreshing(true);
     void refetch().finally(() => setRefreshing(false));

@@ -13,7 +13,8 @@ import { Atmosphere } from './Atmosphere';
 import { Toolbar, PrimaryButton } from './chrome';
 import { StatusBarVeil } from './Immersive';
 
-export function WeatherErrorState({ city, error, onCityPress, onRetry }: {
+export function WeatherErrorState({ city, error, onCityPress, onRetry, onBack }: {
+  onBack?: () => void;
   city: string;
   error?: unknown;
   onCityPress: () => void;
@@ -35,7 +36,7 @@ export function WeatherErrorState({ city, error, onCityPress, onRetry }: {
           }}
           showsVerticalScrollIndicator={false}
         >
-          <Toolbar city={city} onCityPress={onCityPress} actions={[]} />
+          <Toolbar back={onBack} city={city} onCityPress={onCityPress} actions={[]} />
           <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: layout.pageMarginHero, width: '100%', maxWidth: 360, alignSelf: 'center', alignItems: 'center' }}>
             <T role="statement" style={{ textAlign: 'center' }}>暂时无法加载天气</T>
             <T role="note" style={{ marginTop: 8, textAlign: 'center' }}>{detail}</T>

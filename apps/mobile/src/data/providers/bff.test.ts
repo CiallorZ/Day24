@@ -1,5 +1,6 @@
 /// <reference types="jest" />
-import { bffProvider, getBffDiagnosticForError, getLastBffDiagnostic } from './bff';
+import { mockProvider } from './mock';
+import { bffProvider, getBffDiagnosticForError, getLastBffDiagnostic, getLastWeatherDiagnostic } from './bff';
 import { getBffBaseUrls, normalizeBffBaseUrl } from '../bffConfig';
 
 const ENV_KEYS = ['EXPO_PUBLIC_BFF_URL', 'EXPO_PUBLIC_BFF_FALLBACK_URL'] as const;
@@ -391,4 +392,16 @@ test('搜索响应显式返回空数组时视为合法空结果', async () => {
     stage: 'ok',
     path: '/v1/place/search',
   });
+});
+
+test('城市搜索不会覆盖多日天气请求的诊断状态', async () => {
+  const sample = await mockProvider.getScreen({ ...screenRequest, days: 14 });
+  const fetchSpy = jest.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce({ ok: true, json: async () => sample } as Response)
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ places: [] }) } as Response);
+  await bffProvider.getScreen({ ...screenRequest, days: 14 });
+  await bffProvider.search('佛山');
+  expect(new URL(String(fetchSpy.mock.calls[0]![0])).searchParams.get('days')).toBe('14');
+  expect(getLastWeatherDiagnostic()).toMatchObject({ stage: 'ok', path: '/v1/screen' });
+  expect(getLastBffDiagnostic()).toMatchObject({ stage: 'ok', path: '/v1/place/search' });
 });

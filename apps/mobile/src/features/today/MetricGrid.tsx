@@ -77,7 +77,8 @@ function Reading({ value, unit, small }: { value?: string; unit?: string; small?
 
 type Meter = { fraction: number; text: string; note: string };
 
-function Bar({ kind, reading, left, right }: {
+function Bar({ kind, reading, left, right, splitNote }: {
+  splitNote: boolean;
   kind: 'uv' | 'humidity' | 'feels'; reading: Meter | null; left: string; right: string;
 }) {
   const { c, isDark } = useTheme();
@@ -85,7 +86,7 @@ function Bar({ kind, reading, left, right }: {
   return (
     <>
       <Reading value={reading?.text} />
-      {reading && <T role="note">{reading.note}</T>}
+      {reading && <T role="note">{splitNote ? reading.note.replace('，', '\n') : reading.note}</T>}
       <View style={styles.barArea}>
         {kind === 'feels' && (
           <View style={styles.ticks}>
@@ -222,6 +223,8 @@ export function MetricGrid({ data, now, hour12, onUv, onSun }: Props) {
     padding, contentWidth: (width - layout.panelGap) / 2 - 2 * (padding + stroke.rim),
     labelSize: typeScale.roles.label.size * fontScale,
   };
+  // 双列卡片预留一个字的排版余量，放大字体时按语义把评价和建议分行。
+  const splitNote = fontScale >= 1.2 || sizing.contentWidth < 8 * typeScale.roles.note.size * fontScale;
   const { uv, humidity, feels, pressure, wind } = useMemo(() => metricReadings(data), [data]);
   const sun = useMemo(() => solarReading(data, now, hour12), [data, now, hour12]);
   const sunLabel = [sun.title, sun.label, sun.sunrise && '日出 ' + sun.sunrise, sun.sunset && '日落 ' + sun.sunset].filter(Boolean).join('，');
@@ -229,15 +232,15 @@ export function MetricGrid({ data, now, hour12, onUv, onSun }: Props) {
     <View style={styles.grid} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
       <View style={styles.row}>
         <Tile title="紫外线" icon="uv" sizing={sizing} label={describe('紫外线指数', uv)} onPress={onUv} hint="查看防晒建议">
-          <Bar kind="uv" reading={uv} left="0" right="15" />
+          <Bar splitNote={splitNote} kind="uv" reading={uv} left="0" right="15" />
         </Tile>
         <Tile title="湿度" icon="humidity" sizing={sizing} label={describe('相对湿度', humidity)}>
-          <Bar kind="humidity" reading={humidity} left="0%" right="100%" />
+          <Bar splitNote={splitNote} kind="humidity" reading={humidity} left="0%" right="100%" />
         </Tile>
       </View>
       <View style={styles.row}>
         <Tile title="体感温度" icon="thermometer" sizing={sizing} label={describe('体感温度', feels)}>
-          <Bar kind="feels" reading={feels} left={feels?.low ?? '冷'} right={feels?.high ?? '热'} />
+          <Bar splitNote={splitNote} kind="feels" reading={feels} left={feels?.low ?? '冷'} right={feels?.high ?? '热'} />
         </Tile>
         <Tile title="风向风速" icon="wind" sizing={sizing} label={[wind.direction, wind.scale, wind.speed].filter(Boolean).join('，')}>
           <Reading value={wind.direction} unit={wind.scale} small />
