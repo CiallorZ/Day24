@@ -842,10 +842,10 @@ body.view-gallery{padding:40px}
 .alert-detail-panel .note + .note{margin-top:6px}
 .alert-detail-foot{padding:2px 20px 4px;font-size:13px;line-height:1.5;color:var(--sys-text-secondary)}
 
-/* 首页内容从状态栏下方渐隐，工具栏随正文滚动。 */
+/* 氛围层延伸到状态栏，工具栏随正文滚动。 */
 .scr[data-screen="today"]{
   top:0;padding-top:56px;scroll-padding-top:60px;
-  mask-image:linear-gradient(transparent 38px,currentColor 60px);
+  mask-image:none;
 }
 .scr[data-screen="today"] .toolbar{position:relative;background:none;gap:8px}
 .d:not(.has-rail) .scr[data-screen="today"]{scroll-padding-bottom:var(--layout-scroll-bottom-inset)}
@@ -1297,7 +1297,14 @@ body[data-theme="dark"] .caption{color:#98989F}
 .nav-rail button:active{transform:scale(var(--motion-press-scale))}
 .sheet{left:50%;right:auto;width:min(calc(100% - 40px),560px);transform:translate(-50%,calc(100% + 24px));background:color-mix(in srgb,var(--ref-canvas) 90%,transparent);backdrop-filter:blur(var(--blur-sheet)) saturate(1.3)}
 .d[data-theme="dark"] .sheet{background:color-mix(in srgb,var(--ref-well) 86%,transparent)}
+.sheet-layer:not(#sheet-cities) .sheet{top:50%;bottom:auto;max-height:86%;transform:translate(-50%,-50%) scale(.96)}
 .sheet-layer.is-open .sheet{transform:translate(-50%,0)}
+.sheet-layer.is-open:not(#sheet-cities) .sheet{transform:translate(-50%,-50%)}
+.tabwrap.is-hidden>*{pointer-events:none}
+.trip-cards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.trip-cards button{flex:0 0 100%;scroll-snap-align:start;display:flex;align-items:center;gap:12px;background:none;border:0}
+.trip-cards small{display:block;margin-top:4px;color:var(--sys-text-secondary);font-size:var(--type-callout-size)}
+.trip-cards svg{color:var(--ref-tint);flex-shrink:0}
 @media(prefers-reduced-motion:reduce){.nav-rail button{transition:none}.nav-rail button:active{transform:none}}
 .data-coverage img{vertical-align:middle;border-radius:50%}
 .alert-pages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
@@ -3694,6 +3701,10 @@ function screenToday(weather) {
         ${!alert && minute?.precipitation.some((rate,i) => rate >= .1 && i*(minute.stepMinutes ?? 1) <= 60) ? '<button class="p home-rain" data-act="radar">附近有降水 <span>降水雷达 ›</span></button>' : ''}
       </div>
       ${threeDays()}
+      <div class="p trip-cards" aria-label="出行建议">
+        ${today.max-today.min>=8 ? `<button data-act="hourly">${icon('coat',25)}<span>早晚温差大，出门多带一件<small>今天 ${today.min}° 至 ${today.max}°，温差 ${today.max-today.min}°</small></span></button>` : ''}
+        <button data-act="hourly">${icon(wet?'umbrella':'wind',25)}<span>${wet?'出门带伞，留意路滑':N.temp<10?'清晨偏凉，骑行注意防风':'出行前留意风力变化'}<small>${WEATHER_SCENES[weather][0]} · 当前 ${N.temp}°</small></span></button>
+      </div>
       ${hourlyStrip(sample,outlook)}
       ${radarPanel(hasData,wet)}
       ${metricTiles(sample)}
@@ -4078,6 +4089,30 @@ function wire(d) {
   });
   const pill = d.querySelector('.tab-pill');
   const tabwrap = d.querySelector('.tabwrap');
+  let anchor = 0;
+  today.addEventListener('scroll', () => {
+    if (!today.classList.contains('is-active') || d.classList.contains('has-rail')) return;
+    const y = Math.max(0,Math.min(today.scrollTop,today.scrollHeight-today.clientHeight));
+    const hidden = tabwrap.classList.contains('is-hidden');
+    if (y <= 4 || (hidden ? y-anchor <= -10 : y-anchor >= 20)) {
+      tabwrap.classList.toggle('is-hidden', y > 4 && !hidden);
+      anchor = y;
+    } else if (hidden ? y > anchor : y < anchor) anchor = y;
+  }, {passive:true});
+  const trips = today.querySelector('.trip-cards');
+  if (!reduced && trips.children.length > 1) {
+    let timer;
+    const stop = () => clearInterval(timer);
+    const start = () => {
+      stop();
+      timer = setInterval(() => {
+        if (!document.hidden && !trips.matches(':hover,:focus-within') && !d.querySelector('.sheet-layer.is-open')) {
+          trips.scrollTo({ left:trips.scrollLeft > 0 ? 0 : trips.clientWidth, behavior:'smooth' });
+        }
+      },6500);
+    };
+    new IntersectionObserver(([entry]) => entry.isIntersecting ? start() : stop(),{root:today}).observe(trips);
+  }
   const tabbar = d.querySelector('.tabbar');
   wireHourlyStrip(stage.querySelector('.hour-track'));
   const tabStep = () => Math.max(0, (tabbar.clientWidth - 8) / 3);
@@ -4118,6 +4153,7 @@ function wire(d) {
       b.setAttribute('aria-label', b.textContent + (selected ? '，已选中' : ''));
     });
     positionTabPill(name);
+    anchor = today.scrollTop;
     tabwrap.classList.toggle('is-hidden', name === 'sun');
     d.classList.toggle('is-sun-active', name === 'sun');
     const sunAction = d.querySelector('.sun-action');
