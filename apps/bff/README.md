@@ -11,13 +11,13 @@
 | 数据 | 当前映射 |
 |---|---|
 | 实况 | 温度、体感、湿度、气压、能见度、云量、风、降水强度 |
-| 预报 | 48 小时逐时与套餐允许的逐日数据，当前账号实测返回 3 日 |
+| 预报 | 48 小时逐时、最长 14 日逐日预报。不同来源覆盖天数不同，按当地日期合并 |
 | 空气 | 彩云国标/美标 AQI；CAMS 美标 AQI 兜底、48 小时趋势、PM2.5、PM10、O₃、NO₂、SO₂、CO |
 | 生活指数 | 紫外线、舒适度、穿衣、洗车、感冒风险 |
 | 天文 | 日出、日落，并结合本地算法计算正午、黄金时刻和日照长度 |
-| 增强能力 | 短时降水优先彩云分钟级，缺测时由 Open-Meteo 15 分钟降水兜底；预警按实际上游能力映射 |
+| 增强能力 | 短时降水优先彩云分钟级，其次为和风 5 分钟和 Open-Meteo 15 分钟；预警按实际上游能力映射 |
 
-城市搜索使用本地城市目录，避免额外消耗天气 API 配额。
+城市搜索合并本地目录与远端地理编码结果，按地名和距离去重。
 
 ## 本地运行
 
@@ -74,7 +74,7 @@ npx wrangler secret put UPA_MASTER_SECRET
 
 ## 已部署环境
 
-生产地址为 `https://day24-bff.io2oul.workers.dev`。`DAY24_CACHE` 使用正式 KV。生产 Worker 已运行多源 + 和风 5 分钟短时降水 + 海平面气压构建。GitHub `main` 已合并 Wave 2 PR #5（`8417954`）；本地 `fix/p0` 分支将降水字段统一为固定毫米（mm），缓存键前缀升级为 `screen:v13:multi-source:*`（部署新 Worker 后客户端应同步发版，避免旧包按 inch 读 mm 值）。Wave 3 源码尚未部署。定位时区走 `GET /v1/place/tz?lat&lon`。彩云凭据和认证模式保存在 Worker secrets，客户端只接收聚合后的天气数据。
+生产地址为 `https://day24-bff.io2oul.workers.dev`。2026-12-28 已部署 `335ca35`，使用正式 KV 和 `screen:v14:multi-source:` 缓存。预报最长 14 日，按地点日期融合。实况风级使用融合后的风速和单位计算。降水固定为毫米，英制换算由客户端负责。定位时区走 `GET /v1/place/tz?lat&lon`。
 
 ### 自定义域名与大陆可达性（P0-2）
 
@@ -88,13 +88,13 @@ npx wrangler secret put UPA_MASTER_SECRET
 
 `CLIENT_KEY` 目前仍是可选：未配置时普通 `/v1/screen` 保持开放，避免已安装且未内置密钥的 `v1.2.0` APK 被 401。匿名 `x-day24-refresh: 1` 按 IP + 0.01° 网格限流（每分钟 3 次），超额后忽略 bypass、改走缓存。完整强制 `CLIENT_KEY` 的上线顺序：先发布带 `EXPO_PUBLIC_CLIENT_KEY` 的安装包，再执行 `wrangler secret put CLIENT_KEY`，然后部署 Worker。在那之前不要单独打开生产 `CLIENT_KEY`。
 
-`PUSH_ADMIN_KEY`、`EXPO_PUSH_ACCESS_TOKEN`、`UPA_*`、`PUSH_TOKEN_ENCRYPTION_KEY` 仍待配置；真实系统推送送达尚未验收。和风 JWT 已能在生产参与融合与 5 分钟短时降水。Wave 3 的推送加密、扫描翻页与锁需合并并部署后才改变线上行为。生产 Worker 部署仍待进行。
+`PUSH_ADMIN_KEY`、`EXPO_PUSH_ACCESS_TOKEN`、`UPA_*`、`PUSH_TOKEN_ENCRYPTION_KEY` 仍待配置；真实系统推送送达尚未验收。和风 JWT 已能在生产参与融合与 5 分钟短时降水。扫描翻页与互斥锁已部署。推送加密仍需配置密钥。
 
 App 禁止明文 HTTP。生产默认连接 `https://day24-bff.io2oul.workers.dev`，也可用 `EXPO_PUBLIC_BFF_URL` 覆盖（支持 `EXPO_PUBLIC_BFF_FALLBACK_URL` 备用域）。局域网 HTTP 仅限临时测试构建，在仓库外的构建副本单独开启，不把该网络配置带回主工程。
 
 城市搜索优先使用本地目录并统一简繁、大小写、空白与“市”后缀；支持常见拼音简称和英文别名，查询精确命中本地城市时直接返回，不再等待远端。未精确命中时查询 Open-Meteo Geocoding（GeoNames），常用中文城市名会映射为英文索引词；远端结果只保留城市类型 `PPL*`，地名与行政区统一输出简体中文，并按 25 km 半径合并同城重复记录，最终返回最多 10 条含稳定 ID、坐标和 IANA 时区的结果。远端失败时回退本地结果，未知城市返回空数组而不抛错。`/v1/place/search` 返回 `Cache-Control: public, max-age=300`。公共接口用于非商业预览，商业发布前需改用 Open-Meteo 商业地理编码端点并配置凭据。
 
-2026-12-27 只读实测（本轮新增搜索源码尚未部署生产 Worker）：佛山、纽约、深圳市、sg 四个查询均返回 HTTP 200，响应头 `Cache-Control: public, max-age=300`；生产健康检查路径为 `/healthz`。
+2026-12-27 只读实测：佛山、纽约、深圳市、sg 四个查询均返回 HTTP 200，响应头 `Cache-Control: public, max-age=300`；生产健康检查路径为 `/healthz`。2026-12-28 部署后复测健康检查与佛山搜索均为 HTTP 200。
 
 ## 工程结构
 
@@ -121,7 +121,7 @@ screen-cache.ts      屏幕缓存校验、5 分钟缓存与并发合并
 
 ## 缓存与降级
 
-- `screen:*` 缓存 300 秒，响应头 `x-cache: hit|miss|refresh` 可用于检查命中。强制刷新受 IP+网格限流保护。
+- `screen:*` 缓存 300 秒，响应头 `x-cache: hit|miss|refresh|stale` 可用于检查命中。强制刷新受 IP+网格限流保护。
 - 同一网格的并发请求由 `inflight` 合并，避免重复消耗上游配额。
 - 彩云分钟级降水缺失时由 Open-Meteo `minutely_15` 兜底（最多 9 点、15 分钟步长），两条来源都缺失才标记 `minutelyAvailable=false`；覆盖信息通过 `insights.coverage` 传给 UI。
 - 四个天气源独立降级，NWS 非覆盖地区不请求；全部失败才返回错误，客户端使用此前的真实快照兜底。
