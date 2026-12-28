@@ -272,7 +272,6 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "Using EXPO_PUBLIC_BFF_URL=$url"
           if [ -n "$fallback" ]; then echo "Using EXPO_PUBLIC_BFF_FALLBACK_URL=$fallback"; fi
-          echo "Using APK suffix=$suffix"
           echo "EXPO_PUBLIC_CLIENT_KEY is intentionally unset"
 
       - name: Assemble arm64 Release APK
