@@ -1,6 +1,6 @@
 import { useMotionPreference } from '@/lib/useMotionPreference';
-import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 import Animated, {
@@ -15,7 +15,9 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Atmosphere } from './Atmosphere';
-import { T } from './primitives';
+import { PrimaryButton } from './chrome';
+import { T, TextButton } from './primitives';
+import { COMPONENT_MAX_WIDTH } from '@/lib/adaptiveLayout';
 import { layout, motion, radius } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { withAlpha } from '@/lib/color';
@@ -27,12 +29,21 @@ export function BootSplash({
   exiting,
   onFinished,
   onPainted,
+  initialLocation,
+  onLocate,
+  onChooseCity,
 }: {
   exiting: boolean;
   onFinished: () => void;
   onPainted?: () => void;
+  initialLocation: 'choose' | 'locating' | null;
+  onLocate: () => void;
+  onChooseCity: () => void;
 }) {
   const { c, isDark } = useTheme();
+  // 淡出时保持首次开屏的布局，避免按钮消失导致标志跳动。
+  const [firstLaunch] = useState(initialLocation !== null);
+  const locating = initialLocation === 'locating';
   const insets = useSafeAreaInsets();
   const reduced = useMotionPreference();
   const entrance = useSharedValue(0);
@@ -121,7 +132,15 @@ export function BootSplash({
       style={[StyleSheet.absoluteFill, styles.root, { backgroundColor: c.canvas }, rootStyle]}
     >
       <Atmosphere variant="scenic" />
-      <View style={styles.content}>
+      <ScrollView
+        scrollEnabled={firstLaunch}
+        contentContainerStyle={[styles.content, firstLaunch && {
+          paddingTop: insets.top + layout.pageMarginHero,
+          paddingBottom: insets.bottom + layout.pageMarginHero,
+          marginLeft: insets.left,
+          marginRight: insets.right,
+        }]}
+      >
         <Animated.View style={[styles.markStage, markStyle]}>
           <Animated.View pointerEvents="none" style={[styles.outerGlow, glowStyle]}>
             <Svg width={92} height={92} viewBox="0 0 92 92">
@@ -159,10 +178,19 @@ export function BootSplash({
             lineStyle,
           ]}
         />
-      </View>
-      <Animated.View style={[styles.slogan, { paddingBottom: Math.max(insets.bottom, 18) + 10 }, sloganStyle]}>
+        {firstLaunch ? (
+          <View style={styles.locationChoice}>
+            <T role="note" color={c.ink2} style={{ textAlign: 'center' }}>
+              仅在使用期间获取位置，坐标取整到约 1 公里后查询附近天气。
+            </T>
+            <PrimaryButton icon="pin" label={locating ? '正在获取位置…' : '使用当前位置'} disabled={locating} onPress={onLocate} />
+            <TextButton label="手动选择城市" onPress={onChooseCity} />
+          </View>
+        ) : null}
+      </ScrollView>
+      {!firstLaunch ? <Animated.View style={[styles.slogan, { paddingBottom: Math.max(insets.bottom, 18) + 10 }, sloganStyle]}>
         <T role="note" color={c.ink2}>天气预报，不必热闹。</T>
-      </Animated.View>
+      </Animated.View> : null}
     </Animated.View>
   );
 }
@@ -170,10 +198,16 @@ export function BootSplash({
 const styles = StyleSheet.create({
   root: { zIndex: 20 },
   content: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: layout.pageMarginHero,
+  },
+  locationChoice: {
+    width: '100%',
+    maxWidth: COMPONENT_MAX_WIDTH,
+    marginTop: layout.heroToPanelTight,
+    gap: layout.panelGap,
   },
   markStage: {
     width: 160,

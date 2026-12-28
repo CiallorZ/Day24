@@ -14,6 +14,9 @@
     <item name="android:enforceNavigationBarContrast" tools:targetApi="q">false</item>
   </style>
   <style name="Theme.App.SplashScreen" parent="Theme.SplashScreen">
+    <item name="android:statusBarColor">@color/splashscreen_background</item>
+    <item name="android:navigationBarColor">@color/splashscreen_background</item>
+    <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
     <item name="android:windowLightStatusBar">true</item>
     <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splashscreen_background</item>
     <item name="android:windowSplashScreenIconBackgroundColor" tools:targetApi="s">@color/splashscreen_background</item>

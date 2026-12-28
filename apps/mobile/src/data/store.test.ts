@@ -30,6 +30,28 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+test('首次授权中断后重新选择，不自动续接权限请求，完成后不再展示', () => {
+  const { merge, partialize } = useSettings.persist.getOptions();
+  const fresh = merge!(undefined, useSettings.getInitialState());
+  expect(fresh.initialLocation).toBe('choose');
+  const saved = partialize!({ ...fresh, initialLocation: 'locating', onboardingComplete: true });
+  expect(merge!(saved, useSettings.getInitialState()).initialLocation).toBe('choose');
+  const completed = partialize!({ ...fresh, initialLocation: null, onboardingComplete: true });
+  expect(completed).not.toHaveProperty('initialLocation');
+  expect(merge!(completed, useSettings.getInitialState())).toMatchObject({
+    initialLocation: null, onboardingComplete: true, locationOptIn: false,
+  });
+});
+
+test('旧版设置没有首次定位字段，保留城市、收藏顺序、外观和定位偏好', () => {
+  const saved = {
+    place: beijing, places: [beijing, singapore], locationOptIn: true, appearance: 'dark',
+    units: 'imperial', hour12: true, aqiScale: 'us', pushRainEnabled: true,
+  };
+  const restored = useSettings.persist.getOptions().merge!(saved, useSettings.getInitialState());
+  expect(restored).toMatchObject({ ...saved, initialLocation: null });
+});
+
 test('可以移除任意非当前城市，当前城市保持不变', () => {
   useSettings.getState().removePlace('hongkong');
   expect(useSettings.getState().place.id).toBe('sg');

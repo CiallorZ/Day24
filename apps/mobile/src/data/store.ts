@@ -25,6 +25,7 @@ export type SettingsState = {
   appearance: ThemePreference;
   mockWeather: WeatherCode | 'auto';
   onboardingComplete: boolean;
+  initialLocation: 'choose' | 'locating' | null;
   locationOptIn: boolean;
   nearbyLabel?: string;
   mockAgeMinutes: number;
@@ -61,18 +62,19 @@ export const useSettings = create<SettingsState>()(
       appearance: 'system',
       mockWeather: 'auto',
       onboardingComplete: false,
+      initialLocation: null,
       locationOptIn: false,
       mockAgeMinutes: 0,
       sunriseReminderEnabled: false,
       pushRainEnabled: false,
       pushAlertsEnabled: false,
-      completeOnboarding: () => set({ onboardingComplete: true }),
-      setLocationOptIn: (locationOptIn) => set({ locationOptIn, nearbyLabel: undefined }),
+      completeOnboarding: () => set({ onboardingComplete: true, initialLocation: null }),
+      setLocationOptIn: (locationOptIn) => set({ locationOptIn, initialLocation: null, nearbyLabel: undefined }),
       setMockAgeMinutes: (mockAgeMinutes) => set({ mockAgeMinutes }),
       setPlace: (place) => {
         const input = canonicalPlace(place);
         const matched = get().places.find((item) => samePlace(item, input)) ?? input;
-        set({ place: matched, locationOptIn: false, nearbyLabel: undefined });
+        set({ place: matched, locationOptIn: false, initialLocation: null, nearbyLabel: undefined });
       },
       addPlace: (input) => {
         const p = canonicalPlace(input);
@@ -80,7 +82,7 @@ export const useSettings = create<SettingsState>()(
         const existing = places.findIndex((item) => samePlace(item, p));
         if (existing < 0 && places.length >= 12) return false;
         const next = existing < 0 ? [...places, p] : normalizeSavedPlaces([...places, p]);
-        set({ places: next, place: next[existing < 0 ? next.length - 1 : existing] ?? p, locationOptIn: false, nearbyLabel: undefined });
+        set({ places: next, place: next[existing < 0 ? next.length - 1 : existing] ?? p, locationOptIn: false, initialLocation: null, nearbyLabel: undefined });
         return true;
       },
       setLocatedPlace: ({ nearbyLabel, ...input }) => {
@@ -89,7 +91,7 @@ export const useSettings = create<SettingsState>()(
         const existing = places.findIndex((item) => samePlace(item, p));
         if (existing < 0 && places.length >= 12) return false;
         if (existing < 0) {
-          set({ places: [...places, p], place: p, nearbyLabel, locationOptIn: true });
+          set({ places: [...places, p], place: p, nearbyLabel, locationOptIn: true, initialLocation: null });
           return true;
         }
         const saved = places[existing]!;
@@ -98,6 +100,7 @@ export const useSettings = create<SettingsState>()(
           place: { ...saved, lat: p.lat, lon: p.lon },
           nearbyLabel,
           locationOptIn: true,
+          initialLocation: null,
         });
         return true;
       },
@@ -109,7 +112,7 @@ export const useSettings = create<SettingsState>()(
         set({
           places: remaining,
           place: removingCurrent ? remaining[0]! : place,
-          ...(removingCurrent ? { locationOptIn: false, nearbyLabel: undefined } : {}),
+          ...(removingCurrent ? { locationOptIn: false, initialLocation: null, nearbyLabel: undefined } : {}),
         });
       },
       movePlace: (id, direction) => {
@@ -143,12 +146,16 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: KEYS.settings,
-      storage: createJSONStorage(() => zustandStorage),
-      partialize: ({ nearbyLabel, ...settings }) => settings,
+      storage: createJSONStorage<Omit<SettingsState, 'initialLocation' | 'nearbyLabel'>>(() => zustandStorage),
+      // 授权弹窗中进程被系统终止时，下次仍由用户选择，不自动请求权限。
+      partialize: ({ nearbyLabel, initialLocation, ...settings }) => ({
+        ...settings, ...(initialLocation ? { initialLocation: 'choose' as const } : {}),
+      }),
       merge: (persisted, current) => {
         const settings = { ...current, ...(persisted as Partial<SettingsState> | undefined) };
         const reconciled = reconcilePlaceIdentity(settings.place, settings.places);
-        return { ...settings, place: reconciled.place, places: reconciled.places };
+        // 升级用户缺少该字段时沿用原有城市。
+        return { ...settings, place: reconciled.place, places: reconciled.places, initialLocation: persisted == null || settings.initialLocation === 'choose' ? 'choose' : null };
       },
     }
   )
