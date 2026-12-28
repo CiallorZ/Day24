@@ -1,10 +1,10 @@
 /**
- * 浮空 chrome：工具条胶囊/圆、胶囊标签栏、底部弹层。
+ * 浮空 chrome：工具条胶囊/圆、胶囊标签栏、居中弹层。
  * 这三处是**唯一允许真模糊**的地方（docs/06 §2.2），并且按设备档位收敛半径。
  */
 import { useMotionPreference } from '@/lib/useMotionPreference';
-import { useEffect, useLayoutEffect, useState, type ReactNode, type RefObject, type ComponentRef } from 'react';
-import { findNodeHandle, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ViewProps } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject, type ComponentRef } from 'react';
+import { AccessibilityInfo, findNodeHandle, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ViewProps } from 'react-native';
 import { requireNativeView } from 'expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
@@ -20,9 +20,11 @@ import { withAlpha } from '@/lib/color';
 import { canBlurChrome, chromeBlurRadius } from '@/lib/deviceTier';
 import { select } from '@/lib/haptics';
 import { tabIndexAfterGesture, tabPositionDuringGesture, tabVelocityForSpring } from '@/lib/tabMotion';
+import { useDockStyle } from '@/lib/useTodayDockScroll';
 import { finiteOr, glassPressScale, lgSpring, positiveSize, tabLens } from '@/lib/liquidGlassMotion';
 import { clampIndex, sheetDragOffset, sheetShouldClose } from '@/lib/glassGesture';
 import { GlassPressable, GlassSurface, useReduceTransparency } from './glass';
+import { useSceneCaptureTarget } from './SceneCapture';
 import { GlassBackdrop, supportsNativeBackdrop } from './GlassBackdrop';
 
 /* ---------------- 玻璃底：chrome 专用 ---------------- */
@@ -189,11 +191,13 @@ function TabButton({ item, itemIndex, position, selected, onPress, reducedMotion
 }
 
 export function TabBar({
+  hidden,
   value,
   onChange,
   onSearch,
   blurTarget,
 }: {
+  hidden: SharedValue<boolean>;
   value: TabKey;
   onChange: (k: TabKey) => void;
   onSearch?: () => void;
@@ -287,13 +291,14 @@ export function TabBar({
   const dockBottom = Math.max(bottom, layout.tabBarInsetBottom / 2);
   const fade = layout.panelGap * 2;
   const scrimHeight = dockBottom + layout.lgTabBarHeight + fade;
+  const dockStyle = useDockStyle(hidden, value === 'today', scrimHeight, reducedMotion);
   const dockWidth = barWidth + (onSearch ? 10 + layout.tabDetachedCircle : 0);
   const translucent = !reduceTransparency && canBlurChrome() &&
     (sharedGlass || Platform.OS === 'ios' || Boolean(legacyBlurTarget?.current));
 
   if (keyboardVisible) return null;
   return (
-    <View pointerEvents="box-none" style={[styles.tabWrap, { paddingBottom: dockBottom, paddingLeft: left, paddingRight: right }]}>
+    <Animated.View pointerEvents="box-none" style={[styles.tabWrap, dockStyle, { paddingBottom: dockBottom, paddingLeft: left, paddingRight: right }]}>
       <LinearGradient
         pointerEvents="none"
         colors={[withAlpha(c.canvas, 0), withAlpha(c.canvas, translucent ? 0.26 : 0.92),
@@ -366,7 +371,7 @@ export function TabBar({
         </Pressable>
       ) : null}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -377,6 +382,7 @@ export function Sheet({
   onClose,
   title,
   summary,
+  returnFocusRef,
   blurTarget,
   children,
 }: {
@@ -384,6 +390,7 @@ export function Sheet({
   onClose: () => void;
   title: string;
   summary?: string;
+  returnFocusRef?: RefObject<ComponentRef<typeof View> | null>;
   blurTarget?: RefObject<ComponentRef<typeof View> | null>;
   children: ReactNode;
 }) {
@@ -392,7 +399,10 @@ export function Sheet({
   const reduceTransparency = useReduceTransparency();
   const { bottom, top, left, right } = useSafeAreaInsets();
   const { height, width, fontScale } = useWindowDimensions();
+  const sceneTarget = useSceneCaptureTarget();
+  const heading = useRef<ComponentRef<typeof Text>>(null);
   const [mounted, setMounted] = useState(visible);
+  const wasMounted = useRef(mounted);
   const [backdropTag, setBackdropTag] = useState<number | null>(null);
   const nativeBackdrop = Platform.OS === 'android' && supportsNativeBackdrop && !reduceTransparency;
   const hasBackdrop = (Platform.OS === 'ios' && canBlurChrome() && !reduceTransparency) || (nativeBackdrop && backdropTag !== null);
@@ -400,39 +410,49 @@ export function Sheet({
   const drag = useSharedValue(0);
   const dragStart = useSharedValue(0);
   const sheetWidth = boundedSheetWidth(width, left + right + layout.pageMarginHero * 2);
-  const sheetMaxHeight = Math.min(height * 0.86, height - top - layout.panelGap * 2);
-  const stacked = fontScale > 1.25;
+  const sheetMaxHeight = Math.max(0, Math.min(height * 0.86, height - top - bottom - layout.panelGap * 2));
+  const stacked = fontScale > 1.25 || sheetWidth < 320;
 
   useEffect(() => {
-    if (visible) setMounted(true);
-  }, [visible]);
+    const restore = wasMounted.current && !mounted && !visible;
+    wasMounted.current = mounted;
+    if (restore && returnFocusRef?.current) {
+      AccessibilityInfo.sendAccessibilityEvent(returnFocusRef.current, 'focus');
+    }
+  }, [mounted, visible, returnFocusRef]);
 
-  useEffect(() => {
-    if (!mounted) return;
+  useLayoutEffect(() => {
+    if (!mounted) {
+      if (visible) setMounted(true);
+      return;
+    }
     if (visible) {
       drag.value = 0;
       progress.value = reduced ? 1 : withSpring(1, { duration: motion.duration.base, dampingRatio: motion.tabPillDampingRatio });
       return;
     }
-    drag.value = 0;
     if (reduced) {
       progress.value = 0;
       setMounted(false);
       return;
     }
-    progress.value = withTiming(0, { duration: motion.duration.fast, easing: Easing.in(Easing.cubic) }, (finished) => {
-      if (finished) runOnJS(setMounted)(false);
+    // 松手后从当前拖动位置淡出。重开时忽略已排入 JS 队列的旧关闭回调。
+    let active = true;
+    const finishClose = () => { if (active) setMounted(false); };
+    progress.value = withTiming(0, { duration: motion.duration.fast, easing: Easing.out(Easing.cubic) }, (finished) => {
+      if (finished) runOnJS(finishClose)();
     });
+    return () => { active = false; };
   }, [drag, mounted, progress, reduced, visible]);
 
   useLayoutEffect(() => {
-    if (!mounted || !nativeBackdrop || !blurTarget) {
+    if (!mounted || !nativeBackdrop) {
       setBackdropTag(null);
       return;
     }
-    const node = blurTarget.current;
+    const node = blurTarget?.current ?? sceneTarget;
     setBackdropTag(node ? findNodeHandle(node) ?? null : null);
-  }, [blurTarget, mounted, nativeBackdrop, visible]);
+  }, [blurTarget, mounted, nativeBackdrop, sceneTarget]);
 
   const pan = Gesture.Pan()
     .activeOffsetY([-8, 8])
@@ -464,100 +484,96 @@ export function Sheet({
     const offset = reduced ? 0 : finiteOr(drag.value, 0);
     const pull = Math.min(1, offset / Math.max(1, sheetMaxHeight));
     return {
+      opacity: Math.max(0, Math.min(1, 1 - remaining)),
       transform: [
-        { translateY: remaining * height * 0.58 + offset },
+        { translateY: remaining * motion.panelEnterRise + offset },
         { scale: 1 - (motion.pressScale - 1) * (remaining + pull) },
       ],
     };
   });
-  const scrimStyle = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, progress.value)) }));
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: reduced ? 1 : Math.max(0, Math.min(1, progress.value)) }));
 
   if (!mounted) return null;
 
   return (
-    <Modal transparent visible={mounted} animationType="none" onRequestClose={onClose} statusBarTranslucent>
+    <Modal transparent visible={mounted} animationType="none" onRequestClose={onClose}
+      statusBarTranslucent navigationBarTranslucent
+      supportedOrientations={['portrait', 'portrait-upside-down', 'landscape']}
+      onShow={() => {
+        if (visible && heading.current) AccessibilityInfo.sendAccessibilityEvent(heading.current, 'focus');
+      }}>
       <GestureHandlerRootView style={styles.modalRoot}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.modalRoot}
-        onKeyDown={(event) => { if (event.nativeEvent.key === 'Escape') onClose(); }}
-        onAccessibilityEscape={onClose}
-      >
-        <GlassBackdrop
-          targetTag={nativeBackdrop ? backdropTag : null}
-          dark={isDark}
-          tintColor={isDark ? c.well : c.markerRing}
-          fallbackColor={nativeBackdrop ? c.canvas : undefined}
-        />
-        {Platform.OS === 'ios' && canBlurChrome() && !reduceTransparency ? (
-          <BlurView
-            pointerEvents="none"
-            intensity={chromeBlurRadius()}
-            tint={isDark ? 'dark' : 'light'}
-            style={StyleSheet.absoluteFill}
-          />
-        ) : null}
-        <Animated.View style={[styles.scrim, { backgroundColor: withAlpha(c.canvas, hasBackdrop ? 0.32 : 0.58) }, scrimStyle]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="关闭弹层" />
-        </Animated.View>
-        <Animated.View
-          pointerEvents="box-none"
-          style={[styles.sheetAnchor, {
-            bottom: Math.max(bottom, layout.tabBarInsetBottom),
-            paddingLeft: layout.pageMarginHero + left,
-            paddingRight: layout.pageMarginHero + right,
-          }, sheetStyle]}
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalRoot}
+          onKeyDown={(event) => { if (event.nativeEvent.key === 'Escape') onClose(); }}
+          onAccessibilityEscape={onClose}
         >
-          <GlassSurface
-            tone="sheet"
-            material="regular"
-            allowBlur
-            frostedBackdrop={hasBackdrop}
-            surfaceColor={hasBackdrop ? c.glass : c.glassOpaque}
-            shapeRadius={radius.sheet}
-            style={[styles.sheet, { width: sheetWidth, maxHeight: sheetMaxHeight }]}
-            containerStyle={{ width: sheetWidth, maxHeight: sheetMaxHeight }}
-          >
-            <GestureDetector gesture={pan}>
-              <View style={styles.grabberArea}>
-                <View style={[styles.grabber, { backgroundColor: withAlpha(c.ink3, 0.9) }]} />
-              </View>
-            </GestureDetector>
-            <View style={[styles.sheetHead, { paddingHorizontal: layout.panelPadX }]}>
-              <View style={[styles.sheetHeadText, stacked && styles.sheetHeadStacked]}>
-                <Text style={[font('statement'), { color: c.ink, flexShrink: 1 }]}>{title}</Text>
-                {summary ? (
-                  <Text
-                    numberOfLines={2}
-                    style={[font('note'), { color: c.ink2, flexShrink: 1, textAlign: stacked ? 'left' : 'right' }]}
-                  >
-                    {summary}
-                  </Text>
-                ) : null}
-              </View>
-              <GlassPressable
-                onPress={onClose}
-                accessibilityLabel="关闭"
-                accessibilityRole="button"
-                shapeRadius={radius.circle}
-                tone="control"
-                hitSlop={6}
-                style={styles.sheetClose}
+          <Animated.View style={[styles.scrim, scrimStyle]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {nativeBackdrop && backdropTag !== null ? (
+              <GlassBackdrop targetTag={backdropTag} dark={isDark} tintColor={isDark ? c.well : c.markerRing} fallbackColor={c.canvas} />
+            ) : null}
+            {Platform.OS === 'ios' && hasBackdrop ? (
+              <BlurView pointerEvents="none" intensity={chromeBlurRadius()} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+            ) : null}
+            <Pressable accessible={false} onPress={onClose}
+              style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(c.canvas, hasBackdrop ? 0.32 : 0.58) }]} />
+          </Animated.View>
+          <View pointerEvents="box-none" style={[styles.sheetAnchor, {
+            paddingTop: top + layout.panelGap,
+            paddingBottom: bottom + layout.panelGap,
+            paddingLeft: left,
+            paddingRight: right,
+          }]}>
+            <Animated.View accessibilityViewIsModal style={[styles.sheet, { width: sheetWidth, maxHeight: sheetMaxHeight }, sheetStyle]}>
+              <GlassSurface
+                tone="sheet"
+                material="regular"
+                allowBlur
+                frostedBackdrop={hasBackdrop}
+                surfaceColor={hasBackdrop ? c.glass : c.glassOpaque}
+                shapeRadius={radius.sheet}
+                style={styles.sheet}
+                containerStyle={styles.sheet}
               >
-                <Icon name="close" size={16} color={c.ink2} />
-              </GlassPressable>
-            </View>
-            <ScrollView
-              style={styles.sheetScroll}
-              contentContainerStyle={{ paddingBottom: layout.panelPadY }}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-            >
-              {children}
-            </ScrollView>
-          </GlassSurface>
-        </Animated.View>
-      </KeyboardAvoidingView>
+                <GestureDetector gesture={pan}>
+                  <View style={styles.grabberArea}>
+                    <View style={[styles.grabber, { backgroundColor: withAlpha(c.ink3, 0.9) }]} />
+                  </View>
+                </GestureDetector>
+                <ScrollView
+                  style={styles.sheetScroll}
+                  contentContainerStyle={{ paddingBottom: layout.panelPadY }}
+                  keyboardShouldPersistTaps="handled"
+                  alwaysBounceVertical={false}
+                >
+                  <View style={[styles.sheetHead, { paddingHorizontal: layout.panelPadX }]}>
+                    <View style={[styles.sheetHeadText, stacked && styles.sheetHeadStacked]}>
+                      <Text ref={heading} accessible accessibilityRole="header" style={[font('statement'), { color: c.ink }]}>{title}</Text>
+                      {summary ? (
+                        <Text style={[font('note'), { color: c.ink2, flexShrink: 1, textAlign: stacked ? 'left' : 'right' }]}>
+                          {summary}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <GlassPressable
+                      onPress={onClose}
+                      accessibilityLabel="关闭"
+                      accessibilityRole="button"
+                      shapeRadius={radius.circle}
+                      tone="control"
+                      hitSlop={6}
+                      style={styles.sheetClose}
+                    >
+                      <Icon name="close" size={16} color={c.ink2} />
+                    </GlassPressable>
+                  </View>
+                  {children}
+                </ScrollView>
+              </GlassSurface>
+            </Animated.View>
+          </View>
+        </KeyboardAvoidingView>
       </GestureHandlerRootView>
     </Modal>
   );
@@ -711,14 +727,12 @@ const styles = StyleSheet.create({
   modalRoot: { flex: 1 },
   scrim: StyleSheet.absoluteFill,
   sheetAnchor: {
-    position: 'absolute',
-    transformOrigin: 'bottom',
-    left: 0,
-    right: 0,
+    flex: 1,
+    justifyContent: 'center',
     alignItems: 'center',
   },
   sheet: {
-    flexDirection: 'column',
+    flexShrink: 1,
   },
   grabberArea: {
     paddingTop: 8,

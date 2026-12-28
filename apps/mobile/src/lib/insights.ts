@@ -396,11 +396,11 @@ export function buildSmartInsights(input: InsightInput): SmartInsight[] {
     }
   }
 
-  if (deltaC(input.maxTemp - input.minTemp, input.units) >= 8 - EPSILON && !topics.has('coat')) {
+  if (deltaC(input.maxTemp - input.minTemp, input.units) >= 8 - EPSILON) {
     items.push({
       id: 'temperature', eyebrow: '温差提醒',
       title: '早晚温差大，出门多带一件',
-      detail: '午后暖、早晚凉，薄外套刚好',
+      detail: '今天 ' + Math.round(input.minTemp) + '° 至 ' + Math.round(input.maxTemp) + '°，温差 ' + Math.round(input.maxTemp - input.minTemp) + '°',
       score: 44, action: 'hourly',
     });
   }

@@ -55,9 +55,9 @@ export function InsightCarousel({ items, onAction }: { items: SmartInsight[]; on
   }, []);
 
   useEffect(() => {
-    if (reduced || items.length < 2) return;
+    if (!focused || !foreground || reduced || items.length < 2) return;
     const timer = setInterval(() => {
-      if (focused && foreground && Date.now() >= resumeAt.current) setIndex((value) => (value + 1) % items.length);
+      if (Date.now() >= resumeAt.current) setIndex((value) => (value + 1) % items.length);
     }, 6500);
     return () => clearInterval(timer);
   }, [focused, foreground, items.length, reduced]);
@@ -90,7 +90,7 @@ export function InsightCarousel({ items, onAction }: { items: SmartInsight[]; on
       <GestureDetector gesture={swipe}><Animated.View style={style}>
         <SingleRowPanel icon={icon} title={active.title} sub={active.detail} onPress={() => { resumeAt.current = Date.now() + 12000; onAction(active); }} />
       </Animated.View></GestureDetector>
-      {items.length > 1 && <View accessibilityLabel={`${active.eyebrow}，第 ${activeIndex + 1} 张，共 ${items.length} 张`} style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 8 }}>
+      {items.length > 1 && <View accessibilityLabel={`${active.eyebrow}，第 ${activeIndex + 1} 张，共 ${items.length} 张`} style={{ flexDirection: 'row', justifyContent: 'center', gap: 0, marginTop: -4, marginBottom: -10 }}>
         {items.map((item, itemIndex) => (
           <CarouselDot
             key={item.id}

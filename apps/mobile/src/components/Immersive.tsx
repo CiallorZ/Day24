@@ -1,5 +1,5 @@
 /**
- * 全局沉浸式边缘层：内容延伸到状态栏与导航栏后方，再用柔和渐隐保持图标可读。
+ * 状态栏直接透出页面背景，底部按需保留渐隐。
  * 页面首尾仍保留安全区内边距，滚动到端点时不会被系统栏或底栏挡住。
  */
 import type { ReactNode } from 'react';
@@ -12,19 +12,9 @@ import { withAlpha } from '@/lib/color';
 import { boundedWidth } from '@/lib/adaptiveLayout';
 import { GlassSurface } from './glass';
 
-/** 只托住系统图标，工具栏与天气背景一起滚动。 */
+/** 系统图标颜色由根布局同步，安全区由各页面预留。 */
 export function StatusBarVeil() {
-  const { c } = useTheme();
-  const { top } = useSafeAreaInsets();
-  if (top <= 0) return null;
-  return (
-    <LinearGradient
-      pointerEvents="none"
-      colors={[withAlpha(c.canvas, 0.96), withAlpha(c.canvas, 0.90), withAlpha(c.canvas, 0)]}
-      locations={[0, 0.68, 1]}
-      style={[styles.topVeil, { height: top + 6 }]}
-    />
-  );
+  return null;
 }
 
 export function BottomSafeVeil() {
@@ -71,13 +61,6 @@ export function GlassActionBar({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  topVeil: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 30,
-  },
   bottomVeil: {
     position: 'absolute',
     left: 0,

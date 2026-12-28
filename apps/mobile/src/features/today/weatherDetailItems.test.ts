@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 import type { ScreenBundle } from '@day24/contract';
-import { imminentRain, lifeTiles, travelOutlook, weatherDetailItems, weatherFactDetails } from './weatherDetailItems';
+import { imminentRain, lifeTiles, travelInsights, travelOutlook, weatherDetailItems, weatherFactDetails } from './weatherDetailItems';
 
 function bundle(units: 'metric' | 'imperial', dewPoint: number | undefined, mmPerHour = 0): ScreenBundle {
   return {
@@ -149,4 +149,17 @@ test('出行窗口按预报时间过滤，过去的降雨不影响当前建议�
   const rainy = { ...data, insights: { minutely: { precipitation: [0, 0.3] } } } as ScreenBundle;
   expect(travelOutlook(rainy, now).title).toContain('带伞');
   expect(weatherDetailItems(rainy)).not.toContain('minutely');
+});
+
+test('三日预报下温差在前，出行建议依据风雨变化，缺测不推断无雨', () => {
+  const data = bundle('metric', undefined);
+  data.hours = [];
+  const now = new Date(data.current.observedAt);
+  expect(travelInsights(data, now, [])).toEqual([]);
+  data.current.wind.scale = 7;
+  const advice = travelInsights(data, now, [
+    { id: 'temperature', eyebrow: '温差提醒', title: '早晚温差大', detail: '多带一件', score: 44, action: 'hourly' },
+  ]);
+  expect(advice.map(i => i.id)).toEqual(['temperature', 'commute']);
+  expect(advice[1]?.title).toContain('风力');
 });

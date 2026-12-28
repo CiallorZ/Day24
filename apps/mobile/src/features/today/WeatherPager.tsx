@@ -12,7 +12,6 @@ import { useTheme } from '@/design/theme';
 import { layout, motion } from '@/design/tokens';
 import { formatClock, formatPercent } from '@/lib/format';
 import { useMotionPreference } from '@/lib/useMotionPreference';
-import type { SmartInsight } from '@/lib/insights';
 import { travelOutlook } from './weatherDetailItems';
 
 const pages = [
@@ -84,14 +83,13 @@ function Rain({ rain, width, selected }: { rain: RainOutlook; width: number; sel
   </Pressable>;
 }
 
-type Props = { data: ScreenBundle; now: Date; hour12: boolean; children: ReactNode; commute?: SmartInsight };
+type Props = { data: ScreenBundle; now: Date; hour12: boolean; children: ReactNode };
 
-function Travel({ data, now, hour12, commute }: Omit<Props, 'children'>) {
+function Travel({ data, now, hour12 }: Omit<Props, 'children'>) {
   const { c } = useTheme();
-  const { hours, title } = travelOutlook(data, now);
+  const { hours } = travelOutlook(data, now);
   return <>
-    <T role="rowTitle">{title}</T>
-    {commute && !commute.topics?.includes('rain') && <T role="caption" style={{ marginTop: 4 }}>{commute.title}</T>}
+    <T role="rowTitle">{hours.length ? '接下来三小时' : '逐时预报暂缺'}</T>
     <View style={{ flexDirection: 'row', marginTop: layout.panelGap }}>
       {hours.map(h => <View key={h.at} style={{ flex: 1, alignItems: 'center', gap: 5 }}>
         <T role="caption" tabularNums>{formatClock(h.at, data.place.tz, hour12)}</T>
@@ -104,7 +102,7 @@ function Travel({ data, now, hour12, commute }: Omit<Props, 'children'>) {
 }
 
 /** 用实际内宽分页，字体放大时由最高一页撑开整个卡片。 */
-export function WeatherPager({ data, now, hour12, commute, children, rain }: Props & { rain: RainOutlook }) {
+export function WeatherPager({ data, now, hour12, children, rain }: Props & { rain: RainOutlook }) {
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const reduced = useMotionPreference();
   const [width, setWidth] = useState(0);
@@ -124,7 +122,7 @@ export function WeatherPager({ data, now, hour12, commute, children, rain }: Pro
           {pages.map(({ key }, i) => <View key={key} style={{ width, justifyContent: 'center', overflow: 'hidden' }}
             accessibilityElementsHidden={i !== index} importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}>
             {key === 'temperature' ? children : key === 'rain' ? <Rain rain={rain} selected={index === i} width={width} />
-              : <Travel data={data} now={now} hour12={hour12} commute={commute} />}
+              : <Travel data={data} now={now} hour12={hour12} />}
           </View>)}
         </ScrollView>}
       </View>

@@ -1,3 +1,4 @@
+import type { SmartInsight } from '@/lib/insights';
 import type { ScreenBundle } from '@day24/contract';
 import { formatPercent, formatPrecipAmount, formatPrecipRate, formatTemp, formatVisibility, formatWind, formatWindFull, localDay } from '../../lib/format';
 import { rainWindow } from './homeForecast';
@@ -161,4 +162,29 @@ export function airTrendForChart(data: ScreenBundle) {
     (i > 0 && Date.parse(p.at) - Date.parse(trend[i - 1]!.at) !== 3600_000))) return [];
   if (data.air.aqi > 0 && trend.slice(1).every(p => p.aqi === 0)) return [];
   return trend;
+}
+
+/** 温差和当下风险优先。缺少预报时不生成泛泛的出行结论。 */
+export function travelInsights(data: ScreenBundle, now: Date, insights: SmartInsight[]): SmartInsight[] {
+  const { hours, title } = travelOutlook(data, now);
+  const items = insights.filter(item => item.id === 'temperature');
+  const commute = insights.find(item => item.id === 'commute');
+  const { current } = data;
+  const urgent = [current, ...hours].some(h => ['thunder', 'snow', 'heavySnow', 'sleet'].includes(h.condition)) || current.wind.scale >= 6;
+  const imminent = (current.precip.mmPerHour ?? 0) >= 0.2 || ['rain', 'drizzle', 'heavyRain'].includes(current.condition);
+  const wetHours = hours.some(h => (h.pop ?? 0) >= 0.4 || (h.precipMm ?? 0) >= 0.2);
+  const upcomingRain = insights.find(item => item.eyebrow === '带伞提醒');
+  if (commute && !urgent && (!imminent || commute.topics?.includes('rain'))) {
+    items.push(commute);
+  } else if (upcomingRain && !imminent && !urgent) {
+    items.push(upcomingRain);
+  } else if (title !== '出门前留意天气变化') {
+    const wind = current.wind.scale >= 6 ? ' · 风力 ' + current.wind.scale + ' 级' : '';
+    const detail = current.text + ' · 体感 ' + Math.round(current.feelsLike) + '°' + wind;
+    items.push({ id: 'commute', eyebrow: '出门前', title, detail, score: 80, action: 'hourly' });
+  }
+  for (const item of insights) {
+    if (item.id === 'air' || (item.eyebrow === '明日有雨' && !imminent && !wetHours && !urgent)) items.push(item);
+  }
+  return items;
 }

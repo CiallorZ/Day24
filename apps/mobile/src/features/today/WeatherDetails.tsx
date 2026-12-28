@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import type { ScreenBundle } from '@day24/contract';
@@ -71,6 +71,7 @@ function LifeGrid({ data }: { data: ScreenBundle }) {
   const tiles = useMemo(() => lifeTiles(data, now), [data, now]);
   // 关闭动画结束前保留当前内容，天气更新时仍按选中的格子重新取值。
   const [selection, setSelection] = useState({ index: 0, visible: false });
+  const selectedTile = useRef<ComponentRef<typeof View>>(null);
   const [, title, advice, detail] = tiles[selection.index]!;
   const close = () => setSelection({ ...selection, visible: false });
   return <>
@@ -80,7 +81,9 @@ function LifeGrid({ data }: { data: ScreenBundle }) {
         {tiles.map(([icon, label, summary], index) => {
           const { text, accessibilityLabel } = lifeTileCopy(label, summary);
           return (
-            <Pressable key={label} accessibilityRole="button" accessibilityLabel={accessibilityLabel}
+            <Pressable key={label} ref={selection.index === index ? selectedTile : undefined}
+              accessibilityRole="button" accessibilityLabel={accessibilityLabel}
+              accessibilityState={{ expanded: selection.visible && selection.index === index }}
               accessibilityHint="查看天气依据和具体建议" onPress={() => setSelection({ index, visible: true })}
               style={({ pressed }) => [styles.lifeTile, pressed && styles.pressed]}>
               <Icon name={icon} size={40} strokeWidth={1.6} color={c.tint} />
@@ -90,7 +93,7 @@ function LifeGrid({ data }: { data: ScreenBundle }) {
         })}
       </View>
     </Panel>
-    <Sheet visible={selection.visible} onClose={close} title={title} summary={lifeTileCopy(title, advice).text}>
+    <Sheet returnFocusRef={selectedTile} visible={selection.visible} onClose={close} title={title} summary={lifeTileCopy(title, advice).text}>
       <View style={styles.lifeDetail}>
         <T role="note">{detail.reason}</T>
         <T role="statement">{detail.action}</T>

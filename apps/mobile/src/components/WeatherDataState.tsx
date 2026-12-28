@@ -1,4 +1,9 @@
-import { ScrollView, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { useIsFetching } from '@tanstack/react-query';
+import { useSettings } from '@/data/store';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { useMotionPreference } from '@/lib/useMotionPreference';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ScreenBundle } from '@day24/contract';
 import { useTheme } from '@/design/theme';
@@ -51,7 +56,27 @@ export function WeatherErrorState({ city, error, onCityPress, onRetry, onBack }:
   );
 }
 
-export function WeatherDataState({ data, fromSnapshot, refreshFailed = false, hour12 = false }: {
+function RefreshStatus({ saved }: { saved: boolean }) {
+  const { c } = useTheme();
+  const reduced = useMotionPreference();
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), 320);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
+  return (
+    <Animated.View pointerEvents="none" accessibilityLiveRegion="polite"
+      entering={reduced ? undefined : FadeIn.duration(180)} exiting={reduced ? undefined : FadeOut.duration(140)}
+      style={{ position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      {!reduced && <ActivityIndicator size="small" color={c.tint} />}
+      <T role="caption" color={c.ink2}>{saved ? '正在获取最新天气' : '正在更新天气'}</T>
+    </Animated.View>
+  );
+}
+
+export function WeatherDataState({ data, fromSnapshot, refreshFailed = false, hour12 = false, showRefresh = false }: {
+  showRefresh?: boolean;
   data: ScreenBundle;
   fromSnapshot: boolean;
   refreshFailed?: boolean;
@@ -59,6 +84,13 @@ export function WeatherDataState({ data, fromSnapshot, refreshFailed = false, ho
 }) {
   const { c } = useTheme();
   const now = useNow();
+  // 服务端会取整网格，加载状态按请求坐标匹配，避免把正在更新的快照误报为离线。
+  const place = useSettings(state => state.place);
+  const fetching = useIsFetching({
+    queryKey: ['screen', place.id, place.lat.toFixed(3), place.lon.toFixed(3)],
+    predicate: query => query.queryKey[7] === 7,
+  });
+  if (showRefresh && fetching > 0) return <View style={{ height: 0 }}><RefreshStatus saved={fromSnapshot} /></View>;
   const freshness = dataFreshness(data.updatedAt, now, data.place.tz, hour12);
   const staleData = fromSnapshot || refreshFailed;
   if (!staleData && !freshness.stale) return null;

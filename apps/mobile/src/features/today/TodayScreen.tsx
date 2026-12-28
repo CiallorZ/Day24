@@ -16,6 +16,7 @@ import { Figure, QuickActions, Row, T } from '@/components/primitives';
 import { PrimaryButton, Sheet, toolbarContentTop } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { StatusBarVeil } from '@/components/Immersive';
+import { useTodayDockScroll } from '@/lib/useTodayDockScroll';
 import { WeatherToolbar } from '@/components/WeatherToolbar';
 import { TodayCurve } from './TodayCurve';
 import { useScreen } from '@/data/queries';
@@ -28,7 +29,7 @@ import { WeatherMotion } from '@/components/WeatherMotion';
 import { solarReading } from '@/lib/sunDetail';
 import { WeatherDetailCard } from './WeatherDetails';
 import { WeatherPager } from './WeatherPager';
-import { weatherDetailItems, type WeatherDetailKind } from './weatherDetailItems';
+import { travelInsights, weatherDetailItems, type WeatherDetailKind } from './weatherDetailItems';
 import { InsightCarousel } from '@/components/InsightCarousel';
 import { buildSmartInsights, buildUvPlan, uvGuidance, type UvSource } from '@/lib/insights';
 import { SourceAttribution } from '@/components/SourceAttribution';
@@ -42,7 +43,7 @@ import { WeatherAnalysisCard } from '@/components/WeatherAnalysisCard';
 import { buildWeatherAnalysis } from '@/lib/weatherAnalysis';
 import { shareAnalysisCard } from '@/lib/shareAnalysis';
 
-type HomeCard = WeatherDetailKind | 'days' | 'hours' | 'rain' | 'metrics' | 'actions';
+type HomeCard = 'advice' | WeatherDetailKind | 'days' | 'hours' | 'rain' | 'metrics' | 'actions';
 
 export function TodayScreen() {
   const router = useRouter();
@@ -66,6 +67,7 @@ export function TodayScreen() {
   const weatherVisibility = useRef<((visible: boolean) => void) | null>(null);
   const heroBottom = useRef(300);
   const listRef = useRef<FlashListRef<HomeCard>>(null);
+  const onTodayScroll = useTodayDockScroll(listRef, !!data && navigation === 'bar', placeId, heroBottom, weatherVisibility);
   const sceneRef = useRef<ComponentRef<typeof View>>(null);
   const analysisRef = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
@@ -75,6 +77,7 @@ export function TodayScreen() {
   }, [placeId]);
 
   const refresh = () => {
+    if (refreshing) return;
     setRefreshing(true);
     void refetch().finally(() => setRefreshing(false));
   };
@@ -136,8 +139,8 @@ export function TodayScreen() {
     nextDayPop: nextDay?.pop, nextDayMin: nextDay?.min, nextDayMax: nextDay?.max, nextDayText: nextDay?.text,
     uvIndex: data.current.uvIndex, aqi: data.air?.aqi, units: data.units,
   });
-  const extraInsights = smartInsights.filter(item => item.id === 'temperature' || item.eyebrow === '明日有雨');
-  const detailItems: HomeCard[] = ['days', 'hours', 'rain', 'metrics', 'life', 'actions',
+  const advice = fromSnapshot || isError ? [] : travelInsights(data, now, smartInsights);
+  const detailItems: HomeCard[] = ['days', ...(advice.length ? ['advice' as const] : []), 'hours', 'rain', 'metrics', 'life', 'actions',
     ...weatherDetailItems(data).filter(kind => kind !== 'life')];
   const notice = !warning && !fromSnapshot && !isError ? rainNotice(rain, data) : null;
   const headerHeight = forecastTop(availableHeight, navigation === 'rail' ? layout.panelGap : layout.scrollBottomInset);
@@ -163,11 +166,15 @@ export function TodayScreen() {
   const renderCard = (item: HomeCard) => {
     switch (item) {
       case 'days': return <DailyCard data={data} now={now} />;
+      case 'advice':
+        return <InsightCarousel key={placeId} items={advice} onAction={item => {
+          if (item.id === 'air') scrollToAir();
+          else router.push(item.eyebrow === '明日有雨' ? '/week' : '/hourly');
+        }} />;
       case 'hours': return <HourlyCard data={data} now={now} hour12={hour12} dry={rain.dry} />;
       case 'rain':
         return (
-          <WeatherPager key={data.place.lat + ',' + data.place.lon} data={data} now={now} rain={rain} hour12={hour12}
-            commute={smartInsights.find(item => item.id === 'commute')}>
+          <WeatherPager key={data.place.lat + ',' + data.place.lon} data={data} now={now} rain={rain} hour12={hour12}>
             {todayHours.length > 0 ? (
               <TodayCurve
                 key={data.place.tz + todayHours[0]!.at}
@@ -188,7 +195,6 @@ export function TodayScreen() {
       case 'actions':
         return <View style={{ gap: sectionGap }}>
           <QuickActions items={quickActions} />
-          {extraInsights.length ? <InsightCarousel items={extraInsights} onAction={() => router.push('/hourly')} /> : null}
         </View>;
       default: return <WeatherDetailCard kind={item} data={data} width={detailWidth} hour12={hour12} aqiScale={aqiScale} />;
     }
@@ -207,25 +213,22 @@ export function TodayScreen() {
         renderItem={({ item }) => (
           <View style={{ width: detailWidth, alignSelf: 'center', marginBottom: sectionGap }}>{renderCard(item)}</View>
         )}
-        onScroll={event => {
-          const visible = event.nativeEvent.contentOffset.y < heroBottom.current;
-          weatherVisibility.current?.(visible);
-        }}
-        scrollEventThrottle={80}
+        onScroll={onTodayScroll}
+        scrollEventThrottle={16}
         masonry={columns === 2}
         optimizeItemArrangement={false}
         style={{ flex: 1 }}
         contentContainerStyle={{ width: columns === 2 ? width - layout.pageMarginHero * 2 + sectionGap : width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: (navigation === 'rail' ? layout.panelGap : layout.scrollBottomInset) + insets.bottom }}
         numColumns={columns}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.ink3} progressViewOffset={toolbarContentTop(insets.top)} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[c.tint]} progressBackgroundColor={c.canvas} tintColor={c.tint} progressViewOffset={toolbarContentTop(insets.top)} />}
         ListHeaderComponent={<View onLayout={e => { heroBottom.current = e.nativeEvent.layout.height; }}
           style={{ width, minHeight: headerHeight, alignSelf: 'center' }}>
         <WeatherToolbar
           width={width} city={placeName} data={data} now={now} hour12={hour12}
           stale={isError || fromSnapshot} open={alertsOpen} onOpenChange={setAlertsOpen}
         />
-        <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
+        <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} showRefresh={!refreshing} />
 
         <View style={[styles.hero, { paddingTop: Math.max(8, Math.min(48, (headerHeight - 300) * 0.22)) }]}>
           <View style={styles.heroRow}>

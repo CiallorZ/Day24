@@ -1,11 +1,17 @@
 import { useMotionPreference } from '@/lib/useMotionPreference';
+import { useSharedValue } from 'react-native-reanimated';
+import { DockHiddenContext } from '@/lib/useTodayDockScroll';
 import { Tabs, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState, type ReactNode, type ComponentRef } from 'react';
 import { Animated, Easing, Platform, View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabBar, type TabKey } from '@/components/chrome';
-import { motion } from '@/design/tokens';
+import { layout, motion } from '@/design/tokens';
+import { useSettings } from '@/data/store';
+import { Atmosphere } from '@/components/Atmosphere';
+import { PrimaryButton } from '@/components/chrome';
+import { T, TextButton } from '@/components/primitives';
 import { canBlurChrome } from '@/lib/deviceTier';
 import { useTheme } from '@/design/theme';
 import { SceneTargetSync } from '@/components/SceneCapture';
@@ -16,9 +22,27 @@ const ROUTE: Record<TabKey, string> = { today: 'index', hourly: 'hourly', week: 
 const KEY: Record<string, TabKey> = { index: 'today', hourly: 'hourly', week: 'week' };
 
 export default function TabsLayout() {
+  const selected = useSettings(state => Boolean(state.place.id));
+  const router = useRouter();
+  if (selected) return <WeatherTabs />;
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: layout.pageMarginHero }}>
+      <Atmosphere variant="scenic" />
+      <View style={{ width: '100%', maxWidth: 360, gap: layout.panelGap }}>
+        <T role="largeTitle">想看哪里的天气？</T>
+        <T role="note">使用当前位置，或搜索城市和区县。</T>
+        <PrimaryButton icon="pin" label="使用当前位置" onPress={() => router.push('/permission')} />
+        <TextButton label="手动选择城市" onPress={() => router.push('/cities')} />
+      </View>
+    </View>
+  );
+}
+
+function WeatherTabs() {
   const router = useRouter();
   const { c } = useTheme();
   const reduced = useMotionPreference();
+  const dockHidden = useSharedValue(false);
   const adaptive = useAdaptiveLayout({ navigationRail: true });
   const insets = useSafeAreaInsets();
   const [targets, setTargets] = useState<Record<string, ComponentRef<typeof View> | null>>({});
@@ -52,7 +76,9 @@ export default function TabsLayout() {
           paddingLeft: insets.left,
           paddingRight: insets.right,
         }}>
-          <TabScene name={route.name} register={register}>{children}</TabScene>
+          <DockHiddenContext.Provider value={dockHidden}>
+            <TabScene name={route.name} register={register}>{children}</TabScene>
+          </DockHiddenContext.Provider>
         </View>
       )}
       // 手机/小窗使用底部 Dock；平板、展开折叠屏和大横屏使用 Navigation Rail。
@@ -69,6 +95,7 @@ export default function TabsLayout() {
           <>
             <SceneTargetSync target={targets[routeName] ?? null} />
             <TabBar
+              hidden={dockHidden}
               value={KEY[routeName] ?? 'today'}
               blurTarget={blurTargets[routeName]}
               onChange={changeTab}

@@ -23,19 +23,21 @@ test('九个按钮均可读出分类和短句，点击打开对应建议，关�
   } as unknown as ScreenBundle;
   const renderer = createRoot();
   await act(async () => renderer.render(<WeatherDetailCard kind="life" data={data} width={300} hour12={false} />));
-  const buttons = renderer.container.queryAll((item: { props: { accessibilityRole?: string } }) =>
+  const buttons = () => renderer.container.queryAll((item: { props: { accessibilityRole?: string } }) =>
     item.props.accessibilityRole === 'button');
-  expect(buttons).toHaveLength(9);
+  expect(buttons()).toHaveLength(9);
   const sheet = () => renderer.container.queryAll((item: { type: string }) => item.type === 'Sheet')[0];
   expect(sheet().props.visible).toBe(false);
   for (const [index, [, label, advice, detail]] of lifeTiles(data).entries()) {
     const { text, accessibilityLabel } = lifeTileCopy(label, advice);
-    expect(buttons[index].props.accessibilityLabel).toBe(accessibilityLabel);
-    await act(async () => buttons[index].props.onClick());
+    expect(buttons()[index].props.accessibilityLabel).toBe(accessibilityLabel);
+    await act(async () => buttons()[index].props.onClick());
+    expect(buttons()[index].props.accessibilityState.expanded).toBe(true);
     expect(sheet().props).toMatchObject({ visible: true, title: label, summary: text });
     const content = sheet().queryAll((node: { children: unknown[] }) => typeof node.children[0] === 'string');
     expect(content.map((node: { children: string[] }) => node.children[0])).toEqual([detail.reason, detail.action]);
     await act(async () => sheet().props.onClose());
+    expect(buttons()[index].props.accessibilityState.expanded).toBe(false);
     expect(sheet().props.visible).toBe(false);
   }
   await act(async () => renderer.unmount());
