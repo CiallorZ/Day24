@@ -5,16 +5,18 @@
  */
 import { Platform, StyleSheet, View, type ViewProps } from 'react-native';
 import { requireNativeView } from 'expo';
+import { canBlurChrome, chromeBlurRadius } from '@/lib/deviceTier';
 
 type NativeBackdropProps = ViewProps & {
   targetTag: number | null;
   panelWidth: number;
+  blurRadius: number;
   dark: boolean;
   tintColor: string;
   mode: 'backdrop';
 };
 
-const NativeGlassBackdrop = Platform.OS === 'android' && Number(Platform.Version) >= 31
+const NativeGlassBackdrop = Platform.OS === 'android' && Number(Platform.Version) >= 31 && canBlurChrome()
   ? requireNativeView<NativeBackdropProps>('Day24Glass')
   : null;
 
@@ -44,6 +46,7 @@ export function GlassBackdrop({
       mode="backdrop"
       targetTag={targetTag}
       panelWidth={0}
+      blurRadius={chromeBlurRadius()}
       dark={dark}
       tintColor={tintColor}
     />

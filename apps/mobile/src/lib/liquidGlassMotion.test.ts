@@ -2,6 +2,7 @@
 import {
   clampOverdrag,
   concentricRadii,
+  glassPressScale,
   leanTowardFinger,
   pressGrowthPx,
   pressScaleForSize,
@@ -9,6 +10,7 @@ import {
   specularRadius,
   springFromResponse,
   lgSpring,
+  tabLens,
 } from './liquidGlassMotion';
 
 test('response/damping 换成 Reanimated 弹簧物理量', () => {
@@ -55,4 +57,33 @@ test('跟手位移从按下位置计算，大胶囊内滑动不移动整个按�
   expect(leanTowardFinger(-70, 160, 60)).toBeLessThan(0);
   expect(leanTowardFinger(1000, 44)).toBeLessThan(11);
   expect(lgSpring('lensMove').stiffness).toBeCloseTo(196, 0);
+});
+
+test('长按钮按短边等量增长，横向拉伸随松手复原', () => {
+  const held = glassPressScale(360, 44, 1);
+  expect((held.scaleX - 1) * 360).toBeCloseTo(3.52);
+  expect((held.scaleY - 1) * 44).toBeCloseTo(3.52);
+  const pulled = glassPressScale(360, 44, 1, -8, 0);
+  expect(pulled.scaleX).toBeGreaterThan(held.scaleX);
+  expect(pulled.scaleY).toBeLessThan(held.scaleY);
+  expect(glassPressScale(360, 44, 0)).toEqual({ scaleX: 1, scaleY: 1 });
+  expect(glassPressScale(0, NaN, Infinity, NaN, Infinity)).toEqual({ scaleX: 1, scaleY: 1 });
+});
+
+test('滑块沿速度方向拉长并收窄，两端的光边始终留在底栏内', () => {
+  const held = tabLens(1, 90, 3, 1, 0);
+  const fast = tabLens(1, 90, 3, 1, -1200);
+  expect(fast.scaleX).toBeGreaterThan(held.scaleX);
+  expect(fast.scaleY).toBeLessThan(held.scaleY);
+  expect(fast.translateX).toBe(90);
+  for (const width of [1, 48, 94]) {
+    for (const position of [-1, 0, 0.5, 1.9, 2, 3]) {
+      const lens = tabLens(position, width, 3, 1, 1600);
+      const extension = (lens.scaleX - 1) * width / 2;
+      expect(lens.translateX - extension).toBeGreaterThanOrEqual(-0.0001);
+      expect(lens.translateX + width + extension).toBeLessThanOrEqual(width * 3 + 0.0001);
+    }
+  }
+  expect(tabLens(2, 90, 3, 0, 0)).toEqual({ translateX: 180, scaleX: 1, scaleY: 1 });
+  expect(tabLens(NaN, 0, 1, NaN, Infinity)).toEqual({ translateX: 0, scaleX: 1, scaleY: 1 });
 });

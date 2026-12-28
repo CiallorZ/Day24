@@ -8,10 +8,8 @@ import { StyleSheet } from 'react-native';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import {
   Canvas,
-  Circle,
   Fill,
   LinearGradient,
-  RadialGradient,
   RoundedRect,
   Shader,
   Skia,
@@ -25,7 +23,15 @@ import { LIQUID_GLASS_SKSL } from './liquidGlassShader';
 
 export type LiquidGlassMaterial = 'regular' | 'clear';
 
-const glassEffect = Skia.RuntimeEffect.Make(LIQUID_GLASS_SKSL);
+let glassEffect: ReturnType<typeof Skia.RuntimeEffect.Make> | undefined;
+
+function getGlassEffect() {
+  if (glassEffect === undefined) {
+    glassEffect = Skia.RuntimeEffect.Make(LIQUID_GLASS_SKSL);
+    if (!glassEffect) console.warn('玻璃着色器不可用，使用渐变边缘');
+  }
+  return glassEffect;
+}
 
 function veilBoostFor(material: LiquidGlassMaterial, sheet: boolean): number {
   if (sheet) return material === 'clear' ? 3.4 : 4.6;
@@ -68,46 +74,42 @@ export const LiquidGlassOptics = memo(function LiquidGlassOptics({
   const r = Math.min(Math.max(0, finiteOr(radius, 0)), safeW / 2, safeH / 2);
   const shorter = Math.min(safeW, safeH);
   const specR = specularRadius(shorter);
-  const glowX = useDerivedValue(() => touchX ? finiteOr(touchX.value, safeW * 0.5) : safeW * 0.5, [safeW, touchX]);
-  const glowY = useDerivedValue(() => touchY ? finiteOr(touchY.value, safeH * 0.5) : safeH * 0.5, [safeH, touchY]);
-  const glowCenter = useDerivedValue(() => vec(glowX.value, glowY.value), [glowX, glowY]);
+  // 光斑和镜面反射共用一遍绘制，触点在 UI 线程夹到玻璃边界。
+  const lighting = useDerivedValue(() => ({
+    ...uniforms,
+    touch: [
+      Math.max(0, Math.min(safeW, finiteOr(touchX?.value ?? safeW / 2, safeW / 2))),
+      Math.max(0, Math.min(safeH, finiteOr(touchY?.value ?? safeH / 2, safeH / 2))),
+      Math.max(0, Math.min(1, finiteOr(glow?.value ?? 0, 0))),
+      specR,
+    ],
+  }));
 
   if (safeW <= 1 || safeH <= 1) return null;
+  const effect = getGlassEffect();
   return (
     <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, { width: safeW, height: safeH }]}>
-      {glassEffect ? (
+      {effect ? (
         <Fill>
-          <Shader source={glassEffect} uniforms={uniforms} />
+          <Shader source={effect} uniforms={lighting} />
         </Fill>
       ) : (
-        <>
-          <RoundedRect x={0} y={0} width={safeW} height={safeH} r={r} color={material === 'clear' ? c.lgClear : c.lgRegular} />
-          <RoundedRect
-            x={stroke.rim}
-            y={stroke.rim}
-            width={Math.max(0, safeW - stroke.rim * 2)}
-            height={Math.max(0, safeH - stroke.rim * 2)}
-            r={Math.max(0, r - stroke.rim)}
-            style="stroke"
-            strokeWidth={stroke.rim}
-          >
-            <LinearGradient
-              start={vec(0, 0)}
-              end={vec(safeW, safeH)}
-              colors={[c.lgSpecular, withAlpha(c.markerRing, 0.08), c.lgSpecular]}
-            />
-          </RoundedRect>
-        </>
-      )}
-      {glow ? (
-        <Circle cx={glowX} cy={glowY} r={specR} opacity={glow}>
-          <RadialGradient
-            c={glowCenter}
-            r={Math.max(1, specR)}
-            colors={[withAlpha(c.lgAccent, isDark ? 0.22 : 0.28), withAlpha(c.lgAccent, 0)]}
+        <RoundedRect
+          x={stroke.rim}
+          y={stroke.rim}
+          width={Math.max(0, safeW - stroke.rim * 2)}
+          height={Math.max(0, safeH - stroke.rim * 2)}
+          r={Math.max(0, r - stroke.rim)}
+          style="stroke"
+          strokeWidth={stroke.rim}
+        >
+          <LinearGradient
+            start={vec(0, 0)}
+            end={vec(safeW, safeH)}
+            colors={[c.lgSpecular, withAlpha(c.markerRing, 0.08), c.lgSpecular]}
           />
-        </Circle>
-      ) : null}
+        </RoundedRect>
+      )}
     </Canvas>
   );
 });

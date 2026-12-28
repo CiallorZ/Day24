@@ -20,15 +20,15 @@ import { withAlpha } from '@/lib/color';
 import { canBlurChrome, chromeBlurRadius } from '@/lib/deviceTier';
 import { select } from '@/lib/haptics';
 import { tabIndexAfterGesture, tabPositionDuringGesture, tabVelocityForSpring } from '@/lib/tabMotion';
-import { finiteOr, lgSpring, positiveSize, pressScaleForSize } from '@/lib/liquidGlassMotion';
+import { finiteOr, glassPressScale, lgSpring, positiveSize, tabLens } from '@/lib/liquidGlassMotion';
 import { clampIndex, sheetDragOffset, sheetShouldClose } from '@/lib/glassGesture';
 import { GlassPressable, GlassSurface, useReduceTransparency } from './glass';
 import { GlassBackdrop, supportsNativeBackdrop } from './GlassBackdrop';
 
 /* ---------------- 玻璃底：chrome 专用 ---------------- */
 
-type GlassDockProps = ViewProps & { targetTag: number; panelWidth: number; dark: boolean; tintColor: string };
-const NativeGlassDock = Platform.OS === 'android' && Number(Platform.Version) >= 33
+type GlassDockProps = ViewProps & { targetTag: number; panelWidth: number; blurRadius: number; dark: boolean; tintColor: string };
+const NativeGlassDock = Platform.OS === 'android' && Number(Platform.Version) >= 33 && canBlurChrome()
   ? requireNativeView<GlassDockProps>('Day24Glass') : null;
 
 /* ---------------- 工具条 ---------------- */
@@ -48,13 +48,11 @@ function BellMotion({ event, children }: { event?: string; children: ReactNode }
 }
 
 export function Toolbar({
-  clock,
   city,
   onCityPress,
   back,
   actions,
 }: {
-  clock?: string;
   city?: string;
   onCityPress?: () => void;
   back?: () => void;
@@ -92,7 +90,6 @@ export function Toolbar({
       )}
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-        {clock && <Text style={[font('rowValue'), { color: c.lgLabel, fontVariant: ['tabular-nums'] }]}>{clock}</Text>}
         {actions.map((a) => (
           <GlassPressable
             key={a.label}
@@ -211,6 +208,8 @@ export function TabBar({
   const tabWidth = positiveSize((barWidth - 8) / TABS.length, 1);
   const index = Math.max(0, TABS.findIndex((t) => t.key === value));
   const x = useSharedValue(index);
+  const lift = useSharedValue(0);
+  const speed = useSharedValue(0);
   const dragStart = useSharedValue(index);
   const settledIndex = useSharedValue(index);
   const [searchHovered, setSearchHovered] = useState(false);
@@ -222,7 +221,7 @@ export function TabBar({
   useLayoutEffect(() => {
     setTargetTag(blurTarget?.current ? findNodeHandle(blurTarget.current) ?? null : null);
   }, [blurTarget]);
-  const sharedGlass = !!NativeGlassDock && canBlurChrome() && !reduceTransparency && targetTag !== null && !!onSearch;
+  const sharedGlass = !!NativeGlassDock && canBlurChrome() && !reduceTransparency && targetTag !== null;
   const legacyBlurTarget = NativeGlassDock ? undefined : blurTarget;
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   useEffect(() => {
@@ -246,27 +245,41 @@ export function TabBar({
     .activeOffsetX([-motion.tabGestureActivation, motion.tabGestureActivation])
     .failOffsetY([-motion.tabGestureVerticalTolerance, motion.tabGestureVerticalTolerance])
     .onBegin(() => {
+      lift.value = reducedMotion ? 0 : withSpring(1, lgSpring('lensSize'));
+    })
+    .onStart(() => {
       cancelAnimation(x);
       dragStart.value = x.value;
     })
     .onUpdate((event) => {
-      if (!reducedMotion) x.value = tabPositionDuringGesture(dragStart.value, event.translationX, tabWidth, TABS.length);
+      if (reducedMotion) return;
+      speed.value = finiteOr(event.velocityX, 0);
+      x.value = tabPositionDuringGesture(dragStart.value, event.translationX, tabWidth, TABS.length);
     })
-    .onEnd((event) => {
+    .onEnd((event, success) => {
+      if (!success) {
+        moveTo(index);
+        return;
+      }
       const position = reducedMotion ? tabPositionDuringGesture(dragStart.value, event.translationX, tabWidth, TABS.length) : x.value;
       const next = tabIndexAfterGesture(position, reducedMotion ? 0 : event.velocityX, tabWidth, TABS.length);
       moveTo(next, tabVelocityForSpring(event.velocityX, tabWidth));
       if (next !== index) runOnJS(selectTab)(next);
     })
-    .onFinalize((_event, success) => {
-      if (!success) moveTo(index);
+    .onFinalize(() => {
+      lift.value = reducedMotion ? 0 : withSpring(0, lgSpring('lensSize'));
+      speed.value = reducedMotion ? 0 : withSpring(0, lgSpring('lensSize'));
     });
 
   useEffect(() => {
     if (settledIndex.value !== index || reducedMotion) moveTo(index);
   }, [index, reducedMotion]);
 
-  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: finiteOr(x.value, 0) * tabWidth }] }));
+  const pillStyle = useAnimatedStyle(() => {
+    const { translateX, scaleX, scaleY } = tabLens(x.value, tabWidth, TABS.length,
+      reducedMotion ? 0 : lift.value, reducedMotion ? 0 : speed.value);
+    return { transform: [{ translateX }, { scaleX }, { scaleY }] };
+  });
   const searchStyle = useAnimatedStyle(() => ({
     opacity: reducedMotion ? 1 : interpolate(searchPressed.value, [0, 1], [1, motion.pressOpacity], Extrapolation.CLAMP),
     transform: [{ scale: reducedMotion ? 1 : interpolate(searchPressed.value, [0, 1], [1, motion.pressScale], Extrapolation.CLAMP) }],
@@ -275,24 +288,35 @@ export function TabBar({
   const fade = layout.panelGap * 2;
   const scrimHeight = dockBottom + layout.lgTabBarHeight + fade;
   const dockWidth = barWidth + (onSearch ? 10 + layout.tabDetachedCircle : 0);
+  const translucent = !reduceTransparency && canBlurChrome() &&
+    (sharedGlass || Platform.OS === 'ios' || Boolean(legacyBlurTarget?.current));
 
   if (keyboardVisible) return null;
   return (
     <View pointerEvents="box-none" style={[styles.tabWrap, { paddingBottom: dockBottom, paddingLeft: left, paddingRight: right }]}>
       <LinearGradient
         pointerEvents="none"
-        colors={[withAlpha(c.canvas, 0), withAlpha(c.canvas, 0.99), c.canvas, c.canvas]}
-        locations={[0, (fade - 4) / scrimHeight, 0.72, 1]}
+        colors={[withAlpha(c.canvas, 0), withAlpha(c.canvas, translucent ? 0.26 : 0.92),
+          withAlpha(c.canvas, translucent ? 0.64 : 0.98), c.canvas]}
+        locations={[0, fade / scrimHeight, (fade + layout.lgTabBarHeight) / scrimHeight, 1]}
         style={[styles.tabScrim, { height: scrimHeight }]}
       />
       <View pointerEvents="box-none" style={[styles.dockRow, { width: dockWidth }]}>
-      {sharedGlass && NativeGlassDock ? <NativeGlassDock pointerEvents="none" style={StyleSheet.absoluteFill} targetTag={targetTag!} panelWidth={barWidth} dark={isDark} tintColor={isDark ? c.well : c.markerRing} /> : null}
+      {sharedGlass && NativeGlassDock ? (
+        <NativeGlassDock pointerEvents="none" style={StyleSheet.absoluteFill} targetTag={targetTag!}
+          panelWidth={barWidth} blurRadius={chromeBlurRadius()} dark={isDark} tintColor={isDark ? c.well : c.markerRing} />
+      ) : null}
       <GestureDetector gesture={swipe}><View collapsable={false}>
       <GlassSurface tone="floating" material="regular" allowBlur style={[styles.tabBar, { width: barWidth }]} blurTarget={legacyBlurTarget} externalGlass={sharedGlass}>
         <Animated.View
           pointerEvents="none"
-          style={[styles.tabPill, { width: tabWidth, borderRadius: radius.capsule, backgroundColor: c.lgHighlight }, pillStyle]}
-        />
+          style={[styles.tabPill, { width: tabWidth, borderRadius: radius.capsule,
+            backgroundColor: reduceTransparency ? c.well : c.lgHighlight,
+            borderColor: c.lgSeparator, borderTopColor: c.lgSpecular }, pillStyle]}
+        >
+          {translucent && <LinearGradient pointerEvents="none" colors={[c.lgPill, c.lgInnerLift, c.lgHighlight]}
+            start={{ x: 0.25, y: 0 }} end={{ x: 0.75, y: 1 }} style={StyleSheet.absoluteFill} />}
+        </Animated.View>
         {TABS.map((t) => {
           const itemIndex = TABS.indexOf(t);
           return (
@@ -322,11 +346,9 @@ export function TabBar({
           onHoverOut={() => setSearchHovered(false)}
           onFocus={() => setSearchFocused(true)}
           onBlur={() => setSearchFocused(false)}
-          onPressIn={() => { searchPressed.value = withTiming(1, { duration: reducedMotion ? 0 : motion.duration.instant, easing: Easing.out(Easing.cubic) }); }}
+          onPressIn={() => { searchPressed.value = reducedMotion ? 1 : withSpring(1, lgSpring('held')); }}
           onPressOut={() => {
-            searchPressed.value = reducedMotion
-              ? withTiming(0, { duration: 0 })
-              : withSpring(0, { duration: motion.duration.fast, dampingRatio: motion.tabPillDampingRatio });
+            searchPressed.value = reducedMotion ? 0 : withSpring(0, lgSpring('release'));
           }}
           accessibilityLabel="城市"
           accessibilityRole="button"
@@ -373,8 +395,8 @@ export function Sheet({
   const [mounted, setMounted] = useState(visible);
   const [backdropTag, setBackdropTag] = useState<number | null>(null);
   const nativeBackdrop = Platform.OS === 'android' && supportsNativeBackdrop && !reduceTransparency;
-  const hasBackdrop = Platform.OS === 'ios' || (nativeBackdrop && backdropTag !== null);
-  const progress = useSharedValue(visible ? 1 : 0);
+  const hasBackdrop = (Platform.OS === 'ios' && canBlurChrome() && !reduceTransparency) || (nativeBackdrop && backdropTag !== null);
+  const progress = useSharedValue(visible && reduced ? 1 : 0);
   const drag = useSharedValue(0);
   const dragStart = useSharedValue(0);
   const sheetWidth = boundedSheetWidth(width, left + right + layout.pageMarginHero * 2);
@@ -419,7 +441,8 @@ export function Sheet({
     .onUpdate((event) => {
       if (!reduced) drag.value = sheetDragOffset(dragStart.value, event.translationY);
     })
-    .onEnd((event) => {
+    .onEnd((event, success) => {
+      if (!success) return;
       if (sheetShouldClose(reduced ? event.translationY : drag.value, event.velocityY)) {
         runOnJS(onClose)();
         return;
@@ -436,10 +459,18 @@ export function Sheet({
       }
     });
 
-  const sheetStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: (1 - finiteOr(progress.value, 0)) * height * 0.58 + finiteOr(drag.value, 0) }],
-  }));
-  const scrimStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
+  const sheetStyle = useAnimatedStyle(() => {
+    const remaining = reduced ? 0 : 1 - finiteOr(progress.value, 0);
+    const offset = reduced ? 0 : finiteOr(drag.value, 0);
+    const pull = Math.min(1, offset / Math.max(1, sheetMaxHeight));
+    return {
+      transform: [
+        { translateY: remaining * height * 0.58 + offset },
+        { scale: 1 - (motion.pressScale - 1) * (remaining + pull) },
+      ],
+    };
+  });
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, progress.value)) }));
 
   if (!mounted) return null;
 
@@ -466,7 +497,7 @@ export function Sheet({
             style={StyleSheet.absoluteFill}
           />
         ) : null}
-        <Animated.View style={[styles.scrim, { backgroundColor: withAlpha(c.canvas, isDark ? 0.52 : 0.58) }, scrimStyle]}>
+        <Animated.View style={[styles.scrim, { backgroundColor: withAlpha(c.canvas, hasBackdrop ? 0.32 : 0.58) }, scrimStyle]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="关闭弹层" />
         </Animated.View>
         <Animated.View
@@ -482,7 +513,7 @@ export function Sheet({
             material="regular"
             allowBlur
             frostedBackdrop={hasBackdrop}
-            surfaceColor={isDark ? withAlpha(c.well, 0.86) : withAlpha(c.canvas, 0.90)}
+            surfaceColor={hasBackdrop ? c.glass : c.glassOpaque}
             shapeRadius={radius.sheet}
             style={[styles.sheet, { width: sheetWidth, maxHeight: sheetMaxHeight }]}
             containerStyle={{ width: sheetWidth, maxHeight: sheetMaxHeight }}
@@ -560,14 +591,15 @@ export function PrimaryButton({
   const pressOut = () => {
     press.value = reduced ? 0 : withSpring(0, lgSpring('release'));
   };
-  const grow = pressScaleForSize(layout.primaryButtonHeight);
+  const width = useSharedValue<number>(COMPONENT_MAX_WIDTH);
   const motionStyle = useAnimatedStyle(() => {
     const p = reduced ? 0 : press.value;
-    return { transform: [{ scale: 1 + (grow - 1) * p }] };
+    const { scaleX, scaleY } = glassPressScale(width.value, layout.primaryButtonHeight, p);
+    return { transform: [{ scaleX }, { scaleY }] };
   });
   const shineStyle = useAnimatedStyle(() => ({
     opacity: press.value * (isDark ? 0.24 : 0.38),
-    transform: [{ translateX: reduced ? 0 : (press.value - 1) * COMPONENT_MAX_WIDTH }],
+    transform: [{ translateX: reduced ? 0 : (press.value - 1) * width.value }],
   }));
   const labelStyle = useAnimatedStyle(() => ({ opacity: reduced ? 1 : 1 - press.value * (1 - motion.pressOpacity) }));
   return (
@@ -583,6 +615,7 @@ export function PrimaryButton({
       accessibilityState={{ ...(accessibilityState ?? {}), disabled: disabled || Boolean(accessibilityState?.disabled) }}
       disabled={disabled}
       style={styles.primaryPress}
+      onLayout={event => { width.value = positiveSize(event.nativeEvent.layout.width, COMPONENT_MAX_WIDTH); }}
     >
       <Animated.View style={[styles.primary, { backgroundColor: c.glow, borderColor: withAlpha(c.markerRing, isDark ? 0.30 : 0.58) }, disabled && { opacity: motion.pressDisabledOpacity }, motionStyle]}>
         <LinearGradient
@@ -662,7 +695,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 4,
   },
-  tabPill: { position: 'absolute', top: 4, bottom: 4, left: 4, overflow: 'hidden' },
+  tabPill: { position: 'absolute', top: 4, bottom: 4, left: 4, overflow: 'hidden', borderWidth: stroke.rim },
   tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', height: '100%', borderWidth: 2, borderColor: 'transparent', borderRadius: radius.capsule },
   tabContent: { alignItems: 'center', justifyContent: 'center' },
   tabIcon: { width: layout.tabGlyph, height: layout.tabGlyph },
@@ -679,6 +712,7 @@ const styles = StyleSheet.create({
   scrim: StyleSheet.absoluteFill,
   sheetAnchor: {
     position: 'absolute',
+    transformOrigin: 'bottom',
     left: 0,
     right: 0,
     alignItems: 'center',

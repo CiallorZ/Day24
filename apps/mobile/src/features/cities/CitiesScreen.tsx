@@ -215,9 +215,9 @@ export function CitiesScreen() {
       ) : null}
       <Animated.View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(c.canvas, isDark ? 0.52 : 0.58) }, scrimStyle]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(c.canvas, hasBackdrop ? 0.24 : 0.52) }, scrimStyle]}
       />
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 0.72 }]}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: hasBackdrop ? 0.38 : 0.72 }]}>
         <Atmosphere variant="quiet" transparent />
       </View>
       <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="关闭城市选择" />
@@ -233,7 +233,7 @@ export function CitiesScreen() {
             material="regular"
             allowBlur
             frostedBackdrop={hasBackdrop}
-            surfaceColor={isDark ? withAlpha(c.well, 0.86) : withAlpha(c.canvas, 0.90)}
+            surfaceColor={withAlpha(isDark ? c.well : c.canvas, hasBackdrop ? 0.64 : 0.97)}
             shapeRadius={radius.heroPanel}
             style={[styles.panel, { maxHeight: panelMaxHeight }]}
             containerStyle={{ width: '100%', maxHeight: panelMaxHeight }}
