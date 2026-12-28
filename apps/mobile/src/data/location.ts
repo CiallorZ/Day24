@@ -24,7 +24,7 @@ export async function getAndroidCoarsePosition(maxAgeMs = LOCATION_MAX_AGE_MS): 
   return position.coordinates;
 }
 
-export async function locateCurrentPlace(requestPermission: boolean, maxAgeMs = LOCATION_MAX_AGE_MS): Promise<Place> {
+export async function locateCurrentPlace(requestPermission: boolean, maxAgeMs = LOCATION_MAX_AGE_MS): Promise<Place & { nearbyLabel?: string }> {
   let permission = await Location.getForegroundPermissionsAsync();
   if (requestPermission && !permission.granted && permission.status !== Location.PermissionStatus.GRANTED) {
     permission = await Location.requestForegroundPermissionsAsync();
@@ -49,7 +49,12 @@ export async function locateCurrentPlace(requestPermission: boolean, maxAgeMs = 
     new Promise<[]>((resolve) => { geocodeTimeout = setTimeout(() => resolve([]), 3000); }),
   ]);
   if (geocodeTimeout) clearTimeout(geocodeTimeout);
+  // 反查的是约一公里的网格中心，不能把道路当作精确定位或发送给天气服务。
+  const district = address?.district?.trim();
+  const street = address?.street?.trim();
+  const nearbyLabel = street ? [district ?? address?.city, street + '附近'].filter(Boolean).join(' ') : district;
   return {
+    ...(nearbyLabel ? { nearbyLabel } : {}),
     id: `${lat.toFixed(2)},${lon.toFixed(2)}`,
     name: address?.city ?? address?.district ?? '当前位置',
     admin: address?.region ?? undefined,

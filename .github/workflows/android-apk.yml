@@ -21,7 +21,7 @@ on:
         required: false
         default: ""
       label:
-        description: Optional filename suffix (empty uses production). For a pre-release this must be a tag such as v1.2.1 or v1.2.1-rc.1
+        description: Optional release tag, such as v26.1228.3
         type: string
         required: false
         default: ""
@@ -250,13 +250,11 @@ jobs:
           done
 
           label="${INPUT_LABEL}"
-          suffix="production"
           if [ -n "$label" ]; then
             if [[ ! "$label" =~ ^[A-Za-z0-9._-]+$ ]]; then
               echo "label may only contain letters, digits, dot, underscore, and hyphen"
               exit 1
             fi
-            suffix="$label"
           fi
 
           if [ "${INPUT_PUBLISH_PRERELEASE}" = "true" ]; then
@@ -270,7 +268,6 @@ jobs:
             echo "EXPO_PUBLIC_BFF_URL=$url"
             echo "EXPO_PUBLIC_BFF_FALLBACK_URL=$fallback"
             echo "EXPO_PUBLIC_PROVIDER=bff"
-            echo "APK_SUFFIX=$suffix"
             echo "VALIDATED_LABEL=$label"
           } >> "$GITHUB_ENV"
           echo "Using EXPO_PUBLIC_BFF_URL=$url"
@@ -311,7 +308,7 @@ jobs:
           set -euo pipefail
           VERSION="$(node -p "require('./apps/mobile/app.json').expo.version")"
           BUILD="$(node -p "String(require('./apps/mobile/app.json').expo.android.versionCode)")"
-          APK_NAME="Day24-v${VERSION}-build${BUILD}-${APK_SUFFIX}-arm64.apk"
+          APK_NAME="Day24-${VERSION}.apk"
           mkdir -p dist-apk
           SRC="apps/mobile/android/app/build/outputs/apk/release/app-release.apk"
           if [ ! -f "$SRC" ]; then
@@ -493,6 +490,6 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --prerelease \
             --target "$TARGET_SHA" \
-            --title "Day24 ${INPUT_LABEL} arm64 APK" \
+            --title "Day24 ${VERSION}" \
             --notes "$NOTES" \
             -- "$APK" "$SHA_FILE"

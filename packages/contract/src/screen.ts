@@ -15,6 +15,8 @@ export const Place = z.object({
 });
 export type Place = z.infer<typeof Place>;
 
+export const MAX_FORECAST_DAYS = 14;
+
 /** App → BFF 的唯一查询参数 */
 export const ScreenQuery = z.object({
   // 来自 URLSearchParams，一律是字符串 —— 这里 coerce，BFF 才能直接 parse(Object.fromEntries(...))
@@ -22,7 +24,7 @@ export const ScreenQuery = z.object({
   lon: z.coerce.number().min(-180).max(180),
   tz: z.string(),
   hours: z.coerce.number().int().min(1).max(48).default(24),
-  days: z.coerce.number().int().min(1).max(10).default(7),
+  days: z.coerce.number().int().min(1).max(MAX_FORECAST_DAYS).default(7),
   units: Units.default('metric'),
   aqiScale: AqiScale.default('cn'),
   lang: z.enum(['zh', 'en']).default('zh'),
@@ -210,7 +212,7 @@ export const ScreenBundle = z.object({
   current: CurrentWeather,
   hours: z.array(HourPoint).max(48),
   todayHours: z.array(HourPoint).max(25).optional(),
-  days: z.array(DayPoint).max(10),
+  days: z.array(DayPoint).max(MAX_FORECAST_DAYS),
   air: AirQuality.nullable(),
   alerts: z.array(Alert),
   sun: SunTimes,

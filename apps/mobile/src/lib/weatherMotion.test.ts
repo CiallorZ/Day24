@@ -1,5 +1,5 @@
 /// <reference types="jest" />
-import { cloudFrontPose, precipitationPose, starOpacity, weatherParticleDensity } from './weatherMotion';
+import { sunlightPose, cloudFrontPose, precipitationPose, starOpacity, weatherParticleDensity } from './weatherMotion';
 
 test('降水密度区分细雨、暴雨与强降雪', () => {
   expect(weatherParticleDensity('drizzle')).toBeLessThan(weatherParticleDensity('rain'));
@@ -25,4 +25,12 @@ test('云前缘与晴夜星光只做克制的周期变化', () => {
   expect(starOpacity(0)).toBeCloseTo(starOpacity(1), 8);
   expect(starOpacity(0.25)).toBeGreaterThanOrEqual(0.68);
   expect(starOpacity(0.25)).toBeLessThanOrEqual(0.92);
+});
+
+test('日晕在完整周期内连续，光线每八分之一圈重复', () => {
+  expect(sunlightPose(1).turn - sunlightPose(0).turn).toBe(45);
+  expect(sunlightPose(1).scale).toBeCloseTo(sunlightPose(0).scale);
+  expect(sunlightPose(1).opacity).toBeCloseTo(sunlightPose(0).opacity);
+  expect(sunlightPose(0.25).scale).toBeGreaterThan(1);
+  expect(sunlightPose(NaN)).toEqual(sunlightPose(0));
 });

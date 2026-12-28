@@ -3,16 +3,16 @@
  * 首屏突出当前气温、天气场景和通知中心，后续空气与生活信息向下展开。
  */
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, StyleSheet, View } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layout } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { useAdaptiveLayout } from '@/design/adaptive';
-import { font } from '@/design/typography';
-import { Icon, weatherIcon } from '@/design/icons';
-import { Figure, QuickActions, Row, Stamps, T } from '@/components/primitives';
+import { GlassPressable } from '@/components/glass';
+import { Icon } from '@/design/icons';
+import { Figure, QuickActions, Row, T } from '@/components/primitives';
 import { PrimaryButton, Sheet, toolbarContentTop } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { StatusBarVeil } from '@/components/Immersive';
@@ -25,7 +25,7 @@ import { formatClock } from '@/lib/format';
 import { CloudySkeleton } from './Skeleton';
 import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataState';
 import { WeatherMotion } from '@/components/WeatherMotion';
-import { TabHeading } from '@/components/TabHeading';
+import { deviceTimeZone } from '@/data/location';
 import { WeatherDetailCard } from './WeatherDetails';
 import { WeatherPager } from './WeatherPager';
 import { weatherDetailItems, type WeatherDetailKind } from './weatherDetailItems';
@@ -33,11 +33,15 @@ import { InsightCarousel } from '@/components/InsightCarousel';
 import { buildSmartInsights, buildUvPlan, uvGuidance, type UvSource } from '@/lib/insights';
 import { SourceAttribution } from '@/components/SourceAttribution';
 import { resolveTodayHigh } from '@/lib/todayHigh';
-import { NoticeTicker } from '@/components/NoticeTicker';
-import { buildNoticeTicker } from '@/lib/noticeTicker';
+import { activeAlerts } from '@/lib/alertCenter';
+import { DailyCard, HourlyCard, WarningCard } from './ForecastCards';
+import { localDay, rainWindow } from './homeForecast';
+import { MetricGrid } from './MetricGrid';
 import { WeatherAnalysisCard } from '@/components/WeatherAnalysisCard';
 import { buildWeatherAnalysis } from '@/lib/weatherAnalysis';
 import { shareAnalysisCard } from '@/lib/shareAnalysis';
+
+type HomeCard = WeatherDetailKind | 'warning' | 'days' | 'hours' | 'rain' | 'metrics' | 'actions';
 
 export function TodayScreen() {
   const router = useRouter();
@@ -46,11 +50,10 @@ export function TodayScreen() {
   const compact = width < 365;
   const tightFold = availableHeight < 865;
   const sectionGap = layout.panelGap;
-  const heroToPanel = tightFold ? layout.heroToPanelTight : layout.heroToPanel;
   const { c } = useTheme();
   const hour12 = useSettings((state) => state.hour12);
   const aqiScale = useSettings((state) => state.aqiScale);
-  const placeName = useSettings((state) => state.place.name);
+  const placeName = useSettings((state) => state.nearbyLabel ?? state.place.name);
   const now = useNow();
   const { data, error, isLoading, isError, refetch, fromSnapshot } = useScreen();
   const [alertsOpen, setAlertsOpen] = useState(false);
@@ -58,7 +61,9 @@ export function TodayScreen() {
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const listRef = useRef<FlashListRef<WeatherDetailKind>>(null);
+  const [heroVisible, setHeroVisible] = useState(true);
+  const heroBottom = useRef(300);
+  const listRef = useRef<FlashListRef<HomeCard>>(null);
   const sceneRef = useRef<ComponentRef<typeof View>>(null);
   const analysisRef = useRef<ComponentRef<typeof View>>(null);
   const refresh = () => {
@@ -66,7 +71,14 @@ export function TodayScreen() {
     void refetch().finally(() => setRefreshing(false));
   };
 
-  const todayHours = data?.todayHours ?? data?.hours ?? [];
+  const todayHours = useMemo(() => {
+    if (!data) return [];
+    const day = localDay(now, data.place.tz);
+    const source = day === localDay(new Date(data.updatedAt), data.place.tz) ? data.todayHours ?? data.hours : data.hours;
+    const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: data.place.tz });
+    const today = formatter.format(now);
+    return source.filter(hour => formatter.format(new Date(hour.at)) === today);
+  }, [data, now]);
   const temperatures = useMemo(() => todayHours.map((hour) => hour.temperature), [todayHours]);
   const nowIndex = useMemo(() => nowIndexAt(todayHours, now), [todayHours, now]);
 
@@ -78,24 +90,26 @@ export function TodayScreen() {
     return <CloudySkeleton insets={insets.top} safeBottom={12} />;
   }
 
-  const chartW = width - layout.pageMarginHero * 2 - layout.panelPadX * 2;
-  const detailWidth = columns === 2 ? (width - layout.panelGap) / 2 : width;
-  const today = data.days[0];
+  const detailWidth = (width - 2 * layout.pageMarginHero - (columns - 1) * sectionGap) / columns;
+  const chartW = detailWidth - 2 * layout.panelPadX;
+  const day = localDay(now, data.place.tz);
+  const today = data.days.find(d => d.date === day);
   const todayHigh = resolveTodayHigh({
     dailyMax: today?.max,
     currentTemperature: data.current.temperature,
     hours: todayHours,
   });
-  const todayLow = today?.min ?? (data.todayHours?.length ? Math.min(...data.todayHours.map((hour) => hour.temperature)) : undefined);
-  const notices = buildNoticeTicker(data, now).filter(item => item.id !== 'rain' || !data.insights?.minutely);
+  const todayLow = today?.min ?? (todayHours.length ? Math.min(...todayHours.map((hour) => hour.temperature)) : undefined);
+  const warning = activeAlerts(data.alerts, now)[0];
+  const rain = rainWindow(data, now);
   const analysis = buildWeatherAnalysis(data, `${formatClock(data.updatedAt, data.place.tz, hour12)} 更新`);
   const temperature = Math.round(data.current.temperature);
-  const artWidth = Math.min(156, Math.max(90, (width - layout.pageMarginHero * 2) * 0.43));
-  const figureSize = compact || fontScale > 1.35 ? 'panel' : 'hero';
-  const nextDay = data.days[1];
+  const figureSize = compact || fontScale > 1.25 || String(temperature).length >= 3 ? 'panel' : 'hero';
+  const artWidth = Math.min(260, (width - 2 * layout.pageMarginHero) * (String(temperature).length > 2 ? 0.48 : 0.56));
+  const nextDay = data.days.find(d => d.date > day);
   const uvNow = data.current.uvIndex;
-  const todayUvPeak = data.days[0]?.uvIndexMax;
-  const tomorrowUv = data.days[1]?.uvIndexMax;
+  const todayUvPeak = today?.uvIndexMax;
+  const tomorrowUv = nextDay?.uvIndexMax;
   const uvPlan = buildUvPlan({
     now,
     timezone: data.place.tz,
@@ -115,7 +129,9 @@ export function TodayScreen() {
     uvIndex: data.current.uvIndex, aqi: data.air?.aqi, units: data.units,
   });
   const extraInsights = smartInsights.filter(item => item.id === 'temperature' || item.eyebrow === '明日有雨');
-  const detailItems = weatherDetailItems(data);
+  const detailItems: HomeCard[] = ['days', 'hours', 'rain', 'metrics', 'life', 'actions',
+    ...weatherDetailItems(data).filter(kind => kind !== 'life')];
+  if (warning) detailItems.unshift('warning');
   const scrollToAir = () => {
     const index = detailItems.indexOf('air');
     if (index >= 0) {
@@ -123,7 +139,7 @@ export function TodayScreen() {
         index,
         animated: true,
         viewPosition: 0,
-        viewOffset: -(insets.top + layout.panelGap),
+        viewOffset: insets.top + layout.panelGap,
       });
     }
   };
@@ -134,51 +150,14 @@ export function TodayScreen() {
     { key: 'analysis', icon: 'chart' as const, label: '天气分析', accessibilityLabel: '天气分析', onPress: () => setAnalysisOpen(true) },
   ];
 
-  return (
-    <View style={{ flex: 1 }}>
-      <View ref={sceneRef} collapsable={false} style={{ flex: 1 }}>
-      <Atmosphere variant="scenic" condition={data.current.condition} />
-      <FlashList
-        ref={listRef}
-        data={detailItems}
-        maxItemsInRecyclePool={0}
-        keyExtractor={(item) => item}
-        getItemType={(item) => item}
-        renderItem={({ item }) => <WeatherDetailCard kind={item} data={data} width={detailWidth} hour12={hour12} aqiScale={aqiScale} />}
-        style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: (navigation === 'rail' ? layout.panelGap : layout.scrollBottomInset) + insets.bottom }}
-        numColumns={columns}
-        showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.ink3} progressViewOffset={toolbarContentTop(insets.top)} />}
-        ListHeaderComponent={<>
-        <WeatherToolbar
-          width={width} city={placeName} data={data} now={now} hour12={hour12}
-          stale={isError || fromSnapshot} open={alertsOpen} onOpenChange={setAlertsOpen}
-        />
-        <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
-
-        <View style={[styles.hero, tightFold && { marginTop: layout.panelGap }]} accessible accessibilityLabel={`现在 ${Math.round(data.current.temperature)} 度，${data.current.text}，体感 ${Math.round(data.current.feelsLike)} 度。`}>
-          <View style={styles.heroRow}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <TabHeading style={{ flex: 1, minWidth: 0 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Icon name={weatherIcon[data.current.condition]} size={18} color={c.ink2} />
-                  <Text style={[font('eyebrow'), { color: c.ink2, flexShrink: 1 }]}>现在 · {data.current.text}</Text>
-                </View>
-              </TabHeading>
-              <Figure size={figureSize} pairs={[{ n: temperature, u: '°' }]} />
-            </View>
-            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <WeatherMotion condition={data.current.condition} width={artWidth} active={!uvOpen && !alertsOpen && !analysisOpen} />
-            </View>
-          </View>
-          <View style={{ marginTop: 6 }}>
-            <NoticeTicker items={notices} />
-          </View>
-        </View>
-
-        <View style={{ marginTop: heroToPanel }}>
-          <WeatherPager key={data.place.lat + ',' + data.place.lon} data={data} now={now} hour12={hour12}
+  const renderCard = (item: HomeCard) => {
+    switch (item) {
+      case 'warning': return warning && <WarningCard alert={warning} now={now} />;
+      case 'days': return <DailyCard data={data} now={now} />;
+      case 'hours': return <HourlyCard data={data} now={now} hour12={hour12} dry={rain.dry} />;
+      case 'rain':
+        return (
+          <WeatherPager key={data.place.lat + ',' + data.place.lon} data={data} now={now} rain={rain} hour12={hour12}
             commute={smartInsights.find(item => item.id === 'commute')}>
             {todayHours.length > 0 ? (
               <TodayCurve
@@ -194,25 +173,71 @@ export function TodayScreen() {
                 accessibilityLabel={`今日温度曲线，最低 ${Math.round(todayLow ?? todayHigh.value)} 度，最高 ${Math.round(todayHigh.value)} 度，现在 ${Math.round(data.current.temperature)} 度。`}
               />
             ) : <T role="note">逐时气温暂缺</T>}
-            <Stamps
-              items={[
-                { label: uvPlan.stampLabel, value: uvPlan.value === undefined ? '暂缺' : String(Math.round(uvPlan.value)), accent: planUvValue !== undefined && planUvValue >= 6, onPress: () => setUvOpen(true), accessibilityHint: '查看防晒建议' },
-                { label: '相对湿度', value: data.current.humidity === undefined ? '暂缺' : Math.round(data.current.humidity * 100) + '%' },
-              ]}
-            />
           </WeatherPager>
-        </View>
-
-        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: sectionGap }}>
+        );
+      case 'metrics': return <MetricGrid data={data} now={now} hour12={hour12} onUv={() => setUvOpen(true)} onSun={() => router.push('/sun')} />;
+      case 'actions':
+        return <View style={{ gap: sectionGap }}>
           <QuickActions items={quickActions} />
+          {extraInsights.length ? <InsightCarousel items={extraInsights} onAction={() => router.push('/hourly')} /> : null}
+        </View>;
+      default: return <WeatherDetailCard kind={item} data={data} width={detailWidth} hour12={hour12} aqiScale={aqiScale} />;
+    }
+  };
+
+  return (
+    <View style={{ flex: 1 }}>
+      <View ref={sceneRef} collapsable={false} style={{ flex: 1 }}>
+      <Atmosphere variant="scenic" condition={data.current.condition} />
+      <FlashList
+        ref={listRef}
+        data={detailItems}
+        maxItemsInRecyclePool={0}
+        keyExtractor={(item) => item}
+        getItemType={(item) => item}
+        renderItem={({ item }) => (
+          <View style={{ width: detailWidth, alignSelf: 'center', marginBottom: sectionGap }}>{renderCard(item)}</View>
+        )}
+        onScroll={event => {
+          const visible = event.nativeEvent.contentOffset.y < heroBottom.current;
+          if (visible !== heroVisible) setHeroVisible(visible);
+        }}
+        scrollEventThrottle={80}
+        masonry={columns === 2}
+        optimizeItemArrangement={false}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ width: columns === 2 ? width - layout.pageMarginHero * 2 + sectionGap : width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: (navigation === 'rail' ? layout.panelGap : layout.scrollBottomInset) + insets.bottom }}
+        numColumns={columns}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.ink3} progressViewOffset={toolbarContentTop(insets.top)} />}
+        ListHeaderComponent={<View onLayout={e => { heroBottom.current = e.nativeEvent.layout.height; }}
+          style={{ width, alignSelf: 'center' }}>
+        <WeatherToolbar
+          width={width} city={placeName} clock={formatClock(now, deviceTimeZone(), hour12)} data={data} now={now} hour12={hour12}
+          stale={isError || fromSnapshot} open={alertsOpen} onOpenChange={setAlertsOpen}
+        />
+        <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
+
+        <View style={styles.hero}>
+          <View style={styles.heroRow}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T role="statement">{data.current.text}</T>
+              <Figure size={figureSize} pairs={[{ n: temperature, u: '°' }]} />
+            </View>
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <WeatherMotion condition={data.current.condition} width={artWidth} active={heroVisible && !uvOpen && !alertsOpen && !analysisOpen} />
+            </View>
+          </View>
+          <View style={styles.summary}>
+            <T role="rowValue" tabularNums>{today ? '最高 ' + Math.round(todayHigh.value) + '°' : '今日预报暂缺'}{!today || todayLow === undefined ? '' : '   最低 ' + Math.round(todayLow) + '°'}</T>
+            {data.air && <GlassPressable accessibilityLabel={'空气质量' + data.air.category + '，指数 ' + data.air.aqi}
+              onPress={scrollToAir} style={styles.air}>
+              <Icon name="air" size={18} color={c.lgLabel} />
+              <T role="callout" tabularNums color={c.lgLabel}>空气{data.air.category} {data.air.aqi}</T>
+            </GlassPressable>}
+          </View>
         </View>
-
-        {extraInsights.length ? <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: sectionGap }}>
-          <InsightCarousel items={extraInsights} onAction={() => router.push('/hourly')} />
-        </View> : null}
-
-        <View style={{ height: sectionGap }} />
-        </>}
+        </View>}
         ListFooterComponent={
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 6 }}>
           <SourceAttribution data={data} prefix={`${formatClock(data.updatedAt, data.place.tz, hour12)} 更新`} />
@@ -277,6 +302,8 @@ export function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
-  hero: { paddingHorizontal: layout.pageMarginHero, marginTop: 22 },
-  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  hero: { paddingHorizontal: layout.pageMarginHero, paddingTop: 6, paddingBottom: layout.panelPadX },
+  heroRow: { flexDirection: 'row', alignItems: 'center' },
+  summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 4 },
+  air: { minHeight: layout.controlMinTarget, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

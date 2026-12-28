@@ -197,6 +197,7 @@ export default function RootLayout() {
                 <Stack.Screen name="licenses" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="terms" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="debug" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="forecast" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="sun" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen
                   name="cities"

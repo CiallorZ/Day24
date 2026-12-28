@@ -30,19 +30,9 @@ export function CloudySkeleton({ insets, safeBottom }: { insets: number; safeBot
             <Block h={14} w={120} r={7} />
           </View>
         </View>
-        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 24 }}>
-          <Block h={184} r={radius.heroPanel} />
-        </View>
-        <View style={[styles.qa, { paddingHorizontal: layout.pageMarginList }]}>
-          {[0, 1, 2, 3].map((i) => (
-            <Block key={i} h={76} w={'23%'} r={radius.tile} />
-          ))}
-        </View>
-        <View style={{ paddingHorizontal: layout.pageMarginList }}>
-          <Block h={72} r={radius.tile} />
-        </View>
-        <View style={{ alignItems: 'center', marginTop: 14 }}>
-          <Block h={10} w={160} r={5} />
+        <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: layout.heroToPanelTight, gap: layout.panelGap }}>
+          <Block h={242} r={radius.panel} />
+          <Block h={231} r={radius.panel} />
         </View>
       </View>
     </View>
@@ -73,5 +63,4 @@ export function QuietSkeleton({ insets, safeBottom }: { insets: number; safeBott
 const styles = StyleSheet.create({
   body: { flex: 1 },
   toolbar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: layout.pageMarginHero },
-  qa: { flexDirection: 'row', justifyContent: 'space-between', marginTop: layout.panelGap, marginBottom: layout.panelGap },
 });

@@ -9,12 +9,20 @@ export function useNow(intervalMs = 30_000): Date {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), intervalMs);
+    // 对齐系统半分钟边界，进入前台或系统调时后重新计算，避免页内时钟慢一拍。
+    let id: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const current = new Date();
+      setNow(current);
+      id = setTimeout(tick, intervalMs - current.getTime() % intervalMs);
+    };
+    id = setTimeout(tick, intervalMs - Date.now() % intervalMs);
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') setNow(new Date());
+      clearTimeout(id);
+      if (s === 'active') tick();
     });
     return () => {
-      clearInterval(id);
+      clearTimeout(id);
       sub.remove();
     };
   }, [intervalMs]);

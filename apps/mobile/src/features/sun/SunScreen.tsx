@@ -101,6 +101,10 @@ export function SunScreen() {
           <View style={{ marginTop: 2 }}>
             {polar ? (
               <T role="statement">{data.sun.polar === 'midnightSun' ? '太阳不会落下' : '太阳不会升起'}</T>
+            ) : !detail ? (
+              <T role="statement">日照倒计时暂缺</T>
+            ) : detail.remainMinutes === 0 ? (
+              <T role="statement">不足 1 分钟</T>
             ) : (
               <Figure size="hero" pairs={[{ n: Number(parts.h), u: 'h', animate: true }, { n: Number(parts.m), u: 'm', animate: true }]} />
             )}

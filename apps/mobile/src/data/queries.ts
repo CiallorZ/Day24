@@ -180,27 +180,36 @@ export async function loadScreenResult(args: {
   identity: string;
   signal: AbortSignal;
   fresh?: boolean;
+  days?: 7 | 14;
 }): Promise<ScreenResult> {
-  const { place, units, aqiScale, preview, mockAgeMinutes, identity, signal, fresh } = args;
+  const { place, units, aqiScale, preview, mockAgeMinutes, identity, signal, fresh, days = 7 } = args;
   try {
-    const bundle = await provider.getScreen({ place, hours: 48, days: 7, units, aqiScale, signal, mockWeather: preview, mockAgeMinutes, fresh });
-    if (provider.id === 'bff' && !signal.aborted) saveSnapshot({ key: identity, cityId: place.id, bundle });
+    const bundle = await provider.getScreen({ place, hours: 48, days, units, aqiScale, signal, mockWeather: preview, mockAgeMinutes, fresh });
+    if (provider.id === 'bff' && days === 7 && !signal.aborted) saveSnapshot({ key: identity, cityId: place.id, bundle });
     return { bundle, fromSnapshot: false };
   } catch (err) {
     if (provider.id !== 'bff' || signal.aborted) throw err;
+    // 长预报独立请求。服务暂不可用时只读同一地点的短预报，页面明确提示范围。
+    if (days === 14) {
+      const shortKey = screenKey({ id: place.id, lat: place.lat, lon: place.lon, units, aqiScale, hours: 48, days: 7 });
+      const recent = queryClient.getQueryData<ScreenResult>(shortKey)?.bundle ?? await readSnapshot(JSON.stringify(shortKey), place);
+      if (!recent) throw err;
+      console.warn('14 日预报暂不可用，显示已取得的多日预报', err instanceof Error ? err.name : '请求失败');
+      return { bundle: recent, fromSnapshot: true };
+    }
     const bundle = await readSnapshot(identity, place);
     if (bundle) return { bundle, fromSnapshot: true };
     throw err;
   }
 }
 
-export function useScreen() {
+export function useScreen(days: 7 | 14 = 7) {
   const { place, units, aqiScale, mockWeather, mockAgeMinutes } = useSettings(useShallow((state) => ({
     place: state.place, units: state.units, aqiScale: state.aqiScale,
     mockWeather: state.mockWeather, mockAgeMinutes: state.mockAgeMinutes,
   })));
   const preview = provider.id === 'mock' && mockWeather !== 'auto' ? mockWeather : undefined;
-  const baseKey = screenKey({ id: place.id, lat: place.lat, lon: place.lon, units, aqiScale, hours: 48, days: 7 });
+  const baseKey = screenKey({ id: place.id, lat: place.lat, lon: place.lon, units, aqiScale, hours: 48, days });
   const key = provider.id === 'mock' ? [...baseKey, 'mock', preview ?? 'auto', mockAgeMinutes] : baseKey;
   const identity = JSON.stringify(baseKey);
   const forceFresh = useRef(false);
@@ -211,7 +220,7 @@ export function useScreen() {
     placeholderData: (previousData, previousQuery) => (
       canReuseScreenPlaceholder(previousQuery?.queryKey, key) ? previousData : undefined
     ),
-    queryFn: ({ signal }) => loadScreenResult({ place, units, aqiScale, preview, mockAgeMinutes, identity, signal, fresh: forceFresh.current }),
+    queryFn: ({ signal }) => loadScreenResult({ place, units, aqiScale, preview, mockAgeMinutes, identity, signal, days, fresh: forceFresh.current }),
   });
   return {
     data: query.data?.bundle,

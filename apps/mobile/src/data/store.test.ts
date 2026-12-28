@@ -146,3 +146,12 @@ test('直接设置当前城市时也会对齐到已收藏的同城记录', () =>
   expect(useSettings.getState().place.id).toBe('om-foshan');
   expect(useSettings.getState().places).toHaveLength(3);
 });
+
+test('道路提示只留在当前会话，切换到手动城市后清除', () => {
+  useSettings.getState().setLocatedPlace({ ...foshanLocation, nearbyLabel: '示例区 示范路附近' });
+  const current = useSettings.getState();
+  expect(current.nearbyLabel).toBe('示例区 示范路附近');
+  expect(JSON.stringify(useSettings.persist.getOptions().partialize!(current))).not.toContain('示范路');
+  current.setPlace(singapore);
+  expect(useSettings.getState().nearbyLabel).toBeUndefined();
+});

@@ -17,3 +17,11 @@ export function extent(values: readonly number[]): { min: number; max: number; s
   if (!Number.isFinite(min)) return { min: 0, max: 0, span: 1 };
   return { min, max, span: max - min || 1 };
 }
+
+/** 蒲福风级从 0 级开始，阈值按千米每小时给出。 */
+const forceLimits = [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118];
+export function windForce(speed: number, units: 'metric' | 'imperial' = 'metric'): number {
+  const kmh = units === 'metric' ? speed : speed / 0.621371;
+  const level = forceLimits.findIndex(limit => kmh + 1e-8 < limit);
+  return level < 0 ? forceLimits.length : level;
+}

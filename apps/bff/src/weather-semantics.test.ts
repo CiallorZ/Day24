@@ -293,6 +293,17 @@ test('日最高覆盖实况与逐时，且至少 6 小时里六成同现象时�
   assert.equal(mixed[0]?.condition, 'overcast');
 });
 
+test('14 日最高温校正按当地午夜分组，跨年逐时值不传给相邻日期', () => {
+  const days = Array.from({ length: 14 }, (_, i) =>
+    day({ date: new Date(Date.UTC(2026, 11, 31 + i)).toISOString().slice(0, 10), min: 2, max: 8 }));
+  const hours = [
+    { at: '2026-12-31T15:00:00Z', condition: 'clear' as const, temperature: 11, feelsLike: 10, windSpeed: 3 },
+    { at: '2026-12-31T16:00:00Z', condition: 'clear' as const, temperature: 13, feelsLike: 12, windSpeed: 3 },
+  ];
+  const result = reconcileDayBounds(days, hours, { ...current('clear'), observedAt: hours[0]!.at, temperature: 9 }, 'Asia/Shanghai');
+  assert.deepEqual(result.map((item) => item.max), [11, 13, ...Array(12).fill(8)]);
+});
+
 test('晚上只剩三小时时，实况霾不会被日预报少云单独盖住', () => {
   const eveningHours = [
     { at: '2026-12-24T21:00:00+08:00', condition: 'partlyCloudy' as const, temperature: 4, feelsLike: 3, windSpeed: 4 },

@@ -53,17 +53,19 @@ export async function buildQweatherBundle(env: Env, query: ScreenQuery, name: st
 
   const observedAt = new Date(currentBody.validTime);
   const sun = sunTimes(Number.isNaN(observedAt.getTime()) ? new Date() : observedAt, query.lat, query.lon, query.tz);
-  const days = (dailyBody.days ?? []).slice(0, query.days).flatMap((day) => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: query.tz }).format(Number.isNaN(observedAt.getTime()) ? new Date() : observedAt);
+  const days = (dailyBody.days ?? []).slice(0, query.days).flatMap((day, index) => {
     try {
       return [mapDay(day, query.units, query.tz)];
-    } catch {
+    } catch (error) {
+      console.warn('qweather daily forecast skipped', index, error instanceof Error ? error.message : String(error));
       return [];
     }
   });
-  const sunrise = days[0]?.sunrise && days[0].sunrise !== '--:--' ? days[0].sunrise : sun.sunrise;
-  const sunset = days[0]?.sunset && days[0].sunset !== '--:--' ? days[0].sunset : sun.sunset;
+  const todayForecast = days.find((day) => day.date === today);
+  const sunrise = todayForecast?.sunrise && todayForecast.sunrise !== '--:--' ? todayForecast.sunrise : sun.sunrise;
+  const sunset = todayForecast?.sunset && todayForecast.sunset !== '--:--' ? todayForecast.sunset : sun.sunset;
   const hours = hourlyBody.hours.slice(0, query.hours).map((hour) => mapHour(hour, query.units, isNightAt(new Date(hour.forecastTime), sunrise, sunset, query.tz)));
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: query.tz }).format(Number.isNaN(observedAt.getTime()) ? new Date() : observedAt);
   const rawMinutely = minutelyResult.status === 'fulfilled' ? minutelyRates(minutelyResult.value) : null;
   const alerts = alertResult.status === 'fulfilled' ? (alertResult.value.alerts ?? []).map((alert, index) => mapWarning(alert, index)) : [];
   const current = reconcileCurrentWeather(

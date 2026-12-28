@@ -21,6 +21,7 @@ import { T } from './primitives';
 
 type Props = {
   width: number;
+  clock?: string;
   city: string;
   data: ScreenBundle;
   now: Date;
@@ -30,7 +31,7 @@ type Props = {
   onOpenChange: (open: boolean) => void;
 };
 
-export function WeatherToolbar({ width, city, data, now, hour12, stale, open, onOpenChange }: Props) {
+export function WeatherToolbar({ width, clock, city, data, now, hour12, stale, open, onOpenChange }: Props) {
   const reduced = useMotionPreference();
   const router = useRouter();
   const { c, isDark } = useTheme();
@@ -84,6 +85,7 @@ export function WeatherToolbar({ width, city, data, now, hour12, stale, open, on
     <>
       <View ref={anchor} collapsable={false}>
         <Toolbar
+          clock={clock}
           city={city}
           onCityPress={() => router.push('/cities')}
           actions={[{

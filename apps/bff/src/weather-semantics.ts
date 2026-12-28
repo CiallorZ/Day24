@@ -300,10 +300,6 @@ export function reconcileObservedVisibility(
   return current;
 }
 
-function localDateKey(iso: string, tz: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(iso));
-}
-
 const DAYTIME_CONDITIONS: ReadonlySet<WeatherCode> = new Set(['haze', 'fog', 'dust', 'drizzle', 'rain', 'heavyRain', 'thunder', 'snow', 'heavySnow', 'sleet']);
 
 /** 日最高覆盖实况与当日逐时；至少 6 小时且 ≥60% 同现象时，日现象跟逐时走。晚上只剩几小时时，用实况避免「少云」盖住白天的霾或雨。 */
@@ -313,9 +309,17 @@ export function reconcileDayBounds(
   current: CurrentWeather,
   tz: string,
 ): DayPoint[] {
-  const today = localDateKey(current.observedAt, tz);
+  const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: tz });
+  const today = dayFormat.format(new Date(current.observedAt));
+  const byDate = new Map<string, HourPoint[]>();
+  for (const hour of hours) {
+    const date = dayFormat.format(new Date(hour.at));
+    const group = byDate.get(date) ?? [];
+    group.push(hour);
+    byDate.set(date, group);
+  }
   return days.map((day) => {
-    const dayHours = hours.filter((hour) => localDateKey(hour.at, tz) === day.date);
+    const dayHours = byDate.get(day.date) ?? [];
     const temps = [
       ...dayHours.map((hour) => hour.temperature).filter(Number.isFinite),
       ...(day.date === today && Number.isFinite(current.temperature) ? [current.temperature] : []),

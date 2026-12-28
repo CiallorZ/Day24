@@ -14,6 +14,8 @@ const request = {
 
 test('日出前、日照中、日落后使用正确的剩余时间和语境', async () => {
   const data = await mockProvider.getScreen(request);
+  data.updatedAt = '2026-12-22T00:00:00+08:00';
+  Object.assign(data.days[1]!, { date: '2026-12-23', sunrise: '06:31', sunset: '17:31' });
   Object.assign(data.sun, { sunrise: '06:30', sunset: '17:30', dayLengthMinutes: 660, polar: 'none' });
   const before = sunDetail(new Date('2026-12-22T00:00:00+08:00'), data);
   const during = sunDetail(new Date('2026-12-22T12:00:00+08:00'), data);
@@ -21,6 +23,7 @@ test('日出前、日照中、日落后使用正确的剩余时间和语境', as
   assert.equal(before?.phase, 'beforeSunrise');
   assert.ok(before!.remainMinutes > 0 && before!.remainMinutes <= 12 * 60);
   assert.equal(during?.phase, 'daylight');
+  assert.equal(sunDetail(new Date('2026-12-22T12:00:30+08:00'), data)?.remainMinutes, 329);
   assert.ok(during!.remainMinutes > 0 && during!.remainMinutes <= data.sun.dayLengthMinutes);
   assert.equal(after?.phase, 'afterSunset');
   assert.match(after!.statement, /^明日 \d{2}:\d{2} 日出$/);

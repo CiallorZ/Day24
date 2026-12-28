@@ -13,7 +13,7 @@ import { useRouter } from 'expo-router';
 import { layout, radius, stroke } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { Panel, PanelHead, T } from '@/components/primitives';
-import { toolbarContentTop } from '@/components/chrome';
+import { Toolbar, toolbarContentTop } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { StatusBarVeil } from '@/components/Immersive';
 import { WeatherToolbar } from '@/components/WeatherToolbar';
@@ -28,9 +28,9 @@ import { TabHeading } from '@/components/TabHeading';
 import { SourceAttribution } from '@/components/SourceAttribution';
 import { buildWeekOutlook, temperatureRange } from '@/lib/weekOutlook';
 
-export function WeekScreen() {
+export function WeekScreen({ extended = false }: { extended?: boolean } = {}) {
   const insets = useSafeAreaInsets();
-  const { contentWidth: width, columns, fontScale, navigation } = useAdaptiveLayout({ navigationRail: true });
+  const { contentWidth: width, columns, fontScale, navigation } = useAdaptiveLayout({ navigationRail: !extended });
   const { c } = useTheme();
   const router = useRouter();
   const hour12 = useSettings((state) => state.hour12);
@@ -38,7 +38,7 @@ export function WeekScreen() {
   const now = useNow();
   const [refreshing, setRefreshing] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
-  const { data, error, isLoading, refetch, fromSnapshot, isError } = useScreen();
+  const { data, error, isLoading, refetch, fromSnapshot, isError } = useScreen(extended ? 14 : 7);
   const refresh = () => {
     setRefreshing(true);
     void refetch().finally(() => setRefreshing(false));
@@ -58,19 +58,22 @@ export function WeekScreen() {
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" condition={data.current.condition} />
       <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: (navigation === 'rail' ? layout.panelGap * 2 : layout.scrollBottomInset) + insets.bottom }}
+        style={{ flex: 1, marginLeft: extended ? insets.left : 0, marginRight: extended ? insets.right : 0 }}
+        contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: (extended || navigation === 'rail' ? layout.panelGap * 2 : layout.scrollBottomInset) + insets.bottom }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.ink3} progressViewOffset={toolbarContentTop(insets.top)} />}
       >
-        <WeatherToolbar
+        {extended ? <Toolbar back={() => router.back()} actions={[]} /> : <WeatherToolbar
           width={width} city={placeName} data={data} now={now} hour12={hour12}
           stale={isError || fromSnapshot} open={alertsOpen} onOpenChange={setAlertsOpen}
-        />
+        />}
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <TabHeading><T role="largeTitle">{data.days.length ? `${data.days.length} 日预报` : '多日预报'}</T></TabHeading>
+            {extended && <T role="note" style={{ marginTop: 6 }}>
+              {data.place.name}{data.days.length < 14 ? ' · 暂无完整的 14 日预报' : ''}
+            </T>}
         </View>
         <AdaptiveColumns columns={columns} style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <AdaptiveColumn columns={columns}>

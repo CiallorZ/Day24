@@ -26,6 +26,7 @@ export type SettingsState = {
   mockWeather: WeatherCode | 'auto';
   onboardingComplete: boolean;
   locationOptIn: boolean;
+  nearbyLabel?: string;
   mockAgeMinutes: number;
   sunriseReminderEnabled: boolean;
   pushRainEnabled: boolean;
@@ -35,7 +36,7 @@ export type SettingsState = {
   setMockAgeMinutes: (minutes: number) => void;
   setPlace: (p: Place) => void;
   addPlace: (p: Place) => boolean;
-  setLocatedPlace: (p: Place) => boolean;
+  setLocatedPlace: (p: Place & { nearbyLabel?: string }) => boolean;
   removePlace: (id: string) => void;
   movePlace: (id: string, direction: -1 | 1) => void;
   reorderPlaces: (ids: string[]) => void;
@@ -66,12 +67,12 @@ export const useSettings = create<SettingsState>()(
       pushRainEnabled: false,
       pushAlertsEnabled: false,
       completeOnboarding: () => set({ onboardingComplete: true }),
-      setLocationOptIn: (locationOptIn) => set({ locationOptIn }),
+      setLocationOptIn: (locationOptIn) => set({ locationOptIn, nearbyLabel: undefined }),
       setMockAgeMinutes: (mockAgeMinutes) => set({ mockAgeMinutes }),
       setPlace: (place) => {
         const input = canonicalPlace(place);
         const matched = get().places.find((item) => samePlace(item, input)) ?? input;
-        set({ place: matched, locationOptIn: false });
+        set({ place: matched, locationOptIn: false, nearbyLabel: undefined });
       },
       addPlace: (input) => {
         const p = canonicalPlace(input);
@@ -79,22 +80,23 @@ export const useSettings = create<SettingsState>()(
         const existing = places.findIndex((item) => samePlace(item, p));
         if (existing < 0 && places.length >= 12) return false;
         const next = existing < 0 ? [...places, p] : normalizeSavedPlaces([...places, p]);
-        set({ places: next, place: next[existing < 0 ? next.length - 1 : existing] ?? p, locationOptIn: false });
+        set({ places: next, place: next[existing < 0 ? next.length - 1 : existing] ?? p, locationOptIn: false, nearbyLabel: undefined });
         return true;
       },
-      setLocatedPlace: (input) => {
+      setLocatedPlace: ({ nearbyLabel, ...input }) => {
         const p = canonicalPlace(input);
         const places = normalizeSavedPlaces(get().places);
         const existing = places.findIndex((item) => samePlace(item, p));
         if (existing < 0 && places.length >= 12) return false;
         if (existing < 0) {
-          set({ places: [...places, p], place: p, locationOptIn: true });
+          set({ places: [...places, p], place: p, nearbyLabel, locationOptIn: true });
           return true;
         }
         const saved = places[existing]!;
         set({
           places,
           place: { ...saved, lat: p.lat, lon: p.lon },
+          nearbyLabel,
           locationOptIn: true,
         });
         return true;
@@ -107,7 +109,7 @@ export const useSettings = create<SettingsState>()(
         set({
           places: remaining,
           place: removingCurrent ? remaining[0]! : place,
-          ...(removingCurrent ? { locationOptIn: false } : {}),
+          ...(removingCurrent ? { locationOptIn: false, nearbyLabel: undefined } : {}),
         });
       },
       movePlace: (id, direction) => {
@@ -142,6 +144,7 @@ export const useSettings = create<SettingsState>()(
     {
       name: KEYS.settings,
       storage: createJSONStorage(() => zustandStorage),
+      partialize: ({ nearbyLabel, ...settings }) => settings,
       merge: (persisted, current) => {
         const settings = { ...current, ...(persisted as Partial<SettingsState> | undefined) };
         const reconciled = reconcilePlaceIdentity(settings.place, settings.places);

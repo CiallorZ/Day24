@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ScreenBundle, type ScreenQuery } from '@day24/contract';
+import worker from './index.js';
+import { clearPublicApiCache } from './public-api.js';
 import { mockProvider } from '../../../apps/mobile/src/data/providers/mock.js';
 import { buildOpenMeteoBundle, mapOpenMeteoMinutely, openMeteoWeatherCode, type OpenMeteoData } from './open-meteo.js';
 import { buildFusedBundle, fuseBundleSources, fuseBundles } from './weather-fusion.js';
@@ -92,6 +94,8 @@ test('主源空气缺测时同时接管 CAMS 空气与趋势', async () => {
   assert.equal(fused.air?.aqi, 58);
   assert.equal(fused.air?.scale, 'us');
   assert.equal(fused.insights?.airTrend[0]?.aqi, 58);
+  primary.air = { ...secondary.air!, scale: 'cn' };
+  assert.deepEqual(fuseBundles(primary, secondary, data).insights?.airTrend, []);
 });
 
 test('彩云不可用时 Open-Meteo 接管整屏并保留来源诊断', async () => {
@@ -113,6 +117,126 @@ test('彩云不可用时 Open-Meteo 接管整屏并保留来源诊断', async ()
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test('逐日接口按当地日期补齐短主源，隔离 1、7、14 日请求，缺日不借用第 15 天', async (t) => {
+  const start = Date.parse('2026-12-22T00:00:00+08:00') / 1000;
+  const timestamps = Array.from({ length: 14 }, (_, index) => start + index * 86400);
+  const dates = timestamps.map((time) => new Intl.DateTimeFormat('en-CA', { timeZone: query.tz }).format(time * 1000));
+  const env = {
+    DAY24_CACHE: { get: async () => null, put: async () => {} },
+    QWEATHER_API_HOST: '', QWEATHER_PROJECT_ID: '', QWEATHER_KEY_ID: '', QWEATHER_PRIVATE_KEY_PEM: '',
+  };
+  const requests: number[] = [];
+  let missing = false;
+  clearPublicApiCache();
+  t.after(clearPublicApiCache);
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const url = new URL(input);
+    if (url.hostname === 'api.met.no') {
+      // 主源只覆盖前 7 天，当地零点对应前一天 UTC。
+      return Response.json({ properties: { timeseries: timestamps.slice(0, 7).map((time) => ({
+        time: new Date(time * 1000).toISOString(),
+        data: { instant: { details: { air_temperature: 20, wind_speed: 2 } }, next_1_hours: { summary: { symbol_code: 'fair_day' } } },
+      })) } });
+    }
+    if (url.hostname === 'air-quality-api.open-meteo.com') return Response.json(data.air);
+    if (url.hostname !== 'api.open-meteo.com') return Response.json([]);
+    const count = Number(url.searchParams.get('forecast_days'));
+    requests.push(count);
+    const time = timestamps.slice(0, count);
+    if (missing) time.push(start - 86400, start + 14 * 86400);
+    return Response.json({ ...data.forecast, daily: {
+      ...data.forecast.daily, time, weather_code: time.map(() => 0),
+      temperature_2m_min: time.map((_, index) => missing && index === 10 ? null : index),
+      temperature_2m_max: time.map(() => 25),
+    } });
+  });
+
+  async function load(days: number) {
+    const req = new Request('https://example.org/v1/screen?lat=23.02&lon=113.12&tz=Asia/Shanghai&days=' + days);
+    const response = await worker.fetch(req, env);
+    assert.equal(response.status, 200);
+    const result = ScreenBundle.parse(await response.json());
+    assert.equal(result.insights?.coverage.dailyCount, result.days.length);
+    assert.equal(result.insights?.sources?.find((item) => item.status === 'used')?.id, 'met-norway');
+    return result.days;
+  }
+  for (const count of [1, 7, 14]) {
+    const days = await load(count);
+    assert.deepEqual(days.map((day) => day.date), dates.slice(0, count));
+    if (count === 14) assert.equal(days.at(-1)?.min, 13);
+  }
+  missing = true;
+  assert.deepEqual((await load(14)).map((day) => day.date), dates.filter((_, index) => index !== 10));
+  assert.deepEqual(requests, [1, 7, 14, 14]);
+});
+
+test('主源缺日时同日的多个辅源仍融合，乱序与同源重复不改变权重', () => {
+  const primary = buildOpenMeteoBundle(data, query, '佛山');
+  const day = primary.days[0]!;
+  const later = { ...day, date: '2027-01-04', min: 9, max: 19, condition: 'cloudy' as const, text: '多云' };
+  const gap = { ...day, date: '2026-12-23' };
+  const rainy = { ...later, min: 11, max: 21, condition: 'rain' as const, text: '雨', pop: 0.8 };
+  const fused = fuseBundleSources({ id: 'caiyun', bundle: primary }, [
+    { id: 'qweather', bundle: { ...primary, days: [later, gap, { ...later, max: 50 }] } },
+    { id: 'open-meteo', bundle: { ...primary, days: [rainy] } },
+  ]);
+  assert.deepEqual(fused.days.map((item) => item.date), [day.date, gap.date, later.date]);
+  assert.equal(fused.insights?.coverage.dailyCount, 3);
+  assert.equal(fused.days[2]?.condition, 'rain');
+  assert.ok(fused.days[2]!.max > 19 && fused.days[2]!.max < 21);
+});
+
+test('逐日日期都无效时不从实况或相邻日编造预报，覆盖数为零', () => {
+  const bundle = buildOpenMeteoBundle(data, query, '佛山');
+  const day = bundle.days[0]!;
+  bundle.days = [
+    { ...day, date: '2026-12-21' }, { ...day, date: '2027-01-05' },
+    { ...day, date: '2026-12-32' }, { ...day, min: 26, max: 25 },
+  ];
+  const result = fuseBundleSources({ id: 'open-meteo', bundle }, [], null, Date.parse(bundle.current.observedAt), 14);
+  assert.deepEqual(result.days, []);
+  assert.equal(result.insights?.coverage.dailyCount, 0);
+});
+
+test('Open-Meteo 按响应偏移还原逐日日期，纽约跨夏令时回拨不重复或漏日', () => {
+  const tz = 'America/New_York';
+  const sample = structuredClone(data);
+  const start = Date.parse('2026-10-31T00:00:00-04:00') / 1000;
+  const time = Array.from({ length: 14 }, (_, i) => start + i * 86400);
+  sample.forecast.timezone = tz;
+  sample.forecast.utc_offset_seconds = -4 * 3600;
+  sample.forecast.current.time = start;
+  sample.forecast.daily = {
+    ...sample.forecast.daily, time, temperature_2m_min: time.map(() => 1), temperature_2m_max: time.map(() => 12),
+  };
+  const bundle = buildOpenMeteoBundle(sample, { ...query, days: 14, tz, lat: 40.71, lon: -74.01 }, '纽约');
+  const dates = bundle.days.map((day) => day.date);
+  assert.equal(new Set(dates).size, 14);
+  assert.deepEqual(dates.slice(0, 3), ['2026-10-31', '2026-11-01', '2026-11-02']);
+  assert.equal(dates.at(-1), '2026-11-13');
+});
+
+test('逐日缺测不映射成晴、零度、静风或午夜，真实零度保留', () => {
+  const sample = structuredClone(data);
+  sample.forecast.daily = {
+    ...sample.forecast.daily, time: [1797868800, 1797955200, 1798041600],
+    temperature_2m_min: [null, 0, -2], temperature_2m_max: [4, 8, null],
+    weather_code: [0, null, 0],
+  };
+  const result = buildOpenMeteoBundle(sample, { ...query, days: 14 }, '佛山');
+  assert.equal(result.days.length, 1);
+  const day = result.days[0]!;
+  assert.equal(day.date, '2026-12-23');
+  assert.equal(day.min, 0);
+  assert.equal(day.condition, 'unknown');
+  assert.equal(day.windSpeed, undefined);
+  assert.equal(day.windGust, undefined);
+  assert.equal(day.windDirection, undefined);
+  assert.equal(day.sunrise, '--:--');
+  assert.equal(day.sunset, '--:--');
+  assert.notEqual(result.sun.sunrise, '--:--');
 });
 
 test('Open-Meteo 15 分钟降水换算为 mm/h 并生成短时描述', () => {

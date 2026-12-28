@@ -222,3 +222,22 @@ test('短时间再次进入也请求最新天气，同一时刻的请求合并',
   expect(mockGetScreen).toHaveBeenLastCalledWith(expect.objectContaining({ fresh: true }));
   queryClient.clear();
 });
+
+test('长预报请求使用 14 天，旧服务拒绝时只读同城同单位的短预报', async () => {
+  const args = {
+    place: haikou, units: 'metric', aqiScale: 'cn', days: 14, mockAgeMinutes: 0,
+    identity: keyFor(haikou, 'metric', 'cn', 48, 14), signal: new AbortController().signal,
+  } as const;
+  mockGetScreen.mockRejectedValueOnce(new Error('400'));
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const cached = { bundle: makeBundle(haikou), fromSnapshot: false };
+  queryClient.setQueryData(JSON.parse(keyFor(haikou)), cached);
+  try {
+    expect(await loadScreenResult(args)).toEqual({ ...cached, fromSnapshot: true });
+    expect(mockGetScreen).toHaveBeenCalledWith(expect.objectContaining({ days: 14 }));
+    expect(warn).toHaveBeenCalledTimes(1);
+    mockReadJSON.mockResolvedValueOnce([]);
+    mockGetScreen.mockRejectedValueOnce(new Error('400'));
+    await expect(loadScreenResult({ ...args, units: 'imperial' })).rejects.toThrow('400');
+  } finally { warn.mockRestore(); }
+});

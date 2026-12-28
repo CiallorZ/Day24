@@ -643,24 +643,31 @@ body.view-gallery{padding:40px}
 .atmos-ridges svg{width:100%;height:100%;display:block}
 .weather-scene{position:relative;flex:0 0 43%;max-width:156px;aspect-ratio:290 / 240;overflow:hidden}
 .weather-scene svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+/* 远近两层降水从云底渐显，前景速度略快。 */
 .weather-scene .weather-fall{height:150%;animation:weather-fall var(--weather-speed) linear infinite}
+.weather-scene .weather-fall.weather-near{animation-duration:calc(var(--weather-speed) * .76)}
+.weather-scene.is-wet{mask-image:linear-gradient(currentColor 80%,transparent 100%)}
+.weather-precip{position:absolute;inset:0;color:var(--ref-ink2);mask-image:linear-gradient(transparent 29%,currentColor 53%)}
+.weather-scene .weather-moon{transform-origin:312px 101px;animation:moon-glide var(--motion-duration-weather-night) ease-in-out infinite}
+@keyframes moon-glide{0%,100%{transform:rotate(-3deg)}50%{transform:translateY(-5px) rotate(4deg)}}
 .weather-sky{animation:weather-drift var(--sky-speed,var(--motion-duration-weather-cloud)) ease-in-out infinite}
 .weather-front{animation:weather-front-drift var(--sky-speed,var(--motion-duration-weather-cloud)) ease-in-out infinite}
 .weather-stars{animation:weather-stars var(--sky-speed,var(--motion-duration-weather-night)) ease-in-out infinite}
 .weather-stars.is-alternate{animation-name:weather-stars-alternate}
-.weather-scene{--weather-cloud-fill:var(--ref-cream);--weather-sun-core:var(--disc);--weather-wind-ink:var(--ref-ridge)}
+.weather-scene{--weather-cloud-fill:var(--ref-cream);--weather-sun-core:var(--disc);--weather-wind-ink:color-mix(in srgb,var(--ref-ink2) 58%,var(--ref-ridge))}
 .weather-scene.is-wet{--weather-cloud-fill:var(--ref-ridge)}
 .d[data-theme="dark"] .weather-scene{--weather-cloud-fill:var(--ref-ink3);--weather-sun-core:var(--ref-glow);--weather-wind-ink:var(--ref-ink2)}
 .d[data-theme="dark"] .weather-sun{opacity:.65}
 .weather-scene.is-clearNight .weather-sky{animation:none}
 .weather-sun{transform-origin:314px 80px;animation:weather-pulse var(--motion-duration-weather-sun) ease-in-out infinite}
-.weather-night{animation:weather-night-pulse var(--motion-duration-weather-night) ease-in-out infinite}
-@keyframes weather-night-pulse{0%,100%{opacity:1}50%{opacity:.88}}
+.weather-scene.is-windy .weather-front{animation-duration:calc(var(--sky-speed) * .62)}
+.weather-scene.is-clearNight .weather-stars{fill:var(--ref-ink2)}
+.d[data-theme="dark"] .weather-precip{color:var(--ref-marker-ring)}
 .weather-bolt{animation:weather-bolt var(--motion-duration-weather-cloud) linear infinite;opacity:0}
 .weather-scene.is-fog .weather-sky,.weather-scene.is-haze .weather-sky{animation-name:weather-fog}
 .weather-scene.is-windy .weather-sky,.weather-scene.is-dust .weather-sky{animation-name:weather-wind}
-.weather-scene.is-snow .weather-fall,.weather-scene.is-sleet .weather-fall{animation-name:weather-snow}
-.weather-scene.is-snow .weather-fall.weather-near,.weather-scene.is-sleet .weather-fall.weather-near{animation-name:weather-snow-near}
+.weather-scene:is(.is-snow,.is-sleet,.is-heavySnow) .weather-fall{animation-name:weather-snow}
+.weather-scene:is(.is-snow,.is-sleet,.is-heavySnow) .weather-fall.weather-near{animation-name:weather-snow-near}
 @keyframes weather-drift{0%,100%{transform:translateX(0)}25%{transform:translateX(12px)}75%{transform:translateX(-12px)}}
 @keyframes weather-front-drift{0%,100%{transform:translate(5.39px,1.5px)}25%{transform:translate(4.46px,0)}50%{transform:translate(-5.39px,-1.5px)}75%{transform:translate(-4.46px,0)}}
 @keyframes weather-stars{0%,100%{opacity:.8}25%{opacity:.92}50%{opacity:.8}75%{opacity:.68}}
@@ -699,7 +706,8 @@ body.view-gallery{padding:40px}
 .scr::-webkit-scrollbar{display:none}
 .scr.is-active{visibility:visible;pointer-events:auto}
 .scr[data-screen="sun"]{bottom:0}
-.scr:not(.is-active) .weather-scene *, .scr:not(.is-active) .breath{animation-play-state:paused!important}
+.scr:not(.is-active) .weather-scene *, .scr:not(.is-active) .breath,
+.weather-scene.is-away *, .rain-map.is-away .radar-sweep{animation-play-state:paused!important}
 
 /* ---------- floating chrome ---------- */
 .toolbar{
@@ -739,18 +747,10 @@ body.view-gallery{padding:40px}
 .large-title{font-size:var(--type-large-title-size);font-weight:var(--type-large-title-weight);letter-spacing:0;line-height:1.15;color:var(--sys-text-primary);margin:0}
 /* ---------- hero block ---------- */
 .hero{padding:0 var(--layout-page-margin-hero);margin-top:22px}
-.hero-row{display:flex;gap:8px;align-items:center}
-.weather-alert{margin:12px var(--layout-page-margin-list) 0;padding:8px 12px;min-height:36px;display:flex;gap:8px;align-items:center;background:color-mix(in srgb,var(--ref-error) 12%,transparent);color:var(--ref-error);border-radius:var(--radius-ribbon);font-size:var(--type-caption-size)}
-.weather-alert span{flex:1}
-.hero-readings{flex:1;min-width:0}
-.hero-readings .eyebrow{overflow-wrap:anywhere}
-.hero.is-dense .weather-scene{max-width:128px}
 @media(prefers-reduced-motion:reduce){.tab-pill,.tabwrap{transition:none!important}}
 .eyebrow{font-size:var(--type-eyebrow-size);font-weight:var(--type-eyebrow-weight);color:var(--sys-text-secondary);line-height:1.25}
 .statement{font-size:var(--type-statement-size);font-weight:var(--type-statement-weight);color:var(--sys-text-primary);line-height:1.32;margin:6px 0 0;max-width:300px}
 .note{font-size:var(--type-note-size);color:var(--sys-text-secondary);line-height:1.4;margin:3px 0 0}
-.hero-line{font-size:var(--type-statement-size);font-weight:var(--type-statement-weight);color:var(--sys-text-primary);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-
 /* ---------- figure ---------- */
 .figure{display:flex;align-items:baseline;line-height:1.05;margin-top:2px}
 .figure .pair{display:flex;align-items:baseline}
@@ -847,101 +847,186 @@ body.view-gallery{padding:40px}
   top:0;padding-top:56px;scroll-padding-top:60px;
   mask-image:linear-gradient(transparent 38px,currentColor 60px);
 }
-.scr[data-screen="today"] .toolbar{position:relative;background:none}
+.scr[data-screen="today"] .toolbar{position:relative;background:none;gap:8px}
+.d:not(.has-rail) .scr[data-screen="today"]{scroll-padding-bottom:var(--layout-scroll-bottom-inset)}
+.d.is-compact:has(.scr.is-active[data-screen="today"]) .status-icons{gap:4px}
+.d.is-compact:has(.scr.is-active[data-screen="today"]) .status{padding-inline:24px}
+.d:has(.scr.is-active[data-screen="today"]) .alert-row:focus-visible{
+  outline:2px solid var(--ref-tint);outline-offset:-3px;
+}
 .scr[data-screen="today"] .p{scroll-margin-top:0}
-.scr[data-screen="today"] :is(.pill,.circle),.forecast-switch,.alert-tips{
+.scr[data-screen="today"] :is(.pill,.circle),.alert-tips{
   background:linear-gradient(145deg,var(--ref-lg-specular),transparent 32%,transparent 70%,var(--ref-lg-inner-lift)),var(--ref-glass);
   box-shadow:var(--elev-glass-css),inset 0 1px var(--ref-rim),inset 0 -1px var(--ref-lg-separator);
   backdrop-filter:blur(var(--blur-chrome)) saturate(1.35);
 }
 .is-compact:has(.scr.is-active[data-screen="today"]) .island{width:28%}
-.today-lead{display:grid;align-items:center;gap:var(--layout-panel-gap)}
-.today-lead .hero{margin:0;padding:0}
-.is-two-columns .today-lead{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:var(--layout-hero-to-panel-tight)}
-.today-stack{margin-top:var(--layout-panel-gap)}
-.is-two-columns.has-rail .today-stack:has(.smart-region){
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;
+/* 顺德首页，卡片按预报、实况指标和生活建议的阅读顺序排列。 */
+.home{font-family:var(--type-family-sans);font-variant-numeric:tabular-nums;color:var(--ref-ink)}
+.home button{font-family:inherit}
+.home-flow,.home-lead,.home-end,.metrics{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:var(--layout-panel-gap);
 }
-.is-two-columns.has-rail .today-lead{grid-column:1/-1}
-.is-two-columns.has-rail .smart-insight:has(+ .smart-dots:empty){height:100%}
-.forecast{min-width:0;padding:var(--layout-panel-gap-tight);touch-action:pan-y pinch-zoom;user-select:none}
-.forecast-switch{
-  display:grid;grid-template-columns:repeat(3,1fr);position:relative;isolation:isolate;
-  border-radius:var(--radius-capsule);background-color:var(--ref-lg-track);padding:3px;
+.home-flow{margin-top:4px}
+.home-flow button{cursor:pointer;color:inherit;text-align:left;transition:transform var(--motion-duration-fast) var(--motion-easing-spring)}
+.home-flow button:active{transform:scale(var(--motion-press-scale))}
+.home-flow :focus-visible{outline:2px solid var(--ref-tint);outline-offset:2px}
+.home-flow .p{
+  min-width:0;background:linear-gradient(140deg,color-mix(in srgb,var(--ref-lg-specular) 65%,transparent),transparent 36%),var(--ref-glass);
+  border:0;box-shadow:var(--elev-glass-css),inset 0 .7px var(--ref-rim),inset 0 -.5px var(--ref-lg-separator);
 }
-.forecast-switch::before{
-  content:"";position:absolute;inset:3px auto 3px 3px;width:calc((100% - 6px)/3);z-index:-1;
-  background:linear-gradient(145deg,var(--ref-lg-specular),transparent 65%),var(--ref-glass-opaque);
-  border-radius:inherit;box-shadow:0 2px 6px var(--ref-lg-thumb-shadow),inset 0 1px var(--ref-rim);
-  transform:translateX(calc(var(--page,0) * 100%));
+.home-flow .p-title{display:flex;align-items:center;gap:6px;font-weight:600}
+.home-flow .p-title svg,.detail-link svg,.alert-age svg{color:var(--ref-ink2)}
+.home-flow .p-title,.home-heading{line-height:1.4}
+.conditions{position:relative;display:flex;align-items:center;min-height:180px;padding:0 6px 4px}
+.readings{position:relative;z-index:1}
+.temperature{display:flex;align-items:baseline;gap:12px}
+.temperature .pair{align-items:flex-start}
+.temperature .u{color:inherit;margin:9px 0 0 2px;font-size:var(--type-hero-unit-size)}
+.temperature>span{font-size:var(--type-key-word-size);font-weight:var(--type-key-word-weight)}
+.extremes{font-size:var(--type-statement-size);font-weight:var(--type-statement-weight);margin:3px 0 10px}
+.home .air-badge{
+  position:relative;display:flex;gap:5px;align-items:center;border:0;padding:6px 10px;
+  border-radius:var(--radius-capsule);font-size:var(--type-callout-size);font-weight:500;
+  background:var(--ref-glass);box-shadow:inset 0 .6px 0 var(--ref-rim);
 }
-.forecast-switch button,.alert-head button{
-  font:inherit;color:inherit;padding:0;border:none;background:none;cursor:pointer;border-radius:inherit;
+.air-badge::before{content:"";position:absolute;inset:-6px 0}
+.air-badge svg:first-child{color:var(--ref-success)}
+.air-badge svg:last-child{color:var(--ref-ink2)}
+.conditions .weather-scene{
+  position:absolute;right:-12px;width:min(61%,248px);max-width:none;pointer-events:none;
 }
-.forecast-switch button{
-  min-height:calc(var(--layout-toolbar-circle) - 6px);font-size:var(--type-callout-size);
-  color:var(--sys-text-secondary);font-weight:500;white-space:nowrap;
+.conditions .weather-scene.is-clear{aspect-ratio:1;overflow:visible;--sun-light:var(--ref-cream)}
+/* 深色主题中的奶油色令牌用于背景，日轮高光需要在两种主题下都呈暖白。 */
+.d[data-theme="dark"] .conditions .weather-scene.is-clear{
+  --sun-light:color-mix(in srgb,var(--ref-marker-ring) 82%,var(--ref-glow));
 }
-.forecast-switch button[aria-pressed="true"]{color:var(--sys-text-primary);font-weight:600}
-.forecast-window{overflow:clip;cursor:grab}
-.scr[data-screen="today"] .chart circle{transform-box:fill-box;transform-origin:center;transform:scaleX(var(--marker-ratio,1))}
-.weather-details .detail-cell:first-child{grid-column:1/-1}
-.forecast-slide>.note{text-align:center}
-.forecast-switch button:active{transform:scale(var(--motion-press-scale))}
-.forecast-switch button{transition:color var(--motion-duration-fast),transform var(--motion-duration-fast) var(--motion-easing-spring)}
-.forecast-track{
-  display:flex;transform:translateX(calc(var(--page,0) * -100%));
+.d[data-theme="dark"] .home-flow .p:not(.rain-map){
+  background:linear-gradient(140deg,color-mix(in srgb,var(--ref-lg-specular) 25%,transparent),transparent 36%),var(--ref-glass);
 }
-.forecast-track,.forecast-switch::before{transition:transform var(--motion-tab-pill-slide) var(--motion-easing-standard)}
-.forecast.dragging .forecast-track,.forecast.dragging .forecast-switch::before{transition:none;cursor:grabbing}
-.forecast-slide{
-  flex:0 0 100%;min-width:0;display:flex;flex-direction:column;justify-content:center;
-  padding:6px 8px 0;position:relative;color:var(--sys-text-primary);
+.d[data-theme="dark"] .home .sun-rays{fill:var(--ref-glow)}
+.d[data-theme="dark"] .home .sun-halo{opacity:.68}
+.home .weather-scene:not(.is-clear){mask-image:linear-gradient(to bottom,transparent,currentColor 10%,currentColor 82%,transparent)}
+.sun-halo,.sun-rays,.radar-sweep{transform-origin:0 0}
+@keyframes home-turn{to{transform:rotate(360deg)}}
+@keyframes sun-bloom{50%{opacity:.72;transform:scale(.91)}}
+@media(prefers-reduced-motion:no-preference){
+  .scr.is-active .sun-halo{animation:sun-bloom var(--motion-duration-weather-sun) ease-in-out infinite}
+  .scr.is-active .sun-rays{animation:home-turn calc(5 * var(--motion-duration-weather-cloud)) linear infinite}
+  .scr.is-active .radar-sweep{animation:home-turn var(--motion-duration-weather-sun) linear infinite}
 }
-.forecast-slide .p-sub{position:absolute;top:12px;right:8px;font-size:var(--type-callout-size)}
-.forecast-slide .p-sub:not(:empty){background:var(--ref-glass-opaque);padding:3px 8px;border-radius:var(--radius-capsule)}
-.travel-hours{display:flex;justify-content:space-around;text-align:center;font-size:var(--type-callout-size);font-variant-numeric:tabular-nums;margin-top:10px}
-.travel-hours span{display:grid;gap:4px;justify-items:center}
-.travel-hours svg{color:var(--ref-tint)}
-.travel-hours small{font-size:var(--type-caption-size);color:var(--sys-text-secondary)}
-.forecast .stamp{flex-direction:row;align-items:center;gap:5px}
-.forecast button.stamp{font:inherit;background:none;border:0;padding:0;cursor:pointer}
-.forecast .stamp .v,.forecast .p-title{font-size:var(--type-label-size)}
+.home-lead{align-items:center}
+.home-alert{display:grid;grid-template-columns:auto 1fr auto;gap:9px;align-items:center}
+.alert-symbol{
+  width:32px;height:32px;display:grid;place-items:center;border-radius:var(--radius-circle);
+  background:color-mix(in srgb,var(--severity) 14%,transparent);color:var(--severity);
+}
+.alert-age,.home-heading>span:not(.p-title),.home .detail-link{
+  display:flex;align-items:center;gap:3px;font-size:var(--type-callout-size);color:var(--ref-ink2);
+}
+.alert-copy{grid-column:1/-1;font-size:var(--type-label-size);line-height:1.58;color:color-mix(in srgb,var(--ref-ink) 76%,var(--ref-ink2))}
+.home-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:-9px 0 2px}
+.home-heading button{border:none;background:none;padding:0;min-height:var(--layout-control-min-target)}
+.day-line{
+  display:grid;align-items:center;gap:9px;grid-template-columns:2.35em 5em 2em minmax(0,1fr) 2em;
+  min-height:45px;font-size:var(--type-label-size);font-weight:500;
+}
+.day-line+.day-line{border-top:1px solid var(--ref-lg-separator)}
+.day-weather{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.day-weather svg,.hour-cell svg{color:var(--ref-tint);flex:none}
+.day-line .low-temp{text-align:right;color:var(--ref-ink2)}
+.day-line>span:last-child{text-align:right}
+.day-bar,.scale{display:block;position:relative;height:var(--layout-lg-slider-track);background:var(--ref-lg-track);border-radius:var(--radius-progress)}
+.day-bar i{position:absolute;height:100%;background:linear-gradient(to right,var(--ref-glow),var(--ref-tint));border-radius:inherit}
+.day-bar b,.scale i{
+  position:absolute;top:50%;transform:translate(-50%,-50%);border-radius:var(--radius-circle);
+  width:10px;height:10px;background:var(--ref-ink);border:2px solid var(--ref-canvas);box-shadow:0 1px 3px var(--ref-lg-thumb-shadow)
+}
+.hour-track{
+  overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;cursor:grab;user-select:none;
+  margin:2px -9px 0;mask-image:linear-gradient(90deg,transparent,currentColor 10px,currentColor calc(100% - 10px),transparent);
+}
+.hour-track:active{cursor:grabbing}
+.hour-cells{position:relative;display:flex}
+.hour-cell{width:52px;position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:var(--type-callout-size);color:var(--ref-ink2)}
+.hour-cell time{line-height:18px}
+.hour-cell:first-of-type time{font-weight:600;color:var(--ref-ink)}
+.hour-cell strong{position:absolute;font-size:var(--type-label-size);font-weight:500;line-height:18px;color:var(--ref-ink)}
+.hour-cell>span{margin-top:84px}
+.hour-line{position:absolute;inset:54px 0 auto;width:100%;height:90px}
+.home-flow .rain-map{
+  display:flex;flex-direction:column;justify-content:center;align-items:flex-start;overflow:hidden;isolation:isolate;
+  min-height:148px;background:linear-gradient(110deg,var(--ref-glass-opaque),var(--ref-mist));
+}
+.rain-map strong{margin:14px 0 4px;font-size:var(--type-key-word-size);font-weight:var(--type-key-word-weight)}
+.rain-map span:last-child{font-size:var(--type-label-size);color:var(--ref-ink2)}
+.radar-art{position:absolute;z-index:-1;height:100%;right:-4%;width:auto;color:var(--ref-alert-blue);mask-image:linear-gradient(90deg,transparent 10%,currentColor 60%)}
+.metrics{grid-template-columns:repeat(2,minmax(0,1fr));container-type:inline-size}
+.metric{display:flex;flex-direction:column;align-items:stretch;min-height:152px;gap:9px}
+.metric-title{display:flex;gap:6px;align-items:center;font-size:var(--type-label-size);color:var(--ref-ink2)}
+.metric-title svg:nth-child(2){margin-left:auto}
+.metric strong{font-size:var(--type-tile-figure-size);font-weight:var(--type-tile-figure-weight);line-height:1.15;letter-spacing:var(--type-tile-figure-tracking)}
+.metric strong small{font-size:var(--type-tile-unit-size);color:var(--ref-ink2);letter-spacing:normal}
+.metric-note,.daylight-times{font-size:var(--type-callout-size);color:var(--ref-ink2)}
+.scale{margin:auto 3px 8px}
+.scale i{width:13px;height:13px}
+.scale-uv{background:linear-gradient(90deg,var(--ref-success),var(--ref-glow) 36%,var(--ref-alert-orange) 60%,var(--ref-alert-red) 90%)}
+.scale-humidity{background:var(--ref-lg-track)}
+.scale-humidity::before{
+  content:"";position:absolute;inset:0 auto 0 0;width:var(--reading);border-radius:inherit;
+  background:linear-gradient(to right,var(--ref-ridge),var(--ref-alert-blue))
+}
+.scale-feels{background:repeating-linear-gradient(to right,var(--ref-ink3) 0 1px,transparent 1px 6px);height:16px}
+.scale-feels i{background:var(--ref-tint)}
+.wind-dial,.pressure-dial,.daylight-tile>svg{display:block;margin:auto auto 0;width:100%;max-width:170px;font-size:var(--type-caption-size)}
+.wind-dial{height:84px}
+.metric:has(.wind-dial) strong{font-size:var(--type-key-word-size)}
+.daylight-tile strong{font-size:var(--type-statement-size);line-height:1.42;letter-spacing:0}
+.daylight-times{display:flex;justify-content:space-between}
+@container (max-width:350px){
+  .daylight-tile strong{font-size:var(--type-caption-size)}
+  .metric-note{font-size:var(--type-caption-size)}
+}
+.home-end{align-content:start}
+.home .data-coverage{text-align:center;font-size:var(--type-callout-size);text-wrap:balance}
+.home .data-coverage span{display:inline-block;white-space:nowrap}
+.home-sheet .p,.home-sheet .sheet-done{margin:var(--layout-panel-gap) var(--layout-page-margin-hero) 0}
+.is-two-columns .home-flow,.is-two-columns .home-lead{grid-template-columns:repeat(2,minmax(0,1fr))}
+.is-two-columns .home-lead{grid-column:1/-1}
+.is-two-columns .metrics{grid-column:1;grid-row:3/5}
+.is-two-columns .home-end{grid-column:2}
+.is-two-columns .rain-map{grid-column:2;grid-row:3}
+.is-two-columns .day-line{min-height:51px}
+.is-two-columns .conditions .weather-scene{right:0}
+.is-two-columns .home-alert{padding-block:22px;gap:12px}
+.is-short-landscape .home-flow{margin-top:0}
+.is-short-landscape .conditions{min-height:164px}
+.is-short-landscape .conditions .weather-scene{width:55%}
+.is-short-landscape .home-lead .figure{--fig-size:var(--type-panel-figure-size)}
+.is-compact .home-flow{padding-inline:var(--layout-page-margin-list);gap:var(--layout-panel-gap-tight)}
+.is-compact .home-flow .p{padding-inline:var(--layout-panel-gap-tight)}
+.is-compact .home-alert{grid-template-columns:auto 1fr;gap:4px 9px}
+.is-compact .alert-symbol{grid-row:span 2}
+.is-compact .alert-copy{margin-top:6px;font-size:var(--type-callout-size)}
+.is-compact .day-weather{gap:3px}
+.is-compact .day-line{gap:5px;font-size:var(--type-callout-size)}
+.is-compact .conditions .weather-scene{right:-10px;width:55%}
+.is-compact .metrics{gap:var(--layout-panel-gap-tight)}
+.is-compact .metric-title,.is-compact .metric strong small{font-size:var(--type-callout-size);gap:3px}
+.is-compact .metric strong:not(.daylight-tile strong){font-size:var(--type-key-word-size)}
+.is-compact .radar-art{right:-15%}
+.is-compact .rain-map strong,.is-compact .extremes{font-size:var(--type-label-size)}
+.is-compact .temperature>span{font-size:var(--type-panel-title-size)}
+@media(prefers-reduced-motion:reduce){
+  .home-flow button,.toolbar :is(.pill,.circle){transition:none}
+  .home-flow button:active,.toolbar :is(.pill,.circle):active{transform:none}
+}
 .life-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 4px;padding:8px 0 4px}
 .life-grid>*{
   display:flex;flex-direction:column;align-items:center;gap:7px;color:var(--sys-text-primary);
   font-size:var(--type-callout-size);line-height:1.35;
 }
 .life-grid svg{color:var(--ref-tint);stroke-width:1.6}
-.is-short-landscape.is-two-columns .today-stack{margin-top:0}
-.is-short-landscape .forecast .today-axis svg{height:52px}
-.is-short-landscape .forecast .stamps{margin-top:4px}
-.is-short-landscape .travel-hours span{grid-template-columns:auto auto;align-items:center}
-.is-short-landscape .travel-hours small{grid-column:1/-1}
-.is-short-landscape .travel-hours svg{display:none}
-.is-short-landscape.is-two-columns .today-lead .weather-scene{max-width:116px}
-.is-short-landscape.is-two-columns .today-lead .figure{--fig-size:var(--type-panel-figure-size)}
-.is-short-landscape.is-two-columns .today-lead .note{font-size:var(--type-callout-size)}
-@media(prefers-reduced-motion:reduce){
-  .forecast-track,.forecast-switch::before,.forecast-switch button,.today-stack .tile,.toolbar :is(.pill,.circle){transition:none}
-  .today-stack .tile:active,.toolbar :is(.pill,.circle):active,.forecast-switch button:active{transform:none}
-}
-/* ---------- single-row panel (next up) ---------- */
-.p--single{
-  display:flex;align-items:center;gap:14px;min-height:72px;padding:10px 18px;
-  border-radius:var(--radius-tile);cursor:pointer;
-  transition:transform .16s var(--motion-easing-spring),opacity .16s;
-}
-.p--single:active{transform:scale(.985);opacity:.85}
-.p--single .single-glyph{color:var(--ref-tint);display:flex}
-.p--single .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.p--single .t{font-size:17px;font-weight:500;color:var(--sys-text-primary)}
-.p--single .s{font-size:15px;color:var(--sys-text-secondary)}
-.p--single .chev{color:var(--sys-text-tertiary);display:flex}
-.smart-dots:empty{display:none}
-.smart-dots{display:flex;justify-content:center;gap:6px;margin-top:8px}
-.smart-dot{width:5px;height:5px;padding:0;border:0;border-radius:var(--radius-progress);background:var(--ref-hairline);cursor:pointer}
-.smart-dot[aria-current="true"]{width:14px;background:var(--ref-tint)}
 /* ---------- quick actions + tiles ---------- */
 .qa{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .d.is-compact .qa{grid-template-columns:repeat(2,1fr)}
@@ -972,12 +1057,6 @@ body.view-gallery{padding:40px}
 .stamp .v{font-size:var(--type-stamp-value-size);font-weight:500;color:var(--sys-text-primary);font-variant-numeric:tabular-nums}
 
 /* ---------- charts ---------- */
-.today-axis{position:relative;user-select:none;cursor:crosshair}
-.today-axis footer{position:relative;height:19px;color:var(--sys-text-secondary);font:12px/17px system-ui;font-variant-numeric:tabular-nums}
-.today-axis footer span{position:absolute;transform:translateX(-50%)}
-.today-axis footer span:first-child{transform:none}
-.today-axis footer span:last-child{transform:translateX(-100%)}
-.today-axis i{position:absolute;top:4px;bottom:27px;width:1px;background:var(--ref-tint)}
 .rain-hours{touch-action:pan-y;user-select:none;cursor:crosshair}
 .rain-hours:not(.inspecting) .peak,.rain-hours .active{opacity:1;fill:var(--ref-tint)}
 .chart{display:block;width:100%;overflow:visible}
@@ -1179,7 +1258,6 @@ body[data-theme="dark"] .caption{color:#98989F}
 .adaptive-columns{display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
 .adaptive-column{display:flex;min-width:0;flex-direction:column;gap:inherit}
 .is-two-columns .adaptive-columns{grid-template-columns:repeat(2,minmax(0,1fr))}
-.today-details.data-coverage,.today-details .data-coverage{grid-column:1/-1}
 .week-detail{display:none}
 .is-two-columns .week-detail{display:block}
 .nav-rail{
@@ -1197,18 +1275,16 @@ body[data-theme="dark"] .caption{color:#98989F}
 }
 .nav-rail button[aria-selected="true"]{color:var(--ref-tint);background:var(--ref-lg-highlight)}
 .nav-rail .rail-search{margin-top:auto;color:var(--sys-text-primary);background:var(--ref-lg-regular)}
-.pill,.circle,.tile,.row--tap,.tabbar button,.tab-detached,.nav-rail button,.smart-dot,.p--single,.forecast-switch button,.btn-primary{
+.pill,.circle,.tile,.row--tap,.tabbar button,.tab-detached,.nav-rail button,.btn-primary{
   outline:2px solid transparent;outline-offset:2px;
 }
-.pill:hover,.circle:hover,.tile:hover,.row--tap:hover,.tabbar button:hover,.tab-detached:hover,.nav-rail button:hover,.smart-dot:hover,.p--single:hover,.forecast-switch button:hover{
+.pill:hover,.circle:hover,.tile:hover,.row--tap:hover,.tabbar button:hover,.tab-detached:hover,.nav-rail button:hover{
   outline-color:color-mix(in srgb,var(--ref-tint) 24%,transparent);
 }
-.pill:focus-visible,.circle:focus-visible,.tile:focus-visible,.row--tap:focus-visible,.tabbar button:focus-visible,.tab-detached:focus-visible,.nav-rail button:focus-visible,.smart-dot:focus-visible,.p--single:focus-visible,.forecast-switch button:focus-visible,.btn-primary:focus-visible{
+.pill:focus-visible,.circle:focus-visible,.tile:focus-visible,.row--tap:focus-visible,.tabbar button:focus-visible,.tab-detached:focus-visible,.nav-rail button:focus-visible,.btn-primary:focus-visible{
   outline-color:var(--ref-tint);
 }
 .nav-rail button:active{transform:scale(var(--motion-press-scale))}
-.smart-dot{position:relative}
-.smart-dot::after{content:"";position:absolute;inset:-18px -7px}
 .sheet{left:50%;right:auto;width:min(calc(100% - 40px),560px);transform:translate(-50%,calc(100% + 24px));background:color-mix(in srgb,var(--ref-canvas) 90%,transparent);backdrop-filter:blur(var(--blur-sheet)) saturate(1.3)}
 .d[data-theme="dark"] .sheet{background:color-mix(in srgb,var(--ref-well) 86%,transparent)}
 .sheet-layer.is-open .sheet{transform:translate(-50%,0)}
@@ -2797,6 +2873,16 @@ const icon = (name, size = 20, extra = '') => '<svg width="' + size + '" height=
 
 /* ---------- 2. icons (2pt stroke, 24 grid, line only) ------------------- */
 const ICONS = {
+  snow: '<path d="M12 2v20M3.4 7l17.2 10M3.4 17 20.6 7M9 4l3 2 3-2M9 20l3-2 3 2M4 10l3-1 .5-3M4 14l3 1 .5 3m9-12 .5 3 3 1m0 4-3 1-.5 3"/>',
+  fog: '<path d="M5 6h12M2 10h12m4 0h4M4 14h3m4 0h9M6 18h12"/>',
+  drizzle: '<path d="M7.4 15h9.1a3.4 3.4 0 0 0 .3-6.8A5.3 5.3 0 0 0 6.9 7.7a3.6 3.6 0 0 0 .5 7.3zM9 18v.1M12 21v.1M15 18v.1"/>',
+  fire: '<path d="M12 2c1 5-5 7-4 11-1-1-2-2-2-4-5 6-1 13 6 13S23 14 18 8c0 2-1 3-2 3 1-4-1-7-4-9Z"/><path d="M12 14c-4 4-2 7 0 7s4-3 0-7Z"/>',
+  warning: '<path d="M10 5a2.3 2.3 0 0 1 4 0l8 13a2 2 0 0 1-2 3H4a2 2 0 0 1-2-3Z"/><path d="M12 10v4m0 3v.1"/>',
+  gauge: '<path d="M3 18a10 10 0 1 1 18 0H3Z"/><path d="M12 14l5-5M6 12h1m5-5v1"/><circle cx="12" cy="14" r="1.2"/>',
+  coat: '<path d="M9 3h6l5 4 2 11-4 1-1-7v9H7v-9L6 19l-4-1L4 7Z"/><path d="m9 3 3 5 3-5M12 8v13M7 17l2-2m8 2-2-2"/>',
+  run: '<circle cx="16" cy="4" r="2"/><path d="m5 11 3-4 5 1 3 4h5m-8-4-3 6 5 2 2 5m-7-7-3 5H2"/>',
+  car: '<path d="M4 11 6 6q.5-1 2-1h8q1.5 0 2 1l2 5 1 2v5H3v-5l1-2Zm0 0h16m-14 4h2m8 0h2M5 18v2m14-2v2M3 9l1 1m17-1-1 1"/>',
+  health: '<path d="M12 21 4 13C-2 6 6 0 12 7c6-7 14-1 8 6Z"/><path d="M7 12h3l1-2 2 4 1-2h3"/>',
   sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/>',
   moon: '<path d="M20 14.4A8.4 8.4 0 0 1 9.6 4a8.4 8.4 0 1 0 10.4 10.4z"/>',
   cloud: '<path d="M7.4 18h9.1a3.5 3.5 0 0 0 .3-6.99A5.4 5.4 0 0 0 6.9 10.6a3.7 3.7 0 0 0 .5 7.4z"/>',
@@ -3099,30 +3185,6 @@ function imminentRain(sample) {
   return sample.insights.minutely?.precipitation.some(rate => rate >= .2) ?? false;
 }
 
-function lifeGrid(sample) {
-  const indices = Object.fromEntries(sample.insights.lifeIndices.map(item => [item.key,item.description]));
-  const {feelsLike, humidity, wind, uvIndex, condition, precip} = sample.current;
-  const next = sample.hours.slice(0,6);
-  const wet = imminentRain(sample) || precip.mmPerHour > 0 || ['rain','drizzle','snow','sleet','thunder'].includes(condition)
-    || next.some(hour => hour.pop >= .4 || hour.precipMm >= .2);
-  const dry = !wet && next.length === 6 && next.every(hour => hour.pop != null && hour.pop < .2);
-  const indoor = wet || wind.speed >= 39 || feelsLike >= 32 || feelsLike < 0 || sample.air.aqi > 100;
-  const entries = [
-    ['layers','穿衣', /严寒|极冷|寒冷/.test(indices.dressing) || feelsLike < 8 ? '宜穿厚外套' : feelsLike < 19 ? '带件薄外套' : '穿轻便衣物'],
-    ['uv','防晒', uvIndex == null ? '紫外线暂缺' : uvIndex >= 3 ? '注意防晒' : '紫外线弱'],
-    ['air','运动', indoor ? '宜室内运动' : '适量运动'],
-    ['drop','洗车', wet || /不宜|不适宜/.test(indices.carWashing) ? '暂缓洗车' : /适宜/.test(indices.carWashing) ? '适宜洗车' : '洗车看雨情'],
-    ['umbrella','雨具', wet ? '记得带伞' : dry ? '可不带伞' : '关注降雨'],
-    ['thermometer','感冒', /不易|少发/.test(indices.coldRisk) ? '不易感冒' : /易发/.test(indices.coldRisk) ? '较易感冒' : '注意温差'],
-    ['wind','出行', wind.speed >= 39 ? '注意强风' : wet ? '小心路滑' : '留意路况'],
-    ['sun','晾晒', wet || wind.speed >= 39 ? '宜室内晾晒' : dry ? '可户外晾晒' : '晾晒防雨'],
-    ['humidity','舒适度', humidity == null ? '湿度暂缺' : humidity < .3 ? '室内加湿' : humidity > .8 ? '注意防潮' : '湿度适中']
-  ];
-  return '<div class="life-grid" role="list">' + entries.map(([ic,topic,label]) =>
-    '<div role="listitem" aria-label="' + (label.includes(topic) ? label : topic + '，' + label) + '">' +
-    icon(ic,40) + label + '</div>').join('') + '</div>';
-}
-
 function weekOutlook() {
   const days = APP.sample?.days ?? [];
   if (days.length < 2) return null;
@@ -3146,8 +3208,66 @@ const N = APP.now;
 const WEATHER_SCENES = {
   clear:['晴','sun',100,'sun'],clearNight:['晴夜','moon',20,'moon'],partlyCloudy:['少云','cloud-sun',88,'sunCloud'],cloudy:['多云','cloud',32,'cloud'],overcast:['阴','cloud',16,'cloud'],fog:['雾','fog',24,'fog'],drizzle:['小雨','drizzle',24,'cloud','drizzle'],rain:['雨','rain',19,'cloud','rain'],thunder:['雷阵雨','thunder',13,'storm','rain'],snow:['雪','snow',34,'cloud','snow'],sleet:['雨夹雪','snow',23,'cloud','sleet'],windy:['大风','wind',50,'wind'],haze:['霾','fog',16,'haze'],dust:['沙尘','wind',25,'dust'],heavyRain:['强降雨','rain',13,'storm','rain'],heavySnow:['强降雪','snow',24,'cloud','snow']
 };
-if (CAIYUN_SAMPLE) {
-  const sample = CAIYUN_SAMPLE;
+// 首页使用固定的顺德清晨样例。二级页从首页打开时共用同一时钟和预报序列。
+function shundeSample(preview) {
+  const updatedAt = '2026-12-28T07:24:36+08:00';
+  const condition = Object.hasOwn(WEATHER_SCENES, preview) ? preview : 'clear';
+  const wet = Boolean(WEATHER_SCENES[condition][4]);
+  const offset = ['snow','heavySnow','sleet'].includes(condition) ? -8 : 0;
+  const wind = { speed: 9, scale: 2, degree: 0, compass: '北', gust: 15 };
+  const sun = { sunrise: '07:06', solarNoon: '12:28', sunset: '17:51', goldenHour: '17:20', blueHour: '18:07', dayLengthMinutes: 645 };
+  const firstHour = Date.parse(updatedAt.slice(0,13) + ':00:00+08:00');
+  const temperatures = [7,8,10,12,13,14,15,16,16,15,14,13,12,11,10,9,9,8,8,8,7,7,7,7];
+  const hours = Array.from({length:48}, (_,i) => {
+    const h = i % 24;
+    const rainy = wet && i < 3;
+    return {
+      at: new Date(firstHour + i*3600000).toISOString(),
+      temperature: temperatures[h] + (i >= 24 ? 1 : offset),
+      condition: h >= 11 ? 'clearNight' : i < 3 ? condition : i >= 24 ? 'cloudy' : 'clear',
+      windSpeed: wind.speed, windDirection: wind.degree, windScale: wind.scale,
+      pop: rainy ? .85 : 0, precipMm: rainy ? 1 : 0, humidity: .47,
+      uvIndex: [0,1,2,3,4,5,4,3,2,1,0][h] ?? 0
+    };
+  });
+  const days = [
+    [6+offset,16+offset,condition], [7,17,'cloudy'], [9,19,'clear'], [10,20,'clear'],
+    [11,18,'cloudy'], [12,17,'rain'], [10,17,'cloudy'], [8,16,'clear'],
+    [8,17,'clear'], [9,19,'cloudy'], [11,19,'cloudy'], [12,20,'clear'],
+    [11,18,'cloudy'], [9,16,'clear']
+  ].map(([min,max,code], i) => ({
+    date: new Date(Date.parse(updatedAt.slice(0,10)) + i*86400000).toISOString().slice(0,10),
+    min, max, condition: code, text: WEATHER_SCENES[code][0], sunrise: sun.sunrise,
+    pop: WEATHER_SCENES[code][4] ? .85 : code === 'cloudy' ? .1 : 0,
+    uvIndexMax: code === 'clear' ? 5 : 2
+  }));
+  return {
+    updatedAt, place: { name:'顺德区 陈村大道', tz:'Asia/Shanghai' }, sun, hours, days,
+    current: {
+      temperature: hours[0].temperature, feelsLike: 7+offset, text: days[0].text, condition,
+      wind, humidity: .47, pressure: 1018, uvIndex: 0, precip: { mmPerHour: hours[0].precipMm },
+      dewPoint: -3.5, visibility: 18, cloudCover: wet ? .9 : .04
+    },
+    alerts: wet ? [] : [{
+      id:'forest-fire-yellow', level:'yellow', type:'森林火险', title:'森林火险黄色预警',
+      source:'顺德区气象台（示例）', issuedAt:new Date(Date.parse(updatedAt)-20*3600000).toISOString(),
+      description:'预计未来几天顺德区天气干燥，森林火险气象等级较高。请注意森林防火，勿在林区使用明火。'
+    }],
+    air: { aqi:36, category:'优', pollutants:[
+      {key:'pm2_5', value:18, unit:'μg/m³'}, {key:'PM10', value:36, unit:'μg/m³'},
+      {key:'O₃', value:52, unit:'μg/m³'}, {key:'NO₂', value:22, unit:'μg/m³'},
+      {key:'SO₂', value:7, unit:'μg/m³'}, {key:'CO', value:0.5, unit:'mg/m³'}
+    ] },
+    insights: {
+      coverage:{ alertsAvailable:true },
+      minutely:{ stepMinutes:5, precipitation:Array(25).fill(wet ? 1 : 0) },
+      airTrend:[36,37,39,40,38,37,36,34,33,32,32,33,34,36,37,40,42,43,44,43,42,40,38,36].map(aqi=>({aqi}))
+    }
+  };
+}
+{
+  const query = new URLSearchParams(location.search);
+  const sample = ['hourly','week','sun'].includes(query.get('screen')) ? CAIYUN_SAMPLE : shundeSample(query.get('weather'));
   Object.assign(APP.city, { name: sample.place.name, sub: sample.place.name, lat: sample.place.lat, lon: sample.place.lon });
   Object.assign(APP.now, {
     temp: Math.round(sample.current.temperature), feels: Math.round(sample.current.feelsLike), cond: sample.current.text,
@@ -3161,7 +3281,8 @@ if (CAIYUN_SAMPLE) {
   APP.hourlyPop = sample.hours.map((hour) => hour.pop == null ? null : Math.round(hour.pop * 100));
   APP.hourlyIcon = sample.hours.map((hour) => WEATHER_SCENES[hour.condition][1]);
   APP.sample = sample;
-  const previewAlert = new URLSearchParams(location.search).get('alerts');
+  const previewAlert = query.get('alerts');
+  if (previewAlert === '0') sample.alerts = [];
   const previewLevels = {blue:'蓝色',yellow:'黄色',orange:'橙色',red:'红色'};
   if (previewAlert === '1' || Object.hasOwn(previewLevels,previewAlert)) {
     const level = previewAlert === '1' ? 'yellow' : previewAlert;
@@ -3173,7 +3294,7 @@ if (CAIYUN_SAMPLE) {
       type: '雷阵雨',
       issuedAt: new Date(nowMs - 45 * 60_000).toISOString(),
       expiresAt: new Date(nowMs + 5 * 60 * 60_000).toISOString(),
-      source: sample.place.name + '市气象台（示例）',
+      source: sample === CAIYUN_SAMPLE ? sample.place.name + '市气象台（示例）' : '顺德区气象台（示例）',
       description: '预计未来 6 小时内全市将出现雷阵雨，局地伴有短时强降水和 8 级左右阵风，请注意防御。'
     }];
   }
@@ -3182,7 +3303,41 @@ if (CAIYUN_SAMPLE) {
   APP.week = sample.days.map(day => ({ date:day.date, uv:day.uvIndexMax, d: day.date === sampleDate ? '今天' : '周'+'日一二三四五六'[new Date(day.date).getUTCDay()], text: day.text, ic: WEATHER_SCENES[day.condition][1], min: Math.round(day.min), max: Math.round(day.max), pop: day.pop }));
   APP.cities[0] = { name: sample.place.name, temp: Math.round(sample.current.temperature), cond: sample.current.text, ic: WEATHER_SCENES[sample.current.condition][1], current: true };
 }
+// 日轮、外层光芒和前景薄雾各自运动，减少动态效果时保留完整静帧。
+function morningSun() {
+  const rays = Array.from({length:48}, (_,i) => {
+    const length = [46,18,25,14,29,22][i%6];
+    return `<path d="M-2 -66 L0 -${66+length} L2 -66 Z" transform="rotate(${i*7.5})" opacity="${i%3 ? .4 : .7}"/>`;
+  }).join('');
+  return `<div class="weather-scene is-clear" aria-hidden="true">
+    <svg viewBox="-125 -125 250 250">
+      <defs>
+        <radialGradient id="morning-aura">
+          <stop stop-color="var(--ref-glow)"/><stop offset=".4" stop-color="var(--ref-glow)" stop-opacity=".74"/>
+          <stop offset=".68" stop-color="var(--ref-glow)" stop-opacity=".26"/><stop offset="1" stop-color="var(--ref-glow)" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="morning-disc" x1=".36" y1="0" x2=".60" y2="1">
+          <stop stop-color="var(--sun-light)"/><stop offset=".55" stop-color="var(--ref-glow)"/>
+          <stop offset="1" stop-color="color-mix(in srgb,var(--ref-alert-orange) 62%,var(--ref-glow))"/>
+        </linearGradient>
+        <radialGradient id="morning-silk">
+          <stop stop-color="var(--sun-light)" stop-opacity=".78"/><stop offset="1" stop-color="var(--sun-light)" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <circle class="sun-halo" r="124" fill="url(#morning-aura)"/>
+      <g class="sun-rays" fill="var(--sun-light)">${rays}</g>
+      <circle r="62" fill="none" stroke="var(--sun-light)" stroke-opacity=".55"/>
+      <circle r="54" fill="url(#morning-disc)" stroke="var(--sun-light)" stroke-width="1.5"/>
+      <g class="weather-sky" fill="url(#morning-silk)">
+        <ellipse cx="-39" cy="38" rx="70" ry="7"/><ellipse cx="-55" cy="46" rx="46" ry="3"/>
+      </g>
+      <ellipse class="weather-front" cx="63" cy="24" rx="56" ry="4" fill="url(#morning-silk)"/>
+    </svg>
+  </div>`;
+}
+
 function weatherScene(code) {
+  if (code === 'clear') return morningSun();
   const [, , ,sky,fall] = WEATHER_SCENES[code];
   const cloud = ['sunCloud','cloud','storm'].includes(sky);
   const sun = ['sun','sunCloud'].includes(sky);
@@ -3191,31 +3346,39 @@ function weatherScene(code) {
   const defs = '<defs><radialGradient id="weather-cloud"><stop offset="0" stop-color="var(--weather-cloud-fill)" stop-opacity=".82"/><stop offset=".55" stop-color="var(--weather-cloud-fill)" stop-opacity=".65"/><stop offset="1" stop-color="var(--weather-cloud-fill)" stop-opacity="0"/></radialGradient><radialGradient id="weather-shade"><stop offset="0" stop-color="var(--ref-ridge)" stop-opacity=".36"/><stop offset="1" stop-color="var(--ref-ridge)" stop-opacity="0"/></radialGradient><linearGradient id="weather-front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--weather-cloud-fill)" stop-opacity=".74"/><stop offset=".65" stop-color="var(--weather-cloud-fill)" stop-opacity=".46"/><stop offset="1" stop-color="var(--weather-cloud-fill)" stop-opacity="0"/></linearGradient><radialGradient id="weather-disc"><stop offset=".33" stop-color="var(--weather-sun-core)"/><stop offset=".40" stop-color="var(--ref-glow)" stop-opacity=".28"/><stop offset=".66" stop-color="var(--ref-glow)" stop-opacity=".12"/><stop offset="1" stop-color="var(--ref-glow)" stop-opacity="0"/></radialGradient></defs>';
   let skyContent = '';
   if (cloud) skyContent = `<g transform="translate(0 ${sky==='sunCloud'?34:0})">`+ellipse(330,117,103,36,'weather-shade')+ellipse(283,94,60,32,'weather-cloud')+ellipse(330,78,49,38,'weather-cloud')+ellipse(376,106,62,30,'weather-cloud')+(code==='overcast'||sky==='storm'?ellipse(263,52,118,38,'weather-shade')+ellipse(365,35,115,35,'weather-shade')+ellipse(244,94,86,30,'weather-shade'):'')+'</g>';
-  const frontContent = cloud ? `<g class="weather-front" transform="translate(0 ${sky==='sunCloud'?34:0})"><path d="M219 124 C220 104 243 91 264 98 C266 73 288 58 310 65 C330 43 367 55 373 84 C400 79 421 97 424 122 Q329 149 219 124Z" fill="url(#weather-front)"/></g>` : '';
+  const frontContent = cloud ? `<g transform="translate(0 ${sky==='sunCloud'?34:0})">
+    <g class="weather-front">
+      <path d="M219 124 C220 104 243 91 264 98 C266 73 288 58 310 65 C330 43 367 55 373 84 C400 79 421 97 424 122 Q329 149 219 124Z" fill="url(#weather-front)"/>
+      <path d="M226 109 Q241 91 264 98 Q277 54 310 65 Q331 45 354 58" fill="none" stroke="var(--ref-marker-ring)" stroke-opacity=".52" stroke-width="1.7" stroke-linecap="round"/>
+    </g>
+  </g>` : '';
   if (sky === 'fog') skyContent = [0,1,2,3].map(i=>ellipse(i%2?234:314,50+i*46,175+i*12,20+i*5,i%2?'weather-shade':'weather-cloud')).join('');
   if (sky === 'haze') skyContent = [0,1,2,3,4].map(i=>`<ellipse cx="${i%2?250:326}" cy="${40+i*35}" rx="${155+i*14}" ry="${9+i*2}" fill="url(#${i%2?'weather-shade':'weather-cloud'})" opacity="${.48-i*.045}"/>`).join('')+'<g fill="none" stroke="var(--ref-glow)" stroke-width="1.1" stroke-linecap="round" opacity=".24"><path d="M176 76 H350 M232 111 H416 M164 147 H330"/></g>';
-  if (sky === 'wind') skyContent = '<g fill="none" stroke="var(--weather-wind-ink)" stroke-width="1.3" opacity=".7" stroke-linecap="round"><path d="M192 61 Q255 44 328 57 Q380 71 373 44 Q368 28 354 43 M164 104 Q246 82 338 94 Q385 100 374 122 Q368 132 354 123 M216 145 Q260 131 310 143 Q355 159 384 143"/></g>';
+  if (sky === 'wind') skyContent = '<g fill="none" stroke="var(--weather-wind-ink)" stroke-width="3.2" opacity=".86" stroke-linecap="round"><path d="M192 61 Q255 44 328 57 Q380 71 373 44 Q368 28 354 43 M164 104 Q246 82 338 94 Q385 100 374 122 Q368 132 354 123 M216 145 Q260 131 310 143 Q355 159 384 143"/><g class="weather-front" opacity=".65" stroke-width="2"><path d="M167 84h44m61-9h75M198 146h7m128 26h42M228 119h52m97-29h47"/></g></g>';
   if (sky === 'dust') skyContent = '<g fill="none" stroke="var(--ref-glow)" stroke-width="1.4" stroke-linecap="round" opacity=".48"><path d="M172 61 Q250 44 334 57 Q390 69 382 43 M154 104 Q244 82 344 94 Q394 101 384 124 M202 145 Q260 131 318 143 Q362 155 398 140"/></g>'+Array.from({length:16},(_,i)=>`<circle cx="${188+(i*47)%202}" cy="${36+(i*37)%138}" r="${1.2+(i%3)*.4}" fill="${i%3===0?'var(--ref-glow)':'var(--ref-ridge)'}" opacity="${.3+(i%4)*.08}"/>`).join('');
   if (sky === 'moon') {
-    skyContent = '<g><path d="M330 51 A32 32 0 1 0 347 101 A36 36 0 0 1 330 51Z" fill="var(--ref-marker-ring)" stroke="var(--ref-ridge)" opacity=".8"/></g>';
-    skyContent += [false,true].map(alternate=>'<g class="weather-stars'+(alternate?' is-alternate':'')+'">'+Array.from({length:12},(_,i)=>i).filter(i=>i%2===(alternate?1:0)).map(i=>`<circle cx="${196+i*15}" cy="${18+(i*43)%143}" r="${1+i%2*.5}" fill="var(--ref-ink2)" opacity=".65"/>`).join('')+'</g>').join('');
+    skyContent = `<g class="weather-moon">
+      <circle cx="312" cy="101" r="95" fill="url(#weather-cloud)" opacity=".46"/>
+      <path d="M319 44 A57 57 0 1 0 366 117 A57 57 0 0 1 319 44Z" fill="var(--ref-marker-ring)" stroke="var(--ref-ridge)" stroke-width="1.4"/>
+    </g>`;
+    skyContent += [false,true].map(alternate=>'<g class="weather-stars'+(alternate?' is-alternate':'')+'">'+Array.from({length:12},(_,i)=>i).filter(i=>i%2===(alternate?1:0)).map(i=>`<circle cx="${i < 6 ? 177+i*13 : 375+(i-6)*10}" cy="${23+(i*43)%158}" r="${1.55+i%3*.55}" opacity=".86"/>`).join('')+'</g>').join('');
   }
   let drops = '';
   if (fall) {
     let state = 2026;
     const random = () => ((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
-    const density = code==='drizzle'?14:code==='thunder'||code==='heavyRain'?30:code==='heavySnow'?32:code==='snow'?20:24;
+    const density = code==='drizzle'?18:code==='thunder'||code==='heavyRain'?44:code==='heavySnow'?48:code==='snow'?28:31;
     const points = Array.from({length:density},(_,i)=>({x:196+(i+random())/density*197,y:random()*120,size:.5+random()*.5}));
     drops = [false,true].map(near=>'<svg class="weather-fall'+(near?' weather-near':'')+'" viewBox="150 0 290 360" aria-hidden="true">'+[0,1,2].map(tile=>`<g transform="translate(0 ${tile*120})">`+points.filter((_,index)=>near?index%3===0:index%3!==0).map((p,i)=>{
       const snow = fall==='snow'||fall==='sleet'&&i%2===0;
       const length = (fall==='drizzle'?7:code==='thunder'||code==='heavyRain'?24:17)*p.size*(near?1.12:1);
-      const opacity = .44*p.size*(.35+(p.x-196)/197*.65)*(near?1.12:1);
-      return snow?`<circle cx="${p.x}" cy="${p.y}" r="${((code==='heavySnow'?1.6:1)+2.2*p.size*p.size)*(near?1.08:1)}" fill="var(--ref-ink2)" opacity="${opacity*1.5}"/>`:`<path d="M${p.x} ${p.y}l${-length*(code==='thunder'||code==='heavyRain'?.48:.24)} ${length}" stroke="var(--ref-ink2)" stroke-width="${(.7+p.size*.6)*(near?1.08:1)}" stroke-linecap="round" opacity="${opacity}"/>`;
+      const opacity = .65*p.size*(.64+(p.x-196)/197*.36)*(near?1.12:1);
+      return snow?`<circle cx="${p.x}" cy="${p.y}" r="${((code==='heavySnow'?1.6:1)+2.2*p.size*p.size)*(near?1.08:1)}" fill="currentColor" opacity="${opacity*1.25}"/>`:`<path d="M${p.x} ${p.y}l${-length*(code==='thunder'||code==='heavyRain'?.48:.24)} ${length}" stroke="currentColor" stroke-width="${(1+p.size*.9)*(near?1.2:1)}" stroke-linecap="round" opacity="${opacity}"/>`;
     }).join('')+'</g>').join('')+'</svg>').join('');
   }
   const speed = `var(--motion-duration-weather-${fall==='sleet'?'drizzle':fall||'cloud'})`;
   const weatherSpeed = code==='heavyRain'?`calc(${speed} * .72)`:code==='heavySnow'?`calc(${speed} * .82)`:speed;
-  return `<div class="weather-scene is-${code}${fall||code==='overcast'?' is-wet':''}" aria-hidden="true" style="--weather-speed:${weatherSpeed};--sky-speed:var(--motion-duration-weather-${sky==='fog'||sky==='haze'?'fog':sky==='wind'||sky==='dust'?'wind':sky==='moon'?'night':'cloud'})">`+svg+defs+(sun?'<circle class="weather-sun" cx="314" cy="80" r="46" fill="url(#weather-disc)"/>':'')+'<g class="weather-sky">'+skyContent+'</g>'+frontContent+'</svg>'+drops+(code==='thunder'?svg+'<g class="weather-bolt"><defs><radialGradient id="weather-storm-glow"><stop offset="0" stop-color="var(--ref-glow)" stop-opacity=".44"/><stop offset="1" stop-color="var(--ref-glow)" stop-opacity="0"/></radialGradient></defs><ellipse cx="326" cy="111" rx="54" ry="40" fill="url(#weather-storm-glow)"/><path d="M330 88 L313 116 L327 124 L307 154 M313 116 L294 138 M327 124 L346 137" fill="none" stroke="var(--ref-glow)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></svg>':'')+'</div>';
+  return `<div class="weather-scene is-${code}${fall||code==='overcast'?' is-wet':''}" aria-hidden="true" style="--weather-speed:${weatherSpeed};--sky-speed:var(--motion-duration-weather-${sky==='fog'||sky==='haze'?'fog':sky==='wind'||sky==='dust'?'wind':sky==='moon'?'night':'cloud'})">`+svg+defs+(sun?'<g class="weather-sun"><circle cx="292" cy="80" r="106" fill="url(#weather-disc)"/><circle cx="292" cy="80" r="36" fill="var(--ref-glow)" opacity=".58"/><circle cx="292" cy="80" r="44" stroke="var(--ref-glow)" stroke-width="2" fill="none" opacity=".66"/></g>':'')+'<g class="weather-sky">'+skyContent+'</g>'+frontContent+'</svg>'+(drops?'<div class="weather-precip">'+drops+'</div>':'')+(code==='thunder'?svg+'<g class="weather-bolt"><defs><radialGradient id="weather-storm-glow"><stop offset="0" stop-color="var(--ref-glow)" stop-opacity=".44"/><stop offset="1" stop-color="var(--ref-glow)" stop-opacity="0"/></radialGradient></defs><ellipse cx="326" cy="111" rx="54" ry="40" fill="url(#weather-storm-glow)"/><path d="M330 88 L313 116 L327 124 L307 154 M313 116 L294 138 M327 124 L346 137" fill="none" stroke="var(--ref-glow)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></svg>':'')+'</div>';
 }
 
 function activeAlertsFor(sample) {
@@ -3228,81 +3391,6 @@ function activeAlertsFor(sample) {
     const expires = Date.parse(alert.expiresAt);
     return Number.isFinite(expires) ? expires > now : true;
   }).sort((a, b) => (rank[b.level] || 0) - (rank[a.level] || 0) || Date.parse(b.issuedAt) - Date.parse(a.issuedAt));
-}
-
-function smartInsightsFor(sample) {
-  if (!sample) return [];
-  const tz = sample.place?.tz ?? 'Asia/Shanghai';
-  const now = appNow();
-  const nowMs = now.getTime();
-  const hour = appClock(tz).hour;
-  const morning = hour >= 7 && hour < 10;
-  const evening = hour >= 16 && hour < 20;
-  const weekday = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).format(now);
-  const weekend = weekday === 'Sat' || weekday === 'Sun';
-  const window = (sample.hours ?? []).filter((item) => {
-    const delta = new Date(item.at).getTime() - nowMs;
-    return delta >= -30 * 60_000 && delta <= 6 * 60 * 60_000;
-  });
-  const upcomingRain = (list) => {
-    if (!list.length || list.some((item) => item.pop == null)) return null;
-    return list.reduce((best, item) => (item.pop ?? 0) > (best.pop ?? 0) ? item : best);
-  };
-  const items = [];
-  const topics = new Set();
-  if (morning || evening) {
-    const picks = [];
-    const reasons = [];
-    const rain = upcomingRain(window);
-    if (rain && rain.pop >= 0.3) { picks.push('雨伞'); topics.add('rain'); reasons.push('未来 6 小时降水概率 ' + Math.round(rain.pop * 100) + '%'); }
-    const feels = sample.current?.feelsLike;
-    const maxTemp = sample.days?.[0]?.max;
-    if (morning && feels != null && maxTemp != null && maxTemp - feels >= 6) { picks.push('外套'); topics.add('coat'); reasons.push('现在体感 ' + Math.round(feels) + '°，午后 ' + Math.round(maxTemp) + '°'); }
-    const firstTemp = window[0]?.temperature;
-    const lowTemp = window.length ? Math.min(...window.map((item) => item.temperature)) : undefined;
-    if (evening && firstTemp != null && lowTemp != null && firstTemp - lowTemp >= 5) { picks.push('外套'); topics.add('coat'); reasons.push('晚间降至 ' + Math.round(lowTemp) + '°'); }
-    const uvValues = window.map((item) => item.uvIndex).filter((value) => value != null);
-    const uv = morning ? (uvValues.length ? Math.max(...uvValues) : sample.current?.uvIndex) : sample.current?.uvIndex;
-    if (uv != null && uv >= 6) { picks.push('防晒'); topics.add('uv'); reasons.push('紫外线' + uvGuidance(uv).level); }
-    if (sample.current?.humidity != null && sample.current.humidity < 0.3) { picks.push('保湿'); topics.add('hydrate'); reasons.push('空气干燥'); }
-    if (picks.length) {
-      const rainPop = rain && rain.pop >= 0.3 ? rain.pop : undefined;
-      items.push({
-        eyebrow: weekend ? (morning ? '出门前' : '傍晚出门') : (morning ? '上班前' : '下班前'),
-        title: (weekend ? '出门可以带上：' : '出门带上：') + picks.join('、'),
-        detail: reasons.join(' · '), icon: 'layers', action: 'hourly',
-        score: rainPop !== undefined ? 70 + rainPop * 20 : 44
-      });
-    }
-  }
-  const aqi = sample.air?.aqi;
-  if (aqi != null && aqi >= 100) {
-    const air = aqi < 150 ? '空气有点浑，少做长时间户外运动，出门戴好口罩，霾天少开窗。'
-      : aqi < 200 ? '空气比较差，出门戴好口罩，减少长时间户外运动，先少开窗。'
-      : aqi < 300 ? '空气很差，尽量留在室内，关好门窗，先别做剧烈运动。'
-      : '空气非常差，避免外出，关好门窗。';
-    items.push({ eyebrow: '空气', title: '空气不太清爽，出门缓一缓', detail: air, icon: 'air', action: 'hourly', score: 76 });
-  }
-  const nextRain = upcomingRain(window);
-  const nextRainPop = nextRain ? nextRain.pop : undefined;
-  const nextDay = sample.days?.[1];
-  const rainSoon = nextRainPop != null && nextRainPop >= 0.3;
-  const rainTomorrow = nextDay?.pop != null && nextDay.pop >= 0.5;
-  if ((rainSoon || rainTomorrow) && !topics.has('rain')) {
-    if (rainSoon && nextRain) {
-      const at = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(nextRain.at));
-      items.push({ eyebrow: '带伞提醒', title: '一会儿有雨，伞放在手边', detail: at + ' 前后 · 概率 ' + Math.round(nextRainPop * 100) + '%', icon: 'umbrella', action: 'hourly', score: 80 + nextRainPop * 10 });
-    } else {
-      const pop = nextDay.pop;
-      const range = nextDay && nextDay.min != null && nextDay.max != null ? Math.round(nextDay.min) + '°–' + Math.round(nextDay.max) + '°' : '';
-      items.push({ eyebrow: '明日有雨', title: '明天有雨，今晚把伞放到门口', detail: ['降水概率 ' + Math.round(pop * 100) + '%', range, nextDay?.text].filter(Boolean).join(' · '), icon: 'umbrella', action: 'hourly', score: 58 });
-    }
-  }
-  const today = sample.days?.[0];
-  if (today && today.max - today.min >= 8 && !topics.has('coat')) {
-    items.push({ eyebrow: '温差提醒', title: '早晚温差大，出门多带一件', detail: '昼夜相差约 ' + Math.round(today.max - today.min) + '°，适合分层穿搭', icon: 'layers', action: 'hourly', score: 44 });
-  }
-  return items.sort((a, b) => b.score - a.score);
 }
 
 function dataStatePreview() {
@@ -3327,186 +3415,252 @@ function weatherDetails() {
     ['云量', Math.round(sample.current.cloudCover * 100) + '%'], ['露点', Math.round(sample.current.dewPoint) + '°'],
     ...(Number(sample.current.precip.mmPerHour) > 0 ? [['降水强度', Number(sample.current.precip.mmPerHour).toFixed(1) + ' mm/h']] : [])
   ].map(([label, value]) => '<div class="detail-cell"><span class="l">' + label + '</span><span class="v">' + value + '</span></div>').join('');
-  return '<div class="p"><div class="p-head"><span class="p-title">空气质量</span><span class="p-sub">' + sample.air.aqi + ' ' + sample.air.category + ' · 国标</span></div>' +
-    tempChart(trend, 0, { h: 76 }) + '<div class="axis"><span>现在</span><span>12 小时后</span><span>23 小时后</span></div><div class="pollutants">' + pollutants + '</div></div>' +
-    '<div class="p"><div class="p-head"><span class="p-title">生活建议</span></div>' + lifeGrid(sample) + '</div>' +
-    '<div class="p weather-details"><div class="p-head"><span class="p-title">此刻的天气细节</span></div><div class="weather-facts">' + facts + '</div></div>' +
-    '<div class="data-coverage">部分气象数据来自 <img width="16" height="16" src="../apps/mobile/assets/847764912.jpg" alt=""> 彩云天气、<img width="16" height="16" src="../apps/mobile/assets/1461458147.jpg" alt=""> 和风天气</div>';
+
+  const detail = (id, title, content) => `<div class="sheet-layer home-sheet" id="sheet-${id}">
+    <div class="scrim" data-act="close"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="${title}" tabindex="-1">
+      <div class="grabber"></div><div class="sheet-head"><span class="sheet-title">${title}</span></div>
+      <div class="p">${content}</div>
+      <div class="sheet-done"><button class="btn-primary" data-act="close">好</button></div>
+    </div>
+  </div>`;
+  return detail('scroll-air','空气质量',`<div class="p-head"><span class="p-title">AQI ${N.aqi} · ${N.aqiCat}</span></div>
+    ${tempChart(trend,0,{h:76})}<div class="axis"><span>现在</span><span>12 小时后</span><span>23 小时后</span></div>
+    <div class="pollutants">${pollutants}</div>`)
+    + detail('analysis','天气分析',`<div class="weather-facts">${facts}</div>`);
 }
 
-function todayChart(values, sample) {
-  const clock = sample && new Intl.DateTimeFormat('en-GB', {timeZone:sample.place.tz, hour:'2-digit', minute:'2-digit'});
-  const labels = values.map((_,i) => sample ? clock.format(new Date(sample.todayHours[i].at)) : hh(i));
-  const last = values.length - 1;
-  const count = Math.min(values.length,5);
-  const ticks = values.length === 24 ? [0,6,12,18,23] : Array.from({length:count}, (_,i) => Math.round(i*last/Math.max(1,count-1)));
-  return '<div class="today-axis" data-values="'+values.join(',')+'" data-hours="'+labels.join(',')+'">' +
-    tempChart(values, APP.nowIndex, {h:82}) + '<i hidden></i><footer>' +
-    ticks.map(i => '<span style="left:'+100*i/Math.max(1,last)+'%">'+labels[i]+'</span>').join('') + '</footer></div>';
-}
-function rainOutlook(sample) {
-  const minute = sample.insights.minutely;
-  if (!minute?.precipitation?.length) return '<div class="note">暂时没有短时降水数据。</div>';
-  const rates = minute.precipitation;
-  const minutes = (rates.length - 1) * (minute.stepMinutes ?? 1);
-  const label = n => n % 60 ? n + ' 分钟后' : n / 60 + ' 小时后';
-  const summary = minute.description || (imminentRain(sample) ? '预计有降水' : '暂无明显降水');
-  return '<div class="p-title">' + alertEsc(summary) + '</div>' +
-    (minutes ? tempChart(rates,0,{h:64}) + '<div class="axis"><span>现在</span><span>' +
-      (minutes > 1 ? label(Math.round(minutes/2)) : '') + '</span><span>' + label(minutes) + '</span></div>' : '');
+function homeAlert(alert) {
+  if (!alert) return '';
+  const elapsed = Math.floor((appNow() - Date.parse(alert.issuedAt)) / 60000);
+  const age = elapsed >= 60 ? Math.floor(elapsed / 60) + '小时前' : elapsed + '分钟前';
+  return `<button class="p home-alert" data-act="alert-detail" data-id="${alertEsc(alert.id)}">
+    <span class="alert-symbol" style="--severity:var(--ref-alert-${alert.level})">${icon(alert.type === '森林火险' ? 'fire' : 'warning',24)}</span>
+    <span class="p-title">${alertEsc(alert.title)}</span>
+    <span class="alert-age">${age}更新 ${icon('chevron',14)}</span>
+    <span class="alert-copy">${alertEsc(alert.description)}</span>
+  </button>`;
 }
 
-function travelOutlook(sample) {
-  const now = appNow().getTime();
-  const hours = sample.hours.filter(hour => {
-    const delta = Date.parse(hour.at) - now;
-    return delta >= 0 && delta <= 3 * 3600000;
-  }).slice(0,3);
-  const current = sample.current;
-  const conditions = [current.condition, ...hours.map(hour => hour.condition)];
-  const wet = imminentRain(sample) || current.precip.mmPerHour >= .2 || hours.some(h => h.pop >= .4 || h.precipMm >= .2);
-  const title = conditions.includes('thunder') ? '有雷雨，尽量避开露天路段'
-    : conditions.some(c => ['snow','heavySnow','sleet'].includes(c)) ? '有雨雪，出行留足时间'
-    : current.wind.scale >= 6 ? '风力较强，尽量少骑行'
-    : wet || conditions.some(c => ['rain','heavyRain','drizzle'].includes(c)) ? '出门带伞，留意路滑'
-    : current.uvIndex >= 6 ? '阳光强，出门做好遮挡'
-    : hours.length === 3 && hours.every(h => h.pop != null && h.pop < .2) ? '降水可能性小，可以轻装出门'
-    : '出门前留意天气变化';
-  const clock = new Intl.DateTimeFormat('en-GB',{timeZone:sample.place.tz,hour:'2-digit',minute:'2-digit'});
-  return '<div class="p-title">' + title + '</div><div class="travel-hours">' +
-    hours.map(hour => '<span>' + clock.format(new Date(hour.at)) + icon(WEATHER_SCENES[hour.condition][1],26) +
-      Math.round(hour.temperature) + '°<small>' + (hour.pop == null ? '降水暂缺' : '降水 ' + Math.round(hour.pop*100)+'%') +
-      '</small></span>').join('') + '</div>';
+function threeDays() {
+  const days = APP.week.slice(0,3);
+  const low = Math.min(...days.map(day=>day.min));
+  const high = Math.max(...days.map(day=>day.max));
+  const percent = value => 100 * (value-low) / (high-low || 1);
+  return `<div class="p near-days">
+    <div class="home-heading"><span class="p-title">天气预报</span>
+      <button class="detail-link" data-act="week">查看近${APP.week.length}日天气 ${icon('chevron',14)}</button>
+    </div>
+    ${days.map((day,i) => `<div class="day-line">
+      <span>${i === 1 ? '明天' : day.d}</span>
+      <span class="day-weather">${icon(day.ic,22)} ${day.text}</span>
+      <span class="low-temp">${day.min}°</span>
+      <span class="day-bar" aria-hidden="true">
+        <i style="left:${percent(day.min)}%;width:${percent(day.max)-percent(day.min)}%"></i>
+        ${i === 0 ? `<b style="left:${percent(N.temp)}%"></b>` : ''}
+      </span>
+      <span>${day.max}°</span>
+    </div>`).join('')}
+  </div>`;
 }
 
-function forecastDeck(temps, isSample, sample) {
-  const uv = currentUvPlan();
-  const stats = '<div class="stamps"><button class="stamp" data-act="uv"><span class="l">' + uv.stampLabel +
-    '</span><span class="v">' + (uv.value == null ? '暂缺' : Math.round(uv.value)) + '</span></button>' +
-    '<div class="stamp"><span class="l">相对湿度</span><span class="v">' + N.humidity + '%</span></div></div>';
-  const pages = [
-    ['今日气温', todayChart(temps, isSample ? sample : null) + '<span class="p-sub"></span>' + stats],
-    ['短时降水', rainOutlook(sample)],
-    ['出行建议', travelOutlook(sample)]
-  ];
-  return '<div class="p p--hero forecast"><div class="forecast-switch" role="group" aria-label="今日概览">' +
-    pages.map(([label], i) => '<button aria-pressed="' + (i === 0) + '">' + label + '</button>').join('') +
-    '</div><div class="forecast-window"><div class="forecast-track">' +
-    pages.map(([label,content], i) => '<div class="forecast-slide" role="group" aria-label="' + label + '"' +
-      (i ? ' inert' : '') + '>' + content + '</div>').join('') + '</div></div></div>';
+// 每个整点的读数、图标和风级共用同一列，曲线与列中心使用相同坐标。
+function hourlyStrip(sample, outlook) {
+  const hours = sample.hours.slice(0,24);
+  const clock = new Intl.DateTimeFormat('en-GB',{timeZone:sample.place.tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const temps = hours.map(h=>Math.round(h.temperature));
+  const points = seriesToPoints(temps,(hours.length-1)*52,90,25,12).map(([x,y])=>[x+26,y]);
+  const width = hours.length*52;
+  const line = points.map(p=>p.join(',')).join(' ');
+  return `<div class="p hourly-panel">
+    <div class="home-heading"><button class="p-title" data-act="hourly">逐小时预报 ${icon('chevron',15)}</button>
+      <span>${outlook}</span>
+    </div>
+    <div class="hour-track" role="region" aria-label="未来24小时，左右滑动或使用方向键查看" tabindex="0">
+      <div class="hour-cells" style="width:${width}px">
+        <svg class="hour-line" viewBox="0 0 ${width} 90" aria-hidden="true">
+          <defs><linearGradient id="hour-fill" x2="0" y2="1">
+            <stop stop-color="var(--ref-glow)" stop-opacity=".38"/><stop offset="1" stop-color="var(--ref-glow)" stop-opacity="0"/>
+          </linearGradient></defs>
+          <polygon points="26,90 ${line} ${width-26},90" fill="url(#hour-fill)"/>
+          <polyline points="${line}" fill="none" stroke="var(--ref-tint)" stroke-width="2" stroke-linejoin="round"/>
+          ${points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${i ? 3.1 : 4.4}" fill="var(${i ? '--ref-canvas' : '--ref-tint'})" stroke="var(--ref-tint)" stroke-width="1.8"/>`).join('')}
+        </svg>
+        ${hours.map((h,i)=>`<div class="hour-cell">
+          <time>${clock.format(new Date(h.at))}</time>
+          ${icon(WEATHER_SCENES[h.condition][1],22,`role="img" aria-label="${WEATHER_SCENES[h.condition][0]}"`)}
+          <strong style="top:${points[i][1]+31}px">${temps[i]}°</strong>
+          <span>${h.windScale != null ? h.windScale+'级' : Math.round(h.windSpeed)+' km/h'}</span>
+        </div>`).join('')}
+      </div>
+    </div>
+  </div>`;
 }
-
-function wireForecast(deck) {
-  const controls = deck.querySelectorAll('.forecast-switch button');
-  const slides = deck.querySelectorAll('.forecast-slide');
-  const axis = deck.querySelector('.today-axis');
-  const readout = deck.querySelector('.p-sub');
-  const line = axis.querySelector('i');
-  const values = axis.dataset.values.split(',');
-  const labels = axis.dataset.hours.split(',');
-  let page = imminentRain(APP.sample) ? 1 : 0;
+function wireHourlyStrip(track) {
+  // 触屏保留原生惯性滚动。鼠标拖动时反算设备预览缩放。
   let drag;
-  let swiped = false;
-  function select(index) {
-    page = Math.max(0, Math.min(index, slides.length - 1));
-    deck.style.setProperty('--page',page);
-    controls.forEach((button,i) => {
-      button.setAttribute('aria-pressed',String(i === page));
-      slides[i].inert = i !== page;
-    });
-  }
-  select(page);
-  controls.forEach((button,i) => {
-    button.onclick = () => select(i);
-    button.onkeydown = event => {
-      if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
-      event.preventDefault();
-      select(i + (event.key === 'ArrowLeft' ? -1 : 1));
-      controls[page].focus({preventScroll:true});
-    };
+  track.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    drag = { x:event.clientX, left:track.scrollLeft, scale:track.clientWidth/track.getBoundingClientRect().width };
+    track.setPointerCapture(event.pointerId);
   });
-  function inspect(x) {
-    const rect = axis.getBoundingClientRect();
-    const fraction = Math.min(1,Math.max(0,(x-rect.left)/rect.width));
-    const index = Math.round(fraction*(values.length-1));
-    line.hidden = false;
-    line.style.left = 100*index/Math.max(1,values.length-1)+'%';
-    readout.textContent = labels[index]+' · '+Math.round(values[index])+'°';
-  }
-  // 短按查看温度，长按后可沿曲线读数。直接横拖翻页，纵向交由页面滚动。
-  deck.onpointerdown = event => {
-    if (!event.isPrimary || event.button !== 0) return;
-    swiped = false;
-    drag = { id:event.pointerId, x:event.clientX, width:deck.getBoundingClientRect().width,
-      time:event.timeStamp, chart:axis.contains(event.target) };
-    if (drag.chart) inspect(event.clientX);
-    event.target.setPointerCapture(event.pointerId);
-  };
-  deck.onpointermove = event => {
-    if (event.pointerId !== drag?.id) return;
-    const dx = event.clientX - drag.x;
-    if (!drag.mode && Math.abs(dx) > 6) {
-      drag.mode = drag.chart && event.timeStamp - drag.time > 300 ? 'inspect' : 'slide';
-    }
-    if (drag.mode === 'inspect') return inspect(event.clientX);
-    if (drag.mode !== 'slide') return;
-    line.hidden = true;
-    readout.textContent = '';
-    swiped = true;
-    deck.classList.add('dragging');
-    if (!reduced) deck.style.setProperty('--page',Math.max(0,Math.min(slides.length-1,page-dx/drag.width)));
-  };
-  function finish(event) {
-    if (event.pointerId !== drag?.id) return;
-    const dx = event.clientX - drag.x;
-    const turn = event.type === 'pointerup' && drag.mode === 'slide' && Math.abs(dx) > drag.width * .15;
-    deck.classList.remove('dragging');
-    line.hidden = true;
-    readout.textContent = '';
-    select(turn ? page-Math.sign(dx) : page);
-    drag = null;
-  }
-  deck.onpointerup = deck.onpointercancel = deck.onlostpointercapture = finish;
-  deck.addEventListener('click', event => {
-    if (event.detail && swiped) event.stopPropagation();
-  },true);
+  track.addEventListener('pointermove', event => {
+    if (drag) track.scrollLeft = drag.left + (drag.x - event.clientX) * drag.scale;
+  });
+  track.addEventListener('lostpointercapture', () => { drag = null; });
+  track.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    event.preventDefault();
+    track.scrollBy({left:event.key === 'ArrowRight' ? 52 : -52,behavior:reduced ? 'instant' : 'smooth'});
+  });
 }
 
-function screenToday(weather = 'partlyCloudy') {
-  const offset = weather === 'snow' ? -33 : weather === 'sleet' ? -28 : 0;
+function radarPanel(hasData, wet) {
+  // 无回波时只画河道、路网、距离环和定位点，避免把底图误认成雨区。
+  return `<button class="p rain-map" data-act="radar">
+    <svg class="radar-art" viewBox="0 0 280 160" aria-hidden="true">
+      <g fill="none" stroke="var(--ref-ridge)" stroke-width="1.2" opacity=".6">
+        <path d="M0 120L94 67 144 56 195 0M72 0L128 72 226 161M20 32L66 84 82 160M0 156L130 94 272 60M195 0L220 68 285 120M98 160L174 116 267 104"/>
+        <path d="M0 64L130 22 220 50 280 4M0 88L164 30 280 39M143 0L167 76 177 112 192 160M213 0L259 150M0 28L125 104 151 160"/>
+        <path d="M82 -10C74 40 195 42 196 92S116 120 135 180M191 74Q208 99 295 80" stroke="var(--ref-alert-blue)" stroke-width="9" opacity=".42"/>
+      </g>
+      <g transform="translate(179 80)" stroke="var(--ref-alert-blue)" fill="none">
+        <g opacity=".38"><circle r="32"/><circle r="60"/><circle r="88"/><path d="M0 -80V80M-88 0H88" stroke-dasharray="3 5"/></g>
+        ${wet ? '<ellipse cx="12" cy="-8" rx="42" ry="26" fill="var(--ref-success)" stroke="none" opacity=".42"/>' : ''}
+        <g class="radar-sweep"><path d="M0 0L-60 -64A88 88 0 0 1 0 -88Z" stroke="none" fill="currentColor" opacity=".13"/>
+          <path d="M0 0V-88" opacity=".45"/></g>
+        <circle r="12" fill="currentColor" stroke="none" opacity=".15"/><circle r="6" fill="currentColor" stroke="var(--ref-marker-ring)" stroke-width="2.5"/>
+      </g>
+    </svg>
+    <span class="p-title">短时降水 ${icon('chevron',15)}</span>
+    <strong>${!hasData ? '短时数据暂缺' : wet ? '2小时内有降水' : '2小时内无降雨'}</strong>
+    <span>${!hasData ? '查看逐时预报' : wet ? '出门记得带伞' : '放心出行吧'}</span>
+  </button>`;
+}
+
+function metricScale(type, value, min, max) {
+  const position = Math.min(1,Math.max(0,(value-min)/(max-min)));
+  return `<span class="scale scale-${type}" style="--reading:${position*100}%" role="meter" aria-label="${{uv:'紫外线指数',humidity:'湿度',feels:'体感温度'}[type]}"
+    aria-valuenow="${value}" aria-valuemin="${min}" aria-valuemax="${max}">
+    <i style="left:var(--reading)"></i>
+  </span>`;
+}
+
+// 罗盘以正北为零，指向来风方向。气压计的半圆刻度为 980 到 1040 hPa。
+function dialTicks(count, start, step, radius) {
+  return Array.from({length:count}, (_,i)=>
+    `<path transform="rotate(${start + i*step})" d="M0 -${radius}v${i%5 ? 3 : 7}"/>`).join('');
+}
+function windCompass(degrees) {
+  return `<svg class="wind-dial" viewBox="-52 -52 104 104" aria-hidden="true">
+    <g stroke="var(--ref-ink3)" stroke-width="1.6">${dialTicks(60,0,6,50)}</g>
+    <g fill="var(--ref-ink2)" text-anchor="middle" dominant-baseline="central">
+      <text y="-34">北</text><text x="34">东</text><text y="34">南</text><text x="-34">西</text>
+    </g>
+    <g transform="rotate(${degrees})"><path d="M0 -26L7 0H-7Z" fill="var(--ref-tint)"/>
+      <path d="M0 26L7 0H-7Z" fill="var(--ref-ink3)"/><circle r="3" fill="var(--ref-canvas)"/></g>
+  </svg>`;
+}
+function pressureDial(pressure) {
+  const angle = Math.max(0,Math.min(1,(pressure - 980)/60))*180-90;
+  return `<svg class="pressure-dial" viewBox="-74 -66 148 84" aria-hidden="true">
+    <g stroke="var(--ref-ink3)" stroke-width="1.6">${dialTicks(31,-90,6,63)}</g>
+    <path d="M-47 0A47 47 0 0 1 47 0" fill="none" stroke="var(--ref-hairline)" stroke-width="4"/>
+    <path d="M-47 0A47 47 0 0 1 47 0" fill="none" pathLength="180" stroke-dasharray="${angle+90} 180" stroke="var(--ref-tint)" stroke-width="4"/>
+    <g transform="rotate(${angle})" fill="var(--ref-tint)"><path d="M0 -50L3 0H-3Z"/><circle r="5"/></g>
+    <g text-anchor="middle" fill="var(--ref-ink2)"><text x="-50" y="15">低</text><text x="50" y="15">高</text></g>
+  </svg>`;
+}
+function daylightTile() {
+  const start = clockMinutes(N.sunrise), end = clockMinutes(N.sunset);
+  const now = appClock().minutes;
+  const daylight = now >= start && now < end;
+  const remain = durationParts(daylight ? end-now : start-now + (now >= end ? 1440 : 0));
+  const t = Math.min(1,Math.max(0,(now-start)/(end-start)));
+  // 二次贝塞尔的控制点在横向中点，横坐标与白昼时间呈线性关系。
+  return `<button class="p metric daylight-tile" data-act="sun">
+    <span class="metric-title">${icon('sunrise',18)} 日出日落 ${icon('chevron',14)}</span>
+    <strong>${daylight ? '日落' : '日出'}<br>${remain.hours}小时${remain.minutes}分钟后</strong>
+    <svg viewBox="0 0 148 58" aria-hidden="true">
+      <path d="M0 50H148" stroke="var(--ref-hairline)"/>
+      <path d="M9 50Q74 -34 139 50" stroke="var(--ref-tint)" fill="none" stroke-width="2" stroke-dasharray="3 3"/>
+      ${daylight ? `<g transform="translate(${9+130*t} ${50-168*t*(1-t)})"><circle r="10" fill="var(--ref-glow)" opacity=".35"/>
+        <circle r="5.5" fill="var(--ref-glow)" stroke="var(--ref-tint)"/></g>` : ''}
+    </svg>
+    <span class="daylight-times"><span>${N.sunrise}</span><span>${N.sunset}</span></span>
+  </button>`;
+}
+function metricTiles(sample) {
+  const {uvIndex:uv,wind,pressure} = sample.current;
+  const meter = (name, glyph, value, unit, label, graphic, action) => {
+    const tag = action ? 'button' : 'div';
+    return `<${tag} class="p metric"${action ? ' data-act="'+action+'"' : ''}>
+      <span class="metric-title">${icon(glyph,18)} ${name} ${action ? icon('chevron',14) : ''}</span>
+      <strong>${value}<small>${unit}</small></strong>
+      ${label ? `<span class="metric-note">${label}</span>` : ''}${graphic}
+    </${tag}>`;
+  };
+  return `<div class="metrics" role="group" aria-label="详细气象指标">
+    ${meter('紫外线','uv',uv ?? '—','',uv == null ? '暂无数据' : uv < 3 ? '较弱，无需防晒' : '外出注意防晒',
+      uv == null ? '' : metricScale('uv',uv,0,11),'uv')}
+    ${meter('湿度','humidity',N.humidity,'%',N.humidity > 70 ? '偏湿' : '舒适，体感宜人',metricScale('humidity',N.humidity,0,100))}
+    ${meter('体感温度','thermometer',N.feels+'°','',N.feels < 0 ? '寒冷，注意保暖' : '微凉，防风保暖',metricScale('feels',N.feels,-20,40))}
+    ${meter('风向风速','wind',N.windDir+'风',' '+N.windScale+'级','',windCompass(wind.degree))}
+    ${daylightTile()}
+    ${meter('气压','gauge',Math.round(pressure),' hPa','',pressureDial(pressure))}
+  </div>`;
+}
+
+function lifeGrid(sample, wet) {
+  const entries = [
+    ['coat','穿衣','适宜厚外套'], ['uv','防晒',sample.current.uvIndex == null ? '指数暂缺' : '无需防晒'],
+    ['run','运动','宜室内运动'], ['car','洗车',wet ? '暂缓洗车' : '适宜洗车'],
+    ['umbrella','雨具',wet ? '记得带伞' : '不用带伞'], ['health','健康','易感冒']
+  ];
+  return `<div class="p home-life"><div class="p-head"><span class="p-title">生活建议</span></div>
+    <div class="life-grid" role="list">${entries.map(([ic,topic,label])=>
+      `<div role="listitem" aria-label="${topic}，${label}">${icon(ic,40)}${label}</div>`).join('')}
+    </div>
+  </div>`;
+}
+
+function screenToday(weather) {
   const sample = APP.sample;
-  const isSample = sample && weather === sample.current.condition;
-  const temps = (isSample ? sample.todayHours.map((hour) => hour.temperature) : APP.hourlyTemps.slice(0, 24)).map(t=>t+offset);
-  const nowTemp = Math.round(nowPoint(temps, APP.nowIndex, 1, 1, 0, 0).value);
   const today = APP.week[0];
-  return (
-    '<section class="scr" data-screen="today">' +
-      '<div style="position:relative">' +
-        toolbar({ pill: APP.city.name, right: [{ ic: 'bell', act: 'alert', label: '通知中心' }] }) +
-        dataStatePreview() +
-        '<div class="stack today-stack"><div class="today-lead">' +
-        '<div class="hero'+(weather==='thunder'?' is-dense':'')+'"><div class="hero-row"><div class="hero-readings">' +
-          '<div class="eyebrow">' + icon(WEATHER_SCENES[weather][1], 18) + ' 现在 · ' + WEATHER_SCENES[weather][0] + '</div>' +
-          figure([[String(nowTemp), '°']], weather==='thunder'?'panel':'hero') + '</div>' + weatherScene(weather) + '</div>' +
-          '<div class="hero-line" style="margin-top:6px">今日 ' + (today.min+offset) + '°–' + (today.max+offset) + '°</div>' +
-          '<div class="note">体感 ' + (N.feels+offset) + '° · ' + N.windDir + '风 ' + N.windScale + ' 级</div>' +
-        '</div>' + forecastDeck(temps,isSample,sample) + '</div>' +
-          '<div class="qa">' +
-            '<button class="tile" data-act="scroll-air"><span class="glow-glyph">' + icon('air', 22) + '</span><span>空气质量</span></button>' +
-            '<button class="tile" data-act="radar">' + icon('umbrella', 22) + '<span>逐时天气</span></button>' +
-            '<button class="tile" data-act="sun">' + icon('sunrise', 22) + '<span>日出日落</span></button>' +
-            '<button class="tile" data-act="analysis">' + icon('chart', 22) + '<span>天气分析</span></button>' +
-          '</div>' +
-          '<div class="smart-region"><div class="p p--single smart-insight" data-act="hourly">' +
-            '<span class="single-glyph">' + icon('umbrella', 22) + '</span>' +
-            '<span class="txt"><span class="t"></span><span class="s"></span></span>' +
-            '<span class="chev">' + icon('chevron', 15) + '</span>' +
-          '</div><div class="smart-dots" aria-label="天气关注点"></div></div>' +
-        '</div>' +
-        '<div class="stack adaptive-columns today-details" style="margin-top:var(--layout-panel-gap)">' + weatherDetails() + '</div>' +
-      '</div>' +
-    '</section>'
-  );
+  const alert = activeAlertsFor(sample)[0];
+  const minute = sample.insights.minutely;
+  const hasData = minute && (minute.precipitation.length - 1) * (minute.stepMinutes ?? 1) >= 120;
+  const wet = imminentRain(sample);
+  const outlook = !hasData ? '短时数据暂缺' : wet ? '短时有降水' : '短时无降水';
+  return `<section class="scr" data-screen="today"><div class="home">
+    ${toolbar({ pill:APP.city.name, right:[{ic:'bell',act:'alert',label:'通知中心'}] })}
+    ${dataStatePreview()}
+    <div class="stack home-flow">
+      <div class="home-lead">
+        <div class="conditions">
+          <div class="readings">
+            <div class="temperature">${figure([[String(N.temp),'°']])}<span>${WEATHER_SCENES[weather][0]}</span></div>
+            <div class="extremes">最高${today.max}°　最低${today.min}°</div>
+            <button class="air-badge" aria-label="空气质量${N.aqiCat}，AQI ${N.aqi}" data-act="scroll-air">${icon('air',17)} 空气${N.aqiCat} ${N.aqi} ${icon('chevron',13)}</button>
+          </div>
+          ${weatherScene(weather)}
+        </div>
+        ${homeAlert(alert)}
+      </div>
+      ${threeDays()}
+      ${hourlyStrip(sample,outlook)}
+      ${radarPanel(hasData,wet)}
+      ${metricTiles(sample)}
+      <div class="home-end">
+        ${lifeGrid(sample,wet)}
+        <div class="qa">
+          ${[['air','空气质量','scroll-air'],['chart','逐时天气','hourly'],['sunrise','日出日落','sun'],['layers','天气分析','analysis']].map(([glyph,text,action])=>
+            `<button class="tile" data-act="${action}">${icon(glyph,22)}<span>${text}</span></button>`).join('')}
+        </div>
+        <div class="data-coverage">部分气象数据来自 <span><img width="16" height="16" src="../apps/mobile/assets/847764912.jpg" alt=""> 彩云天气</span>、<span><img width="16" height="16" src="../apps/mobile/assets/1461458147.jpg" alt=""> 和风天气</span></div>
+      </div>
+    </div>
+  </div></section>`;
 }
 
 function screenHourly() {
@@ -3787,7 +3941,7 @@ function sheetUv() {
 /* ---------- 7. device assembly ------------------------------------------ */
 function device(opts) {
   const theme = opts.theme || 'light';
-  const weather = Object.hasOwn(WEATHER_SCENES, opts.weather) ? opts.weather : 'partlyCloudy';
+  const weather = Object.hasOwn(WEATHER_SCENES, opts.weather) ? opts.weather : APP.sample.current.condition;
   const screens = { today: screenToday(weather), hourly: screenHourly(), week: screenWeek(), sun: screenSun() };
   const active = opts.screen || 'today';
   Object.keys(screens).forEach((k) => {
@@ -3835,7 +3989,7 @@ function device(opts) {
       '<div class="boot-line"></div>' +
       '<div class="boot-slogan">天气预报，不必热闹。</div>' +
     '</div>' +
-    sheetCities() + sheetUv() + alertPopover() + alertDetailPage();
+    sheetCities() + sheetUv() + weatherDetails() + alertPopover() + alertDetailPage();
   return el;
 }
 
@@ -3845,10 +3999,26 @@ const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function wire(d) {
   const stage = d.querySelector('.stage');
+  // 天气和雷达图层离开可视区域时暂停动画。
+  const today = stage.querySelector('[data-screen="today"]');
+  const visibility = new IntersectionObserver(entries => {
+    for (const entry of entries) entry.target.classList.toggle('is-away', !entry.isIntersecting);
+  }, { root: today });
+  today.querySelectorAll('.weather-scene,.rain-map').forEach(layer => visibility.observe(layer));
+  // 首页城市列表支持键盘选择，沿用点击切换和原有的关闭逻辑。
+  d.querySelectorAll('#sheet-cities [data-act="pick-city"]').forEach(choice => {
+    choice.tabIndex = 0;
+    choice.setAttribute('role','button');
+    choice.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      choice.click();
+    });
+  });
   const pill = d.querySelector('.tab-pill');
   const tabwrap = d.querySelector('.tabwrap');
   const tabbar = d.querySelector('.tabbar');
-  wireForecast(d.querySelector('.forecast'));
+  wireHourlyStrip(stage.querySelector('.hour-track'));
   const tabStep = () => Math.max(0, (tabbar.clientWidth - 8) / 3);
   const positionTabPill = (name) => {
     const index = TABS.indexOf(name);
@@ -3871,40 +4041,12 @@ function wire(d) {
     const activeTab = stage.querySelector('.scr.is-active')?.dataset.screen;
     if (activeTab) positionTabPill(activeTab);
   };
-  // 宽屏和横屏会对曲线做非等比缩放，反向校正圆点的横向比例。
-  const markerObserver = new ResizeObserver(entries => {
-    for (const {target, contentRect} of entries) {
-      const box = target.viewBox.baseVal;
-      if (contentRect.width) target.style.setProperty('--marker-ratio',box.width * contentRect.height / (box.height * contentRect.width));
-    }
-  });
-  stage.querySelectorAll('[data-screen="today"] .chart').forEach(chart => markerObserver.observe(chart));
   const layoutObserver = new ResizeObserver(syncAdaptiveLayout);
   layoutObserver.observe(d);
   syncAdaptiveLayout();
   let previousScreen = stage.querySelector('.scr.is-active')?.dataset.screen ?? 'today';
   const sceneShiftMs = parseFloat(getComputedStyle(d).getPropertyValue('--motion-duration-tab-scene-shift')) || 250;
   const sceneShiftX = parseFloat(getComputedStyle(d).getPropertyValue('--motion-tab-scene-shift-x')) || 28;
-  const smart = d.querySelector('.smart-insight');
-  const smartItems = smartInsightsFor(APP.sample).filter(item => ['温差提醒','明日有雨'].includes(item.eyebrow));
-  let smartIndex = 0;
-  function renderSmart(animate = false) {
-    if (!smart) return;
-    if (!smartItems.length) {
-      smart.closest('.smart-region')?.remove();
-      return;
-    }
-    const item = smartItems[smartIndex];
-    smart.dataset.act = item.action;
-    smart.querySelector('.single-glyph').innerHTML = icon(item.icon,22);
-    smart.querySelector('.t').textContent = item.title;
-    smart.querySelector('.s').textContent = item.detail;
-    if (smartItems.length > 1) d.querySelector('.smart-dots').innerHTML = smartItems.map((entry,index)=>'<button class="smart-dot" data-smart="'+index+'" aria-label="查看'+entry.eyebrow+'" aria-current="'+(index===smartIndex)+'"></button>').join('');
-    if (animate && !reduced) smart.animate([{opacity:0,transform:'translateX(12px)'},{opacity:1,transform:'translateX(0)'}],{duration:240,easing:'cubic-bezier(.16,1,.3,1)'});
-  }
-  renderSmart();
-  if (smart && !reduced && smartItems.length > 1) setInterval(()=>{ smartIndex=(smartIndex+1)%smartItems.length; renderSmart(true); },6500);
-
   function setTab(name) {
     stage.querySelectorAll('.scr').forEach((s) => s.classList.toggle('is-active', s.dataset.screen === name));
     d.querySelectorAll('[data-tab]').forEach((b) => {
@@ -3935,8 +4077,6 @@ function wire(d) {
   }
 
   d.addEventListener('click', (e) => {
-    const smartDot = e.target.closest('[data-smart]');
-    if (smartDot) { smartIndex=Number(smartDot.dataset.smart); renderSmart(true); return; }
     const tab = e.target.closest('[data-tab]');
     if (tab) { if (!tabDragged) setTab(tab.dataset.tab); return; }
     const btn = e.target.closest('[data-act]');
@@ -3953,7 +4093,7 @@ function wire(d) {
       return openSheet(d, 'alert-popover');
     }
     if (act === 'alert-detail') {
-      const returnFocus = d.querySelector('.scr.is-active [data-act="alert"]');
+      const returnFocus = btn.closest('.home') ? btn : d.querySelector('.scr.is-active [data-act="alert"]');
       const alertId = btn.dataset.id;
       closeSheets(d);
       const alert = activeAlertsFor(APP.sample).find((item, index) => String(item.id ?? index) === String(alertId));
@@ -3965,11 +4105,8 @@ function wire(d) {
       return;
     }
     if (act === 'uv') return openSheet(d, 'sheet-uv');
-    if (act === 'scroll-air' || act === 'analysis') {
-      const panel = stage.querySelector(act === 'analysis' ? '.weather-details' : '.pollutants')?.closest('.p');
-      if (panel) panel.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
-      return;
-    }
+    if (act === 'scroll-air' || act === 'analysis') return openSheet(d,'sheet-'+act);
+    if (act === 'week') return setTab('week');
     if (act === 'sun') return setTab('sun');
     if (act === 'back' || act === 'hourly') return setTab(act === 'hourly' ? 'hourly' : 'today');
     if (act === 'close') return closeSheets(d);
@@ -4053,11 +4190,17 @@ function openSheet(d, id) {
   d.sheetReturnFocus = document.activeElement;
   const el = d.querySelector('#' + id);
   el.classList.add('is-open');
+  if (d.querySelector('.scr.is-active[data-screen="today"]')) {
+    d.querySelectorAll('.stage,.tabwrap,.nav-rail').forEach(region => { region.inert = true; });
+  }
   el.querySelector('[role=dialog]')?.focus({ preventScroll: true });
 }
 function closeSheets(d) {
   const hadOpen = Boolean(d.querySelector('.sheet-layer.is-open'));
   d.querySelectorAll('.sheet-layer').forEach((s) => s.classList.remove('is-open'));
+  if (hadOpen && d.querySelector('.scr.is-active[data-screen="today"]')) {
+    d.querySelectorAll('.stage,.tabwrap,.nav-rail').forEach(region => { region.inert = false; });
+  }
   if (hadOpen && d.sheetReturnFocus instanceof HTMLElement && d.contains(d.sheetReturnFocus)) {
     d.sheetReturnFocus.focus({ preventScroll: true });
   }
@@ -4171,7 +4314,7 @@ dataSelect.addEventListener('change', () => {
   location.search = params.toString();
 });
 Object.entries(WEATHER_SCENES).forEach(([key,value]) => weatherSelect.add(new Option(value[0],key)));
-weatherSelect.value = params.get('weather') || 'partlyCloudy';
+weatherSelect.value = params.get('weather') || APP.sample.current.condition;
 weatherSelect.addEventListener('change', () => {
   params.set('weather',weatherSelect.value);
   params.set('theme',document.body.dataset.theme || theme);

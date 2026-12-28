@@ -1,5 +1,5 @@
 import { WeatherText, type AirQuality, type Alert, type CurrentWeather, type DayPoint, type HourPoint, type LifeIndex, type Units, type WeatherCode, type WeatherInsights } from '@day24/contract';
-import { compassZh } from '@day24/core';
+import { compassZh, windForce } from '@day24/core';
 import type { CaiyunResponse, CaiyunValue } from './caiyun.js';
 import { withPrimaryPollutant } from './hj633.js';
 import { reconcileCurrentWeather } from './weather-semantics.js';
@@ -12,7 +12,6 @@ const distance = (km: number, units: Units) => round(units === 'metric' ? km : k
 const amount = (mm: number) => round(mm);
 const clamp = (value: number, max = 1) => Math.max(0, Math.min(max, value));
 const direction = (degrees: number) => ((Math.round(degrees) % 360) + 360) % 360;
-const windScale = (kmh: number) => [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118].findIndex((limit) => kmh < limit) + 1 || 12;
 
 export function caiyunWeatherCode(skycon: string): WeatherCode {
   const codes: Record<string, WeatherCode> = {
@@ -34,7 +33,7 @@ export function mapCaiyunCurrent(dto: CaiyunResponse['result']['realtime'], unit
     humidity: Math.round(clamp(dto.humidity) * 1000) / 1000, dewPoint: temperature(dto.temperature - (100 - dto.humidity * 100) / 5, units),
     pressure: round(dto.pressure / 100), visibility: distance(dto.visibility, units),
     cloudCover: Math.round(clamp(dto.cloudrate) * 1000) / 1000,
-    wind: { speed: speed(dto.wind.speed, units), scale: windScale(dto.wind.speed), degree: direction(dto.wind.direction), compass: compassZh(dto.wind.direction) },
+    wind: { speed: speed(dto.wind.speed, units), scale: windForce(dto.wind.speed), degree: direction(dto.wind.direction), compass: compassZh(dto.wind.direction) },
     precip: { mmPerHour: amount(dto.precipitation.local.intensity), type: 'none' },
   }, units);
 }
@@ -77,20 +76,43 @@ export function mapCaiyunHours(dto: CaiyunResponse['result']['hourly'], units: U
 
 export function mapCaiyunDays(dto: CaiyunResponse['result']['daily'], units: Units, scale: 'cn' | 'us'): DayPoint[] {
   const standard = scale === 'cn' ? 'chn' : 'usa';
-  return dto.temperature.map((value, index) => {
-    const daySky = dto.skycon_08h_20h?.[index]?.value ?? dto.skycon[index]?.value ?? '';
-    const condition = caiyunWeatherCode(daySky);
-    const astro = dto.astro[index];
-    return {
-      date: value.date.slice(0, 10), condition, text: WeatherText[condition],
+  // 套餐及字段覆盖期可能不同，按日期取同一天的值，避免缺一项后整列错位。
+  const byDate = <T extends { date: string }>(values?: T[]) =>
+    new Map((values ?? []).map((item) => [item.date.slice(0, 10), item]));
+  const daySky = byDate(dto.skycon_08h_20h);
+  const sky = byDate(dto.skycon);
+  const astronomy = byDate(dto.astro);
+  const rain = byDate(dto.precipitation);
+  const moisture = byDate(dto.humidity);
+  const clouds = byDate(dto.cloudrate);
+  const distances = byDate(dto.visibility);
+  const winds = byDate(dto.wind);
+  const air = byDate(dto.air_quality?.aqi);
+  return dto.temperature.flatMap((value) => {
+    if (!Number.isFinite(value.min) || !Number.isFinite(value.max) || value.min > value.max) return [];
+    const date = value.date.slice(0, 10);
+    const condition = caiyunWeatherCode(daySky.get(date)?.value ?? sky.get(date)?.value ?? '');
+    const astro = astronomy.get(date);
+    const precip = rain.get(date);
+    const humidity = moisture.get(date)?.avg;
+    const cloudCover = clouds.get(date)?.avg;
+    const visibility = distances.get(date)?.avg;
+    const wind = winds.get(date);
+    const aqi = air.get(date);
+    return [{
+      date, condition, text: WeatherText[condition],
       min: temperature(value.min, units), max: temperature(value.max, units),
-      pop: dto.precipitation[index]?.probability === undefined ? undefined : Math.round(clamp(dto.precipitation[index]!.probability! / 100) * 1000) / 1000, precipMm: dto.precipitation[index]?.avg === undefined ? undefined : amount(dto.precipitation[index]!.avg * 24),
-      sunrise: astro?.sunrise.time ?? '--:--', sunset: astro?.sunset.time ?? '--:--',
-      humidity: dto.humidity[index]?.avg === undefined ? undefined : Math.round(clamp(dto.humidity[index]!.avg) * 1000) / 1000, cloudCover: dto.cloudrate[index]?.avg === undefined ? undefined : Math.round(clamp(dto.cloudrate[index]!.avg) * 1000) / 1000, visibility: dto.visibility[index]?.avg === undefined ? undefined : distance(dto.visibility[index]!.avg, units),
-      windSpeed: speed(dto.wind[index]?.avg.speed ?? 0, units), windGust: speed(dto.wind[index]?.max.speed ?? 0, units),
-      windDirection: dto.wind[index] ? direction(dto.wind[index].avg.direction) : undefined,
-      aqi: dto.air_quality?.aqi[index]?.avg[standard], aqiMax: dto.air_quality?.aqi[index]?.max[standard],
-    };
+      pop: precip?.probability == null ? undefined : Math.round(clamp(precip.probability / 100) * 1000) / 1000,
+      precipMm: precip?.avg == null ? undefined : amount(precip.avg * 24),
+      sunrise: astro?.sunrise?.time ?? '--:--', sunset: astro?.sunset?.time ?? '--:--',
+      humidity: humidity == null ? undefined : Math.round(clamp(humidity) * 1000) / 1000,
+      cloudCover: cloudCover == null ? undefined : Math.round(clamp(cloudCover) * 1000) / 1000,
+      visibility: visibility == null ? undefined : distance(visibility, units),
+      windSpeed: wind?.avg?.speed == null ? undefined : speed(wind.avg.speed, units),
+      windGust: wind?.max?.speed == null ? undefined : speed(wind.max.speed, units),
+      windDirection: wind?.avg?.direction == null ? undefined : direction(wind.avg.direction),
+      aqi: aqi?.avg?.[standard] ?? undefined, aqiMax: aqi?.max?.[standard] ?? undefined,
+    }];
   });
 }
 

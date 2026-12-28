@@ -6,7 +6,7 @@
  */
 import type { AirQuality, CurrentWeather, DayPoint, HourPoint, Units, WeatherCode, Alert } from '@day24/contract';
 import { WeatherText } from '@day24/contract';
-import { compassZh } from '@day24/core';
+import { compassZh, windForce } from '@day24/core';
 import { withPrimaryPollutant } from './hj633.js';
 
 /* ---------------- 上游 DTO（仅声明用到的字段） ---------------- */
@@ -123,7 +123,7 @@ export const mapDistance = dist;
 /** 降水量固定返回毫米（mm 或 mm/h），与 bundle.units 无关，不提前折算成 inch 以免精度丢失。 */
 export const mapPrecipitation = (v: QwValue) => round1(toMm(v));
 export const mapPressure = (pascal: number) => round1(pascal / 100);
-export const mapWindScale = (kmh: number) => [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118].findIndex((limit) => kmh < limit) + 1 || 12;
+export const mapWindScale = windForce;
 export const mapWindScaleValue = (value: number, u: Units) => mapWindScale(u === 'metric' ? value : value / 0.621371);
 
 /* ---------------- 天气现象：100+ 上游码 → 12 个内部码 ---------------- */
@@ -243,7 +243,7 @@ export function mapDay(dto: QwDay, units: Units, tz = 'UTC'): DayPoint {
   const date = dto.forecastDate ? start.slice(0, 10) : localDay(start, tz);
   const max = dto.tempMax ?? dto.temperatureMax;
   const min = dto.tempMin ?? dto.temperatureMin;
-  if (!max || !min || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('qweather day incomplete');
+  if (!max || !min || !Number.isFinite(max.value) || !Number.isFinite(min.value) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('qweather day incomplete');
   const precip = daytime?.precipitation ?? dto.precipitation;
   const wind = daytime?.wind?.speed;
   const gust = daytime?.windGustMax;
@@ -255,15 +255,15 @@ export function mapDay(dto: QwDay, units: Units, tz = 'UTC'): DayPoint {
     min: temp(min, units),
     max: temp(max, units),
     ...(unitProbability(precip?.probability) === undefined ? {} : { pop: unitProbability(precip?.probability) }),
-    ...(precip?.amount ? { precipMm: toMm(precip.amount) } : {}),
-    ...(dto.uvIndexMax === undefined ? {} : { uvIndexMax: Math.max(0, Math.min(15, Math.round(dto.uvIndexMax))) }),
+    ...(precip?.amount && Number.isFinite(precip.amount.value) ? { precipMm: toMm(precip.amount) } : {}),
+    ...(dto.uvIndexMax == null ? {} : { uvIndexMax: Math.max(0, Math.min(15, Math.round(dto.uvIndexMax))) }),
     sunrise: clock(dto.sunrise ?? dto.astro?.sunrise, tz),
     sunset: clock(dto.sunset ?? dto.astro?.sunset, tz),
     ...(fraction(daytime?.humidity) === undefined ? {} : { humidity: fraction(daytime?.humidity) }),
     ...(fraction(daytime?.cloudCover) === undefined ? {} : { cloudCover: fraction(daytime?.cloudCover) }),
-    ...(wind ? { windSpeed: speed(wind, units) } : {}),
-    ...(gust ? { windGust: speed(gust, units) } : {}),
-    ...(direction === undefined ? {} : { windDirection: ((Math.round(direction) % 360) + 360) % 360 }),
+    ...(wind && Number.isFinite(wind.value) ? { windSpeed: speed(wind, units) } : {}),
+    ...(gust && Number.isFinite(gust.value) ? { windGust: speed(gust, units) } : {}),
+    ...(direction == null ? {} : { windDirection: ((Math.round(direction) % 360) + 360) % 360 }),
   };
 }
 

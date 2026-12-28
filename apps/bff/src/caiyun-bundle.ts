@@ -14,11 +14,14 @@ export async function buildCaiyunBundle(env: Env, query: ScreenQuery, name: stri
   const observedAt = serverAt.toISOString();
   const hours = mapCaiyunHours(result.hourly, query.units, query.aqiScale);
   const days = mapCaiyunDays(result.daily, query.units, query.aqiScale);
-  const astronomy = result.daily.astro[0];
   const timezone = query.tz || response.timezone;
   const sun = sunTimes(serverAt, query.lat, query.lon, timezone);
-  const todayHours = hours.filter((hour) => new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date(hour.at)) === new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(serverAt));
+  const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: timezone });
+  const today = dayFormat.format(serverAt);
+  const astronomy = result.daily.astro?.find((item) => item.date.slice(0, 10) === today);
+  const todayHours = hours.filter((hour) => dayFormat.format(new Date(hour.at)) === today);
   const insights = caiyunInsights(result, query.aqiScale);
+  insights.coverage.dailyCount = days.length;
   const current = reconcileCurrentWeather(
     mapCaiyunCurrent(result.realtime, query.units, observedAt),
     query.units,
@@ -31,7 +34,7 @@ export async function buildCaiyunBundle(env: Env, query: ScreenQuery, name: stri
     current, hours, todayHours, days,
     air: mapCaiyunAir(result.realtime.air_quality, query.aqiScale, observedAt),
     alerts: mapCaiyunAlerts(result.alert, response.server_time),
-    sun: astronomy ? { ...sun, sunrise: astronomy.sunrise.time, sunset: astronomy.sunset.time } : sun,
+    sun: { ...sun, sunrise: astronomy?.sunrise?.time ?? sun.sunrise, sunset: astronomy?.sunset?.time ?? sun.sunset },
     insights: alignedInsights, updatedAt: observedAt, attribution: CAIYUN_ATTRIBUTION,
   };
   return ScreenBundle.parse(bundle);

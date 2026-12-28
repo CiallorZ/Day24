@@ -48,11 +48,13 @@ function BellMotion({ event, children }: { event?: string; children: ReactNode }
 }
 
 export function Toolbar({
+  clock,
   city,
   onCityPress,
   back,
   actions,
 }: {
+  clock?: string;
   city?: string;
   onCityPress?: () => void;
   back?: () => void;
@@ -89,7 +91,8 @@ export function Toolbar({
         </GlassPressable>
       )}
 
-      <View style={{ flexDirection: 'row', gap: 10, flexShrink: 0 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+        {clock && <Text style={[font('rowValue'), { color: c.lgLabel, fontVariant: ['tabular-nums'] }]}>{clock}</Text>}
         {actions.map((a) => (
           <GlassPressable
             key={a.label}

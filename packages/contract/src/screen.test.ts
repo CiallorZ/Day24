@@ -113,6 +113,22 @@ test('逐时数组不得超过 48 条', () => {
   assert.throws(() => ScreenBundle.parse({ ...bundle, hours }));
 });
 
+test('逐日请求和响应都支持 14 日，保留 1 日及默认 7 日，拒绝越界和小数', () => {
+  const params = { lat: '1.3', lon: '103.8', tz: 'Asia/Singapore' };
+  for (const count of [1, 7, 10, 14]) {
+    assert.equal(ScreenQuery.parse({ ...params, days: String(count) }).days, count);
+  }
+  assert.equal(ScreenQuery.parse(params).days, 7);
+  for (const days of ['0', '7.5', '15']) {
+    assert.equal(ScreenQuery.safeParse({ ...params, days }).success, false);
+  }
+  const days = Array.from({ length: 15 }, (_, index) => ({
+    ...bundle.days[0], date: new Date(Date.UTC(2026, 11, 20 + index)).toISOString().slice(0, 10),
+  }));
+  assert.equal(ScreenBundle.parse({ ...bundle, days: days.slice(0, 14) }).days.length, 14);
+  assert.equal(ScreenBundle.safeParse({ ...bundle, days }).success, false);
+});
+
 test('units 只接受 metric / imperial', () => {
   assert.throws(() => ScreenBundle.parse({ ...bundle, units: 'si' }));
 });

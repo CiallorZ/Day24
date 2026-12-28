@@ -72,3 +72,10 @@ test('Android 使用 Framework 低功耗通道并允许最近位置兜底', asyn
   expect(NextLocation.setLocationProvider).toHaveBeenCalledWith('android-provider');
   expect(NextLocation.getPosition).toHaveBeenCalledWith({ profile: 'lowPower', maxCachedAge: 600, timeout: 12 });
 });
+
+test('粗略定位只提示道路附近，反查不传更精确坐标', async () => {
+  jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue(position);
+  jest.mocked(Location.reverseGeocodeAsync).mockResolvedValue([{ city: '示例市', district: '示例区', street: '示范路' } as Location.LocationGeocodedAddress]);
+  expect(await locateCurrentPlace(false)).toMatchObject({ name: '示例市', nearbyLabel: '示例区 示范路附近' });
+  expect(Location.reverseGeocodeAsync).toHaveBeenCalledWith({ latitude: 22.32, longitude: 114.17 });
+});

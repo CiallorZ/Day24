@@ -8,6 +8,7 @@ import type { WeatherCode } from '@day24/contract';
 type Props = { size?: number; color: string; strokeWidth?: number };
 
 const paths = {
+  warning: () => <Path d="M10.4 4.1a1.85 1.85 0 0 1 3.2 0l8.2 14.1A1.85 1.85 0 0 1 20.2 21H3.8a1.85 1.85 0 0 1-1.6-2.8ZM12 9v5m0 3v.2" />,
   shirt: () => <Path d="M8.5 3.5 3 6 1.7 11 6 12.5V21h12v-8.5l4.3-1.5L21 6l-5.5-2.5a3.5 3.5 0 0 1-7 0ZM6 12.5V10m12 2.5V10" />,
   activity: () => <>
     <Circle cx={15.8} cy={4.1} r={1.9} />

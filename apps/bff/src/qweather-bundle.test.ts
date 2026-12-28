@@ -114,6 +114,33 @@ test('和风 JWT 源组装实况、逐时、逐日、空气、预警和 5 分钟
   }
 });
 
+test('和风请求 14 日时接受较短响应，缺温度的本地日不伪造为零度', async (t) => {
+  const requests: string[] = [];
+  const warnings = t.mock.method(console, 'warn', () => {});
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const url = new URL(input);
+    if (url.pathname.includes('/weather/v1/current/')) return Response.json(current);
+    if (url.pathname.includes('/weather/v1/hourly/')) return Response.json({ hours: [{ ...current, forecastTime: current.validTime }] });
+    if (url.pathname.includes('/weather/v1/daily/')) {
+      requests.push(url.searchParams.get('days')!);
+      return Response.json({ days: [null, 0].map((value, index) => ({
+        forecastStartTime: index ? '2026-12-24T16:00:00Z' : '2026-12-23T16:00:00Z',
+        temperatureMin: { value, unit: '°C' }, temperatureMax: { value: 8, unit: '°C' },
+        sunrise: '08:15', uvIndexMax: null,
+      })) });
+    }
+    return new Response(null, { status: 404 });
+  });
+  const bundle = await buildQweatherBundle(env(), { ...query, days: 14 }, '北京');
+  assert.deepEqual(requests, ['14']);
+  assert.equal(warnings.mock.calls.filter((call) => call.arguments[0] === 'qweather daily forecast skipped').length, 1);
+  assert.equal(bundle.insights?.coverage.dailyCount, 1);
+  assert.equal(bundle.days[0]?.date, '2026-12-25');
+  assert.equal(bundle.days[0]?.min, 0);
+  assert.equal(bundle.days[0]?.uvIndexMax, undefined);
+  assert.notEqual(bundle.sun.sunrise, '08:15');
+});
+
 test('和风短时标题走 describeMinutely，不沿用上游「未来两小时无降水」', async () => {
   clearPublicApiCache();
   const original = globalThis.fetch;

@@ -94,6 +94,45 @@ test('彩云预警按四位 code 映射，发布时间从 Unix 秒转换且不�
   assert.equal(alerts[0]?.expiresAt, null);
 });
 
+test('彩云 14 日请求按实际覆盖返回，缺失的温度和分列日期不挪用后一天', async (t) => {
+  const first = { date: '2026-12-22T00:00+08:00', min: 0, max: 10, avg: 5 };
+  const last = { ...first, date: '2027-01-04T00:00+08:00', min: 6, probability: 50, avg: 0.5 };
+  const requests: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    requests.push(new URL(input).searchParams.get('dailysteps')!);
+    return Response.json({
+      status: 'ok', server_time: 1797897600, timezone: 'Asia/Shanghai',
+      result: {
+        realtime,
+        hourly: { temperature: [] },
+        daily: {
+          temperature: [first, { ...first, date: '2026-12-23', min: null }, last],
+          skycon: [{ date: last.date, value: 'LIGHT_RAIN' }],
+          precipitation: [last],
+          astro: [{ date: last.date, sunrise: { time: '08:15' }, sunset: { time: '16:55' } }],
+        },
+      },
+    });
+  });
+  const env = {
+    DAY24_CACHE: { get: async () => null, put: async () => {} }, QWEATHER_API_HOST: '',
+    QWEATHER_PROJECT_ID: '', QWEATHER_KEY_ID: '', QWEATHER_PRIVATE_KEY_PEM: '', CAIYUN_APP_KEY: 'test-key',
+  };
+  const query = { lat: 39.98, lon: 116.32, tz: 'Asia/Shanghai', hours: 48, days: 14, units: 'metric', aqiScale: 'cn', lang: 'zh' } as const;
+  const bundle = await buildCaiyunBundle(env, query, '北京');
+  assert.deepEqual(requests, ['14']);
+  assert.equal(bundle.insights?.coverage.dailyCount, 2);
+  assert.deepEqual(bundle.days.map((day) => day.date), ['2026-12-22', '2027-01-04']);
+  assert.equal(bundle.days[0]?.min, 0);
+  assert.equal(bundle.days[0]?.condition, 'unknown');
+  assert.equal(bundle.days[0]?.pop, undefined);
+  assert.equal(bundle.days[0]?.windSpeed, undefined);
+  assert.notEqual(bundle.sun.sunrise, '08:15');
+  assert.equal(bundle.days[1]?.pop, 0.5);
+  assert.equal(bundle.days[1]?.condition, 'drizzle');
+  assert.equal(bundle.days[1]?.sunrise, '08:15');
+});
+
 test('彩云完整聚合通过契约，保留套餐实际返回的覆盖范围', async () => {
   const hour = { datetime: '2026-12-22T08:00+08:00', value: 20 };
   const day = { date: '2026-12-22T00:00+08:00', min: 10, max: 20, avg: 15, probability: 50 };

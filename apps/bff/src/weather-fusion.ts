@@ -1,5 +1,5 @@
 import { compassZh } from '@day24/core';
-import { ScreenBundle, type DayPoint, type HourPoint, type ScreenBundle as Bundle, type ScreenQuery, type Units, type WeatherCode, type WeatherInsights } from '@day24/contract';
+import { MAX_FORECAST_DAYS, ScreenBundle, type DayPoint, type HourPoint, type ScreenBundle as Bundle, type ScreenQuery, type Units, type WeatherCode, type WeatherInsights } from '@day24/contract';
 import { buildCaiyunBundle } from './caiyun-bundle.js';
 import { buildMetNorwayBundle, fetchMetNorway } from './met-norway.js';
 import { buildNwsBundle, fetchNws, nwsLocalObservation } from './nws.js';
@@ -223,31 +223,40 @@ function fuseHours(primary: SourcedBundle, supplements: SourcedBundle[]): HourPo
   });
 }
 
-function fuseDays(primary: SourcedBundle, supplements: SourcedBundle[]): DayPoint[] {
+function fuseDays(primary: SourcedBundle, supplements: SourcedBundle[], observedDay: string, requestedDays?: number): DayPoint[] {
   const units = primary.bundle.units;
   const { lat, lon } = primary.bundle.place;
-  const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: primary.bundle.place.tz });
-  const available = supplements.map((source) => ({ ...source, days: new Map(source.bundle.days.map((day) => [day.date, day])) }));
-  const observedDay = dayFormat.format(new Date(primary.bundle.current.observedAt));
-  const days = primary.bundle.days.map((day) => {
-    const lead = Math.max(0, Math.round((Date.parse(`${day.date}T00:00:00Z`) - Date.parse(`${observedDay}T00:00:00Z`)) / 86_400_000)) * 24 + 12;
-    const rows = [{ id: primary.id, value: day }, ...available.flatMap((source) => {
-      const match = source.days.get(day.date);
-      return match ? [{ id: source.id, value: match }] : [];
-    })];
+  // 日期已经是地点本地日。用日历序号计算间隔，避免跨夏令时把一天算成 23 或 25 小时。
+  const start = Date.parse(observedDay);
+  const byDate = new Map<string, Row<DayPoint>[]>();
+  for (const source of [primary, ...supplements]) {
+    for (const day of source.bundle.days) {
+      const date = Date.parse(day.date);
+      if (!Number.isFinite(date) || new Date(date).toISOString().slice(0, 10) !== day.date) continue;
+      if (!Number.isFinite(day.min) || !Number.isFinite(day.max) || day.min > day.max) continue;
+      if (requestedDays !== undefined && (date < start || date >= start + requestedDays * 86_400_000)) continue;
+      const rows = byDate.get(day.date) ?? [];
+      if (rows.some((row) => row.id === source.id)) continue;
+      rows.push({ id: source.id, value: day });
+      byDate.set(day.date, rows);
+    }
+  }
+
+  return [...byDate.keys()].sort().slice(0, MAX_FORECAST_DAYS).map((date) => {
+    const rows = byDate.get(date)!;
+    const base = rows[0]!.value;
+    const sky = base.condition === 'unknown' ? rows.find((row) => row.value.condition !== 'unknown')?.value : undefined;
+    const day = sky ? { ...base, condition: sky.condition, text: sky.text } : base;
+    const lead = Math.max(0, (Date.parse(date) - start) / 86_400_000) * 24 + 12;
     const vote = (read: (point: DayPoint) => number | undefined, tolerance: number, kind: ToleranceKind = 'other', excluded?: ReadonlySet<SourceId>) => estimate(rows, read, tolerance, units, lat, lon, kind, excluded, lead);
     const min = vote((point) => point.min, 3, 'temperature');
     const max = vote((point) => point.max, 3, 'temperature');
     const pop = vote((point) => reconcileDayForecast(point).pop, 0.35, 'other', new Set<SourceId>(['met-norway']));
     const precipitation = vote((point) => point.precipMm, 2, 'precipitation');
     const windSpeed = vote((point) => point.windSpeed, 12, 'speed');
-    const openMeteo = available.find((source) => source.id === 'open-meteo');
-    const dailyIndex = openMeteo?.openMeteo?.forecast.daily.time.findIndex((time) => dayFormat.format(new Date(time * 1000)) === day.date);
-    const gustMissing = dailyIndex !== undefined && dailyIndex >= 0 && openMeteo?.openMeteo?.forecast.daily.wind_gusts_10m_max[dailyIndex] == null;
-    const windGust = vote((point) => point.windGust, 15, 'speed', gustMissing ? new Set<SourceId>(['open-meteo']) : undefined);
-    const uvIndexMax = openMeteo?.days.get(day.date)?.uvIndexMax
-      ?? (primary.id === 'caiyun' ? undefined : day.uvIndexMax)
-      ?? supplements.find((source) => source.id !== 'caiyun')?.bundle.days.find((item) => item.date === day.date)?.uvIndexMax;
+    const windGust = vote((point) => point.windGust, 15, 'speed');
+    const uvIndexMax = rows.find((row) => row.id === 'open-meteo')?.value.uvIndexMax
+      ?? rows.find((row) => row.id !== 'caiyun' && row.value.uvIndexMax !== undefined)?.value.uvIndexMax;
     const fused = reconcileDayForecast(
       day,
       rows.map((row) => ({ id: row.id, weight: leadWeight(row.id, lat, lon, lead), value: row.value })),
@@ -265,16 +274,6 @@ function fuseDays(primary: SourcedBundle, supplements: SourcedBundle[]): DayPoin
       ...(plausibleUv(uvIndexMax, primary.bundle.place.lat, new Date(`${day.date}T04:00:00Z`)) === undefined ? {} : { uvIndexMax: plausibleUv(uvIndexMax, primary.bundle.place.lat, new Date(`${day.date}T04:00:00Z`)) }),
     };
   });
-  const dates = new Set(days.map((day) => day.date));
-  for (const source of supplements) {
-    for (const day of source.bundle.days) {
-      if (!dates.has(day.date)) {
-        days.push(reconcileDayForecast(day));
-        dates.add(day.date);
-      }
-    }
-  }
-  return days.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 10);
 }
 
 function minutelyRank(source: SourcedBundle): number {
@@ -332,7 +331,7 @@ function withReducedPressures(primary: SourcedBundle, supplements: SourcedBundle
   return { primary: mapSource(primary), supplements: supplements.map(mapSource) };
 }
 
-export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBundle[], metar?: MetarObs | null, now = Date.now()): Bundle {
+export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBundle[], metar?: MetarObs | null, now = Date.now(), requestedDays?: number): Bundle {
   const reduced = withReducedPressures(primary, supplements);
   primary = reduced.primary;
   supplements = reduced.supplements;
@@ -345,7 +344,7 @@ export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBu
   const minutely = reconcileMinutelyWithCurrent(rawMinutely, current.current, primary.bundle.units);
   const hours = fuseHours(primary, supplements);
   const todayHours = civilDayHours(primary, supplements, hours, observedDay, dayFormat);
-  const days = reconcileDayBounds(fuseDays(primary, supplements), todayHours, current.current, primary.bundle.place.tz);
+  const days = reconcileDayBounds(fuseDays(primary, supplements, observedDay, requestedDays), todayHours, current.current, primary.bundle.place.tz);
   const alerts = [...new Map(sources.flatMap((source) => source.bundle.alerts).map((alert) => [alert.id, alert])).values()];
   const openMeteo = supplements.find((source) => source.id === 'open-meteo') ?? (primary.id === 'open-meteo' ? primary : undefined);
   const airCarrier = sources.find((source) => source.id === 'caiyun' && source.bundle.air)
@@ -370,7 +369,9 @@ export function fuseBundleSources(primary: SourcedBundle, supplements: SourcedBu
       ...primary.bundle.insights,
       ...(minutely ? { minutely } : {}),
       lifeIndices,
-      airTrend: airCarrier?.bundle.insights?.airTrend?.length ? airCarrier.bundle.insights.airTrend : openMeteo?.bundle.insights?.airTrend ?? [],
+      // 趋势沿用实况的 AQI 标尺，不能在国标读数下拼接美标曲线。
+      airTrend: airCarrier?.bundle.insights?.airTrend?.length ? airCarrier.bundle.insights.airTrend
+        : air && air.scale === openMeteo?.bundle.air?.scale ? openMeteo.bundle.insights?.airTrend ?? [] : [],
       coverage: {
         ...(primary.bundle.insights?.coverage ?? { minutelyAvailable: false, alertsAvailable: false }),
         minutelyAvailable: Boolean(minutely),
@@ -425,9 +426,9 @@ export async function buildFusedBundle(env: Env, query: ScreenQuery, name: strin
     const rank = primaryRank(left.id, query.lat, query.lon) - primaryRank(right.id, query.lat, query.lon);
     return rank || ids.indexOf(left.id) - ids.indexOf(right.id);
   })[0]!;
-  const fused = fuseBundleSources(primary, available.filter((source) => source !== primary), metar);
-  fused.days = fused.days.slice(0, Math.max(query.days, primary.bundle.days.length));
-  fused.insights!.coverage.dailyCount = fused.days.length;
+  // 保留短请求原有的主源最小返回范围，长请求最多取契约允许的本地日数。
+  const requestedDays = Math.min(MAX_FORECAST_DAYS, Math.max(query.days, primary.bundle.days.length));
+  const fused = fuseBundleSources(primary, available.filter((source) => source !== primary), metar, Date.now(), requestedDays);
   const active = new Set(available.map((source) => source.id));
   const minutelySource = fused.insights?.minutely?.source;
   const sources: NonNullable<WeatherInsights['sources']> = ids.map((id, index) => {

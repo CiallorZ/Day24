@@ -19,7 +19,7 @@ async function refreshConsentedLocation(stillActive: () => boolean, maxAgeMs?: n
     }
     const next = maxAgeMs === undefined ? await locateCurrentPlace(false) : await locateCurrentPlace(false, maxAgeMs);
     const current = useSettings.getState().place;
-    if (samePlace(current, next) && current.lat === next.lat && current.lon === next.lon) return;
+    if (samePlace(current, next) && current.lat === next.lat && current.lon === next.lon && next.nearbyLabel === useSettings.getState().nearbyLabel) return;
     if (!stillActive() || !useSettings.getState().locationOptIn) return;
     useSettings.getState().setLocatedPlace(next);
   } catch {

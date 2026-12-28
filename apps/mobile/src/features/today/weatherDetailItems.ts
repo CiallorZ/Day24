@@ -48,14 +48,14 @@ export function lifeTiles(data: ScreenBundle) {
   const wet = imminentRain(data) || (current.precip.mmPerHour ?? 0) > 0 || ['rain', 'heavyRain', 'drizzle', 'snow', 'heavySnow', 'sleet', 'thunder'].includes(current.condition) || next.some(h => (h.pop ?? 0) >= 0.4 || (h.precipMm ?? 0) >= 0.2);
   const dry = !wet && next.length === 6 && next.every(h => h.pop !== undefined && h.pop < 0.2);
   const uv = current.uvIndex;
-  const indoor = wet || wind >= 39 || temp >= 32 || temp < 0 || (data.air?.aqi ?? 0) > 100;
+  const indoor = wet || wind >= 39 || temp >= 32 || temp < 8 || (data.air?.aqi ?? 0) > 100;
   return [
-    ['shirt', '穿衣', /严寒|极冷|寒冷/.test(dress) || temp < 8 ? '宜穿厚外套' : temp < 19 ? '带件薄外套' : '穿轻便衣物'],
-    ['uv', '防晒', uv === undefined ? '指数暂缺' : uv >= 3 ? '注意防晒' : '紫外线弱'],
+    ['shirt', '穿衣', /严寒|极冷|寒冷/.test(dress) || temp < 8 ? '适宜厚外套' : temp < 19 ? '带件薄外套' : '穿轻便衣物'],
+    ['uv', '防晒', uv === undefined ? '指数暂缺' : uv >= 3 ? '注意防晒' : uv === 0 ? '无需防晒' : '紫外线弱'],
     ['activity', '运动', indoor ? '宜室内运动' : '可适量活动'],
     ['car', '洗车', wet || /不宜|不适宜/.test(wash) ? '暂缓洗车' : /适宜/.test(wash) ? '适宜洗车' : '留意雨情'],
-    ['umbrella', '雨具', wet ? '记得带伞' : dry ? '可不带伞' : '关注降雨'],
-    ['thermometer', '感冒', /不易|少发/.test(cold) ? '不易感冒' : /易发/.test(cold) ? '较易感冒' : '注意温差'],
+    ['umbrella', '雨具', wet ? '记得带伞' : dry ? '不用带伞' : '关注降雨'],
+    ['thermometer', '感冒', /不易|少发/.test(cold) ? '不易感冒' : /易发|易感冒/.test(cold) ? '易感冒' : '注意温差'],
     ['wind', '出行', wind >= 39 ? '注意强风' : wet ? '小心路滑' : '留意路况'],
     ['hanger', '晾晒', wet || wind >= 39 ? '宜室内晾晒' : dry ? '可户外晾晒' : '留意雨情'],
     ['humidity', '舒适度', current.humidity === undefined ? '湿度暂缺' : current.humidity < 0.3 ? '室内加湿' : current.humidity > 0.8 ? '注意防潮' : '湿度适中'],
@@ -80,4 +80,14 @@ export function travelOutlook(data: ScreenBundle, now: Date) {
     : hours.length === 3 && hours.every(h => h.pop !== undefined && h.pop < 0.2) ? '未来三小时降水可能性小'
     : '出门前留意天气变化';
   return { hours, title };
+}
+
+/** 只有连续的逐小时序列才能使用等间距横轴。不把实测之后整段零值画成空气突然转好。 */
+export function airTrendForChart(data: ScreenBundle) {
+  const trend = data.insights?.airTrend ?? [];
+  if (trend.length < 2 || !data.air) return [];
+  if (trend.some((p, i) => !Number.isFinite(p.aqi) || p.aqi < 0 ||
+    (i > 0 && Date.parse(p.at) - Date.parse(trend[i - 1]!.at) !== 3600_000))) return [];
+  if (data.air.aqi > 0 && trend.slice(1).every(p => p.aqi === 0)) return [];
+  return trend;
 }
