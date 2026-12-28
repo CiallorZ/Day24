@@ -1,15 +1,17 @@
-import { memo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { memo, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import type { ScreenBundle } from '@day24/contract';
 import { layout } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { Icon } from '@/design/icons';
 import { Panel, PanelHead, T } from '@/components/primitives';
+import { Sheet } from '@/components/chrome';
 import { Curve } from '@/components/charts';
 import { aqiScaleCaption, formatDateTime } from '@/lib/format';
 import { quietAirSuggestion } from '@/lib/insights';
 import { lifeTileCopy } from '@/lib/lifeAdvice';
+import { useNow } from '@/lib/now';
 import type { AqiScale } from '@day24/contract';
 import { airTrendForChart, lifeTiles, weatherFactDetails, type WeatherDetailKind } from './weatherDetailItems';
 
@@ -49,23 +51,7 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
     </Panel>;
   }
 
-  if (kind === 'life') {
-    return <Panel>
-      <PanelHead title="生活建议" />
-      <View style={styles.lifeGrid}>
-        {lifeTiles(data).map(([icon, label, advice]) => {
-          const { text, accessibilityLabel } = lifeTileCopy(label, advice);
-          return (
-            <View key={label} accessible accessibilityRole="text" accessibilityLabel={accessibilityLabel}
-              style={styles.lifeTile}>
-              <Icon name={icon} size={40} strokeWidth={1.6} color={c.tint} />
-              <T role="callout" style={styles.lifeText}>{text}</T>
-            </View>
-          );
-        })}
-      </View>
-    </Panel>;
-  }
+  if (kind === 'life') return <LifeGrid data={data} />;
 
   const facts = weatherFactDetails(data);
   return <Panel>
@@ -79,8 +65,44 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
   </Panel>;
 });
 
+function LifeGrid({ data }: { data: ScreenBundle }) {
+  const { c } = useTheme();
+  const now = useNow();
+  const tiles = useMemo(() => lifeTiles(data, now), [data, now]);
+  // 关闭动画结束前保留当前内容，天气更新时仍按选中的格子重新取值。
+  const [selection, setSelection] = useState({ index: 0, visible: false });
+  const [, title, advice, detail] = tiles[selection.index]!;
+  const close = () => setSelection({ ...selection, visible: false });
+  return <>
+    <Panel>
+      <PanelHead title="生活建议" />
+      <View style={styles.lifeGrid}>
+        {tiles.map(([icon, label, summary], index) => {
+          const { text, accessibilityLabel } = lifeTileCopy(label, summary);
+          return (
+            <Pressable key={label} accessibilityRole="button" accessibilityLabel={accessibilityLabel}
+              accessibilityHint="查看天气依据和具体建议" onPress={() => setSelection({ index, visible: true })}
+              style={({ pressed }) => [styles.lifeTile, pressed && styles.pressed]}>
+              <Icon name={icon} size={40} strokeWidth={1.6} color={c.tint} />
+              <T role="callout" style={styles.lifeText}>{text}</T>
+            </Pressable>
+          );
+        })}
+      </View>
+    </Panel>
+    <Sheet visible={selection.visible} onClose={close} title={title} summary={lifeTileCopy(title, advice).text}>
+      <View style={styles.lifeDetail}>
+        <T role="note">{detail.reason}</T>
+        <T role="statement">{detail.action}</T>
+      </View>
+    </Sheet>
+  </>;
+}
+
 const styles = StyleSheet.create({
   lifeGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: layout.panelPadX, paddingVertical: 4 },
   lifeTile: { width: '33.333%', alignItems: 'center', gap: 6, paddingHorizontal: 2 },
   lifeText: { textAlign: 'center' },
+  pressed: { opacity: 0.65 },
+  lifeDetail: { gap: layout.panelGapTight, paddingHorizontal: layout.panelPadX },
 });

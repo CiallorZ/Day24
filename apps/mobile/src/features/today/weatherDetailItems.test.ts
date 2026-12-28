@@ -1,7 +1,6 @@
-import { imminentRain, lifeTiles, travelOutlook, weatherDetailItems } from './weatherDetailItems';
 /// <reference types="jest" />
 import type { ScreenBundle } from '@day24/contract';
-import { weatherFactDetails } from './weatherDetailItems';
+import { imminentRain, lifeTiles, travelOutlook, weatherDetailItems, weatherFactDetails } from './weatherDetailItems';
 
 function bundle(units: 'metric' | 'imperial', dewPoint: number | undefined, mmPerHour = 0): ScreenBundle {
   return {
@@ -64,6 +63,78 @@ test('生活九格不把缺测当成晴天，临近降水优先提示带伞', ()
   const rain = { ...data, insights: { lifeIndices: [], minutely: { precipitation: [0, 0.2] } } } as unknown as ScreenBundle;
   expect(imminentRain(rain)).toBe(true);
   expect(lifeTiles(rain)[4][2]).toBe('记得带伞');
+  expect(lifeTiles(rain)[4][3].reason).toContain('短时预报');
+});
+
+const now = new Date('2026-12-24T16:30:00Z');
+function lifeSample(): ScreenBundle {
+  return {
+    ...bundle('metric', -2),
+    place: { tz: 'Asia/Shanghai' },
+    updatedAt: now.toISOString(),
+    alerts: [],
+    days: [{ date: '2026-12-24', min: 1, max: 10 }, { date: '2026-12-25', min: 5, max: 15, uvIndexMax: 8 }],
+    hours: Array.from({ length: 8 }, (_, i) => ({
+      at: new Date(Date.UTC(2026, 11, 24, 16 + i)).toISOString(),
+      condition: 'cloudy', pop: i === 0 || i === 7 ? 1 : 0.1,
+    })),
+    insights: {
+      lifeIndices: [{ key: 'carWashing', description: '较适宜' }, { key: 'coldRisk', description: '不易发' }],
+      coverage: { minutelyAvailable: true },
+    },
+  } as unknown as ScreenBundle;
+}
+
+test('各格给出当天依据和不同的行动，按地点日期取温度范围，缺失的紫外线不按零处理', () => {
+  const data = lifeSample();
+  const tiles = lifeTiles(data, now);
+  expect(new Set(tiles.map(tile => tile[3].action)).size).toBe(9);
+  for (const [, , summary, { reason, action }] of tiles) {
+    expect(reason).not.toMatch(/^$|undefined|NaN/);
+    expect(action).not.toBe(summary);
+  }
+  expect(tiles[0][3].reason).toContain('体感 7°');
+  expect(tiles[1][3].reason).toContain('暂缺');
+  expect(tiles[1][3].reason).toContain('今日最高 8');
+  expect(tiles[3][3].reason).toContain('较适宜');
+  expect(tiles[5][3].reason).toContain('不易发');
+  expect(tiles[5][3].reason).toContain('5° 至 15°');
+  expect(tiles[8][3].reason).toContain('44%');
+  data.updatedAt = '2026-12-24T15:59:00Z';
+  expect(lifeTiles(data, now)[5][3].reason).not.toContain('不易发');
+});
+
+test('只采纳未来六小时和未过期的短时预报，降水覆盖洗车指数，缺小时不承诺无雨', () => {
+  const data = lifeSample();
+  data.updatedAt = new Date(+now - 15 * 60000).toISOString();
+  data.insights!.minutely = { precipitation: [1, 0, 0], probability: [], accumulation: [], stepMinutes: 15 };
+  expect(lifeTiles(data, now)[4][2]).toBe('不用带伞');
+  data.insights!.minutely.precipitation[2] = 1;
+  expect(lifeTiles(data, now)[4][3].reason).toContain('15 分钟后');
+  data.insights!.minutely = undefined;
+  data.hours.splice(2, 1);
+  expect(lifeTiles(data, now)[4][2]).toBe('关注降雨');
+  data.hours[1]!.pop = 0.75;
+  const tiles = lifeTiles(data, now);
+  expect(tiles[3][2]).toBe('暂缓洗车');
+  for (const i of [2, 3, 4, 6, 7]) expect(tiles[i]![3].reason).toContain('75%');
+});
+
+test('英制依据保留体感、风速与降水单位，运动优先解释空气质量', () => {
+  const data = lifeSample();
+  data.units = 'imperial';
+  data.current.feelsLike = 74;
+  data.current.wind.speed = 26;
+  data.current.uvIndex = 7;
+  data.current.precip.mmPerHour = 3.4;
+  data.air = { aqi: 125 } as ScreenBundle['air'];
+  const tiles = lifeTiles(data, now);
+  expect(tiles[0][3].reason).toContain('74°F');
+  expect(tiles[1][3].reason).toContain('指数 7');
+  expect(tiles[2][3].reason).toContain('125');
+  expect(tiles[4][3].reason).toContain('0.13 in/h');
+  expect(tiles[6][3].reason).toContain('26 mph');
+  expect(tiles[7][3].reason).toContain('26 mph');
 });
 
 test('出行窗口按预报时间过滤，过去的降雨不影响当前建议，缺值不报晴', () => {
