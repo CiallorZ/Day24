@@ -1,7 +1,7 @@
 /// <reference types="jest" />
 import { WeatherCode } from '@day24/contract';
 import {
-  cloudFrontPose, lightningOpacity, precipitationPaths, precipitationPose, rainSlope, SCENE_WIDTH, starOpacity,
+  cloudFrontPose, skyDrift, scatteredLight, lightningOpacity, precipitationPaths, precipitationPose, rainSlope, SCENE_WIDTH, starOpacity,
   sunlightPose, TILE_HEIGHT, weatherGlow, weatherParticleDensity, weatherScene,
 } from './weatherMotion';
 
@@ -91,4 +91,24 @@ test('雷光只在局部时段亮起，点击和自动雷光叠加时也不超�
   expect(lightningOpacity(0.62, 0)).toBeGreaterThan(lightningOpacity(0, 0));
   expect(lightningOpacity(0, 1)).toBeGreaterThan(lightningOpacity(0, 0));
   expect(lightningOpacity(0.62, 1)).toBeLessThanOrEqual(1);
+});
+
+test('云层位移与散射光闭环，轻点能增强光感且不超出透明度范围', () => {
+  for (const pulse of [0, 0.5, 1]) {
+    const start = skyDrift(0, pulse, 12);
+    const end = skyDrift(1, pulse, 12);
+    expect(start.x).toBeCloseTo(end.x, 7);
+    expect(start.y).toBeCloseTo(end.y, 7);
+    expect(start.scale).toBeCloseTo(end.scale, 7);
+    expect(scatteredLight(0, pulse).opacity).toBeCloseTo(scatteredLight(1, pulse).opacity, 7);
+    for (let i = 0; i <= 60; i++) {
+      const sky = skyDrift(i / 60, pulse, 12);
+      const light = scatteredLight(i / 60, pulse);
+      expect(sky.scale).toBeGreaterThan(0.97);
+      expect(sky.scale).toBeLessThan(1.07);
+      expect(light.opacity).toBeGreaterThan(0);
+      expect(light.opacity).toBeLessThanOrEqual(1);
+    }
+  }
+  expect(scatteredLight(0.25, 1).opacity).toBeGreaterThan(scatteredLight(0.25, 0).opacity);
 });

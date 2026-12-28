@@ -11,7 +11,7 @@ import { motion } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { useMotionPreference } from '@/lib/useMotionPreference';
 import {
-  cloudFrontPose, FALL_MARGIN, lightningOpacity, precipitationPaths, precipitationPose, rainSlope,
+  cloudFrontPose, skyDrift, scatteredLight, FALL_MARGIN, lightningOpacity, precipitationPaths, precipitationPose, rainSlope,
   SCENE_HEIGHT, SCENE_WIDTH, starOpacity, sunlightPose, TILE_HEIGHT, weatherScene, type WeatherScene,
 } from '@/lib/weatherMotion';
 import { LightBreak, SkyLight, Valley, WeatherAir } from './WeatherLandscape';
@@ -72,7 +72,7 @@ const Fall = memo(function Fall({ scene, near, scale, running, pulse }: FallProp
     <Animated.View style={[{ position: 'absolute', top: -FALL_MARGIN * scale }, style]}>
       <Svg width={SCENE_WIDTH * scale} height={height * scale} viewBox={`0 -${FALL_MARGIN} ${SCENE_WIDTH} ${height}`}>
         {rain ? <Path d={rain} fill="none" stroke={isDark ? c.ink : c.ink2} strokeLinecap="round" strokeWidth={near ? 1.65 : 1} /> : null}
-        {snow ? <Path d={snow} fill={c.markerRing} stroke={isDark || isNight ? c.ink2 : c.ridge} strokeWidth={0.9} /> : null}
+        {snow ? <Path d={snow} fill={c.markerRing} stroke={isDark || isNight ? c.ink2 : c.alertBlue} strokeWidth={near ? 1.3 : 0.85} /> : null}
       </Svg>
     </Animated.View>
   );
@@ -82,9 +82,12 @@ function LocalLight({ scene, width, height, phase, pulse }: {
   scene: WeatherScene; width: number; height: number; phase: SharedValue<number>; pulse: SharedValue<number>;
 }) {
   const thunder = scene.condition === 'thunder';
-  const style = useAnimatedStyle(() => ({
-    opacity: thunder ? lightningOpacity(phase.value, pulse.value) : pulse.value,
-  }));
+  const scale = width / SCENE_WIDTH;
+  const style = useAnimatedStyle(() => {
+    if (thunder) return { opacity: lightningOpacity(phase.value, pulse.value) };
+    const light = scatteredLight(phase.value, pulse.value);
+    return { opacity: light.opacity, transform: [{ translateX: light.x * scale }] };
+  });
   return (
     <Animated.View style={[StyleSheet.absoluteFill, style]}>
       <LightBreak scene={scene} width={width} height={height} />
@@ -130,17 +133,19 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
   const wind = scene.sky === 'wind' || scene.sky === 'dust';
   const drift = wind ? 22 : scene.veil ? 18 : 12;
   const nightSky = scene.open && scene.isNight;
+  const frontSnow = scene.precipitation === 'snow' || scene.precipitation === 'sleet';
   const lightStyle = useAnimatedStyle(() => {
     const light = sunlightPose(phase.value, pulse.value);
     return { opacity: light.opacity, transform: [{ scale: light.scale }] };
   });
   const airStyle = useAnimatedStyle(() => {
-    const wave = Math.sin(phase.value * Math.PI * 2);
+    const pose = skyDrift(phase.value, pulse.value, drift);
     return {
       opacity: (nightSky ? starOpacity(phase.value, true) : 1) - pulse.value * 0.24,
       transform: [
-        { translateX: (wave * drift - pulse.value * 18) * scale },
-        { translateY: -pulse.value * 9 * scale },
+        { translateX: pose.x * scale },
+        { translateY: pose.y * scale },
+        { scale: pose.scale },
       ],
     };
   });
@@ -173,19 +178,24 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
         {scene.wet ? (
           <View style={[styles.rain, { top: 80 * scale, height: TILE_HEIGHT * scale }]}>
             <Fall scene={scene} near={false} scale={scale} running={running} pulse={pulse} />
-            <Fall scene={scene} near scale={scale} running={running} pulse={pulse} />
+            {!frontSnow && <Fall scene={scene} near scale={scale} running={running} pulse={pulse} />}
           </View>
         ) : null}
         <Animated.View style={[StyleSheet.absoluteFill, airStyle]}>
           <WeatherAir {...layer} front={false} />
         </Animated.View>
-        {condition === 'thunder' || scene.open ? <LocalLight {...layer} phase={phase} pulse={pulse} /> : null}
+        {scene.open || scene.sky === 'cloud' || scene.sky === 'storm' || scene.veil ? <LocalLight {...layer} phase={phase} pulse={pulse} /> : null}
         <View style={StyleSheet.absoluteFill}>
           <Valley {...layer} />
         </View>
         <Animated.View style={[StyleSheet.absoluteFill, frontStyle]}>
           <WeatherAir {...layer} front />
         </Animated.View>
+        {frontSnow && (
+          <View style={[styles.rain, { top: 102 * scale, height: TILE_HEIGHT * scale }]}>
+            <Fall scene={scene} near scale={scale} running={running} pulse={pulse} />
+          </View>
+        )}
       </View>
     </Pressable>
   );

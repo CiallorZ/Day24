@@ -81,7 +81,7 @@ export function precipitationPaths(condition: WeatherCode, near: boolean) {
       const x = inset + p.x * (SCENE_WIDTH - inset * 2) + slope * (TILE_HEIGHT / 2 - y);
       const start = `M${x.toFixed(1)} ${y.toFixed(1)}`;
       if (flake) {
-        const radius = (condition === 'heavySnow' ? 3.3 : 2.6) * p.size * (near ? 1 : 0.58);
+        const radius = (condition === 'heavySnow' ? 3.3 : 2.6) * p.size * (near ? 1.3 : 0.72);
         const r = radius.toFixed(1);
         const d = (2 * Number(r)).toFixed(1);
         snow += `${start}a${r} ${r} 0 1 0 ${d} 0a${r} ${r} 0 1 0 -${d} 0Z`;
@@ -137,4 +137,22 @@ export function lightningOpacity(phase: number, pulse: number) {
   'worklet';
   const flash = Math.max(0, 1 - Math.abs(phase - 0.62) / 0.035);
   return 0.16 + Math.max(pulse * 0.78, flash * flash * 0.68);
+}
+
+// 风推动远处云层，近处雾气逆向错开。二次谐波使回转处仍有轻微升降。
+export function skyDrift(phase: number, pulse: number, distance: number) {
+  'worklet';
+  const a = phase * Math.PI * 2;
+  return {
+    x: distance * Math.sin(a) - pulse * 16,
+    y: 3.2 * Math.sin(a * 2 + 0.62) - pulse * 7,
+    scale: 1 + 0.018 * Math.cos(a) + pulse * 0.045,
+  };
+}
+
+export function scatteredLight(phase: number, pulse: number) {
+  'worklet';
+  const a = phase * Math.PI * 2;
+  const idle = 0.09 + 0.15 * (0.5 + Math.sin(a) * 0.5);
+  return { opacity: idle + pulse * (1 - idle), x: 8 * Math.sin(a) + pulse * 18 };
 }
