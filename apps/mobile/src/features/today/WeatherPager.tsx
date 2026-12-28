@@ -1,6 +1,7 @@
-import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useIsFocused, useRouter } from 'expo-router';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import type { rainWindow } from './homeForecast';
 import type { ScreenBundle } from '@day24/contract';
@@ -8,14 +9,14 @@ import { Panel, Segmented, T } from '@/components/primitives';
 import { Curve } from '@/components/charts';
 import { Icon, weatherIcon } from '@/design/icons';
 import { useTheme } from '@/design/theme';
-import { layout } from '@/design/tokens';
+import { layout, motion } from '@/design/tokens';
 import { formatClock, formatPercent } from '@/lib/format';
 import { useMotionPreference } from '@/lib/useMotionPreference';
 import type { SmartInsight } from '@/lib/insights';
 import { travelOutlook } from './weatherDetailItems';
 
 const pages = [
-  { key: 'rain', label: '短时降水' },
+  { key: 'rain', label: '降水预报' },
   { key: 'travel', label: '出行建议' },
   { key: 'temperature', label: '今日气温' },
 ] as const;
@@ -23,41 +24,54 @@ type Page = (typeof pages)[number]['key'];
 
 type RainOutlook = ReturnType<typeof rainWindow>;
 
-/** 以定位点为圆心。圆环仅作背景，降水量只在下方时间轴绘制。 */
-function Radar({ wet }: { wet: boolean }) {
+// 圆环是进入雷达地图的动效提示，不在首页模拟雷达回波。
+function Radar({ selected }: { selected: boolean }) {
   const { c } = useTheme();
-  const color = wet ? c.tint : c.alertBlue;
-  return <View pointerEvents="none" accessible={false} style={{ position: 'absolute', right: 0, top: 0 }}>
-    <Svg width={125} height={125} viewBox="0 0 160 160">
-      {[20, 38, 56, 74].map(r => <Circle key={r} cx={80} cy={80} r={r}
-        stroke={color} strokeOpacity={0.22} strokeWidth={1} fill={color} fillOpacity={0.035} />)}
-      <Line x1={6} y1={80} x2={154} y2={80} stroke={color} strokeOpacity={0.17} />
-      <Line x1={80} y1={6} x2={80} y2={154} stroke={color} strokeOpacity={0.17} />
-      <Path d="M80 80 L80 6 A74 74 0 0 1 144 43 Z" fill={color} fillOpacity={0.13} />
-      <Circle cx={80} cy={80} r={10} fill={color} fillOpacity={0.2} />
-      <Circle cx={80} cy={80} r={5} fill={color} stroke={c.canvas} strokeWidth={2} />
+  const reduced = useMotionPreference();
+  const focused = useIsFocused();
+  const angle = useSharedValue(0);
+  useEffect(() => {
+    if (!selected || !focused || reduced) return;
+    angle.value = 0;
+    angle.value = withTiming(360, { duration: 2000, easing: Easing.out(Easing.quad) });
+    return () => cancelAnimation(angle);
+  }, [angle, focused, reduced, selected]);
+  const rotation = useAnimatedStyle(() => ({ transform: [{ rotate: angle.value + 'deg' }] }));
+  return <View pointerEvents="none" accessible={false} style={{ width: 98, height: 98 }}>
+    <Svg width={98} height={98} viewBox="0 0 100 100">
+      {[16, 31, 46].map(r => <Circle key={r} cx={50} cy={50} r={r} stroke={c.alertBlue} strokeOpacity={0.28}
+        fill={c.alertBlue} fillOpacity={0.045} />)}
+      <Line x1={4} y1={50} x2={96} y2={50} stroke={c.alertBlue} strokeOpacity={0.17} />
+      <Line x1={50} y1={4} x2={50} y2={96} stroke={c.alertBlue} strokeOpacity={0.17} />
+      <Circle cx={50} cy={50} r={5} fill={c.alertBlue} stroke={c.canvas} strokeWidth={2} />
     </Svg>
+    <Animated.View style={[{ position: 'absolute', top: 0, left: 0 }, rotation]}>
+      <Svg width={98} height={98} viewBox="0 0 100 100">
+        {[0, 15, 30, 45].map(deg => <Path key={deg} rotation={deg} origin="50, 50"
+          d="M50 50V4A46 46 0 0 1 61.91 5.57Z" fill={c.alertBlue} fillOpacity={0.05 + deg / 200} />)}
+        <Line x1={50} y1={50} x2={89.84} y2={27} stroke={c.alertBlue} strokeWidth={1.6} />
+      </Svg>
+    </Animated.View>
   </View>;
 }
 
-function Rain({ rain, width }: { rain: RainOutlook; width: number }) {
+function Rain({ rain, width, selected }: { rain: RainOutlook; width: number; selected: boolean }) {
   const { c } = useTheme();
   const router = useRouter();
-  if (!rain.rates.length) return (
-    <Pressable accessibilityRole="button" onPress={() => router.push('/hourly')} style={{ gap: 8, paddingVertical: layout.panelPadX }}>
-      <T role="statement">{rain.title}</T>
-      <T role="note" color={c.tint}>{rain.hint} ›</T>
-    </Pressable>
-  );
   const { minutes } = rain;
   const label = (n: number) => n % 60 === 0 ? n / 60 + ' 小时后' : n + ' 分钟后';
-  return <>
-    <View style={{ justifyContent: 'center', minHeight: rain.dry ? 132 : 94 }}>
-      <Radar wet={!rain.dry} />
-      <View style={{ maxWidth: '67%', gap: 6 }}>
+  return <Pressable accessibilityRole="button" accessibilityLabel={rain.title + '，查看降水雷达地图'}
+    onPress={() => router.push('/radar')} style={({ pressed }) => ({ opacity: pressed ? motion.pressOpacity : 1 })}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 112 }}>
+      <View style={{ flex: 1, gap: 6 }}>
         <T role="statement">{rain.title}</T>
-        <T role="note" color={c.ink2}>{rain.hint}</T>
+        {!!rain.rates.length && <T role="note" color={c.ink2}>{rain.hint}</T>}
+        <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
+          <T role="callout" color={c.alertBlue}>查看降水雷达</T>
+          <Icon name="chevron" size={14} color={c.alertBlue} />
+        </View>
       </View>
+      {width >= 242 && <Radar selected={selected} />}
     </View>
     {!rain.dry && rain.rates.some(value => value > 0) && minutes > 0 && <>
       <Curve values={rain.rates} width={width} height={66} nowIndex={0}
@@ -67,7 +81,7 @@ function Rain({ rain, width }: { rain: RainOutlook; width: number }) {
           <T key={text} role="axis" color={c.ink2}>{text}</T>)}
       </View>
     </>}
-  </>;
+  </Pressable>;
 }
 
 type Props = { data: ScreenBundle; now: Date; hour12: boolean; children: ReactNode; commute?: SmartInsight };
@@ -109,7 +123,7 @@ export function WeatherPager({ data, now, hour12, commute, children, rain }: Pro
           onMomentumScrollEnd={e => setIndex(Math.min(pages.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / width))))}>
           {pages.map(({ key }, i) => <View key={key} style={{ width, justifyContent: 'center', overflow: 'hidden' }}
             accessibilityElementsHidden={i !== index} importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}>
-            {key === 'temperature' ? children : key === 'rain' ? <Rain rain={rain} width={width} />
+            {key === 'temperature' ? children : key === 'rain' ? <Rain rain={rain} selected={index === i} width={width} />
               : <Travel data={data} now={now} hour12={hour12} commute={commute} />}
           </View>)}
         </ScrollView>}

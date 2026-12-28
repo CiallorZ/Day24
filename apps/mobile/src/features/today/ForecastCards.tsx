@@ -33,7 +33,7 @@ export function WarningCard({ alert, now }: { alert: Alert; now: Date }) {
             <T role="panelTitle" numberOfLines={2} style={styles.grow}>{alert.title.length > 60 && alert.type ? alert.type : alert.title || alert.type}</T>
             <Icon name="chevron" color={c.ink2} size={16} />
           </View>
-          {alert.description ? <T role="note" numberOfLines={4} color={c.ink}>{alert.description.replace(/\s+/g, ' ').trim()}</T> : null}
+          {alert.description ? <T role="note" numberOfLines={2} color={c.ink}>{alert.description.replace(/\s+/g, ' ').trim()}</T> : null}
           <T role="caption" color={c.ink2}>{alertAge(alert.issuedAt, now)}</T>
         </LinearGradient>
       </Panel>
@@ -115,7 +115,7 @@ export function HourlyCard({ data, now, hour12, dry }: Props & { hour12: boolean
       <Pressable accessibilityRole="button" accessibilityLabel="查看逐时天气" onPress={() => router.push('/hourly')}
         style={({ pressed }) => [styles.row, { minHeight: layout.controlMinTarget, marginTop: -6, opacity: pressed ? 0.65 : 1 }]}>
         <T role="panelTitle" style={styles.grow}>逐小时预报</T>
-        {dry && <T role="caption" color={c.ink2}>短时无降水</T>}
+        {dry && <T role="caption" color={c.ink2}>近期无降水</T>}
         <Icon name="chevron" size={16} color={c.ink2} />
       </Pressable>
       <View onLayout={e => setWidth(e.nativeEvent.layout.width)}>

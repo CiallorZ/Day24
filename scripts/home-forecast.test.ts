@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { windForce } from '../packages/core/src/num.js';
 import { mockProvider } from '../apps/mobile/src/data/providers/mock.js';
 import { forecastDayName } from '../apps/mobile/src/lib/format.js';
-import { alertAge, hourlyPlot, rainWindow } from '../apps/mobile/src/features/today/homeForecast.js';
+import { alertAge, forecastTop, hourlyPlot, rainNotice, rainWindow } from '../apps/mobile/src/features/today/homeForecast.js';
 import { airTrendForChart, lifeTiles } from '../apps/mobile/src/features/today/weatherDetailItems.js';
 
 const now = new Date('2026-12-28T07:24:36+08:00');
@@ -59,7 +59,7 @@ test('降水缺测、过期和当前有雨时不展示无雨结论', async () =>
   assert.equal(rainWindow(data, now).dry, false);
   data.current.precip.mmPerHour = 0;
   data.insights!.minutely!.precipitation[0] = -1;
-  assert.equal(rainWindow(data, now).title, '短时降水暂缺');
+  assert.equal(rainWindow(data, now).title, '降水预报暂缺');
 });
 
 test('整段零值和缺小时不画误导性趋势，独立零值仍保留', async () => {
@@ -88,4 +88,19 @@ test('短时降水按实际区间计时，扣除首段已过时间并覆盖最�
   assert.equal(partial.minutes, 110);
   assert.equal(partial.rates[19], 0);
   assert.equal(partial.rates[20], 1);
+});
+
+test('首页只提示有效的临近降水，过期或一小时之外的数据保留在预报区', async () => {
+  const data = await sample();
+  const rates = data.insights!.minutely!.precipitation;
+  assert.equal(rainNotice(rainWindow(data, now), data), null);
+  rates[62] = 2;
+  rates[3] = 0.01;
+  assert.equal(rainNotice(rainWindow(data, now), data), null);
+  assert.equal(rainNotice(rainWindow(data, new Date(+now + 600_000)), data), '约 52 分钟后有降水');
+  data.current.condition = 'rain';
+  assert.equal(rainNotice(rainWindow(data, now), data), '当前有降水');
+  assert.equal(rainNotice(rainWindow(data, new Date(+now + 3_700_000)), data), null);
+  assert.equal(forecastTop(840, 100), 488);
+  assert.equal(forecastTop(330, 100), 0);
 });

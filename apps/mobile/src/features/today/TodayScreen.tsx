@@ -25,7 +25,7 @@ import { formatClock } from '@/lib/format';
 import { CloudySkeleton } from './Skeleton';
 import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataState';
 import { WeatherMotion } from '@/components/WeatherMotion';
-import { deviceTimeZone } from '@/data/location';
+import { solarReading } from '@/lib/sunDetail';
 import { WeatherDetailCard } from './WeatherDetails';
 import { WeatherPager } from './WeatherPager';
 import { weatherDetailItems, type WeatherDetailKind } from './weatherDetailItems';
@@ -36,13 +36,13 @@ import { resolveTodayHigh } from '@/lib/todayHigh';
 import { activeAlerts } from '@/lib/alertCenter';
 import { DailyCard, HourlyCard, WarningCard } from './ForecastCards';
 import { localDay } from '@/lib/format';
-import { rainWindow } from './homeForecast';
+import { forecastTop, rainNotice, rainWindow } from './homeForecast';
 import { MetricGrid } from './MetricGrid';
 import { WeatherAnalysisCard } from '@/components/WeatherAnalysisCard';
 import { buildWeatherAnalysis } from '@/lib/weatherAnalysis';
 import { shareAnalysisCard } from '@/lib/shareAnalysis';
 
-type HomeCard = WeatherDetailKind | 'warning' | 'days' | 'hours' | 'rain' | 'metrics' | 'actions';
+type HomeCard = WeatherDetailKind | 'days' | 'hours' | 'rain' | 'metrics' | 'actions';
 
 export function TodayScreen() {
   const router = useRouter();
@@ -63,13 +63,13 @@ export function TodayScreen() {
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [heroVisible, setHeroVisible] = useState(true);
+  const weatherVisibility = useRef<((visible: boolean) => void) | null>(null);
   const heroBottom = useRef(300);
   const listRef = useRef<FlashListRef<HomeCard>>(null);
   const sceneRef = useRef<ComponentRef<typeof View>>(null);
   const analysisRef = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
-    setHeroVisible(true);
+    weatherVisibility.current?.(true);
     setAlertsOpen(false);
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [placeId]);
@@ -113,7 +113,7 @@ export function TodayScreen() {
   const analysis = buildWeatherAnalysis(data, `${formatClock(data.updatedAt, data.place.tz, hour12)} 更新`);
   const temperature = Math.round(data.current.temperature);
   const figureSize = compact || fontScale > 1.25 || String(temperature).length >= 3 ? 'panel' : 'hero';
-  const artWidth = Math.min(260, (width - 2 * layout.pageMarginHero) * (String(temperature).length > 2 ? 0.48 : 0.56));
+  const artWidth = Math.min(310, (width - 2 * layout.pageMarginHero) * (String(temperature).length > 2 ? 0.52 : 0.60));
   const nextDay = data.days.find(d => d.date > day);
   const uvNow = data.current.uvIndex;
   const todayUvPeak = today?.uvIndexMax;
@@ -139,7 +139,9 @@ export function TodayScreen() {
   const extraInsights = smartInsights.filter(item => item.id === 'temperature' || item.eyebrow === '明日有雨');
   const detailItems: HomeCard[] = ['days', 'hours', 'rain', 'metrics', 'life', 'actions',
     ...weatherDetailItems(data).filter(kind => kind !== 'life')];
-  if (warning) detailItems.unshift('warning');
+  const notice = !warning && !fromSnapshot && !isError ? rainNotice(rain, data) : null;
+  const headerHeight = forecastTop(availableHeight, navigation === 'rail' ? layout.panelGap : layout.scrollBottomInset);
+  const night = solarReading(data, now, hour12).night;
   const scrollToAir = () => {
     const index = detailItems.indexOf('air');
     if (index >= 0) {
@@ -160,7 +162,6 @@ export function TodayScreen() {
 
   const renderCard = (item: HomeCard) => {
     switch (item) {
-      case 'warning': return warning && <WarningCard alert={warning} now={now} />;
       case 'days': return <DailyCard data={data} now={now} />;
       case 'hours': return <HourlyCard data={data} now={now} hour12={hour12} dry={rain.dry} />;
       case 'rain':
@@ -208,7 +209,7 @@ export function TodayScreen() {
         )}
         onScroll={event => {
           const visible = event.nativeEvent.contentOffset.y < heroBottom.current;
-          if (visible !== heroVisible) setHeroVisible(visible);
+          weatherVisibility.current?.(visible);
         }}
         scrollEventThrottle={80}
         masonry={columns === 2}
@@ -219,22 +220,20 @@ export function TodayScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.ink3} progressViewOffset={toolbarContentTop(insets.top)} />}
         ListHeaderComponent={<View onLayout={e => { heroBottom.current = e.nativeEvent.layout.height; }}
-          style={{ width, alignSelf: 'center' }}>
+          style={{ width, minHeight: headerHeight, alignSelf: 'center' }}>
         <WeatherToolbar
-          width={width} city={placeName} clock={formatClock(now, deviceTimeZone(), hour12)} data={data} now={now} hour12={hour12}
+          width={width} city={placeName} data={data} now={now} hour12={hour12}
           stale={isError || fromSnapshot} open={alertsOpen} onOpenChange={setAlertsOpen}
         />
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
 
-        <View style={styles.hero}>
+        <View style={[styles.hero, { paddingTop: Math.max(8, Math.min(48, (headerHeight - 300) * 0.22)) }]}>
           <View style={styles.heroRow}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <T role="statement">{data.current.text}</T>
               <Figure size={figureSize} pairs={[{ n: temperature, u: '°' }]} />
             </View>
-            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <WeatherMotion condition={data.current.condition} width={artWidth} active={heroVisible && !uvOpen && !alertsOpen && !analysisOpen} />
-            </View>
+            <WeatherMotion isNight={night} condition={data.current.condition} width={artWidth} visibilityRef={weatherVisibility} active={!uvOpen && !alertsOpen && !analysisOpen} />
           </View>
           <View style={styles.summary}>
             <T role="rowValue" tabularNums>{today ? '最高 ' + Math.round(todayHigh.value) + '°' : '今日预报暂缺'}{!today || todayLow === undefined ? '' : '   最低 ' + Math.round(todayLow) + '°'}</T>
@@ -245,6 +244,20 @@ export function TodayScreen() {
             </GlassPressable>}
           </View>
         </View>
+        <View style={{ flexGrow: 1, minHeight: layout.panelGap }} />
+        {warning || notice ? (
+          <View style={{ paddingHorizontal: layout.pageMarginHero, marginBottom: sectionGap }}>
+            {warning ? <WarningCard alert={warning} now={now} /> : (
+              <GlassPressable accessibilityLabel={notice + '，查看降水雷达'} onPress={() => router.push('/radar')}
+                style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: layout.panelPadX, minHeight: layout.controlMinTarget + 12 }}>
+                <Icon name="rain" size={22} color={c.alertBlue} />
+                <T role="rowTitle" style={{ flex: 1 }}>{notice}</T>
+                <T role="caption" color={c.ink2}>降水雷达</T>
+                <Icon name="chevron" size={14} color={c.ink2} />
+              </GlassPressable>
+            )}
+          </View>
+        ) : null}
         </View>}
         ListFooterComponent={
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 6 }}>
@@ -310,7 +323,7 @@ export function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
-  hero: { paddingHorizontal: layout.pageMarginHero, paddingTop: 6, paddingBottom: layout.panelPadX },
+  hero: { paddingHorizontal: layout.pageMarginHero, paddingBottom: layout.panelPadX },
   heroRow: { flexDirection: 'row', alignItems: 'center' },
   summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 4 },
   air: { minHeight: layout.controlMinTarget, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 },

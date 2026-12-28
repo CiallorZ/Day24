@@ -40,7 +40,7 @@ export function rainWindow(data: ScreenBundle, now: Date) {
   const caution = activeAlerts(data.alerts, now).length > 0 || data.current.wind.scale >= 6
     || (data.air?.aqi ?? 0) > 100 || ['dust', 'fog', 'haze'].includes(data.current.condition);
   if (minutes <= 0 || rates.some(rate => !Number.isFinite(rate) || rate < 0) || !Number.isFinite(age) || age > 60 || data.insights?.coverage.minutelyAvailable === false) {
-    return { title: '短时降水暂缺', hint: '查看逐时降水概率', rates: [], minutes: 0, dry: false };
+    return { title: '降水预报暂缺', hint: '查看逐时降水概率', rates: [], minutes: 0, dry: false };
   }
   const span = minutes === 120 ? '2 小时' : minutes + ' 分钟';
   const dry = !wetNow && rates.every(rate => rate === 0);
@@ -52,4 +52,20 @@ export function rainWindow(data: ScreenBundle, now: Date) {
   const curve = dry ? rates : Array.from({ length: minutes + 1 }, (_, i) =>
     rates[Math.floor((Math.min(i, minutes - 1) + remainder) / step)]!);
   return { title, hint, rates: curve, minutes, dry };
+}
+
+/** 首页只提示正在发生或一小时内即将出现的降水。常规预报与微量痕迹不占据留白。 */
+export function rainNotice(rain: ReturnType<typeof rainWindow>, data: ScreenBundle): string | null {
+  if (rain.dry || !rain.minutes) return null;
+  const nowWet = (data.current.precip.mmPerHour ?? 0) >= 0.1
+    || ['rain', 'heavyRain', 'sleet', 'drizzle', 'snow', 'heavySnow'].includes(data.current.condition);
+  if (nowWet) return '当前有降水';
+  const first = rain.rates.slice(0, Math.min(61, rain.minutes)).findIndex(v => v >= 0.1);
+  if (first < 0) return null;
+  return first ? '约 ' + first + ' 分钟后有降水' : '附近有降水';
+}
+
+/** 首屏给三天预报和浮动导航预留位置。矮屏、大字号下优先保证内容自然展开。 */
+export function forecastTop(availableHeight: number, bottom: number) {
+  return Math.max(0, Math.min(620, availableHeight - bottom - 252));
 }

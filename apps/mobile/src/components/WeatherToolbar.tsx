@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ScreenBundle } from '@day24/contract';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import Animated, { FadeInDown } from 'react-native-reanimated';
+import { canBlurChrome } from '@/lib/deviceTier';
 import { useMotionPreference } from '@/lib/useMotionPreference';
 import { GlassPressable, GlassSurface } from './glass';
 import { Icon } from '@/design/icons';
@@ -21,7 +22,6 @@ import { T } from './primitives';
 
 type Props = {
   width: number;
-  clock?: string;
   city: string;
   data: ScreenBundle;
   now: Date;
@@ -31,7 +31,7 @@ type Props = {
   onOpenChange: (open: boolean) => void;
 };
 
-export function WeatherToolbar({ width, clock, city, data, now, hour12, stale, open, onOpenChange }: Props) {
+export function WeatherToolbar({ width, city, data, now, hour12, stale, open, onOpenChange }: Props) {
   const reduced = useMotionPreference();
   const router = useRouter();
   const { c, isDark } = useTheme();
@@ -85,7 +85,6 @@ export function WeatherToolbar({ width, clock, city, data, now, hour12, stale, o
     <>
       <View ref={anchor} collapsable={false}>
         <Toolbar
-          clock={clock}
           city={city}
           onCityPress={() => router.push('/cities')}
           actions={[{
@@ -104,7 +103,7 @@ export function WeatherToolbar({ width, clock, city, data, now, hour12, stale, o
               top, right, maxHeight, width: cardWidth,
             }}>
               <GlassSurface allowBlur material="regular" shapeRadius={radius.panel}
-                surfaceColor={withAlpha(isDark ? c.well : c.markerRing, isDark ? 0.94 : 0.91)} style={{ maxHeight }}>
+                surfaceColor={withAlpha(isDark ? c.well : c.markerRing, canBlurChrome() ? (isDark ? 0.83 : 0.80) : 0.96)} style={{ maxHeight }}>
               <ScrollView bounces={false} contentContainerStyle={styles.content}>
                 <View style={styles.header}>
                   <T role="panelTitle" style={styles.heading}>通知中心</T>
