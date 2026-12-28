@@ -1,10 +1,10 @@
 /**
  * 设置：只放真正影响观感与读数的开关。规范要求「克制」—— 没有主题皮肤、没有字体选择。
  */
-import { useEffect, useSyncExternalStore, useState } from 'react';
+import { useCallback, useEffect, useSyncExternalStore, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { layout, motion, radius } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { useAdaptiveLayout } from '@/design/adaptive';
@@ -13,6 +13,7 @@ import { Panel, Row, SectionLabel, Segmented, T } from '@/components/primitives'
 import { Toolbar } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
 import { StatusBarVeil } from '@/components/Immersive';
+import { watchLocationAccess, type LocationAccess } from '@/data/location';
 import { useSettings } from '@/data/store';
 import { provider } from '@/data/providers';
 import {
@@ -126,6 +127,13 @@ export function SettingsScreen() {
   const router = useRouter();
   const { c } = useTheme();
   const s = useSettings();
+  const [access, setAccess] = useState<LocationAccess>('unknown');
+  useFocusEffect(useCallback(() => watchLocationAccess(setAccess), []));
+  const locationStatus = access === 'ready' ? (s.locationOptIn ? '自动定位' : '手动选择 · 已授权')
+    : access === 'request' && !s.locationOptIn ? '手动选择'
+    : access === 'services' ? '系统定位已关闭'
+    : access === 'restricted' ? '位置访问受限'
+    : access === 'unknown' ? '定位状态待确认' : '位置未授权';
   const pushStatus = useSyncExternalStore(subscribePushStatus, getPushStatusSnapshot, getPushStatusSnapshot);
   const pushNote = pushStatusNote(pushStatus);
   const [pushBusy, setPushBusy] = useState(false);
@@ -317,7 +325,7 @@ export function SettingsScreen() {
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <SectionLabel>位置与隐私</SectionLabel>
           <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
-            <Row first icon="pin" title="天气位置" sub={(s.locationOptIn ? '自动定位 · ' : '手动选择 · ') + s.place.name} chevron onPress={() => router.push('/permission')} />
+            <Row first icon="pin" title="天气位置" sub={locationStatus + ' · ' + s.place.name} chevron onPress={() => router.push('/permission')} />
             <Row icon="settings" title="隐私政策" chevron onPress={() => router.push('/privacy')} />
           </Panel>
         </View>

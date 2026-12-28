@@ -1,7 +1,11 @@
 /// <reference types="jest" />
 import * as Location from 'expo-location';
-import { Location as NextLocation, LocationProvider } from 'expo-location/next';
-import { foregroundPermission, getAndroidCoarsePosition, locateAuthorizedPlace, locateCurrentPlace, resolvePlaceTimezone } from './location';
+import { AppState, Platform } from 'react-native';
+import { requireNativeModule } from 'expo';
+import { Location as NextLocation } from 'expo-location/next';
+import { foregroundPermission, getAndroidCoarsePosition, locateAuthorizedPlace, locateCurrentPlace, readLocationAccess, resolvePlaceTimezone, watchLocationAccess } from './location';
+
+jest.mock('expo', () => ({ requireNativeModule: jest.fn() }));
 
 jest.mock('expo-location', () => ({
   PermissionStatus: { GRANTED: 'granted' },
@@ -15,10 +19,8 @@ jest.mock('expo-location', () => ({
 }));
 
 jest.mock('expo-location/next', () => ({
-  Location: { setLocationProvider: jest.fn(), getPosition: jest.fn(), requestForegroundPermissions: jest.fn() },
+  Location: { hasLocationServicesEnabled: jest.fn(), requestForegroundPermissions: jest.fn() },
   RequestPermissionsAccuracyOption: { REDUCED: 'reduced' },
-  LocationProfile: { DEFAULT: 'default' },
-  LocationProvider: { Android: jest.fn(() => 'android-provider') },
 }));
 
 const granted = { granted: true, status: 'granted', canAskAgain: true } as Location.LocationPermissionResponse;
@@ -88,17 +90,143 @@ test('近期缓存可用时不发起新的定位请求', async () => {
   expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
 });
 
-test('Android 使用 Framework 低功耗通道并允许最近位置兜底', async () => {
-  jest.mocked(NextLocation.getPosition).mockResolvedValue({ timestamp: Date.now(), coordinates: { latitude: 22.3193, longitude: 114.1694 } } as Awaited<ReturnType<typeof NextLocation.getPosition>>);
-  await expect(getAndroidCoarsePosition()).resolves.toEqual({ latitude: 22.3193, longitude: 114.1694 });
-  expect(LocationProvider.Android).toHaveBeenCalled();
-  expect(NextLocation.setLocationProvider).toHaveBeenCalledWith('android-provider');
-  expect(NextLocation.getPosition).toHaveBeenCalledWith({ profile: 'default', maxCachedAge: 60, timeout: 6 });
-});
+describe('Android 前台粗略定位', () => {
+  const originalOS = Platform.OS;
+  const native = { hasAccess: jest.fn(), readSources: jest.fn(), current: jest.fn() };
+  const fix = { latitude: 22.3193, longitude: 114.1694, ageMs: 500 };
+  const denied = { ...granted, granted: false, status: 'denied', canAskAgain: false } as Location.LocationPermissionResponse;
 
-test('Android 原生超时返回过期缓存时不使用旧坐标', async () => {
-  jest.mocked(NextLocation.getPosition).mockResolvedValue({ timestamp: Date.now() - 61_000, coordinates: { latitude: 22.32, longitude: 114.17 } } as Awaited<ReturnType<typeof NextLocation.getPosition>>);
-  await expect(getAndroidCoarsePosition(60_000)).rejects.toThrow('近期位置');
+  beforeEach(() => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
+    jest.mocked(requireNativeModule).mockReturnValue(native);
+    jest.mocked(NextLocation.hasLocationServicesEnabled).mockReturnValue(true);
+    native.hasAccess.mockReturnValue(true);
+    native.readSources.mockResolvedValue({ providers: ['network'], cached: null });
+    native.current.mockResolvedValue(fix);
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOS });
+    jest.restoreAllMocks();
+  });
+
+  test('授权回调混入精确权限的可询问状态时，以系统粗略权限复查结果为准', async () => {
+    jest.mocked(Location.getForegroundPermissionsAsync)
+      .mockResolvedValueOnce({ ...denied, canAskAgain: true })
+      .mockResolvedValue(denied);
+    jest.mocked(NextLocation.requestForegroundPermissions).mockResolvedValue({ ...denied, canAskAgain: true } as Awaited<ReturnType<typeof NextLocation.requestForegroundPermissions>>);
+    await expect(locateCurrentPlace(true)).rejects.toThrow('应用设置');
+    await expect(readLocationAccess()).resolves.toBe('settings');
+    expect(NextLocation.requestForegroundPermissions).toHaveBeenCalledTimes(1);
+    expect(NextLocation.requestForegroundPermissions).toHaveBeenCalledWith({ accuracy: 'reduced' });
+    expect(native.readSources).not.toHaveBeenCalled();
+  });
+
+  test('允许粗略位置后按复查结果继续，不要求精确权限', async () => {
+    jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValueOnce({ ...denied, canAskAgain: true });
+    jest.mocked(NextLocation.requestForegroundPermissions).mockResolvedValue(denied as Awaited<ReturnType<typeof NextLocation.requestForegroundPermissions>>);
+    await expect(locateCurrentPlace(true)).resolves.toMatchObject({ lat: 22.32, lon: 114.17 });
+    expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+    expect(Location.reverseGeocodeAsync).toHaveBeenCalledWith({ latitude: 22.32, longitude: 114.17 });
+  });
+
+  test('系统定位关闭时不读缓存，不误判为权限被撤销', async () => {
+    jest.mocked(NextLocation.hasLocationServicesEnabled).mockReturnValue(false);
+    await expect(readLocationAccess()).resolves.toBe('services');
+    await expect(locateCurrentPlace(true)).rejects.toThrow('定位服务已关闭');
+    expect(native.readSources).not.toHaveBeenCalled();
+    expect(NextLocation.requestForegroundPermissions).not.toHaveBeenCalled();
+  });
+
+  test('应用操作被系统限制时不反复弹窗或取数', async () => {
+    native.hasAccess.mockReturnValue(false);
+    await expect(readLocationAccess()).resolves.toBe('restricted');
+    await expect(locateCurrentPlace(true)).rejects.toThrow('系统未允许');
+    expect(native.readSources).not.toHaveBeenCalled();
+    expect(NextLocation.requestForegroundPermissions).not.toHaveBeenCalled();
+  });
+
+  test('系统明确未授权时不以矛盾的状态文本推定授权', async () => {
+    jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue({ ...granted, granted: false, canAskAgain: false });
+    await expect(readLocationAccess()).resolves.toBe('settings');
+    await expect(locateCurrentPlace(true)).rejects.toThrow('应用设置');
+    expect(native.readSources).not.toHaveBeenCalled();
+  });
+
+  test('定位途中关闭系统开关后停止其余请求，不使用返回的坐标', async () => {
+    native.readSources.mockResolvedValue({ providers: ['fused', 'network'], cached: null });
+    native.current.mockImplementationOnce(async () => {
+      jest.mocked(NextLocation.hasLocationServicesEnabled).mockReturnValue(false);
+      return fix;
+    });
+    await expect(locateCurrentPlace(false)).rejects.toThrow('定位服务已关闭');
+    expect(native.current).toHaveBeenCalledTimes(1);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  test('无融合源时直接使用网络定位，过期缓存不影响新定位', async () => {
+    native.readSources.mockResolvedValue({ providers: ['network'], cached: { ...fix, ageMs: 60_001 } });
+    await expect(getAndroidCoarsePosition()).resolves.toEqual(position.coords);
+    expect(native.current).toHaveBeenCalledWith('network', expect.any(Number));
+    expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
+  });
+
+  test('系统允许的唯一主动源是 GPS 时仍仅用现有粗略授权', async () => {
+    native.readSources.mockResolvedValue({ providers: ['gps'], cached: null });
+    await expect(locateCurrentPlace(false)).resolves.toMatchObject({ lat: 22.32, lon: 114.17 });
+    expect(native.current).toHaveBeenCalledWith('gps', expect.any(Number));
+    expect(NextLocation.requestForegroundPermissions).not.toHaveBeenCalled();
+  });
+
+  test('融合源无结果、网络源异常时只尝试其余可用源并记录原因', async () => {
+    native.readSources.mockResolvedValue({ providers: ['fused', 'network', 'gps'], cached: null });
+    native.current.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('已停用'));
+    await expect(getAndroidCoarsePosition()).resolves.toEqual(position.coords);
+    expect(native.current.mock.calls.map(([source]) => source)).toEqual(['fused', 'network', 'gps']);
+    expect(native.current.mock.calls[0]![1]).toBeLessThanOrEqual(2000);
+    expect(console.warn).toHaveBeenCalledTimes(2);
+  });
+
+  test('仅被动源有近期缓存时使用缓存，没有缓存时明确提示无源', async () => {
+    native.readSources.mockResolvedValueOnce({ providers: [], cached: fix }).mockResolvedValueOnce({ providers: [], cached: null });
+    await expect(getAndroidCoarsePosition()).resolves.toEqual(position.coords);
+    await expect(getAndroidCoarsePosition()).rejects.toThrow('没有可用的粗略定位源');
+    expect(native.current).not.toHaveBeenCalled();
+  });
+
+  test.each([{ ...fix, ageMs: 60_001 }, { ...fix, latitude: NaN }, null])('原生无有效新位置时不发送查询 %#', async value => {
+    native.current.mockResolvedValue(value);
+    await expect(locateCurrentPlace(false)).rejects.toThrow('近期位置');
+    expect(Location.reverseGeocodeAsync).not.toHaveBeenCalled();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  test('离开定位页后不再尝试下一定位源或查询地址', async () => {
+    let active = true;
+    native.readSources.mockResolvedValue({ providers: ['fused', 'network'], cached: null });
+    native.current.mockImplementationOnce(async () => { active = false; return null; });
+    await expect(locateCurrentPlace(true, 60_000, () => active)).rejects.toThrow('定位已取消');
+    expect(native.current).toHaveBeenCalledTimes(1);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  test('从系统设置返回时复查授权，退出页面后移除监听，无主动申请', async () => {
+    const remove = jest.fn();
+    const listener = jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove });
+    jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValueOnce(denied);
+    const onChange = jest.fn();
+    const stop = watchLocationAccess(onChange);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(onChange).toHaveBeenLastCalledWith('settings');
+    listener.mock.calls[0]![1]('active');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(onChange).toHaveBeenLastCalledWith('ready');
+    stop();
+    expect(remove).toHaveBeenCalled();
+    expect(NextLocation.requestForegroundPermissions).not.toHaveBeenCalled();
+    expect(native.readSources).not.toHaveBeenCalled();
+  });
 });
 
 test('手选后系统才返回位置，不再发送地址和时区查询', async () => {
@@ -122,7 +250,7 @@ test('地址反查未完成时已并行查询时区，两者均仅使用取整�
     await jest.advanceTimersByTimeAsync(1);
     expect(Location.reverseGeocodeAsync).toHaveBeenCalledWith({ latitude: 22.32, longitude: 114.17 });
     expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringContaining('?lat=22.32&lon=114.17'), expect.any(Object));
-    await jest.advanceTimersByTimeAsync(2999);
+    await jest.advanceTimersByTimeAsync(1499);
     await expect(result).resolves.toMatchObject({ lat: 22.32, lon: 114.17, name: '当前位置', tz: 'Asia/Hong_Kong' });
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('反查超时'));
   } finally {
