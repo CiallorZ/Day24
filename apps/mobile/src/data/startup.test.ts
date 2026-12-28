@@ -42,26 +42,36 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-test.each([[true, 1400], [false, 4500]] as const)('有快照为 %s 时慢网络最多等待 %i 毫秒', async (cached, budget) => {
-  jest.useFakeTimers();
+test.each([true, false])('快照状态 %s 不等待天气网络请求', async cached => {
+  useSettings.setState({ place: favorite, places: [favorite] });
   jest.mocked(primeFromSnapshot).mockResolvedValue(cached);
   prefetch.mockImplementation(() => new Promise<void>(() => undefined));
-  const resolved = jest.fn();
-  void prepareStartup().then(resolved);
-  await jest.advanceTimersByTimeAsync(budget - 1);
-  expect(resolved).not.toHaveBeenCalled();
+  await prepareStartup();
   expect(prefetch).toHaveBeenCalledTimes(1);
-  await jest.advanceTimersByTimeAsync(1);
-  expect(resolved).toHaveBeenCalledTimes(1);
 });
 
-test('读取快照一直没有返回时也按无快照预算进入首页', async () => {
+test('慢定位时先刷新当前城市，跨城后重新请求，回调不覆盖当前城市', async () => {
+  jest.useFakeTimers();
+  useSettings.setState({ place: favorite, places: [favorite], locationOptIn: true });
+  const moved = { ...located, name: '示例市', id: 'moved', lat: 32 };
+  locate.mockImplementationOnce(() => new Promise(resolve => setTimeout(() => resolve(moved), 2000)));
+  await prepareStartup();
+  await jest.advanceTimersByTimeAsync(320);
+  expect(prefetch).toHaveBeenCalledTimes(1);
+  expect(useSettings.getState().place).toEqual(favorite);
+  await jest.advanceTimersByTimeAsync(1680);
+  expect(prefetch).toHaveBeenCalledTimes(2);
+  expect(useSettings.getState().place).toMatchObject(moved);
+});
+
+test('读取快照一直没有返回也只等待本地读取预算', async () => {
+  useSettings.setState({ place: favorite, places: [favorite] });
   jest.useFakeTimers();
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   jest.mocked(primeFromSnapshot).mockImplementationOnce(() => new Promise<boolean>(() => undefined));
   const resolved = jest.fn();
   void prepareStartup().then(resolved);
-  await jest.advanceTimersByTimeAsync(4500);
+  await jest.advanceTimersByTimeAsync(350);
   expect(resolved).toHaveBeenCalledTimes(1);
   expect(warn).toHaveBeenCalledWith(expect.stringContaining('快照超时'));
   expect(prefetch).toHaveBeenCalledTimes(1);
@@ -181,6 +191,7 @@ test('已选手动城市的老用户直接刷新天气，不查询定位权限',
 test('启动时已授权定位会在同城收藏内刷新当前坐标', async () => {
   useSettings.setState({ locationOptIn: true, place: favorite, places: [favorite] });
   await prepareStartup();
+  await Promise.resolve();
   expect(permission).toHaveBeenCalledWith(false);
   expect(useSettings.getState().place).toEqual({ ...located, id: favorite.id });
   expect(useSettings.getState().places).toEqual([favorite]);

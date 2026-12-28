@@ -241,3 +241,13 @@ test('长预报请求使用 14 天，旧服务拒绝时只读同城同单位的�
     await expect(loadScreenResult({ ...args, units: 'imperial' })).rejects.toThrow('400');
   } finally { warn.mockRestore(); }
 });
+
+test('未选城市时跳过预取和快照，不向后端发送占位坐标', async () => {
+  mockGetState.mockReturnValue({ place: { id: '', lat: 0, lon: 0 }, units: 'metric', aqiScale: 'cn' });
+  mockReadJSON.mockClear();
+  mockGetScreen.mockClear();
+  await expect(primeFromSnapshot()).resolves.toBe(false);
+  await prefetchLatestWeather();
+  expect(mockGetScreen).not.toHaveBeenCalled();
+  expect(mockReadJSON).not.toHaveBeenCalled();
+});

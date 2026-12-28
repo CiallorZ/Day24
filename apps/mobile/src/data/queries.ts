@@ -183,6 +183,7 @@ export async function loadScreenResult(args: {
   days?: 7 | 14;
 }): Promise<ScreenResult> {
   const { place, units, aqiScale, preview, mockAgeMinutes, identity, signal, fresh, days = 7 } = args;
+  if (!place.id) throw new Error('请先选择城市');
   try {
     const bundle = await provider.getScreen({ place, hours: 48, days, units, aqiScale, signal, mockWeather: preview, mockAgeMinutes, fresh });
     if (provider.id === 'bff' && days === 7 && !signal.aborted) saveSnapshot({ key: identity, cityId: place.id, bundle });
@@ -216,6 +217,7 @@ export function useScreen(days: 7 | 14 = 7) {
 
   const query = useQuery<ScreenResult>({
     queryKey: key,
+    enabled: Boolean(place.id),
     staleTime: (query) => query.state.data?.fromSnapshot ? 0 : 60_000,
     placeholderData: (previousData, previousQuery) => (
       canReuseScreenPlaceholder(previousQuery?.queryKey, key) ? previousData : undefined
@@ -226,14 +228,14 @@ export function useScreen(days: 7 | 14 = 7) {
     data: query.data?.bundle,
     fromSnapshot: query.data?.fromSnapshot ?? false,
     isLoading: query.isLoading,
-    isFetching: query.isFetching,
+    get isFetching() { return query.isFetching; },
     isError: query.isError,
     error: query.error,
     dataUpdatedAt: query.dataUpdatedAt,
     refetch: async () => {
       forceFresh.current = true;
       try {
-        return await query.refetch();
+        return await query.refetch({ cancelRefetch: false });
       } finally {
         forceFresh.current = false;
       }
@@ -246,6 +248,7 @@ export async function primeFromSnapshot(): Promise<boolean> {
   if (provider.id !== 'bff') return false;
   const { place, units, aqiScale } = useSettings.getState();
   const key = screenKey({ id: place.id, lat: place.lat, lon: place.lon, units, aqiScale, hours: 48, days: 7 });
+  if (!place.id) return false;
   const bundle = await readSnapshot(JSON.stringify(key), place);
   if (bundle && !queryClient.getQueryData(key)) queryClient.setQueryData<ScreenResult>(key, { bundle, fromSnapshot: true }, { updatedAt: 0 });
   return Boolean(bundle || queryClient.getQueryData(key));
@@ -257,7 +260,8 @@ export async function prefetchLatestWeather(): Promise<void> {
   const { place, units, aqiScale } = useSettings.getState();
   const key = screenKey({ id: place.id, lat: place.lat, lon: place.lon, units, aqiScale, hours: 48, days: 7 });
   const identity = JSON.stringify(key);
-  await queryClient.prefetchQuery({
+  if (!place.id) return;
+  await queryClient.fetchQuery({
     queryKey: key,
     queryFn: ({ signal }) => loadScreenResult({ place, units, aqiScale, preview: undefined, mockAgeMinutes: 0, identity, signal, fresh: true }),
     staleTime: 0,

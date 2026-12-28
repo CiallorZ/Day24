@@ -36,7 +36,7 @@ test('首次授权中断后重新选择，不自动续接权限请求，完成�
   expect(fresh.initialLocation).toBe('choose');
   const saved = partialize!({ ...fresh, initialLocation: 'locating', onboardingComplete: true });
   expect(merge!(saved, useSettings.getInitialState()).initialLocation).toBe('choose');
-  const completed = partialize!({ ...fresh, initialLocation: null, onboardingComplete: true });
+  const completed = partialize!({ ...fresh, place: beijing, places: [beijing], initialLocation: null, onboardingComplete: true });
   expect(completed).not.toHaveProperty('initialLocation');
   expect(merge!(completed, useSettings.getInitialState())).toMatchObject({
     initialLocation: null, onboardingComplete: true, locationOptIn: false,
@@ -176,4 +176,26 @@ test('道路提示只留在当前会话，切换到手动城市后清除', () =>
   expect(JSON.stringify(useSettings.persist.getOptions().partialize!(current))).not.toContain('示范路');
   current.setPlace(singapore);
   expect(useSettings.getState().nearbyLabel).toBeUndefined();
+});
+
+test('首次和旧版未编辑的预置列表都不默认请求新加坡', () => {
+  const { merge } = useSettings.persist.getOptions();
+  const initial = useSettings.getInitialState();
+  for (const old of [undefined, { place: singapore, places: [singapore, hongkong], onboardingComplete: true }]) {
+    const state = merge!(old, initial);
+    expect(state).toMatchObject({ place: { id: '' }, places: [], initialLocation: 'choose' });
+  }
+  const chosen = merge!({ ...initial, place: singapore, places: [singapore, hongkong] }, initial);
+  expect(chosen.places).toEqual([singapore, hongkong]);
+  const saved = merge!({ place: singapore, places: [singapore, hongkong, beijing] }, initial);
+  expect(saved.places).toEqual([singapore, hongkong, beijing]);
+});
+
+test('连续跨城定位只更新一个自动位置，保留手选收藏', () => {
+  useSettings.setState({ ...useSettings.getInitialState(), place: beijing, places: [beijing] });
+  useSettings.getState().setLocatedPlace(foshanLocation);
+  useSettings.getState().setLocatedPlace(hongkong);
+  expect(useSettings.getState().places).toEqual([hongkong, beijing]);
+  useSettings.getState().setLocatedPlace(beijing);
+  expect(useSettings.getState().places).toEqual([beijing]);
 });

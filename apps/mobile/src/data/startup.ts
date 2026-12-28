@@ -3,8 +3,8 @@ import { samePlace } from './placeIdentity';
 import { useSettings } from './store';
 import { foregroundPermission, locateAuthorizedPlace, locationPermissionError } from './location';
 
-const STARTUP_TIMEOUT_MS = 4500;
-const SNAPSHOT_STARTUP_WAIT_MS = 1400;
+const SNAPSHOT_WAIT_MS = 350;
+const LOCATION_HEAD_START_MS = 320;
 const FIRST_LOCATION_TIMEOUT_MS = 8000;
 const RECENT_LOCATION_MS = 60_000;
 
@@ -78,24 +78,34 @@ async function refreshConsentedLocation(stillActive: () => boolean, maxAgeMs?: n
   }
 }
 
-export async function prepareStartup(stillActive = () => true): Promise<void> {
-  if (useSettings.getState().initialLocation) return;
-  const started = Date.now();
-  const hasSnapshot = await waitAtMost(primeFromSnapshot(), STARTUP_TIMEOUT_MS);
-  if (hasSnapshot === undefined) console.warn('读取天气快照超时，继续加载首页');
-  const work = async () => {
-    await refreshConsentedLocation(stillActive);
-    if (stillActive()) await prefetchWeather();
-  };
-  const waitMs = hasSnapshot ? SNAPSHOT_STARTUP_WAIT_MS : STARTUP_TIMEOUT_MS;
-  // 读取快照也算入开屏预算，离开开屏后仍可完成本次刷新。
-  const remaining = waitMs - (Date.now() - started);
-  if (remaining > 0) await waitAtMost(work(), remaining);
-  else void work();
+// 定位很快时只查新位置。定位较慢时先刷新已选城市，坐标变化才再请求一次。
+export async function refreshForegroundWeather(stillActive: () => boolean): Promise<void> {
+  const { initialLocation, place, locationOptIn } = useSettings.getState();
+  if (initialLocation || !stillActive()) return;
+  if (!locationOptIn) {
+    if (place.id) await prefetchWeather();
+    return;
+  }
+  let started: Promise<void> | undefined;
+  const timer = setTimeout(() => {
+    if (place.id && stillActive() && useSettings.getState().place === place) started = prefetchWeather();
+  }, LOCATION_HEAD_START_MS);
+  try {
+    await refreshConsentedLocation(stillActive, RECENT_LOCATION_MS);
+  } finally {
+    clearTimeout(timer);
+  }
+  const next = useSettings.getState().place;
+  if (!stillActive() || !next.id) return;
+  if (started && next.id === place.id && next.lat === place.lat && next.lon === place.lon) await started;
+  else await prefetchWeather();
 }
 
-export async function refreshForegroundWeather(stillActive: () => boolean): Promise<void> {
+/** 快照读取和强制刷新并行。开屏只等待本地缓存，网络进度留给首页。 */
+export async function prepareStartup(stillActive = () => true): Promise<void> {
   if (useSettings.getState().initialLocation) return;
-  await refreshConsentedLocation(stillActive, RECENT_LOCATION_MS);
-  if (stillActive()) await prefetchWeather();
+  const snapshot = primeFromSnapshot();
+  void refreshForegroundWeather(stillActive).catch(error =>
+    console.warn('开屏刷新失败', error instanceof Error ? error.name : '未知错误'));
+  if (await waitAtMost(snapshot, SNAPSHOT_WAIT_MS) === undefined) console.warn('读取天气快照超时，继续加载首页');
 }

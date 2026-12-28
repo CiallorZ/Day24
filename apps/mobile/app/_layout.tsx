@@ -108,7 +108,7 @@ export default function RootLayout() {
     if (!hydrated || useSettings.getState().initialLocation) return;
     let active = true;
     const request = generation.current;
-    const minimum = new Promise<void>((resolve) => setTimeout(resolve, 850));
+    const minimum = new Promise<void>((resolve) => setTimeout(resolve, 540));
     const startup = prepareStartup(() => active && request === generation.current && AppState.currentState !== 'background')
       .catch((error) => console.warn('启动预取失败，交由页面加载', error instanceof Error ? error.name : '未知错误'));
     void Promise.all([startup, minimum]).then(() => { if (active) setStartupTarget('home'); });
@@ -116,7 +116,7 @@ export default function RootLayout() {
   }, [hydrated]);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || !place.id) return;
     let active = true;
     const synchronize = async () => {
       try {
@@ -134,7 +134,7 @@ export default function RootLayout() {
   }, [hydrated, place, sunriseReminderEnabled, setSunriseReminderEnabled]);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || !place.id) return;
     let active = true;
     const synchronize = async () => {
       const current = useSettings.getState();
@@ -176,7 +176,7 @@ export default function RootLayout() {
   }, [handleNotificationResponse]);
 
   useEffect(() => {
-    if (!startupReady || !pendingDeepLink) return;
+    if (!startupReady || !pendingDeepLink || !place.id) return;
     let active = true;
     const open = async () => {
       try {
@@ -191,7 +191,7 @@ export default function RootLayout() {
     };
     void open();
     return () => { active = false; };
-  }, [pendingDeepLink, startupReady]);
+  }, [pendingDeepLink, startupReady, place.id]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

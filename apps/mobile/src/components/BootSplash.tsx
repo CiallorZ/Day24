@@ -1,6 +1,6 @@
 import { useMotionPreference } from '@/lib/useMotionPreference';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 import Animated, {
@@ -23,7 +23,9 @@ import { useTheme } from '@/design/theme';
 import { withAlpha } from '@/lib/color';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
-const ARC_LENGTH = 780;
+// 120pt 原生启动图的弧半径约为 52pt，弧顶相对缩放后的 SVG 高约 9pt。
+const START_SCALE = 52 / 56;
+const START_OFFSET = -9;
 
 export function BootSplash({
   exiting,
@@ -46,6 +48,11 @@ export function BootSplash({
   const locating = initialLocation === 'locating';
   const insets = useSafeAreaInsets();
   const reduced = useMotionPreference();
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [markCenter, setMarkCenter] = useState<number | null>(null);
+  const ready = viewportHeight > 0 && markCenter !== null;
+  const offsetY = viewportHeight / 2 - (markCenter ?? 0) + START_OFFSET;
+  const offsetX = firstLaunch ? (insets.right - insets.left) / 2 : 0;
   const entrance = useSharedValue(0);
   const mark = useSharedValue(0);
   const line = useSharedValue(0);
@@ -54,11 +61,19 @@ export function BootSplash({
   const exit = useSharedValue(0);
 
   useEffect(() => {
-    const duration = reduced ? 0 : motion.duration.slow;
-    entrance.value = withTiming(1, { duration, easing: Easing.out(Easing.cubic) });
+    // 等首屏和标志都完成布局，再通知根布局释放原生开屏。
+    if (ready) onPainted?.();
+  }, [ready, onPainted]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const duration = motion.duration.slow;
+    entrance.value = reduced
+      ? 1
+      : withDelay(motion.duration.instant, withTiming(1, { duration, easing: Easing.out(Easing.cubic) }));
     mark.value = reduced
       ? 1
-      : withDelay(70, withTiming(1, { duration: motion.duration.slow + 60, easing: Easing.out(Easing.cubic) }));
+      : withDelay(70, withTiming(1, { duration: motion.duration.count, easing: Easing.out(Easing.cubic) }));
     line.value = reduced
       ? 1
       : withDelay(190, withTiming(1, { duration: motion.duration.base + 150, easing: Easing.out(Easing.cubic) }));
@@ -79,10 +94,10 @@ export function BootSplash({
       cancelAnimation(glow);
       cancelAnimation(slogan);
     };
-  }, [entrance, glow, line, mark, reduced, slogan]);
+  }, [entrance, glow, line, mark, ready, reduced, slogan]);
 
   useEffect(() => {
-    if (!exiting) return;
+    if (!exiting || !ready) return;
     if (reduced) {
       exit.value = 1;
       onFinished();
@@ -91,27 +106,23 @@ export function BootSplash({
     exit.value = withTiming(1, { duration: motion.duration.slow, easing: Easing.inOut(Easing.cubic) }, (finished) => {
       if (finished) runOnJS(onFinished)();
     });
-  }, [exit, exiting, onFinished, reduced]);
+    return () => cancelAnimation(exit);
+  }, [exit, exiting, onFinished, ready, reduced]);
 
-  const rootStyle = useAnimatedStyle(() => ({
-    opacity: 1 - exit.value,
-    transform: [
-      { scale: 1 + exit.value * 0.012 },
-      { translateY: exit.value * -8 },
-    ],
-  }));
+  const rootStyle = useAnimatedStyle(() => ({ opacity: 1 - exit.value }));
+  const sceneStyle = useAnimatedStyle(() => ({ opacity: mark.value }));
   const glowStyle = useAnimatedStyle(() => ({
     opacity: 0.34 + (0.5 - 0.5 * Math.cos(glow.value * Math.PI * 2)) * 0.26,
     transform: [{ scale: 0.9 + mark.value * 0.08 + (0.5 - 0.5 * Math.cos(glow.value * Math.PI * 2)) * 0.05 }],
   }));
   const markStyle = useAnimatedStyle(() => ({
-    opacity: mark.value,
     transform: [
-      { translateY: (1 - mark.value) * 10 },
-      { scale: 0.86 + mark.value * 0.14 + (0.5 - 0.5 * Math.cos(glow.value * Math.PI * 2)) * 0.018 },
+      { translateX: offsetX * (1 - mark.value) },
+      { translateY: offsetY * (1 - mark.value) },
+      { scale: START_SCALE + mark.value * (1 - START_SCALE) + (0.5 - 0.5 * Math.cos(glow.value * Math.PI * 2)) * 0.018 },
     ],
   }));
-  const arcProps = useAnimatedProps(() => ({ strokeDashoffset: ARC_LENGTH * (1 - mark.value) }) as never);
+  const arcProps = useAnimatedProps(() => ({ strokeWidth: 14 + 7 * mark.value }) as never);
   const titleStyle = useAnimatedStyle(() => ({
     opacity: entrance.value,
     transform: [{ translateY: (1 - entrance.value) * 12 }],
@@ -128,10 +139,12 @@ export function BootSplash({
   return (
     <Animated.View
       pointerEvents={exiting ? 'none' : 'auto'}
-      onLayout={onPainted}
+      onLayout={({ nativeEvent }) => setViewportHeight(nativeEvent.layout.height)}
       style={[StyleSheet.absoluteFill, styles.root, { backgroundColor: c.canvas }, rootStyle]}
     >
-      <Atmosphere variant="scenic" />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, sceneStyle]}>
+        <Atmosphere variant="scenic" />
+      </Animated.View>
       <ScrollView
         scrollEnabled={firstLaunch}
         contentContainerStyle={[styles.content, firstLaunch && {
@@ -141,7 +154,10 @@ export function BootSplash({
           marginRight: insets.right,
         }]}
       >
-        <Animated.View style={[styles.markStage, markStyle]}>
+        <Animated.View
+          onLayout={({ nativeEvent: { layout: box } }) => setMarkCenter(box.y + box.height / 2)}
+          style={[styles.markStage, markStyle]}
+        >
           <Animated.View pointerEvents="none" style={[styles.outerGlow, glowStyle]}>
             <Svg width={92} height={92} viewBox="0 0 92 92">
               <Defs>
@@ -158,9 +174,8 @@ export function BootSplash({
             <AnimatedPath
               d="M63.7 328.3A240 240 0 0 1 536.3 328.3"
               stroke={c.ink}
-              strokeWidth={21}
+              strokeWidth={14}
               strokeLinecap="round"
-              strokeDasharray={`${ARC_LENGTH} ${ARC_LENGTH}`}
               animatedProps={arcProps}
               fill="none"
             />
@@ -179,13 +194,13 @@ export function BootSplash({
           ]}
         />
         {firstLaunch ? (
-          <View style={styles.locationChoice}>
+          <Animated.View style={[styles.locationChoice, titleStyle]}>
             <T role="note" color={c.ink2} style={{ textAlign: 'center' }}>
               仅在使用期间获取位置，坐标取整到约 1 公里后查询附近天气。
             </T>
             <PrimaryButton icon="pin" label={locating ? '正在获取位置…' : '使用当前位置'} disabled={locating} onPress={onLocate} />
             <TextButton label="手动选择城市" onPress={onChooseCity} />
-          </View>
+          </Animated.View>
         ) : null}
       </ScrollView>
       {!firstLaunch ? <Animated.View style={[styles.slogan, { paddingBottom: Math.max(insets.bottom, 18) + 10 }, sloganStyle]}>

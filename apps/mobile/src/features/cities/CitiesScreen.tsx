@@ -276,6 +276,7 @@ export function CitiesScreen() {
                     onChangeText={text => { setEditing(false); setRemoving(undefined); setQuery(text); }}
                     onFocus={() => setSearchFocused(true)}
                     onBlur={() => setSearchFocused(false)}
+                    autoFocus={!place.id}
                     placeholder="搜索城市或地区"
                     placeholderTextColor={c.ink2}
                     style={[font('rowTitle'), { color: c.ink, flex: 1, minWidth: 0, minHeight: layout.controlMinTarget, marginLeft: 10, paddingVertical: 0 }]}
@@ -290,7 +291,7 @@ export function CitiesScreen() {
 
               <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 12 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: layout.controlMinTarget }}>
-                  <SectionLabel>{searching ? '搜索结果' : '常用城市 · ' + places.length + ' / 12'}</SectionLabel>
+                  <SectionLabel>{searching ? '搜索结果' : !places.length ? '输入城市或区县名添加' : '常用城市 · ' + places.length + ' / 12'}</SectionLabel>
                   {!searching && places.length > 1 ? (
                     <TextButton label={editing ? '完成' : '编辑'} onPress={() => {
                       setRemoving(undefined);

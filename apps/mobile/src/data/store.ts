@@ -14,7 +14,9 @@ const zustandStorage: StateStorage = {
   removeItem: (k) => kv.removeItem(k),
 };
 
-const SINGAPORE: Place = { id: 'sg', name: '新加坡', lat: 1.3521, lon: 103.8198, tz: 'Asia/Singapore' };
+// 空 ID 表示尚未选择城市。查询、提醒和推送在此状态下都不发起位置请求。
+const UNSELECTED: Place = { id: '', name: '选择城市', lat: 0, lon: 0, tz: 'UTC' };
+
 
 export type SettingsState = {
   place: Place;
@@ -27,6 +29,9 @@ export type SettingsState = {
   onboardingComplete: boolean;
   initialLocation: 'choose' | 'locating' | null;
   locationOptIn: boolean;
+  // 自动定位增加的临时条目随位置移动，用户主动添加的收藏独立保留。
+  automaticPlaceId?: string;
+  cityChoiceRecorded?: boolean;
   nearbyLabel?: string;
   mockAgeMinutes: number;
   sunriseReminderEnabled: boolean;
@@ -54,8 +59,8 @@ export type SettingsState = {
 export const useSettings = create<SettingsState>()(
   persist(
     (set, get) => ({
-      place: SINGAPORE,
-      places: [SINGAPORE, { id: 'hongkong', name: '香港', lat: 22.3193, lon: 114.1694, tz: 'Asia/Hong_Kong' }],
+      place: UNSELECTED,
+      places: [],
       units: 'metric',
       aqiScale: 'cn',
       hour12: false,
@@ -64,6 +69,7 @@ export const useSettings = create<SettingsState>()(
       onboardingComplete: false,
       initialLocation: null,
       locationOptIn: false,
+      cityChoiceRecorded: true,
       mockAgeMinutes: 0,
       sunriseReminderEnabled: false,
       pushRainEnabled: false,
@@ -74,7 +80,7 @@ export const useSettings = create<SettingsState>()(
       setPlace: (place) => {
         const input = canonicalPlace(place);
         const matched = get().places.find((item) => samePlace(item, input)) ?? input;
-        set({ place: matched, locationOptIn: false, initialLocation: null, nearbyLabel: undefined });
+        set({ place: matched, automaticPlaceId: undefined, locationOptIn: false, initialLocation: null, nearbyLabel: undefined });
       },
       addPlace: (input) => {
         const p = canonicalPlace(input);
@@ -82,22 +88,27 @@ export const useSettings = create<SettingsState>()(
         const existing = places.findIndex((item) => samePlace(item, p));
         if (existing < 0 && places.length >= 12) return false;
         const next = existing < 0 ? [...places, p] : normalizeSavedPlaces([...places, p]);
-        set({ places: next, place: next[existing < 0 ? next.length - 1 : existing] ?? p, locationOptIn: false, initialLocation: null, nearbyLabel: undefined });
+        set({ places: next, automaticPlaceId: undefined, place: next[existing < 0 ? next.length - 1 : existing] ?? p, locationOptIn: false, initialLocation: null, nearbyLabel: undefined });
         return true;
       },
       setLocatedPlace: ({ nearbyLabel, ...input }) => {
         const p = canonicalPlace(input);
-        const places = normalizeSavedPlaces(get().places);
+        const { automaticPlaceId, locationOptIn } = get();
+        const kept = normalizeSavedPlaces(get().places);
+        const autoIndex = locationOptIn ? kept.findIndex(item => item.id === automaticPlaceId) : -1;
+        const places = autoIndex < 0 ? kept : kept.filter((_, i) => i !== autoIndex);
         const existing = places.findIndex((item) => samePlace(item, p));
         if (existing < 0 && places.length >= 12) return false;
         if (existing < 0) {
-          set({ places: [...places, p], place: p, nearbyLabel, locationOptIn: true, initialLocation: null });
+          places.splice(autoIndex < 0 ? 0 : autoIndex, 0, p);
+          set({ places, place: p, automaticPlaceId: p.id, nearbyLabel, locationOptIn: true, initialLocation: null });
           return true;
         }
         const saved = places[existing]!;
         set({
           places,
           place: { ...saved, lat: p.lat, lon: p.lon },
+          automaticPlaceId: undefined,
           nearbyLabel,
           locationOptIn: true,
           initialLocation: null,
@@ -154,8 +165,14 @@ export const useSettings = create<SettingsState>()(
       merge: (persisted, current) => {
         const settings = { ...current, ...(persisted as Partial<SettingsState> | undefined) };
         const reconciled = reconcilePlaceIdentity(settings.place, settings.places);
-        // 升级用户缺少该字段时沿用原有城市。
-        return { ...settings, place: reconciled.place, places: reconciled.places, initialLocation: persisted == null || settings.initialLocation === 'choose' ? 'choose' : null };
+        // 只识别旧版原封未动的两条预置记录，不删除已编辑的城市或真实定位。
+        const [first, second] = reconciled.places;
+        const legacy = !(persisted as Partial<SettingsState> | undefined)?.cityChoiceRecorded;
+        const seeded = legacy && !settings.locationOptIn && reconciled.place.id === 'sg' && reconciled.places.length === 2
+          && first?.id === 'sg' && first.lat === 1.3521 && first.lon === 103.8198
+          && second?.id === 'hongkong' && second.lat === 22.3193 && second.lon === 114.1694;
+        if (seeded) return { ...settings, place: UNSELECTED, places: [], initialLocation: 'choose' };
+        return { ...settings, ...reconciled, initialLocation: !reconciled.place.id || settings.initialLocation === 'choose' ? 'choose' : null };
       },
     }
   )
