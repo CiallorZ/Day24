@@ -1,4 +1,4 @@
-import { compassZh } from '@day24/core';
+import { compassZh, windForce } from '@day24/core';
 import { MAX_FORECAST_DAYS, ScreenBundle, type DayPoint, type HourPoint, type ScreenBundle as Bundle, type ScreenQuery, type Units, type WeatherCode, type WeatherInsights } from '@day24/contract';
 import { buildCaiyunBundle } from './caiyun-bundle.js';
 import { buildMetNorwayBundle, fetchMetNorway } from './met-norway.js';
@@ -111,6 +111,7 @@ function fuseCurrent(primary: SourcedBundle, supplements: SourcedBundle[], nowca
   if (results.cloudCover) current.cloudCover = roundFraction(results.cloudCover.value);
   if (results.visibility) current.visibility = roundEstimate(results.visibility.value);
   if (results.windSpeed) current.wind.speed = roundEstimate(results.windSpeed.value);
+  current.wind.scale = windForce(current.wind.speed, units);
   if (results.windGust) current.wind.gust = clampGust(current.wind.speed, roundEstimate(results.windGust.value));
   else if (current.wind.gust !== undefined) current.wind.gust = clampGust(current.wind.speed, current.wind.gust);
   if (results.precipitation) current.precip.mmPerHour = roundEstimate(results.precipitation.value);

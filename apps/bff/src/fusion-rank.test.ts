@@ -111,3 +111,18 @@ test('同一温度字段的 NOAA 与机场报告只选一票，且海拔差过�
   assert.equal(elevated.insights?.fusion?.temperatureObservation, undefined);
   assert.equal(elevated.current.temperature, 10);
 });
+
+test('风级根据最终融合风速和单位重新计算，不沿用主源的风级', () => {
+  for (const [units, speed, expected] of [['metric', 11.2, 2], ['imperial', 8.7, 3]] as const) {
+    const primary = bundle(10, '主源');
+    const secondary = bundle(10, '补充');
+    for (const entry of [primary, secondary]) {
+      entry.units = units;
+      entry.current.wind.speed = speed;
+      entry.current.wind.scale = units === 'metric' ? 3 : 2;
+    }
+    const { current } = fuseBundleSources({ id: 'caiyun', bundle: primary }, [{ id: 'qweather', bundle: secondary }]);
+    assert.equal(current.wind.speed, speed);
+    assert.equal(current.wind.scale, expected);
+  }
+});
