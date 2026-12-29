@@ -31,7 +31,7 @@ test('云前缘与晴夜星光只做克制的周期变化', () => {
 });
 
 test('日晕在完整周期内连续，点击扩大光晕', () => {
-  expect(sunlightPose(0, 1).scale).toBeGreaterThan(sunlightPose(0).scale + 0.1);
+  expect(sunlightPose(0, 1).scale).toBeGreaterThan(sunlightPose(0).scale);
   expect(sunlightPose(1).scale).toBeCloseTo(sunlightPose(0).scale);
   expect(sunlightPose(1).opacity).toBeCloseTo(sunlightPose(0).opacity);
   expect(sunlightPose(0.25).scale).toBeGreaterThan(1);
@@ -122,4 +122,17 @@ test('退到后台再恢复时沿用暂停相位，雨丝和雷光可跨周期�
     expect(lightningOpacity(start, 0)).toBeCloseTo(lightningOpacity(end, 0), 7);
   }
   expect(cycleStart(Number.NaN)).toBe(0);
+});
+
+test('全周期日轮保持稳定，雷光仅在云内短暂亮起，夜空比风沙平缓', () => {
+  for (let tick = 0; tick <= 120; tick++) {
+    const p = tick / 120;
+    expect(sunlightPose(p, 1).scale).toBeLessThan(1.09);
+    expect(sunlightPose(p).scale).toBeGreaterThan(0.97);
+    expect(sunlightPose(p, 1).opacity).toBeLessThanOrEqual(1);
+    if (Math.abs(p - 0.62) >= 0.046) expect(lightningOpacity(p, 0)).toBe(0);
+  }
+  expect(weatherScene('clearNight').drift).toBeLessThan(weatherScene('clear').drift);
+  expect(weatherScene('overcast').drift).toBeLessThan(weatherScene('cloudy').drift);
+  expect(weatherScene('cloudy').drift).toBeLessThan(weatherScene('windy').drift);
 });

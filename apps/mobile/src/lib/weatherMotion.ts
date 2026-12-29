@@ -34,6 +34,10 @@ export function weatherScene(condition: WeatherCode, isNight = condition === 'cl
   const veil = profile.sky === 'haze' || profile.sky === 'fog' || profile.sky === 'dust';
   return {
     ...profile, condition, isNight, wet, open, veil,
+    // 远景的位移只取决于天气。晴夜星空保持稳定，雾层舒展，风沙横向掠过。
+    drift: profile.sky === 'clear' ? (isNight ? 2 : 6)
+      : profile.sky === 'wind' || profile.sky === 'dust' ? 22
+      : veil ? 14 : profile.sky === 'storm' ? 16 : condition === 'overcast' ? 7 : 11,
     skyDuration: wet ? motion.duration.weatherCloud
       : profile.sky === 'clear' ? (isNight ? motion.duration.weatherNight : motion.duration.weatherSun)
       : profile.duration,
@@ -67,7 +71,7 @@ export function precipitationPaths(condition: WeatherCode, near: boolean) {
   const slope = rainSlope(condition);
   // 末片雨丝在进入可见区域前就会被 SVG 自身裁剪，给最左侧的斜雨保留横向余量。
   const inset = Math.max(53, Math.ceil(slope * TILE_HEIGHT * 1.5) + 2);
-  const length = kind === 'drizzle' ? 8 : slope > 0.3 ? 25 : 16;
+  const length = kind === 'drizzle' ? 7 : slope > 0.3 ? 20 : 13;
   const particles = weatherParticles(weatherParticleDensity(condition), 2026)
     .filter((_, index) => (index % 3 === 0) === near);
   let rain = '';
@@ -133,16 +137,17 @@ export function sunlightPose(phase: number, pulse = 0) {
   'worklet';
   const angle = (Number.isFinite(phase) ? phase : 0) * Math.PI * 2;
   return {
-    scale: 1 + Math.sin(angle) * 0.055 + pulse * 0.16,
-    opacity: 0.8 + Math.cos(angle) * 0.12 + pulse * 0.08,
+    scale: 1 + Math.sin(angle) * 0.022 + pulse * 0.065,
+    opacity: 0.86 + Math.cos(angle) * 0.065 + pulse * 0.07,
   };
 }
 
 // 只照亮一小片云心，自动雷光每个云周期出现一次。
 export function lightningOpacity(phase: number, pulse: number) {
   'worklet';
-  const flash = Math.max(0, 1 - Math.abs(phase - 0.62) / 0.035);
-  return 0.16 + Math.max(pulse * 0.78, flash * flash * 0.68);
+  const t = Math.min(1, Math.abs(phase - 0.62) / 0.046);
+  const flash = 0.5 + 0.5 * Math.cos(t * Math.PI);
+  return Math.max(pulse * 0.78, flash * 0.66);
 }
 
 // 风推动远处云层，近处雾气逆向错开。二次谐波使回转处仍有轻微升降。
@@ -150,9 +155,9 @@ export function skyDrift(phase: number, pulse: number, distance: number) {
   'worklet';
   const a = phase * Math.PI * 2;
   return {
-    x: distance * Math.sin(a) - pulse * 16,
-    y: 3.2 * Math.sin(a * 2 + 0.62) - pulse * 7,
-    scale: 1 + 0.018 * Math.cos(a) + pulse * 0.045,
+    x: distance * (Math.sin(a) - pulse * 0.85),
+    y: Math.min(2.6, distance * 0.24) * (Math.sin(a * 2 + 0.62) - pulse * 1.6),
+    scale: 1 + 0.009 * Math.cos(a) + pulse * 0.016,
   };
 }
 
@@ -160,5 +165,5 @@ export function scatteredLight(phase: number, pulse: number) {
   'worklet';
   const a = phase * Math.PI * 2;
   const idle = 0.09 + 0.15 * (0.5 + Math.sin(a) * 0.5);
-  return { opacity: idle + pulse * (1 - idle), x: 8 * Math.sin(a) + pulse * 18 };
+  return { opacity: idle + pulse * (0.78 - idle), x: 6 * Math.sin(a) + pulse * 11 };
 }

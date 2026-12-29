@@ -55,16 +55,16 @@ type FallProps = {
 
 const Fall = memo(function Fall({ scene, near, scale, running, pulse }: FallProps) {
   const { c, isDark } = useTheme();
-  const { condition, precipitation, isNight } = scene;
+  const { condition, precipitation } = scene;
   const { rain, snow } = useMemo(() => precipitationPaths(condition, near), [condition, near]);
   const phase = useCycle(running, near ? scene.duration : Math.round(scene.duration * 1.42));
   const slope = rainSlope(condition);
   const style = useAnimatedStyle(() => {
     const pose = precipitationPose(cycleStart(phase.value), precipitation, near, slope);
     return {
-      opacity: (near ? 0.78 : 0.48) + pulse.value * 0.22,
+      opacity: (near ? 0.69 : 0.44) + pulse.value * 0.16,
       transform: [
-        { translateX: (pose.x - pulse.value * (near ? 15 : 6)) * scale },
+        { translateX: (pose.x - pulse.value * (near ? 9 : 4)) * scale },
         { translateY: pose.y * scale },
       ],
     };
@@ -73,8 +73,8 @@ const Fall = memo(function Fall({ scene, near, scale, running, pulse }: FallProp
   return (
     <Animated.View style={[{ position: 'absolute', top: -FALL_MARGIN * scale }, style]}>
       <Svg width={SCENE_WIDTH * scale} height={height * scale} viewBox={`0 -${FALL_MARGIN} ${SCENE_WIDTH} ${height}`}>
-        {rain ? <Path d={rain} fill="none" stroke={isDark ? c.ink : c.ink2} strokeLinecap="round" strokeWidth={near ? 1.65 : 1} /> : null}
-        {snow ? <Path d={snow} fill={c.markerRing} stroke={isDark || isNight ? c.ink2 : c.alertBlue} strokeWidth={near ? 1.3 : 0.85} /> : null}
+        {rain ? <Path d={rain} fill="none" stroke={isDark ? c.ink : c.ink2} strokeLinecap="round" strokeWidth={near ? 1.5 : 1} /> : null}
+        {snow ? <Path d={snow} fill={isDark ? c.markerRing : c.ridge} stroke={isDark ? c.ink2 : c.ink3} strokeOpacity={0.34} strokeWidth={near ? 1 : 0.7} /> : null}
       </Svg>
     </Animated.View>
   );
@@ -127,13 +127,13 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
   const play = () => {
     if (!running) return;
     pulse.value = withSequence(
-      withTiming(1, { duration: motion.duration.fast, easing: Easing.out(Easing.quad) }),
-      withTiming(0, { duration: motion.duration.slow + motion.duration.count, easing: Easing.inOut(Easing.quad) }),
+      withTiming(1, { duration: motion.duration.base, easing: Easing.out(Easing.quad) }),
+      withTiming(0, { duration: motion.duration.slow + motion.duration.count + motion.duration.fast, easing: Easing.inOut(Easing.quad) }),
     );
   };
 
   const wind = scene.sky === 'wind' || scene.sky === 'dust';
-  const drift = wind ? 19 : scene.veil ? 16 : 13;
+  const drift = scene.drift;
   const nightSky = scene.open && scene.isNight;
   const frontSnow = scene.precipitation === 'snow' || scene.precipitation === 'sleet';
   const lightStyle = useAnimatedStyle(() => {
@@ -143,7 +143,7 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
   const airStyle = useAnimatedStyle(() => {
     const pose = skyDrift(phase.value, pulse.value, drift);
     return {
-      opacity: (nightSky ? starOpacity(phase.value, true) : 1) - pulse.value * 0.24,
+      opacity: (nightSky ? starOpacity(phase.value, true) : 1) - pulse.value * 0.14,
       transform: [
         { translateX: pose.x * scale },
         { translateY: pose.y * scale },
@@ -156,8 +156,8 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
     return {
       opacity: nightSky ? starOpacity(phase.value) : 1,
       transform: [
-        { translateX: (-pose.x * (wind ? 3.6 : 1.6) + pulse.value * 23) * scale },
-        { translateY: (pose.y + pulse.value * 5) * scale },
+        { translateX: (-pose.x * (wind ? 3.2 : nightSky ? 0.3 : 1.35) + pulse.value * drift) * scale },
+        { translateY: (pose.y * (nightSky ? 0.18 : 0.68) + pulse.value * 2) * scale },
       ],
     };
   });
