@@ -585,7 +585,7 @@ body.view-gallery{padding:40px}
   --glow-2:rgba(242,201,122,.16);
   --glow-soft:rgba(242,201,122,.34);
   --mist-a:.9;
-  --ridge-op:.5;
+  --ridge-color:var(--ref-ridge);
   --ghost:rgba(17,17,19,.06);
   --area-from:.42;
   --area-to:.04;
@@ -599,7 +599,7 @@ body.view-gallery{padding:40px}
   --glow-2:rgba(243,203,132,.07);
   --glow-soft:rgba(243,203,132,.16);
   --mist-a:.85;
-  --ridge-op:.09;
+  --ridge-color:var(--ref-ink3);
   --ghost:rgba(255,255,255,.05);
   --area-from:.20;
   --area-to:.02;
@@ -622,9 +622,7 @@ body.view-gallery{padding:40px}
 }
 /* Scenic — hero / detail screens */
 .atmos-layer.is-scenic{
-  background:
-    radial-gradient(circle 300px at 80% 175px,color-mix(in srgb,var(--glow-1) var(--weather-glow,100%),transparent) 0,color-mix(in srgb,var(--glow-2) var(--weather-glow,100%),transparent) 33%,transparent 100%),
-    linear-gradient(180deg,var(--ref-mist) 0,var(--weather-mid,var(--ref-mist-mid)) 325px,var(--ref-canvas) 476px);
+  background:linear-gradient(180deg,var(--ref-mist) 0,var(--weather-mid,var(--ref-mist-mid)) 325px,var(--ref-canvas) 476px);
 }
 /* Warm scenic — evening / golden-hour screens */
 .atmos-layer.is-warm{
@@ -638,8 +636,9 @@ body.view-gallery{padding:40px}
 }
 .atmos-layer.is-scenic .atmos-disc{display:none}
 .atmos-layer.is-warm .atmos-disc{display:block;left:74%;top:300px;width:34px;height:34px}
-.atmos-ridges{position:absolute;left:0;right:0;top:250px;height:200px;opacity:var(--ridge-op);display:none}
-.atmos-layer.is-scenic .atmos-ridges{display:block}
+.atmos-ridges{position:absolute;inset-inline:calc(-1 * var(--layout-page-margin-hero));bottom:-54px;height:156px;pointer-events:none}
+.is-compact .atmos-ridges{inset-inline:calc(-1 * var(--layout-page-margin-list))}
+.is-two-columns .atmos-ridges{mask-image:linear-gradient(to right,transparent,currentColor 12%,currentColor 65%,transparent)}
 .atmos-ridges svg{width:100%;height:100%;display:block}
 .weather-scene{position:relative;flex:0 0 43%;max-width:156px;aspect-ratio:290 / 240;overflow:hidden}
 .weather-scene svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -915,7 +914,7 @@ body.view-gallery{padding:40px}
 @keyframes home-turn{to{transform:rotate(360deg)}}
 @keyframes sun-bloom{50%{opacity:.72;transform:scale(.91)}}
 @media(prefers-reduced-motion:no-preference){
-  .scr.is-active .sun-halo{animation:sun-bloom var(--motion-duration-weather-sun) ease-in-out infinite}
+  .scr .sun-halo{animation:sun-bloom var(--motion-duration-weather-sun) ease-in-out infinite}
   .scr.is-active .sun-rays{animation:home-turn calc(5 * var(--motion-duration-weather-cloud)) linear infinite}
   .scr.is-active .radar-sweep{animation:home-turn var(--motion-duration-weather-sun) linear infinite}
 }
@@ -935,8 +934,7 @@ body.view-gallery{padding:40px}
   display:flex;align-items:center;gap:3px;font-size:var(--type-callout-size);color:var(--ref-ink2);
 }
 .alert-copy{grid-column:1/-1;font-size:var(--type-label-size);line-height:1.58;color:color-mix(in srgb,var(--ref-ink) 76%,var(--ref-ink2))}
-.home-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:-9px 0 2px}
-.home-heading button{border:none;background:none;padding:0;min-height:var(--layout-control-min-target)}
+.home-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:-9px 0 2px;width:100%;border:none;background:none;padding:0;min-height:var(--layout-control-min-target)}
 .day-line{
   display:grid;align-items:center;gap:9px;grid-template-columns:2.35em 5em 2em minmax(0,1fr) 2em;
   min-height:45px;font-size:var(--type-label-size);font-weight:500;
@@ -1000,7 +998,12 @@ body.view-gallery{padding:40px}
 .home-end{align-content:start}
 .home .data-coverage{text-align:center;font-size:clamp(10px,var(--source-size,12px),13px);white-space:nowrap}
 .home .data-coverage span{display:inline-block;white-space:nowrap}
-.home-sheet .p,.home-sheet .sheet-done{margin:var(--layout-panel-gap) var(--layout-page-margin-hero) 0}
+.home-sheet .p{margin:0 var(--layout-page-margin-hero);padding:0;background:none;box-shadow:none}
+.sheet-close{min-width:var(--layout-control-min-target);min-height:var(--layout-control-min-target);border:none;border-radius:var(--radius-capsule);color:var(--ref-ink2);background:var(--ref-glass);font-size:var(--type-statement-size);cursor:pointer}
+.sheet-layer:not(#sheet-cities) .sheet-head{padding-top:var(--layout-panel-gap-tight);align-items:center;gap:6px}
+@supports not (backdrop-filter:blur(1px)){
+  .d .sheet-layer:not(#sheet-cities) .sheet{background:color-mix(in srgb,var(--ref-canvas) 96%,transparent)}
+}
 .is-two-columns .home-flow,.is-two-columns .home-lead{grid-template-columns:repeat(2,minmax(0,1fr))}
 .is-two-columns .home-lead{grid-column:1/-1}
 .is-two-columns .metrics{grid-column:1;grid-row:3/5}
@@ -3161,10 +3164,11 @@ const toolbar = ({ back, pill, right }) =>
   '</div>';
 
 const ridgeSvg = () =>
-  '<svg viewBox="0 0 393 200" preserveAspectRatio="none">' +
-    '<defs><linearGradient id="ridgefade" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--ref-ridge)" stop-opacity="0.55"/><stop offset="100%" stop-color="var(--ref-ridge)" stop-opacity="0"/></linearGradient></defs>' +
-    '<path d="M0 118c46-26 74-40 110-34s66 30 104 28 58-26 92-30 62 12 87 22v96H0z" fill="url(#ridgefade)"/>' +
-    '<path d="M0 152c52-16 82-22 118-12s74 26 112 20 64-24 98-24 50 10 65 16v48H0z" fill="url(#ridgefade)" opacity="0.7"/>' +
+  '<svg viewBox="0 0 400 156" preserveAspectRatio="none" aria-hidden="true">' +
+    '<defs><linearGradient id="ridgefade" x2="0%" y2="100%"><stop stop-color="var(--ridge-color)" stop-opacity=".5"/><stop offset=".82" stop-color="var(--ridge-color)" stop-opacity=".04"/><stop offset="1" stop-color="var(--ridge-color)" stop-opacity="0"/></linearGradient></defs>' +
+    '<path d="M0 62Q30 39 58 47T101 53C134 45 136 39 166 51S211 58 236 43Q252 34 270 36C294 37 302 19 330 24S370 49 400 34V121H0Z" opacity=".64" fill="url(#ridgefade)"/>' +
+    '<path d="M0 82C50 76 63 47 109 58S170 89 222 73C260 62 261 53 296 55S359 31 400 51V151H0Z" opacity=".82" fill="url(#ridgefade)"/>' +
+    '<path d="M0 107C51 96 65 77 113 82S164 107 231 93C266 87 282 71 315 74S367 95 400 80V156H0Z" fill="url(#ridgefade)"/>' +
   '</svg>';
 
 /* ---------- 5. screens -------------------------------------------------- */
@@ -3358,20 +3362,6 @@ function morningSun() {
         <circle class="sun-halo" r="110" fill="url(#morning-aura)"/>
         <circle r="26" fill="url(#morning-disc)"/>
       </g>
-      <defs>
-        <linearGradient id="morning-fog" x2="0" y2="1">
-          <stop stop-color="var(--ref-ink2)" stop-opacity=".54"/>
-          <stop offset="1" stop-color="var(--ref-ink2)" stop-opacity="0"/>
-        </linearGradient>
-        <radialGradient id="morning-fade"><stop offset=".54" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
-        <mask id="morning-valley"><ellipse cy="42" rx="126" ry="88" fill="url(#morning-fade)"/></mask>
-      </defs>
-      <g mask="url(#morning-valley)" fill="url(#morning-fog)">
-        <path d="M-130 54L-65 25 -53 26 -28 15 -17 19 -2 12 13 19 35 3 46 6 51 3 72 20 78 19 125 41V69H-130Z" opacity=".62"/>
-        <path d="M-125 56L-81 45 -53 32 -34 35 -13 25 2 21 20 29 38 31 64 19 76 24 125 56V81H-125Z"/>
-        <path d="M-120 92L-78 55 -66 53 -47 43 -12 58 10 51 20 54 45 42 75 51 123 87V103H-120Z" opacity=".82"/>
-        <path d="M-129 100L-75 71 -53 63 -36 61 -12 76 25 70 45 57 56 55 74 59 118 85V104H-129Z"/>
-      </g>
       <g class="weather-sky" fill="url(#morning-silk)">
         <ellipse cx="-39" cy="12" rx="78" ry="7"/><ellipse cx="-25" cy="38" rx="65" ry="5"/>
       </g>
@@ -3463,9 +3453,8 @@ function weatherDetails() {
   const detail = (id, title, content) => `<div class="sheet-layer home-sheet" id="sheet-${id}">
     <div class="scrim" data-act="close"></div>
     <div class="sheet" role="dialog" aria-modal="true" aria-label="${title}" tabindex="-1">
-      <div class="grabber"></div><div class="sheet-head"><span class="sheet-title">${title}</span></div>
+      <div class="sheet-head"><span class="sheet-title">${title}</span><button class="sheet-close" aria-label="关闭" data-act="close">×</button></div>
       <div class="p">${content}</div>
-      <div class="sheet-done"><button class="btn-primary" data-act="close">好</button></div>
     </div>
   </div>`;
   return detail('scroll-air','空气质量',`<div class="p-head"><span class="p-title">AQI ${N.aqi} · ${N.aqiCat}</span></div>
@@ -3494,9 +3483,9 @@ function threeDays() {
   const high = Math.max(...days.map(day=>day.max));
   const percent = value => 100 * (value-low) / (high-low || 1);
   return `<div class="p near-days">
-    <div class="home-heading"><span class="p-title">天气预报</span>
-      <button class="detail-link" data-act="week">查看近${APP.week.length}日天气 ${icon('chevron',14)}</button>
-    </div>
+    <button class="home-heading" data-act="week" aria-label="查看近${APP.week.length}日天气">
+      <span class="p-title">未来三天</span><span class="detail-link">${APP.week.length} 日预报 ${icon('chevron',14)}</span>
+    </button>
     ${days.map((day,i) => `<div class="day-line">
       <span>${i === 1 ? '明天' : day.d}</span>
       <span class="day-weather">${icon(day.ic,22)} ${day.text}</span>
@@ -3519,9 +3508,9 @@ function hourlyStrip(sample, outlook) {
   const width = hours.length*52;
   const line = points.map(p=>p.join(',')).join(' ');
   return `<div class="p hourly-panel">
-    <div class="home-heading"><button class="p-title" data-act="hourly">逐小时预报 ${icon('chevron',15)}</button>
-      <span>${outlook}</span>
-    </div>
+    <button class="home-heading" data-act="hourly" aria-label="查看逐时天气">
+      <span class="p-title">逐小时预报</span><span class="detail-link">${outlook === '短时无降水' ? outlook : ''} ${icon('chevron',14)}</span>
+    </button>
     <div class="hour-track" role="region" aria-label="未来24小时，左右滑动或使用方向键查看" tabindex="0">
       <div class="hour-cells" style="width:${width}px">
         <svg class="hour-line" viewBox="0 0 ${width} 90" aria-hidden="true">
@@ -3690,6 +3679,7 @@ function screenToday(weather) {
     <div class="stack home-flow">
       <div class="home-lead">
         <div class="conditions">
+          <div class="atmos-ridges">${ridgeSvg()}</div>
           <div class="readings">
             <div class="temperature">${figure([[String(N.temp),'°']])}<span>${WEATHER_SCENES[weather][0]}</span></div>
             <div class="extremes">最高${today.max}°　最低${today.min}°</div>
@@ -3983,8 +3973,7 @@ function sheetUv() {
   return '<div class="sheet-layer" id="sheet-uv">' +
     '<div class="scrim" data-act="close"></div>' +
     '<div class="sheet" role="dialog" aria-modal="true" aria-label="紫外线" tabindex="-1">' +
-      '<div class="grabber"></div>' +
-      '<div class="sheet-head"><span class="sheet-title">紫外线</span><span class="p-sub">' + (guide ? plan.label + ' ' + Math.round(plan.value) + ' · ' + guide.level : '暂缺') + '</span></div>' +
+      '<div class="sheet-head"><span class="sheet-title">紫外线</span><span class="p-sub">' + (guide ? plan.label + ' ' + Math.round(plan.value) + ' · ' + guide.level : '暂缺') + '</span><button class="sheet-close" aria-label="关闭" data-act="close">×</button></div>' +
       (guide ? '<div class="sheet-figure">' + figure([[String(Math.round(plan.value)), 'UVI']], 'panel') + '</div>' +
       '<div class="statement" style="margin:6px 20px 0;max-width:none">' + guide.advice + '</div>' +
       (plan.note ? '<div class="note" style="margin:8px 20px 0">' + plan.note + '</div>' : '') :
@@ -3992,7 +3981,6 @@ function sheetUv() {
       '<div class="p p--list" style="margin:14px 20px 0;padding:0">' +
         others.map((item) => row({ ic: 'sun', title: item.label, value: String(Math.round(item.value)) + ' · ' + uvGuidance(item.value).level })).join('') +
       '</div>' +
-      '<div style="padding:18px 20px 0"><button class="btn-primary" data-act="close">好</button></div>' +
     '</div>' +
   '</div>';
 }
@@ -4014,7 +4002,6 @@ function device(opts) {
   if (opts.height) el.style.height = opts.height + 'px';
   el.innerHTML =
     '<div class="atmos-layer is-' + (active === 'sun' ? 'warm' : active === 'today' ? 'scenic' : 'quiet') + '" style="--weather-glow:'+WEATHER_SCENES[weather][2]+'%;'+(WEATHER_SCENES[weather][2]<60?'--weather-mid:var(--ref-canvas)':'')+'">' +
-      '<div class="atmos-ridges">' + ridgeSvg() + '</div>' +
       '<div class="atmos-disc"></div>' +
     '</div>' +
     statusBar() +
@@ -4066,9 +4053,16 @@ function wire(d) {
     scene.setAttribute('role','button');
     scene.setAttribute('aria-label','播放天气动效');
     scene.tabIndex = 0;
-    scene.addEventListener('click',() => scene.animate([
-      {scale:1},{scale:1.055,filter:'brightness(1.1)',offset:.3},{scale:1}
-    ], {duration:880,easing:'ease-out'}));
+    // 云层相向错开，保留各自的循环相位。连续点击时只替换当前的轻触反馈。
+    let pulse = [];
+    scene.addEventListener('click',() => {
+      pulse.forEach(animation => animation.cancel());
+      pulse = [...scene.querySelectorAll('.weather-sky,.weather-front,.sun-halo,.weather-moon,.weather-fall')].map(layer => {
+        const pose = layer.matches('.weather-front,.weather-fall') ? {translate:'14px 3px'}
+          : layer.matches('.weather-sky') ? {translate:'-9px -2px',opacity:.8} : {scale:1.08};
+        return layer.animate([{}, {...pose,offset:.22}, {}], {duration:880,easing:'ease-in-out'});
+      });
+    });
     scene.addEventListener('keydown',e => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); scene.click(); }
     });
