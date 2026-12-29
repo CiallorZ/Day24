@@ -13,25 +13,25 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/CiallorZ/Day24/releases/download/v26.1229.3/Day24-26.1229.3.apk"><img src="mockups/readme/download.png" width="234" alt="下载 Android 体验版 APK"></a>
+  <a href="https://github.com/CiallorZ/Day24/releases/download/v26.1229.4/Day24-26.1229.4.apk"><img src="mockups/readme/download.png" width="234" alt="下载 Android 体验版 APK"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/CiallorZ/Day24/releases/tag/v26.1229.3"><strong>26.1229.3</strong></a> &nbsp;·&nbsp; Android 7.0+ &nbsp;·&nbsp; 仅限 arm64-v8a<br>
-  <sub>54.56 MiB　Day24 Upload 固定签名　<a href="https://github.com/CiallorZ/Day24/releases/download/v26.1229.3/Day24-26.1229.3.apk.sha256">SHA-256 校验</a></sub>
+  <a href="https://github.com/CiallorZ/Day24/releases/tag/v26.1229.4"><strong>26.1229.4</strong></a> &nbsp;·&nbsp; Android 7.0+ &nbsp;·&nbsp; 仅限 arm64-v8a<br>
+  <sub>54.56 MiB　Day24 Upload 固定签名　<a href="https://github.com/CiallorZ/Day24/releases/download/v26.1229.4/Day24-26.1229.4.apk.sha256">SHA-256 校验</a></sub>
 </p>
 
 <details>
 <summary>安装与校验</summary>
 
-版本 26.1229.3，构建号 261229003。此前使用调试签名的 APK 无法直接覆盖安装。卸载会清除本机收藏和设置，请先记录。已安装相同固定签名的旧版本可直接更新。
+版本 26.1229.4，构建号 261229004。此前使用调试签名的 APK 无法直接覆盖安装。卸载会清除本机收藏和设置，请先记录。已安装相同固定签名的旧版本可直接更新。
 
 SHA-256
-`3962d2296e936727e5ae16cd71f60fda877233ee00d1acd7957b9b52bf755e63`
+`23ec77f38b9ad123b7cdd258957361c4f723d7ddbf18dff9696da2d38cb0a8dd`
 
 </details>
 
-已预发布的 **26.1229.3** 是 2026 年 12 月 29 日第 3 次测试构建。后续版本按「两位年份.月日.当日构建序号」编号，发布日期以 [GitHub Releases](https://github.com/CiallorZ/Day24/releases) 为准。
+已预发布的 **26.1229.4** 是 2026 年 12 月 29 日第 4 次测试构建。后续版本按「两位年份.月日.当日构建序号」编号，发布日期以 [GitHub Releases](https://github.com/CiallorZ/Day24/releases) 为准。
 
 ## 早上少云，出门要带伞吗？
 
