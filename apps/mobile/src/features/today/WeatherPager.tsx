@@ -60,13 +60,14 @@ function Rain({ rain, width, selected }: { rain: RainOutlook; width: number; sel
   const { minutes } = rain;
   const { fontScale } = useWindowDimensions();
   const compact = width < 230 * fontScale;
+  const hint = rain.showHint === false ? '' : rain.hint;
   const label = (n: number) => n % 60 === 0 ? n / 60 + ' 小时后' : n + ' 分钟后';
-  return <Pressable accessibilityRole="button" accessibilityLabel={rain.title + '，查看降水雷达地图'}
+  return <Pressable accessibilityRole="button" accessibilityLabel={[rain.title, hint, '查看降水雷达'].filter(Boolean).join('，')}
     onPress={() => router.push('/radar')} style={({ pressed }) => ({ opacity: pressed ? motion.pressOpacity : 1 })}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: layout.panelGapTight, minHeight: 112 }}>
       <View style={{ flex: 1, gap: 6 }}>
         <T role="statement">{rain.title}</T>
-        {!!rain.rates.length && <T role="note" color={c.ink2}>{rain.hint}</T>}
+        {!!hint && <T role="note" color={c.ink2}>{hint}</T>}
         <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
           <T role="label" color={c.alertBlue} style={{ flexShrink: 1 }}>查看降水雷达</T>
           <Icon name="chevron" size={14} color={c.alertBlue} />
@@ -78,7 +79,7 @@ function Rain({ rain, width, selected }: { rain: RainOutlook; width: number; sel
       <Curve values={rain.rates} width={width} height={66} nowIndex={0}
         accessibilityLabel={'未来 ' + minutes + ' 分钟降水强度曲线'} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        {['现在', minutes > 1 && !compact ? label(Math.round(minutes / 2)) : '', label(minutes)].map(text =>
+        {['现在', minutes % 2 === 0 && !compact ? label(minutes / 2) : '', label(minutes)].map(text =>
           text ? <T key={text} role="note" style={{ flexShrink: 1 }}>{text}</T> : null)}
       </View>
     </View>}
@@ -89,13 +90,13 @@ type Props = { data: ScreenBundle; now: Date; hour12: boolean; children: ReactNo
 
 function Travel({ data, now, hour12, width }: Omit<Props, 'children'> & { width: number }) {
   const { c } = useTheme();
-  const { hours } = travelOutlook(data, now);
+  const { hours, complete } = travelOutlook(data, now);
   const peak = hours.reduce<typeof hours[number] | undefined>((highest, h) =>
     (h.pop ?? 0) > (highest?.pop ?? 0) ? h : highest, undefined);
   const maximum = peak?.pop ?? 0;
-  const compare = hours.length > 1 && maximum >= 0.3
+  const compare = complete && maximum >= 0.3
     && hours.every(h => h.pop !== undefined && (h === peak || h.pop < maximum));
-  const title = compare && peak ? formatClock(peak.at, data.place.tz, hour12) + ' 降水概率最高' : '接下来三小时';
+  const title = compare && peak ? formatClock(peak.at, data.place.tz, hour12) + ' 降水概率最高' : complete ? '接下来三小时' : '部分时段暂无预报';
   const { fontScale } = useWindowDimensions();
   const compact = width < hours.length * (hour12 ? 84 : 76) * fontScale + (hours.length - 1) * 8;
   return <View style={{ gap: layout.panelGap }}>
@@ -109,7 +110,7 @@ function Travel({ data, now, hour12, width }: Omit<Props, 'children'> & { width:
           <Icon name={weatherIcon[h.condition]} color={h.condition === 'clear' ? c.tint : c.ink2} size={24} />
           <T role="rowValueCurrent" tabularNums>{Math.round(h.temperature)}°</T>
         </View>
-        <T role="note" tabularNums>{h.pop === undefined ? '降水暂缺' : '降水 ' + formatPercent(h.pop)}</T>
+        <T role="note" tabularNums>{h.pop === undefined ? '概率暂缺' : '降水 ' + formatPercent(h.pop)}</T>
       </View>)}
     </View>
   </View>;
@@ -145,6 +146,13 @@ export function WeatherPager({ data, now, hour12, children, rain }: Props & { ra
             pager.current?.scrollTo({ x: index * width, animated: false });
           }}
           onScrollBeginDrag={() => { target.current = null; }}
+          onScrollEndDrag={e => {
+            // 系统已给出吸附终点时，松手即可切换标签，无需等惯性滚动结束。
+            const x = e.nativeEvent.targetContentOffset?.x;
+            if (x !== undefined && target.current === null) {
+              setIndex(Math.min(pages.length - 1, Math.max(0, Math.round(x / width))));
+            }
+          }}
           onMomentumScrollEnd={e => {
             const page = Math.min(pages.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / width)));
             // 快速连点时，前一次滚动的结束事件可能晚于下一次选择。

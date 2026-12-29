@@ -50,14 +50,14 @@ function TemperaturePanel({ hours, width, nowIndex, labels, time, summary }: {
       {summary && hours.length ? <T role="note" style={{ marginBottom: 10 }}>{summary}</T> : null}
       {hours.length > 1 ? (
         <HourInspector label={temperatureAccessibilityLabel(values)!} reading={reading} count={hours.length}
-          index={index} select={select} inspect={x => select(temperatureIndex(x, width, hours.length))}>
+          index={index} select={select} width={width} indexAt={temperatureIndex}>
           <Curve values={values} nowIndex={nowIndex} selectedIndex={selected === null ? undefined : index} width={width} height={96} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
             {labels.map((label, i) => <T key={label} role={i === 0 ? 'axisCurrent' : 'axis'}>{label}</T>)}
           </View>
         </HourInspector>
       ) : <T role="note">{hours.length ? '仅有一个时段的气温数据。' : '暂无逐时气温数据。'}</T>}
-      {hours.length > 1 ? <T role="caption" style={{ marginTop: 8 }}>沿图表滑动，查看逐时数据。</T> : null}
+      {hours.length > 1 ? <T role="caption" style={{ marginTop: 8 }}>按住或左右滑动查看，松开恢复摘要。</T> : null}
     </Panel>
   );
 }
@@ -101,12 +101,13 @@ export function HourlyScreen() {
   };
   const windowKey = [data.place.lat, data.place.lon, upcoming[0]?.at, upcoming.length].join(',');
   const windWindow = upcoming.slice(0, 12);
-  const windPeak = windWindow.reduce<(typeof hours)[number] | undefined>((best, hour) => {
-    if (hour.windDirection === undefined || !Number.isFinite(hour.windSpeed)) return best;
+  const windSamples = windWindow.filter(hour => hour.windDirection !== undefined && Number.isFinite(hour.windSpeed));
+  const windPeak = windSamples.reduce<(typeof hours)[number] | undefined>((best, hour) => {
     return !best || hour.windSpeed > best.windSpeed ? hour : best;
   }, undefined);
   const windDirection = windPeak?.windDirection ?? data.current.wind.degree;
   const windSpeed = windPeak?.windSpeed ?? data.current.wind.speed;
+  const varies = windSamples.some(hour => hour.windSpeed < windSpeed);
   const windCompass = windPeak?.windDirection !== undefined ? compassZh(windPeak.windDirection) : data.current.wind.compass;
   const summary = tidyNarrative(data.insights?.hourlySummary, data.place.name, data.current.text);
 
@@ -137,8 +138,8 @@ export function HourlyScreen() {
           <AdaptiveColumn columns={columns}>
             <Panel>
               <PanelHead
-                title={windPeak ? '风力预报' : '当前风况'}
-                summary={windPeak ? `${localTime(windPeak.at)} 最强` : undefined}
+                title={windPeak ? `未来 ${windWindow.length} 小时风况` : '当前风况'}
+                summary={windPeak ? localTime(windPeak.at) + (varies ? ' 风力最强' : '') : undefined}
               />
               <View style={{ alignItems: 'center', marginTop: 2 }}>
                 <Dial size={Math.min(chartW, 108)} direction={windDirection} label={windCompass} sublabel={formatWind(windSpeed, data.units)} />

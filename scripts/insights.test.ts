@@ -4,7 +4,7 @@ import { buildHeroLine, buildSmartInsights, buildUvPlan, quietAirSuggestion, tid
 
 const base: InsightInput = {
   now: new Date('2026-12-22T02:00:00Z'), timezone: 'Asia/Shanghai', minTemp: 10, maxTemp: 17,
-  nextDayPop: 0.6, nextDayMin: 12, nextDayMax: 18, nextDayText: '小雨', peakPop: 0.6, uvIndex: 1,
+  nextDayPop: 0.6, nextDayMin: 12, nextDayMax: 18, nextDayText: '小雨', uvIndex: 1,
 };
 
 const hoursFrom = (start: string, values: number[]) => values.map((pop, index) => ({
@@ -15,19 +15,21 @@ test('明日高概率降水只生成一张带伞卡，不再复制气温与天�
   const items = buildSmartInsights(base);
   assert.equal(items.length, 1);
   assert.equal(items[0]?.id, 'rain');
-  assert.equal(items[0]?.eyebrow, '明日有雨');
+  assert.equal(items[0]?.eyebrow, '明日降水');
+  assert.equal(items[0]?.action, 'week');
+  assert.match(items[0]?.title ?? '', /可能/);
   assert.match(items[0]?.title ?? '', /伞/);
   assert.match(items[0]?.detail ?? '', /60%/);
 });
 
 test('紫外线不进入轮播；空气建议只在 AQI≥100 时出现一句', () => {
-  const items = buildSmartInsights({ ...base, nextDayPop: 0, peakPop: 0, uvIndex: 9 });
+  const items = buildSmartInsights({ ...base, nextDayPop: 0, uvIndex: 9 });
   assert.equal(items.length, 0);
-  const haze = buildSmartInsights({ ...base, nextDayPop: 0, peakPop: 0, uvIndex: 1, aqi: 113 });
+  const haze = buildSmartInsights({ ...base, nextDayPop: 0, uvIndex: 1, aqi: 113 });
   assert.equal(haze.filter((item) => item.id === 'air').length, 1);
   assert.match(haze.find((item) => item.id === 'air')?.detail ?? '', /口罩|户外|开窗/);
   assert.equal(quietAirSuggestion(113)?.includes('口罩'), true);
-  assert.equal(buildSmartInsights({ ...base, nextDayPop: 0, peakPop: 0, aqi: 40 }).some((item) => item.id === 'air'), false);
+  assert.equal(buildSmartInsights({ ...base, nextDayPop: 0, aqi: 40 }).some((item) => item.id === 'air'), false);
   assert.equal(quietAirSuggestion(40), null);
 });
 
@@ -38,31 +40,29 @@ test('通勤建议按地点时区判断周末，而不是设备时区', () => {
     now: new Date('2026-12-26T00:10:00Z'),
     timezone: 'Asia/Shanghai',
     nextDayPop: 0.1,
-    peakPop: 0.1,
     upcoming,
   }).find((item) => item.id === 'commute');
   assert.equal(shanghaiSaturdayMorning?.eyebrow, '出门前');
-  assert.match(shanghaiSaturdayMorning?.title ?? '', /出门可以带上/);
+  assert.match(shanghaiSaturdayMorning?.title ?? '', /出门带上/);
 
   const newYorkFridayEvening = buildSmartInsights({
     ...base,
     now: new Date('2026-12-26T00:10:00Z'),
     timezone: 'America/New_York',
     nextDayPop: 0.1,
-    peakPop: 0.1,
     upcoming,
   }).find((item) => item.id === 'commute');
   assert.equal(newYorkFridayEvening?.eyebrow, '下班前');
-  assert.equal(newYorkFridayEvening?.title, '出门带上：雨伞');
+  assert.equal(newYorkFridayEvening?.title, '出门带上雨伞');
 });
 
 test('缺测降水不生成零概率或明日无雨卡', () => {
-  const items = buildSmartInsights({ ...base, nextDayPop: undefined, peakPop: undefined, uvIndex: undefined });
+  const items = buildSmartInsights({ ...base, nextDayPop: undefined, uvIndex: undefined });
   assert.equal(items.length, 0);
 });
 
 test('只有真正需要带伞时才出现降水卡', () => {
-  const has = (nextDayPop: number, peakPop = 0) => buildSmartInsights({ ...base, nextDayPop, peakPop }).some((item) => item.id === 'rain');
+  const has = (nextDayPop: number) => buildSmartInsights({ ...base, nextDayPop }).some((item) => item.id === 'rain');
   assert.equal(has(0.6), true);
   assert.equal(has(0.2), false);
   assert.equal(has(0), false);
@@ -70,22 +70,22 @@ test('只有真正需要带伞时才出现降水卡', () => {
 
 test('上班前按未来 6 小时降水给出带伞建议，标题只列物品、原因放在副行', () => {
   const items = buildSmartInsights({
-    ...base, now: new Date('2026-12-22T23:10:00Z'), nextDayPop: 0.1, peakPop: 0.1,
+    ...base, now: new Date('2026-12-22T23:10:00Z'), nextDayPop: 0.1,
     upcoming: hoursFrom('2026-12-22T23:00:00Z', [0.1, 0.2, 0.4, 0.8, 0.3, 0.1]),
   });
   const commute = items.find((item) => item.id === 'commute');
   assert.equal(commute?.eyebrow, '上班前');
-  assert.equal(commute?.title, '出门带上：雨伞');
-  assert.match(commute?.detail ?? '', /未来 6 小时降水概率 80%/);
+  assert.equal(commute?.title, '出门带上雨伞');
+  assert.match(commute?.detail ?? '', /逐时降水概率最高 80%/);
   assert.equal(items.indexOf(commute!), 0);
   assert.equal(items.some((item) => item.id === 'rain'), false);
 });
 
 test('下班前按晚间降温给出添衣建议，白天没有紫外线时不再提示防晒', () => {
   const upcoming = hoursFrom('2026-12-23T09:00:00Z', [0, 0, 0, 0, 0, 0]).map((hour, index) => ({ ...hour, temperature: 18 - index }));
-  const commute = buildSmartInsights({ ...base, now: new Date('2026-12-23T09:20:00Z'), nextDayPop: 0, peakPop: 0, upcoming }).find((item) => item.id === 'commute');
+  const commute = buildSmartInsights({ ...base, now: new Date('2026-12-23T09:20:00Z'), nextDayPop: 0, upcoming }).find((item) => item.id === 'commute');
   assert.equal(commute?.eyebrow, '下班前');
-  assert.equal(commute?.title, '出门带上：外套');
+  assert.equal(commute?.title, '出门带上外套');
   assert.match(commute?.detail ?? '', /晚间降至 13°/);
   assert.doesNotMatch(commute?.detail ?? '', /防晒/);
 });
@@ -99,9 +99,9 @@ test('通勤建议不编造：无异常时不出现，降水或紫外线缺测�
 
 test('干燥时补充保湿建议，强紫外线使用防晒提示', () => {
   const dry = buildSmartInsights({ ...base, now: new Date('2026-12-22T23:10:00Z'), humidity: 0.2, upcoming: hoursFrom('2026-12-22T23:00:00Z', [0, 0, 0, 0, 0, 0]) }).find((item) => item.id === 'commute');
-  assert.equal(dry?.title, '出门带上：保湿');
+  assert.equal(dry?.title, '注意保湿');
   const sunny = buildSmartInsights({ ...base, now: new Date('2026-12-22T23:10:00Z'), upcoming: hoursFrom('2026-12-22T23:00:00Z', [0, 0, 0, 0, 0, 0]).map((hour) => ({ ...hour, uvIndex: 9 })) }).find((item) => item.id === 'commute');
-  assert.equal(sunny?.title, '出门带上：防晒');
+  assert.equal(sunny?.title, '注意防晒');
   assert.match(sunny?.detail ?? '', /紫外线很强/);
 });
 

@@ -37,7 +37,7 @@ test('通勤洞察正常汇总雨伞、外套、防晒与保湿', () => {
   expect(commute?.title).toContain('外套');
   expect(commute?.title).toContain('防晒');
   expect(commute?.title).toContain('保湿');
-  expect(commute?.detail).toContain('未来 6 小时降水概率 60%');
+  expect(commute?.detail).toContain('逐时降水概率最高 60%');
 });
 
 test('空气与温差提醒仍按阈值生成', () => {

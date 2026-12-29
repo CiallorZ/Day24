@@ -55,6 +55,7 @@ export function WeekScreen({ extended = false }: { extended?: boolean } = {}) {
     label: forecastDayName(day.date, now, data.place.tz),
     date: day.date.slice(5).replace('-', '/'),
   }));
+  const shortForecast = extended && fromSnapshot && rows.length > 0 && rows.length < 14;
   const hasUv = days.some(day => day.uvIndexMax !== undefined);
   const minTemp = Math.min(...days.map((d) => d.min));
   const maxTemp = Math.max(...days.map((d) => d.max));
@@ -82,12 +83,13 @@ export function WeekScreen({ extended = false }: { extended?: boolean } = {}) {
           <T role="largeTitle">{days.length ? `${days.length} 日预报` : '多日预报'}</T>
           {extended && <T role="note" tabularNums style={{ marginTop: 6 }}>
             {data.place.name}{rows.length > 1 ? ' · ' + rows[0]!.date + ' – ' + rows[rows.length - 1]!.date : ''}
+            {shortForecast ? ' · 14 日预报暂不可用' : ''}
           </T>}
         </TabHeading>
         <AdaptiveColumns columns={columns} style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <AdaptiveColumn columns={columns}>
           <Panel variant="list" padded={false} style={{ paddingVertical: 6 }}>
-            {days.length === 0 ? <T role="note" style={{ padding: 16 }}>暂无多日预报，请稍后下拉刷新。</T> : null}
+            {days.length === 0 ? <T role="note" style={{ padding: 16 }}>{fromSnapshot || isError ? '暂无后续预报。' : '暂无多日预报，请稍后下拉刷新。'}</T> : null}
             {rows.map(({ day: d, label, date }, i) => {
               const today = label === '今天';
               const { left, width: length } = temperatureRange(d.min, d.max, minTemp, maxTemp);

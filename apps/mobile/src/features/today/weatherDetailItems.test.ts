@@ -1,5 +1,6 @@
 /// <reference types="jest" />
 import type { ScreenBundle } from '@day24/contract';
+import { rainWindow } from './homeForecast';
 import { imminentRain, lifeTiles, travelInsights, travelOutlook, weatherDetailItems, weatherFactDetails } from './weatherDetailItems';
 
 function bundle(units: 'metric' | 'imperial', dewPoint: number | undefined, mmPerHour = 0): ScreenBundle {
@@ -108,7 +109,7 @@ test('只采纳未来六小时和未过期的短时预报，降水覆盖洗车�
   const data = lifeSample();
   data.updatedAt = new Date(+now - 15 * 60000).toISOString();
   data.insights!.minutely = { precipitation: [1, 0, 0], probability: [], accumulation: [], stepMinutes: 15 };
-  expect(lifeTiles(data, now)[4][2]).toBe('不用带伞');
+  expect(lifeTiles(data, now)[4][2]).toBe('降水可能小');
   data.insights!.minutely.precipitation[2] = 1;
   expect(lifeTiles(data, now)[4][3].reason).toContain('15 分钟后');
   data.insights!.minutely = undefined;
@@ -146,7 +147,7 @@ test('出行窗口按预报时间过滤，过去的降雨不影响当前建议�
   expect(travelOutlook(data, now).hours).toEqual(hours.slice(1, 4));
   expect(travelOutlook(data, now).title).toContain('降水可能性小');
   expect(travelOutlook({ ...data, hours: [] }, now).title).not.toContain('降水可能性小');
-  const rainy = { ...data, insights: { minutely: { precipitation: [0, 0.3] } } } as ScreenBundle;
+  const rainy = { ...data, updatedAt: now.toISOString(), alerts: [], insights: { coverage: { minutelyAvailable: true }, minutely: { precipitation: [0, 0.3] } } } as unknown as ScreenBundle;
   expect(travelOutlook(rainy, now).title).toContain('带伞');
   expect(weatherDetailItems(rainy)).not.toContain('minutely');
 });
@@ -162,4 +163,38 @@ test('三日预报下温差在前，出行建议依据风雨变化，缺测不�
   ]);
   expect(advice.map(i => i.id)).toEqual(['temperature', 'commute']);
   expect(advice[1]?.title).toContain('风力');
+});
+
+test('过期、已过去或未覆盖的分钟降水不触发带伞，实况微量降水不显示为零', () => {
+  const data = lifeSample();
+  data.updatedAt = new Date(+now - 15 * 60000).toISOString();
+  data.insights!.minutely = { precipitation: [1, 0, 0], probability: [], accumulation: [], stepMinutes: 15 };
+  expect(travelOutlook(data, now).imminent).toBe(false);
+  data.insights!.minutely.precipitation[1] = 1;
+  expect(travelOutlook(data, now).imminent).toBe(true);
+  data.insights!.coverage.minutelyAvailable = false;
+  expect(travelOutlook(data, now).imminent).toBe(false);
+  data.current.precip.mmPerHour = 0.02;
+  expect(weatherFactDetails(data).metrics).toContainEqual({ label: '降水强度', value: '<0.1 mm/h' });
+});
+
+test('雨量与低概率冲突时不承诺干燥，日内紫外线增强只看未来时段', () => {
+  const data = lifeSample();
+  data.current.uvIndex = 0;
+  data.hours[1]!.uvIndex = 6;
+  data.hours[1]!.precipMm = 0.1;
+  expect(travelOutlook(data, now).title).not.toContain('降水可能性小');
+  const tiles = lifeTiles(data, now);
+  expect(tiles[4][2]).toBe('关注降雨');
+  expect(tiles[1][2]).toBe('稍后防晒');
+  data.hours[1]!.uvIndex = 0;
+  expect(lifeTiles(data, now)[1][2]).not.toBe('稍后防晒');
+});
+
+test('无雨时不笼统承诺出行安全，强风仍保留提醒', () => {
+  const data = lifeSample();
+  data.insights!.minutely = { precipitation: Array(120).fill(0), probability: [], accumulation: [] };
+  expect(rainWindow(data, now)).toMatchObject({ dry: true, showHint: false });
+  data.current.wind.scale = 6;
+  expect(rainWindow(data, now)).toMatchObject({ dry: true, showHint: true });
 });

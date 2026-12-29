@@ -31,18 +31,21 @@ appId: app.day24.mobile
 - assertVisible: "每 6 小时预报"
 - takeScreenshot: e2e/screens/02-hourly-pop
 
-# 多日：列表 + 这一周结论
+# 多日预报与趋势
 - tapOn: "预报"
 - assertVisible: "预报，已选中"
-- assertVisible: "这一周"
+- assertVisible: "[0-9]+ 日预报"
 - takeScreenshot: e2e/screens/03-week
 
-# 紫外线只由气温面板进入；详情页另走快捷入口
+# 从指标卡进入紫外线详情，使用标题栏关闭按钮
 - tapOn: "今日"
-- tapOn: ".*紫外线 [0-9]+$"
+- scrollUntilVisible:
+    element: "紫外线指数.*"
+    direction: UP
+- tapOn: "紫外线指数.*"
 - assertVisible: "紫外线"
-- assertVisible: ".*防晒.*"
-- tapOn: "好"
+- assertVisible: ".*UVI.*"
+- tapOn: "关闭"
 - tapOn: "日出日落"
 - assertVisible: "太阳路径"
 - assertVisible: "每天日出提醒我"
@@ -53,7 +56,7 @@ appId: app.day24.mobile
     text: "Allow|允许"
     optional: true
 - assertVisible: "关闭日出提醒"
-- assertVisible: "已安排未来 14 次日出提醒"
+- assertVisible: "已开启，按.+的日出时间提醒。"
 - tapOn: "关闭日出提醒"
 - assertVisible: "每天日出提醒我"
 - assertVisible: "按当前城市日出时间提醒你，随时可以关闭。"

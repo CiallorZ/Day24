@@ -15,8 +15,8 @@ const readings = (fields: Partial<typeof current>, units: ScreenBundle['units'] 
 
 test('顺德清晨读数对应实际刻度，紫外线零值与正北风都保留', () => {
   const result = readings({});
-  expect(result.uv).toEqual({ fraction: 0, text: '0', note: '较弱，无需防晒' });
-  expect(result.humidity).toEqual({ fraction: 0.47, text: '47%', note: '舒适，体感宜人' });
+  expect(result.uv).toEqual({ fraction: 0, text: '0', note: '当前较弱' });
+  expect(result.humidity).toEqual({ fraction: 0.47, text: '47%', note: '湿度适中' });
   expect(result.feels).toMatchObject({ fraction: 0.45, text: '7°', note: '微凉，防风保暖' });
   expect(result.wind).toEqual({ bearing: 0, direction: '北风', speed: '9 km/h', scale: '2 级' });
   expect(result.pressure).toEqual({ text: '1018', fraction: 0.5475 });

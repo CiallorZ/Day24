@@ -22,13 +22,12 @@ export function RainPanel({ hours, width, labels, time }: Props) {
     ? time(hour.at) + ' · ' + (values[index] == null ? '暂无数据' : values[index] + '%')
     : rainSummary(hours, time, series);
   const showChart = known > 1 && !(flat && complete);
-  const inspect = (x: number) => select(rainIndex(x, width, hours.length));
 
   return (
     <Panel>
       <PanelHead title="降水概率" separateSummary={showChart} summary={reading} />
       {showChart ? (
-        <HourInspector label="逐小时降水概率" reading={reading} count={hours.length} index={index} select={select} inspect={inspect}>
+        <HourInspector label="逐小时降水概率" reading={reading} count={hours.length} index={index} select={select} width={width} indexAt={rainIndex}>
           <Bars values={values} width={width} height={74} selected={selected === null && flat ? -1 : index} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
             {labels.map((label, i) => <T key={label} role={i === 0 ? 'axisCurrent' : 'axis'}>{label}</T>)}

@@ -20,12 +20,12 @@ export function metricReadings({ current, units }: Pick<ScreenBundle, 'current' 
   return {
     uv: uv === undefined ? null : {
       text: String(uv), fraction: uv / 15,
-      note: uv === 0 ? '较弱，无需防晒' : uv < 3 ? '较弱，适宜户外'
+      note: uv < 3 ? '当前较弱'
         : uvGuidance(uv).level + (uv < 8 ? '，注意防晒' : '，尽量避晒'),
     },
     humidity: humid === undefined ? null : {
       text: formatPercent(humid), fraction: humid,
-      note: humid < 0.3 ? '干燥，注意补水' : humid > 0.7 ? '潮湿，注意通风' : '舒适，体感宜人',
+      note: humid < 0.3 ? '空气干燥' : humid > 0.7 ? '空气潮湿' : '湿度适中',
     },
     feels: !available(feelsLike) ? null : {
       text: formatTemp(feelsLike, units), fraction: clamp((feelsLike - low) / (high - low), 0, 1),

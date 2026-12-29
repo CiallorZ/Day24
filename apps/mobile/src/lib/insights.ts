@@ -2,11 +2,11 @@ import type { Units } from '@day24/contract';
 
 export type SmartInsight = {
   id: 'commute' | 'rain' | 'temperature' | 'air';
-  eyebrow: '上班前' | '下班前' | '出门前' | '傍晚出门' | '带伞提醒' | '明日有雨' | '温差提醒' | '空气';
+  eyebrow: '上班前' | '下班前' | '出门前' | '傍晚出门' | '带伞提醒' | '明日降水' | '温差提醒' | '空气';
   title: string;
   detail: string;
   score: number;
-  action: 'hourly';
+  action: 'hourly' | 'week' | 'air';
   topics?: Array<'rain' | 'coat' | 'uv' | 'hydrate'>;
 };
 
@@ -25,7 +25,6 @@ export type InsightInput = {
   nextDayMin?: number;
   nextDayMax?: number;
   nextDayText?: string;
-  peakPop?: number;
   uvIndex?: number;
   /** 地点空气质量指数；缺测时不生成空气建议 */
   aqi?: number;
@@ -294,18 +293,19 @@ function buildCommuteInsight(input: InsightInput, hour: number): SmartInsight | 
     return delta >= -30 * 60_000 && delta <= SIX_HOURS;
   });
   const items: string[] = [];
+  const care: string[] = [];
   const reasons: string[] = [];
 
   const rain = upcomingRain(window);
   const rainPop = rain?.pop;
   if (rainPop !== undefined && rainPop >= 0.3) {
     items.push('雨伞');
-    reasons.push(`未来 6 小时降水概率 ${Math.round(rainPop * 100)}%`);
+    reasons.push(`逐时降水概率最高 ${Math.round(rainPop * 100)}%`);
   }
 
   if (morning && input.feelsLike !== undefined && deltaC(input.maxTemp - input.feelsLike, input.units) >= 6 - EPSILON) {
     items.push('外套');
-    reasons.push(`现在体感 ${Math.round(input.feelsLike)}°，午后 ${Math.round(input.maxTemp)}°`);
+    reasons.push(`现在体感 ${Math.round(input.feelsLike)}°，今天最高 ${Math.round(input.maxTemp)}°`);
   }
   const firstTemperature = window[0]?.temperature;
   const lowestTemperature = window.length ? Math.min(...window.map((hour) => hour.temperature)) : undefined;
@@ -316,25 +316,25 @@ function buildCommuteInsight(input: InsightInput, hour: number): SmartInsight | 
 
   const uv = morning ? upcomingPeakUv(window, input.uvIndex) : input.uvIndex;
   if (uv !== undefined && uv >= 6) {
-    items.push('防晒');
+    care.push('防晒');
     reasons.push(`紫外线${uvGuidance(uv).level}`);
   }
 
   if (input.humidity !== undefined && input.humidity < 0.3) {
-    items.push('保湿');
+    care.push('保湿');
     reasons.push('空气干燥');
   }
 
-  if (!items.length) return null;
+  if (!items.length && !care.length) return null;
   const topics: NonNullable<SmartInsight['topics']> = [];
   if (rainPop !== undefined && rainPop >= 0.3) topics.push('rain');
   if (items.includes('外套')) topics.push('coat');
-  if (items.includes('防晒')) topics.push('uv');
-  if (items.includes('保湿')) topics.push('hydrate');
+  if (care.includes('防晒')) topics.push('uv');
+  if (care.includes('保湿')) topics.push('hydrate');
   return {
     id: 'commute',
     eyebrow: weekend ? (morning ? '出门前' : '傍晚出门') : (morning ? '上班前' : '下班前'),
-    title: weekend ? `出门可以带上：${items.join('、')}` : `出门带上：${items.join('、')}`,
+    title: [items.length ? '出门带上' + items.join('和') : '', care.length ? '注意' + care.join('和') : ''].filter(Boolean).join('，'),
     detail: reasons.join(' · '),
     score: rainPop !== undefined && rainPop >= 0.3 ? 70 + rainPop * 20 : 44,
     action: 'hourly',
@@ -354,10 +354,10 @@ export function buildSmartInsights(input: InsightInput): SmartInsight[] {
     items.push({
       id: 'air',
       eyebrow: '空气',
-      title: '空气不太清爽，出门缓一缓',
+      title: '空气质量指数 ' + input.aqi,
       detail: air,
       score: 76,
-      action: 'hourly',
+      action: 'air',
     });
   }
 
@@ -368,30 +368,28 @@ export function buildSmartInsights(input: InsightInput): SmartInsight[] {
   const nextRain = upcomingRain(window);
   const nextRainPop = nextRain?.pop;
   const tomorrowPop = input.nextDayPop;
-  const peakPop = input.peakPop;
   const rainSoon = nextRainPop !== undefined && nextRainPop >= 0.3;
   const rainTomorrow = tomorrowPop !== undefined && tomorrowPop >= 0.5;
-  const fallbackRainPop = peakPop !== undefined && peakPop >= 0.5;
 
-  if ((rainSoon || rainTomorrow || fallbackRainPop) && !topics.has('rain')) {
+  if ((rainSoon || rainTomorrow) && !topics.has('rain')) {
     const clock = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: input.timezone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
     if (rainSoon && nextRain) {
       items.push({
         id: 'rain', eyebrow: '带伞提醒',
-        title: '一会儿有雨，伞放在手边',
+        title: '可能有雨，出门带伞',
         detail: `${clock(nextRain.at)} 前后 · 概率 ${Math.round((nextRainPop ?? 0) * 100)}%`,
         score: 80 + (nextRainPop ?? 0) * 10, action: 'hourly',
       });
     } else {
-      const pop = rainTomorrow ? tomorrowPop : peakPop;
+      const pop = tomorrowPop;
       const range = input.nextDayMin !== undefined && input.nextDayMax !== undefined
         ? `${Math.round(input.nextDayMin)}°–${Math.round(input.nextDayMax)}°`
         : undefined;
       items.push({
-        id: 'rain', eyebrow: '明日有雨',
-        title: '明天有雨，今晚把伞放到门口',
+        id: 'rain', eyebrow: '明日降水',
+        title: '明天可能有雨，记得带伞',
         detail: [pop === undefined ? undefined : `降水概率 ${Math.round(pop * 100)}%`, range, input.nextDayText].filter(Boolean).join(' · '),
-        score: 58, action: 'hourly',
+        score: 58, action: 'week',
       });
     }
   }

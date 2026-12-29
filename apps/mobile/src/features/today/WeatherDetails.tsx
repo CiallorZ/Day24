@@ -34,10 +34,10 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
     const trend = airTrendForChart(data);
     const airSuggestion = quietAirSuggestion(data.air.aqi);
     return <Panel>
-      <PanelHead title="空气质量" summary={`${data.air.aqi} ${data.air.category} · ${aqiScaleCaption(aqiScale ?? data.air.scale, data.air.scale)}`} />
+      <PanelHead title="空气质量" summary={`AQI ${data.air.aqi} ${data.air.category} · ${aqiScaleCaption(aqiScale ?? data.air.scale, data.air.scale)}`} />
       {airSuggestion ? <T role="statement">{airSuggestion}</T> : null}
       <T role="note" style={{ marginTop: 6 }}>
-        {data.air.primary ? `首要污染物 ${data.air.primary} · ` : ''}监测于 {formatDateTime(data.air.at, data.place.tz, hour12)}
+        {data.air.primary ? `首要污染物 ${data.air.primary} · ` : ''}监测时间 {formatDateTime(data.air.at, data.place.tz, hour12)}
       </T>
       {trend.length > 1 ? <View style={{ marginTop: layout.panelGapTight, gap: 6 }}>
         {focused ? <Curve values={trend.map((point) => point.aqi)} nowIndex={0} width={chartWidth} height={76} accessibilityLabel={`未来 ${trend.length - 1} 小时空气质量趋势，现在 ${data.air.aqi}。`} /> : <View style={{ height: 76 }} />}
@@ -90,7 +90,7 @@ function LifeGrid({ data, available }: { data: ScreenBundle; available: number }
               accessibilityRole="button" accessibilityLabel={accessibilityLabel}
               accessibilityState={{ expanded: selection.visible && selection.index === index }}
               accessibilityHint="查看天气依据和具体建议" onPress={() => setSelection({ index, visible: true })}
-              style={({ pressed }) => [styles.lifeTile, available < 228 ? styles.lifeRow : styles.third, pressed && styles.pressed]}>
+              style={({ pressed }) => [styles.lifeTile, available < 228 ? styles.lifeRow : styles.third, pressed && !selection.visible && styles.pressed]}>
               <Icon name={icon} size={32} strokeWidth={1.6} color={c.tint} />
               <T role="note" color={c.ink} style={styles.lifeText}>{text}</T>
             </Pressable>
@@ -117,6 +117,6 @@ const styles = StyleSheet.create({
   lifeGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: layout.panelPadX, paddingVertical: 4 },
   lifeTile: { minHeight: layout.controlMinTarget, alignItems: 'center', gap: 8, paddingHorizontal: 4 },
   lifeText: { textAlign: 'center', flexShrink: 1 },
-  pressed: { opacity: motion.pressOpacity },
+  pressed: { opacity: motion.pressOpacity, transform: [{ scale: 0.97 }] },
   lifeDetail: { gap: layout.panelGapTight, paddingHorizontal: layout.panelPadX },
 });

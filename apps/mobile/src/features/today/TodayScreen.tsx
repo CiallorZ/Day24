@@ -169,8 +169,8 @@ export function TodayScreen() {
       case 'days': return <DailyCard data={data} now={now} />;
       case 'advice':
         return <InsightCarousel key={placeId} items={advice} onAction={item => {
-          if (item.id === 'air') scrollToAir();
-          else router.push(item.eyebrow === '明日有雨' ? '/week' : '/hourly');
+          if (item.action === 'air') scrollToAir();
+          else router.push(item.action === 'week' ? '/week' : '/hourly');
         }} />;
       case 'hours': return <HourlyCard data={data} now={now} hour12={hour12} dry={rain.dry} />;
       case 'rain':
@@ -223,15 +223,17 @@ export function TodayScreen() {
         numColumns={columns}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[c.tint]} progressBackgroundColor={c.canvas} tintColor={c.tint} progressViewOffset={toolbarContentTop(insets.top)} />}
-        ListHeaderComponent={<View onLayout={e => { heroBottom.current = e.nativeEvent.layout.height; }}
-          style={{ width, minHeight: headerHeight, alignSelf: 'center' }}>
+        ListHeaderComponent={<View style={{ width, minHeight: headerHeight, alignSelf: 'center' }}>
         <WeatherToolbar
           width={width} city={placeName} data={data} now={now} hour12={hour12}
           stale={isError || fromSnapshot} open={alertsOpen} onOpenChange={setAlertsOpen}
         />
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} showRefresh={!refreshing} />
 
-        <View style={[styles.hero, { paddingTop: Math.max(8, Math.min(48, (headerHeight - 300) * 0.22)) }]}>
+        <View onLayout={({ nativeEvent: { layout: box } }) => {
+          // 仅按实况区域判断可见性，预警、降水提示和首屏留白不延长动画运行时间。
+          heroBottom.current = insets.top + box.y + box.height;
+        }} style={[styles.hero, { paddingTop: Math.max(8, Math.min(48, (headerHeight - 300) * 0.22)) }]}>
           <View pointerEvents="none" style={styles.horizon}>
             <WeatherHorizon width={width} isNight={night} />
           </View>
@@ -280,7 +282,7 @@ export function TodayScreen() {
         onClose={() => setUvOpen(false)}
         blurTarget={sceneRef}
         title="紫外线"
-        summary={planGuidance && planUvValue !== undefined ? `${uvPlan.label} ${planUvValue} · ${planGuidance.level}` : undefined}
+        summary={planGuidance && planUvValue !== undefined ? `${uvPlan.label} · ${planGuidance.level}` : undefined}
       >
         <View style={{ paddingHorizontal: layout.pageMarginHero }}>
           {planGuidance && planUvValue !== undefined ? (
@@ -300,9 +302,6 @@ export function TodayScreen() {
             ].filter((item): item is { source: UvSource; label: string; value: number } => item.value !== undefined && item.source !== uvPlan.source).map((item, index) => (
               <Row key={item.label} first={index === 0} title={item.label} value={`${Math.round(item.value)} · ${uvGuidance(Math.round(item.value)).level}`} />
             ))}
-          </View>
-          <View style={{ marginTop: layout.panelPadX }}>
-            <PrimaryButton label="好" onPress={() => setUvOpen(false)} />
           </View>
         </View>
       </Sheet>

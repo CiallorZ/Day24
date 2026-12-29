@@ -59,6 +59,8 @@ export function SunScreen() {
   );
 
   const detail = sunDetail(now, data, hour12);
+  const countdownTitle = detail?.phase === 'beforeSunrise' ? '距今日日出'
+    : detail?.phase === 'afterSunset' ? '距明日日出' : detail ? '剩余日照' : '日出日落';
   const parts = splitDuration(detail?.remainMinutes ?? 0);
   const chartW = width - layout.pageMarginList * 2 - layout.panelPadX * 2;
   const polar = data.sun.polar !== 'none';
@@ -73,6 +75,19 @@ export function SunScreen() {
   const golden = data.sun.goldenHour !== data.sun.solarNoon;
   const blue = data.sun.blueHour !== data.sun.solarNoon;
   const position = solarPosition(now, data.place.lat, data.place.lon);
+  const reminderDisabled = reminderBusy || (polar && !reminderEnabled);
+  const reminderLabel = reminderBusy ? (reminderEnabled ? '正在关闭…' : '正在开启…')
+    : reminderEnabled ? '关闭日出提醒' : polar ? '日出提醒暂不可用' : '每天日出提醒我';
+  const reminderNote = polar ? polarLabel + '期间没有日出。'
+    : reminderEnabled ? '已开启，按' + place.name + '的日出时间提醒。' : '按当前城市日出时间提醒你，随时可以关闭。';
+  const share = async () => {
+    try {
+      await Share.share({ message: data.place.name + ' · ' + shareText });
+    } catch (error) {
+      console.warn('分享日照信息失败', error);
+      Alert.alert('分享失败', '请稍后重试。');
+    }
+  };
   const toggleReminder = async () => {
     setReminderBusy(true);
     try {
@@ -88,8 +103,9 @@ export function SunScreen() {
         setReminderEnabled(false);
         Alert.alert('暂时无法安排日出提醒', '极昼、极夜或缺少日出时间时，无法安排提醒。');
       }
-    } catch {
-      Alert.alert('日出提醒设置失败', '请检查通知权限，稍后重试。');
+    } catch (error) {
+      console.warn('日出提醒设置失败', error);
+      Alert.alert(reminderEnabled ? '未能关闭日出提醒' : '未能开启日出提醒', '请稍后重试。');
     } finally {
       setReminderBusy(false);
     }
@@ -105,10 +121,10 @@ export function SunScreen() {
       >
         <Toolbar
           back={() => router.back()}
-          actions={[{ icon: 'share', label: '分享', onPress: () => void Share.share({ message: data.place.name + ' · ' + shareText }) }]}
+          actions={[{ icon: 'share', label: '分享', onPress: () => void share() }]}
         />
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
-          <T role="eyebrow">{polar ? polarLabel : detail?.eyebrow ?? '日出日落'}</T>
+          <T role="eyebrow">{polar ? polarLabel : countdownTitle}</T>
           <View style={{ marginTop: 2 }}>
             {polar ? (
               <T role="statement">{data.sun.polar === 'midnightSun' ? '太阳不会落下' : '太阳不会升起'}</T>
@@ -151,19 +167,15 @@ export function SunScreen() {
 
       <GlassActionBar>
         <PrimaryButton
-          label={polar && !reminderEnabled ? '这里今天没有日出提醒' : reminderBusy ? '正在设置…' : reminderEnabled ? '关闭日出提醒' : '每天日出提醒我'}
+          label={reminderLabel}
           icon="bell"
-          disabled={(polar && !reminderEnabled) || reminderBusy}
+          disabled={reminderDisabled}
           accessibilityRole="togglebutton"
-          accessibilityState={{ checked: reminderEnabled, disabled: (polar && !reminderEnabled) || reminderBusy }}
+          accessibilityState={{ checked: reminderEnabled, disabled: reminderDisabled, busy: reminderBusy }}
           onPress={() => void toggleReminder()}
         />
         <T role="caption" color={c.ink2} style={{ marginTop: 8, textAlign: 'center' }}>
-          {polar
-            ? reminderEnabled
-              ? '当前没有可安排的日出，点按可关闭提醒。'
-              : (data.sun.polar === 'midnightSun' ? '极昼期间没有日出，暂时无法安排提醒。' : '极夜期间没有日出，暂时无法安排提醒。')
-            : reminderEnabled ? '已安排未来 14 次日出提醒' : '按当前城市日出时间提醒你，随时可以关闭。'}
+          {reminderNote}
         </T>
       </GlassActionBar>
     </View>

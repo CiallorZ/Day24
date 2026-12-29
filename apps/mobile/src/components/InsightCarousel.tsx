@@ -1,8 +1,6 @@
 import { useMotionPreference } from '@/lib/useMotionPreference';
-import { useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, AppState, Pressable, ScrollView, View } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import type { SmartInsight } from '@/lib/insights';
 import { SingleRowPanel } from './primitives';
@@ -20,7 +18,6 @@ function CarouselDot({ label, selected, onPress }: { label: string; selected: bo
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       onPress={onPress}
-      hitSlop={8}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
       onFocus={() => setFocused(true)}
@@ -38,59 +35,87 @@ function CarouselDot({ label, selected, onPress }: { label: string; selected: bo
 }
 
 export function InsightCarousel({ items, onAction }: { items: SmartInsight[]; onAction: (insight: SmartInsight) => void }) {
-  const { c } = useTheme();
   const reduced = useMotionPreference();
   const focused = useIsFocused();
   const [index, setIndex] = useState(0);
-  const [foreground, setForeground] = useState(true);
+  const [width, setWidth] = useState(0);
+  const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const resumeAt = useRef(0);
-  const previousIndex = useRef(index);
-  const progress = useSharedValue(1);
-  const activeIndex = items.length ? index % items.length : 0;
+  const direction = useRef(1);
+  const target = useRef<number | null>(null);
+  const gutter = layout.panelGapTight;
+  const count = items.length;
+  const activeIndex = Math.min(index, Math.max(0, count - 1));
   const active = items[activeIndex];
 
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => setForeground(state === 'active'));
-    return () => subscription.remove();
-  }, []);
+    if (activeIndex !== index) setIndex(activeIndex);
+  }, [activeIndex, index]);
 
+  // 轮播只走相邻页。触摸、读屏或离开页面时不抢占用户的阅读位置。
   useEffect(() => {
-    if (!focused || !foreground || reduced || items.length < 2) return;
+    if (!focused || reduced || !width || count < 2) return;
+    let reader = true;
+    let changed = false;
+    const subscription = AccessibilityInfo.addEventListener('screenReaderChanged', enabled => {
+      changed = true;
+      reader = enabled;
+    });
+    void AccessibilityInfo.isScreenReaderEnabled().then(enabled => {
+      if (!changed) reader = enabled;
+    }).catch(error => console.warn('无法读取读屏状态，暂停出行建议轮播', error));
     const timer = setInterval(() => {
-      if (Date.now() >= resumeAt.current) setIndex((value) => (value + 1) % items.length);
+      if (reader || AppState.currentState !== 'active' || Date.now() < resumeAt.current) return;
+      if (activeIndex === count - 1) direction.current = -1;
+      if (activeIndex === 0) direction.current = 1;
+      const next = activeIndex + direction.current;
+      target.current = next;
+      pager.current?.scrollTo({ x: next * width, animated: true });
+      setIndex(next);
     }, 6500);
-    return () => clearInterval(timer);
-  }, [focused, foreground, items.length, reduced]);
+    return () => { clearInterval(timer); subscription.remove(); };
+  }, [activeIndex, count, focused, reduced, width]);
 
-  useEffect(() => {
-    const changed = previousIndex.current !== index;
-    previousIndex.current = index;
-    if (!changed || reduced) {
-      progress.value = 1;
-      return;
-    }
-    progress.value = 0;
-    progress.value = withTiming(1, { duration: 240 });
-  }, [index, progress, reduced]);
-
+  const pause = () => { resumeAt.current = Date.now() + 12000; };
   const select = (next: number) => {
-    resumeAt.current = Date.now() + 12000;
-    setIndex((next + items.length) % items.length);
+    pause();
+    if (next === activeIndex) return;
+    target.current = next;
+    pager.current?.scrollTo({ x: next * width, animated: !reduced });
+    setIndex(next);
     void tapLight();
   };
-  const swipe = Gesture.Pan().runOnJS(true).activeOffsetX([-14, 14]).failOffsetY([-12, 12]).onEnd((event) => {
-    if (Math.abs(event.translationX) >= 38) select(index + (event.translationX < 0 ? 1 : -1));
-  });
-  const style = useAnimatedStyle(() => ({ opacity: progress.value, transform: [{ translateX: (1 - progress.value) * 12 }] }));
   if (!active) return null;
-  const icon = active.id === 'commute' ? 'layers' : active.id === 'rain' ? 'umbrella' : active.id === 'air' ? 'air' : 'thermometer';
 
+  const card = (item: SmartInsight) => (
+    <SingleRowPanel
+      icon={item.id === 'commute' ? 'layers' : item.id === 'rain' ? 'umbrella' : item.id === 'air' ? 'air' : 'thermometer'}
+      title={item.title} sub={item.detail} onPress={() => { pause(); onAction(item); }}
+    />
+  );
+  if (count === 1) return card(active);
   return (
-    <View>
-      <GestureDetector gesture={swipe}><Animated.View style={style}>
-        <SingleRowPanel icon={icon} title={active.title} sub={active.detail} onPress={() => { resumeAt.current = Date.now() + 12000; onAction(active); }} />
-      </Animated.View></GestureDetector>
-      {items.length > 1 && <View accessibilityLabel={`${active.eyebrow}，第 ${activeIndex + 1} 张，共 ${items.length} 张`} style={{ flexDirection: 'row', justifyContent: 'center', gap: 0, marginTop: -4, marginBottom: -10 }}>
+    <View style={{ marginHorizontal: -gutter }} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
+      {width > 0 ? <ScrollView ref={pager} horizontal pagingEnabled directionalLockEnabled
+        style={{ marginVertical: -gutter }} showsHorizontalScrollIndicator={false} scrollsToTop={false}
+        onTouchStart={() => { resumeAt.current = Infinity; }} onTouchEnd={pause} onTouchCancel={pause}
+        onScrollBeginDrag={() => { target.current = null; }}
+        onScrollEndDrag={pause}
+        onContentSizeChange={() => pager.current?.scrollTo({ x: activeIndex * width, animated: false })}
+        onMomentumScrollEnd={event => {
+          const page = Math.max(0, Math.min(count - 1, Math.round(event.nativeEvent.contentOffset.x / width)));
+          if (target.current !== null && page !== target.current) return;
+          target.current = null;
+          setIndex(page);
+        }}>
+        {items.map((item, i) => (
+          <View key={item.id} style={{ width, padding: gutter, justifyContent: 'center' }}
+            accessibilityElementsHidden={i !== activeIndex} importantForAccessibility={i === activeIndex ? 'auto' : 'no-hide-descendants'}>
+            {card(item)}
+          </View>
+        ))}
+      </ScrollView> : <View style={{ paddingHorizontal: gutter }}>{card(active)}</View>}
+      <View accessibilityLabel={`${active.eyebrow}，第 ${activeIndex + 1} 张，共 ${items.length} 张`} style={{ flexDirection: 'row', justifyContent: 'center', gap: 0, marginTop: -4, marginBottom: -10 }}>
         {items.map((item, itemIndex) => (
           <CarouselDot
             key={item.id}
@@ -99,7 +124,7 @@ export function InsightCarousel({ items, onAction }: { items: SmartInsight[]; on
             onPress={() => select(itemIndex)}
           />
         ))}
-      </View>}
+      </View>
     </View>
   );
 }

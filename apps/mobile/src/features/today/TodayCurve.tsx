@@ -47,10 +47,9 @@ export function TodayCurve({ hours, values, timezone, hour12, fontScale, width, 
         onResponderTerminate={() => select(null)}
       >
         <View pointerEvents="none">
-          <Curve values={values} width={width} height={height} nowIndex={nowIndex} />
-          {reading && <Text style={[font('caption'), { position: 'absolute', top: 0, zIndex: 1, color: c.ink, backgroundColor: c.canvas, paddingHorizontal: 6,
+          <Curve values={values} width={width} height={height} nowIndex={nowIndex} selectedIndex={index ?? undefined} />
+          {reading && <Text style={[font('note'), { position: 'absolute', top: 0, zIndex: 1, color: c.ink, backgroundColor: c.canvas, paddingHorizontal: 6,
             ...(index! > last / 2 ? { left: 0 } : { right: 0 }) }]}>{reading}</Text>}
-          {index !== null && <View style={{ position: 'absolute', top: 4, height: height - 12, left: x(index), width: 1, backgroundColor: c.tint }} />}
           {ticks.length > 0 && <View style={{ height: 19 * Math.max(1, fontScale) }}>
             {ticks.map(i => {
               const size = (hour12 ? 94 : 60) * Math.max(1, fontScale);
