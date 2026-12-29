@@ -671,7 +671,7 @@ body.view-gallery{padding:40px}
 @keyframes weather-front-drift{0%,100%{transform:translate(5.39px,1.5px)}25%{transform:translate(4.46px,0)}50%{transform:translate(-5.39px,-1.5px)}75%{transform:translate(-4.46px,0)}}
 @keyframes weather-stars{0%,100%{opacity:.8}25%{opacity:.92}50%{opacity:.8}75%{opacity:.68}}
 @keyframes weather-stars-alternate{0%,100%{opacity:.871}25%{opacity:.68}50%{opacity:.749}75%{opacity:.92}}
-@keyframes weather-fog{0%,100%{transform:translateX(0)}25%{transform:translateX(24px)}75%{transform:translateX(-24px)}}
+@keyframes weather-fog{0%,100%{transform:translateX(0)}25%{transform:translateX(14px)}75%{transform:translateX(-14px)}}
 @keyframes weather-wind{0%,100%{transform:translateX(0)}25%{transform:translateX(20px)}75%{transform:translateX(-20px)}}
 @keyframes weather-snow{0%{transform:translate(0,-33.333%)}25%{transform:translate(9px,-25%)}50%{transform:translate(0,-16.667%)}75%{transform:translate(-9px,-8.333%)}100%{transform:translate(0,0)}}
 @keyframes weather-snow-near{0%{transform:translate(10px,-33.333%) rotate(-.26deg)}25%{transform:translate(-8.3px,-25%) rotate(-1.2deg)}50%{transform:translate(-10px,-16.667%) rotate(.26deg)}75%{transform:translate(8.3px,-8.333%) rotate(1.17deg)}100%{transform:translate(10px,0) rotate(-.26deg)}}
@@ -912,7 +912,7 @@ body.view-gallery{padding:40px}
 .home .weather-scene:not(.is-clear){mask-image:linear-gradient(to bottom,transparent,currentColor 10%,currentColor 82%,transparent)}
 .sun-halo,.sun-rays,.radar-sweep{transform-origin:0 0}
 @keyframes home-turn{to{transform:rotate(360deg)}}
-@keyframes sun-bloom{50%{opacity:.72;transform:scale(.91)}}
+@keyframes sun-bloom{50%{opacity:.86;transform:scale(.97)}}
 @media(prefers-reduced-motion:no-preference){
   .scr .sun-halo{animation:sun-bloom var(--motion-duration-weather-sun) ease-in-out infinite}
   .scr.is-active .sun-rays{animation:home-turn calc(5 * var(--motion-duration-weather-cloud)) linear infinite}
@@ -3350,17 +3350,18 @@ function morningSun() {
           <stop stop-color="var(--ref-glow)"/><stop offset=".4" stop-color="var(--ref-glow)" stop-opacity=".74"/>
           <stop offset=".68" stop-color="var(--ref-glow)" stop-opacity=".26"/><stop offset="1" stop-color="var(--ref-glow)" stop-opacity="0"/>
         </radialGradient>
-        <linearGradient id="morning-disc" x1=".36" y1="0" x2=".60" y2="1">
-          <stop stop-color="var(--sun-light)"/><stop offset=".55" stop-color="var(--ref-glow)"/>
-          <stop offset="1" stop-color="color-mix(in srgb,var(--ref-alert-orange) 62%,var(--ref-glow))"/>
-        </linearGradient>
+        <radialGradient id="morning-disc">
+          <stop stop-color="var(--ref-marker-ring)"/><stop offset=".52" stop-color="var(--sun-light)"/>
+          <stop offset=".77" stop-color="var(--ref-glow)" stop-opacity=".82"/>
+          <stop offset="1" stop-color="var(--ref-glow)" stop-opacity="0"/>
+        </radialGradient>
         <radialGradient id="morning-silk">
           <stop stop-color="var(--sun-light)" stop-opacity=".78"/><stop offset="1" stop-color="var(--sun-light)" stop-opacity="0"/>
         </radialGradient>
       </defs>
       <g transform="translate(17 -32)">
         <circle class="sun-halo" r="110" fill="url(#morning-aura)"/>
-        <circle r="26" fill="url(#morning-disc)"/>
+        <circle r="34" fill="url(#morning-disc)"/>
       </g>
       <g class="weather-sky" fill="url(#morning-silk)">
         <ellipse cx="-39" cy="12" rx="78" ry="7"/><ellipse cx="-25" cy="38" rx="65" ry="5"/>
@@ -3382,18 +3383,20 @@ function weatherScene(code) {
   if (cloud) skyContent = `<g transform="translate(0 ${sky==='sunCloud'?34:0})">`+ellipse(330,117,103,36,'weather-shade')+ellipse(283,94,60,32,'weather-cloud')+ellipse(330,78,49,38,'weather-cloud')+ellipse(376,106,62,30,'weather-cloud')+(code==='overcast'||sky==='storm'?ellipse(263,52,118,38,'weather-shade')+ellipse(365,35,115,35,'weather-shade')+ellipse(244,94,86,30,'weather-shade'):'')+'</g>';
   const frontContent = cloud ? `<g transform="translate(0 ${sky==='sunCloud'?34:0})">
     <g class="weather-front">
-      <path d="M219 124 C220 104 243 91 264 98 C266 73 288 58 310 65 C330 43 367 55 373 84 C400 79 421 97 424 122 Q329 149 219 124Z" fill="url(#weather-front)"/>
-      <path d="M226 109 Q241 91 264 98 Q277 54 310 65 Q331 45 354 58" fill="none" stroke="var(--ref-marker-ring)" stroke-opacity=".52" stroke-width="1.7" stroke-linecap="round"/>
+      ${ellipse(306,112,123,38,'weather-cloud')}
+      ${ellipse(248,102,56,24,'weather-cloud')}
+      ${ellipse(288,127,103,18,'weather-shade')}
+      <path d="M239 106C269 101 283 73 311 73S345 95 380 97L380 128H239Z" fill="url(#weather-front)" opacity=".42"/>
     </g>
   </g>` : '';
   if (sky === 'fog') skyContent = [0,1,2,3].map(i=>ellipse(i%2?234:314,50+i*46,175+i*12,20+i*5,i%2?'weather-shade':'weather-cloud')).join('');
   if (sky === 'haze') skyContent = [0,1,2,3,4].map(i=>`<ellipse cx="${i%2?250:326}" cy="${40+i*35}" rx="${155+i*14}" ry="${9+i*2}" fill="url(#${i%2?'weather-shade':'weather-cloud'})" opacity="${.48-i*.045}"/>`).join('')+'<g fill="none" stroke="var(--ref-glow)" stroke-width="1.1" stroke-linecap="round" opacity=".24"><path d="M176 76 H350 M232 111 H416 M164 147 H330"/></g>';
-  if (sky === 'wind') skyContent = '<g fill="none" stroke="var(--weather-wind-ink)" stroke-width="3.2" opacity=".86" stroke-linecap="round"><path d="M192 61 Q255 44 328 57 Q380 71 373 44 Q368 28 354 43 M164 104 Q246 82 338 94 Q385 100 374 122 Q368 132 354 123 M216 145 Q260 131 310 143 Q355 159 384 143"/><g class="weather-front" opacity=".65" stroke-width="2"><path d="M167 84h44m61-9h75M198 146h7m128 26h42M228 119h52m97-29h47"/></g></g>';
+  if (sky === 'wind') skyContent = '<g fill="none" stroke="var(--weather-wind-ink)" stroke-width="1.5" opacity=".5" stroke-linecap="round"><path d="M192 61 Q255 44 328 57 Q380 71 373 44 Q368 28 354 43 M164 104 Q246 82 338 94 Q385 100 374 122 Q368 132 354 123 M216 145 Q260 131 310 143 Q355 159 384 143"/><g class="weather-front" opacity=".65" stroke-width="2"><path d="M167 84h44m61-9h75M198 146h7m128 26h42M228 119h52m97-29h47"/></g></g>';
   if (sky === 'dust') skyContent = '<g fill="none" stroke="var(--ref-glow)" stroke-width="1.4" stroke-linecap="round" opacity=".48"><path d="M172 61 Q250 44 334 57 Q390 69 382 43 M154 104 Q244 82 344 94 Q394 101 384 124 M202 145 Q260 131 318 143 Q362 155 398 140"/></g>'+Array.from({length:16},(_,i)=>`<circle cx="${188+(i*47)%202}" cy="${36+(i*37)%138}" r="${1.2+(i%3)*.4}" fill="${i%3===0?'var(--ref-glow)':'var(--ref-ridge)'}" opacity="${.3+(i%4)*.08}"/>`).join('');
   if (sky === 'moon') {
     skyContent = `<g class="weather-moon">
       <circle cx="312" cy="101" r="95" fill="url(#weather-cloud)" opacity=".46"/>
-      <path d="M319 44 A57 57 0 1 0 366 117 A57 57 0 0 1 319 44Z" fill="var(--ref-marker-ring)" stroke="var(--ref-ridge)" stroke-width="1.4"/>
+      <path d="M303 79A24 24 0 1 0 333 112C307 117 296 97 303 79Z" fill="var(--ref-marker-ring)" opacity=".9"/>
     </g>`;
     skyContent += [false,true].map(alternate=>'<g class="weather-stars'+(alternate?' is-alternate':'')+'">'+Array.from({length:12},(_,i)=>i).filter(i=>i%2===(alternate?1:0)).map(i=>`<circle cx="${i < 6 ? 177+i*13 : 375+(i-6)*10}" cy="${23+(i*43)%158}" r="${1.55+i%3*.55}" opacity=".86"/>`).join('')+'</g>').join('');
   }
@@ -3401,12 +3404,12 @@ function weatherScene(code) {
   if (fall) {
     let state = 2026;
     const random = () => ((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
-    const density = code==='drizzle'?18:code==='thunder'||code==='heavyRain'?44:code==='heavySnow'?48:code==='snow'?28:31;
+    const density = code==='drizzle'?14:code==='thunder'||code==='heavyRain'?40:code==='heavySnow'?38:code==='snow'?23:26;
     const points = Array.from({length:density},(_,i)=>({x:196+(i+random())/density*197,y:random()*120,size:.5+random()*.5}));
     drops = [false,true].map(near=>'<svg class="weather-fall'+(near?' weather-near':'')+'" viewBox="150 0 290 360" aria-hidden="true">'+[0,1,2].map(tile=>`<g transform="translate(0 ${tile*120})">`+points.filter((_,index)=>near?index%3===0:index%3!==0).map((p,i)=>{
       const snow = fall==='snow'||fall==='sleet'&&i%2===0;
-      const length = (fall==='drizzle'?7:code==='thunder'||code==='heavyRain'?24:17)*p.size*(near?1.12:1);
-      const opacity = .65*p.size*(.64+(p.x-196)/197*.36)*(near?1.12:1);
+      const length = (fall==='drizzle'?7:code==='thunder'||code==='heavyRain'?20:13)*p.size*(near?1.12:1);
+      const opacity = .55*p.size*(.64+(p.x-196)/197*.36)*(near?1.12:1);
       return snow?`<circle cx="${p.x}" cy="${p.y}" r="${((code==='heavySnow'?1.6:1)+2.2*p.size*p.size)*(near?1.08:1)}" fill="currentColor" opacity="${opacity*1.25}"/>`:`<path d="M${p.x} ${p.y}l${-length*(code==='thunder'||code==='heavyRain'?.48:.24)} ${length}" stroke="currentColor" stroke-width="${(1+p.size*.9)*(near?1.2:1)}" stroke-linecap="round" opacity="${opacity}"/>`;
     }).join('')+'</g>').join('')+'</svg>').join('');
   }
@@ -3973,7 +3976,7 @@ function sheetUv() {
   return '<div class="sheet-layer" id="sheet-uv">' +
     '<div class="scrim" data-act="close"></div>' +
     '<div class="sheet" role="dialog" aria-modal="true" aria-label="紫外线" tabindex="-1">' +
-      '<div class="sheet-head"><span class="sheet-title">紫外线</span><span class="p-sub">' + (guide ? plan.label + ' ' + Math.round(plan.value) + ' · ' + guide.level : '暂缺') + '</span><button class="sheet-close" aria-label="关闭" data-act="close">×</button></div>' +
+      '<div class="sheet-head"><span class="sheet-title">紫外线</span><span class="p-sub">' + (guide ? plan.label + ' · ' + guide.level : '暂缺') + '</span><button class="sheet-close" aria-label="关闭" data-act="close">×</button></div>' +
       (guide ? '<div class="sheet-figure">' + figure([[String(Math.round(plan.value)), 'UVI']], 'panel') + '</div>' +
       '<div class="statement" style="margin:6px 20px 0;max-width:none">' + guide.advice + '</div>' +
       (plan.note ? '<div class="note" style="margin:8px 20px 0">' + plan.note + '</div>' : '') :
@@ -4058,9 +4061,9 @@ function wire(d) {
     scene.addEventListener('click',() => {
       pulse.forEach(animation => animation.cancel());
       pulse = [...scene.querySelectorAll('.weather-sky,.weather-front,.sun-halo,.weather-moon,.weather-fall')].map(layer => {
-        const pose = layer.matches('.weather-front,.weather-fall') ? {translate:'14px 3px'}
-          : layer.matches('.weather-sky') ? {translate:'-9px -2px',opacity:.8} : {scale:1.08};
-        return layer.animate([{}, {...pose,offset:.22}, {}], {duration:880,easing:'ease-in-out'});
+        const pose = layer.matches('.weather-front,.weather-fall') ? {translate:'10px 2px'}
+          : layer.matches('.weather-sky') ? {translate:'-9px -2px',opacity:.86} : {scale:1.065};
+        return layer.animate([{}, {...pose,offset:.22}, {}], {duration:1500,easing:'ease-out'});
       });
     });
     scene.addEventListener('keydown',e => {
@@ -4208,7 +4211,7 @@ function wire(d) {
       btn.setAttribute('aria-pressed', String(enabled));
       btn.innerHTML = icon('bell', 17) + (enabled ? '关闭日出提醒' : '每天日出提醒我');
       const note = d.querySelector('#sun-reminder-note');
-      if (note) note.textContent = enabled ? '已安排未来 14 次日出提醒' : '按当前城市日出时间提醒你，随时可以关闭。';
+      if (note) note.textContent = enabled ? '已开启，按'+APP.city.name+'的日出时间提醒。' : '按当前城市日出时间提醒你，随时可以关闭。';
       return;
     }
     if (act === 'radar') return openSheet(d,'sheet-radar');
