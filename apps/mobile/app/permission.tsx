@@ -21,8 +21,10 @@ export default function PermissionPage() {
   const [message, setMessage] = useState('');
 
   const request = useRef(0);
+  const running = useRef(false);
   // 离开定位页后，旧的系统定位结果不能覆盖用户刚选的城市。
   useFocusEffect(useCallback(() => {
+    running.current = false;
     setBusy(false);
     const stop = watchLocationAccess(next => {
       setAccess(next);
@@ -36,46 +38,58 @@ export default function PermissionPage() {
   const canAct = access !== 'services' || serviceSettings;
   const label = appSettings ? '打开应用设置' : serviceSettings ? '打开定位设置'
     : access === 'ready' ? (locationOptIn ? '更新当前位置' : '使用当前位置') : '允许并定位';
-  const hint = appSettings ? '请在应用权限里允许廿四时在使用期间访问粗略位置。'
+  const hint = appSettings ? '请在应用设置中允许使用期间访问位置。只需大致位置。'
     : access === 'services' ? '手机的定位服务已关闭，请在系统设置中开启定位服务后重试。'
     : access === 'ready' && locationOptIn ? '自动定位已开启。' : '';
 
   const locate = async () => {
-    if (busy || !canAct) return;
-    if (appSettings || serviceSettings) {
-      try {
-        if (serviceSettings) await Linking.sendIntent('android.settings.LOCATION_SOURCE_SETTINGS');
-        else await Linking.openSettings();
-      } catch (error) {
-        console.warn('无法打开定位设置', error);
-        setMessage('无法打开设置，请在手机设置中手动开启。');
-      }
-      return;
-    }
+    if (running.current || !canAct) return;
     const id = ++request.current;
+    running.current = true;
     setBusy(true);
     setMessage('');
     try {
+      if (serviceSettings) {
+        await Linking.sendIntent('android.settings.LOCATION_SOURCE_SETTINGS');
+        return;
+      }
+      if (appSettings) {
+        await Linking.openSettings();
+        return;
+      }
       const place = await locateCurrentPlace(true, undefined, () => request.current === id);
       if (id !== request.current) return;
       if (!setLocatedPlace(place)) {
-        setMessage('已保存 12 个城市。请先移除一个，再添加当前位置。');
+        setMessage('常用城市已满（12 个）。请在城市页点“编辑”，移除一个后再定位。');
         return;
       }
       router.dismissTo('/');
     } catch (error) {
       if (id !== request.current) return;
+      if (appSettings || serviceSettings) {
+        console.warn('无法打开定位设置', error);
+        setMessage(serviceSettings ? '无法打开设置，请在手机设置中开启定位服务。' : '无法打开设置，请在手机设置中为廿四时允许位置访问。');
+        return;
+      }
+      console.warn('获取当前位置失败', error instanceof Error ? error.name : '未知错误');
       try {
         const next = await readLocationAccess();
         if (id !== request.current) return;
         setAccess(next);
+        if (next === 'services' || next === 'settings' || next === 'restricted') return;
+        if (next === 'request') {
+          setMessage('尚未允许定位。可以重新授权，也可以手动选择城市。');
+          return;
+        }
       } catch (statusError) {
         console.warn('定位失败后无法复查授权', statusError);
       }
-      if (id !== request.current) return;
-      setMessage(error instanceof Error ? error.message : '无法获取当前位置，请重试或手动选择城市。');
+      if (id === request.current) setMessage('未能获取当前位置，请稍后重试或手动选择城市。');
     } finally {
-      if (id === request.current) setBusy(false);
+      if (id === request.current) {
+        running.current = false;
+        setBusy(false);
+      }
     }
   };
 
@@ -93,14 +107,18 @@ export default function PermissionPage() {
           <T role="largeTitle">天气位置</T>
           <T role="rowTitle" style={{ marginTop: 24 }}>仅在使用时定位</T>
           <T role="note" style={{ marginTop: 8 }}>
-            开启后，进入应用时会更新当前位置，查询天气的坐标取整到约 1 公里。也可以手动选择城市，无需授权。
+            使用当前位置后，每次启动应用时会尝试更新位置。查询天气时，坐标取整到约 1 公里。手动选城市无需授权。
           </T>
-          {message || hint ? <T role="note" style={{ marginTop: 16 }}>{message || hint}</T> : null}
+          {message || hint ? (
+            <View accessibilityLiveRegion="polite" style={{ marginTop: 16 }}>
+              <T role="note">{message || hint}</T>
+            </View>
+          ) : null}
         </View>
       </ScrollView>
       <StatusBarVeil />
       <GlassActionBar>
-        {canAct ? <PrimaryButton disabled={busy} label={busy ? '正在获取位置…' : label} icon="pin" onPress={() => void locate()} /> : null}
+        {canAct ? <PrimaryButton disabled={busy} label={busy ? (appSettings || serviceSettings ? '正在打开设置…' : '正在获取位置…') : label} icon="pin" onPress={() => void locate()} /> : null}
         {locationOptIn ? (
           <TextButton label="停止自动定位，保留当前城市" onPress={() => {
             request.current++;

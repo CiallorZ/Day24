@@ -6,7 +6,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { confirmSlideProgress } from '@/lib/glassGesture';
 import { lgSpring } from '@/lib/liquidGlassMotion';
 import { useMotionPreference } from '@/lib/useMotionPreference';
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -42,7 +42,7 @@ import { GlassBackdrop, supportsNativeBackdrop } from '@/components/GlassBackdro
 import { useSceneCaptureTarget } from '@/components/SceneCapture';
 import { Atmosphere } from '@/components/Atmosphere';
 import { useSettings } from '@/data/store';
-import { placeSubtitle } from '@/data/placeIdentity';
+import { placeSubtitle, samePlace } from '@/data/placeIdentity';
 import { provider } from '@/data/providers';
 import { Icon } from '@/design/icons';
 import { withAlpha } from '@/lib/color';
@@ -65,7 +65,7 @@ function RemoveSlider({ name, confirm }: { name: string; confirm: () => void }) 
     .onUpdate(event => {
       progress.value = confirmSlideProgress(origin.value, event.translationX, track.value, thumb);
     })
-    .onEnd(() => { if (progress.value >= 0.94) runOnJS(confirm)(); })
+    .onEnd((_, success) => { if (success && progress.value >= 0.94) runOnJS(confirm)(); })
     .onFinalize(() => { progress.value = reduced ? 0 : withSpring(0, lgSpring('lensMove')); });
   return (
     <GestureDetector gesture={slide}>
@@ -76,7 +76,7 @@ function RemoveSlider({ name, confirm }: { name: string; confirm: () => void }) 
         onLayout={e => { track.value = e.nativeEvent.layout.width; }}
         style={{ flex: 1, minHeight: thumb, justifyContent: 'center', backgroundColor: c.lgTrack, borderRadius: radius.capsule }}>
         <Animated.View style={[{ marginLeft: thumb }, fade]}>
-          <T role="callout" color={c.ink} style={{ textAlign: 'center' }}>向右滑动移除</T>
+          <T role="callout" color={c.ink} style={{ textAlign: 'center' }}>拖动箭头到最右侧</T>
         </Animated.View>
         <Animated.View style={[{ position: 'absolute', left: 0 }, position]}>
           <GlassSurface tone="control" material="regular"
@@ -101,18 +101,25 @@ export function CitiesScreen() {
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState<string>();
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Place[]>([]);
-  const [message, setMessage] = useState('');
+  const [search, setSearch] = useState<{ term: string; items: Place[]; failed: boolean }>();
   const [retry, setRetry] = useState(0);
-  const [searchFailed, setSearchFailed] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [full, setFull] = useState(false);
+  const closing = useRef(false);
   const [searchFocused, setSearchFocused] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [backdropTag, setBackdropTag] = useState<number | null>(null);
-  const searching = query.trim().length > 0;
-  const visiblePlaces = searching ? results : places;
+  const term = query.trim();
+  const searching = term.length > 0;
+  // 输入变化后立即隐藏旧结果，避免防抖期间误选上一次搜索的城市。
+  const result = search?.term === term ? search : undefined;
+  const visiblePlaces = searching ? result?.items ?? [] : places;
+  const message = !searching ? '' : !result ? '正在搜索…'
+    : result.failed ? '暂时无法搜索，请稍后重试。'
+    : !result.items.length ? '没有找到匹配的城市，试试区县名或附近城市。'
+    : full ? '常用城市已满（12 个），请先移除一个。' : '';
   const nativeBackdrop = Platform.OS === 'android' && supportsNativeBackdrop && !reduceTransparency;
-  const hasBackdrop = Platform.OS === 'ios' || (nativeBackdrop && backdropTag !== null);
+  const iosBackdrop = Platform.OS === 'ios' && !reduceTransparency && canBlurChrome();
+  const hasBackdrop = iosBackdrop || (nativeBackdrop && backdropTag !== null);
   const progress = useSharedValue(0);
   const back = useCallback(() => router.back(), [router]);
   const topGap = insets.top + layout.panelGapTight;
@@ -144,6 +151,9 @@ export function CitiesScreen() {
   }, [nativeBackdrop, sceneTarget]);
 
   const close = useCallback(() => {
+    if (closing.current) return;
+    closing.current = true;
+    Keyboard.dismiss();
     if (reduced) {
       back();
       return;
@@ -160,38 +170,25 @@ export function CitiesScreen() {
   const scrimStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
 
   useEffect(() => {
-    setSearchFailed(false);
-    setResults([]);
-    setMessage('');
-    if (query.trim().length === 0) {
-      setPending(false);
-      return;
-    }
-    setPending(true);
+    setSearch(undefined);
+    setFull(false);
+    if (!term) return;
     const ctrl = new AbortController();
-    const id = setTimeout(() => {
-      provider
-        .search(query.trim(), ctrl.signal)
-        .then((items) => {
-          if (!ctrl.signal.aborted) {
-            setPending(false);
-            setResults(items);
-            setMessage(items.length ? '' : '未找到匹配的城市。试试区县名或附近的城市。');
-          }
-        })
-        .catch(() => {
-          if (!ctrl.signal.aborted) {
-            setPending(false);
-            setSearchFailed(true);
-            setMessage('暂时无法搜索城市，请检查网络连接。');
-          }
-        });
+    const id = setTimeout(async () => {
+      try {
+        const items = await provider.search(term, ctrl.signal);
+        if (!ctrl.signal.aborted) setSearch({ term, items, failed: false });
+      } catch (error) {
+        if (ctrl.signal.aborted) return;
+        console.warn('城市搜索失败', error instanceof Error ? error.name : '未知错误');
+        setSearch({ term, items: [], failed: true });
+      }
     }, 250);
     return () => {
       clearTimeout(id);
       ctrl.abort();
     };
-  }, [query, retry]);
+  }, [term, retry]);
 
   return (
     <View
@@ -205,7 +202,7 @@ export function CitiesScreen() {
         tintColor={isDark ? c.well : c.markerRing}
         fallbackColor={nativeBackdrop ? c.canvas : undefined}
       />
-      {Platform.OS === 'ios' && !reduceTransparency && canBlurChrome() ? (
+      {iosBackdrop ? (
         <BlurView
           pointerEvents="none"
           intensity={chromeBlurRadius()}
@@ -248,7 +245,7 @@ export function CitiesScreen() {
               <Toolbar
                 back={close}
                 actions={[
-                  { icon: 'pin', label: '定位到当前位置', onPress: () => router.push('/permission') },
+                  { icon: 'pin', label: '天气位置', onPress: () => router.push('/permission') },
                   { icon: 'settings', label: '设置', onPress: () => router.push('/settings') },
                 ]}
               />
@@ -294,68 +291,80 @@ export function CitiesScreen() {
                   <SectionLabel>{searching ? '搜索结果' : !places.length ? '输入城市或区县名添加' : '常用城市 · ' + places.length + ' / 12'}</SectionLabel>
                   {!searching && places.length > 1 ? (
                     <TextButton label={editing ? '完成' : '编辑'} onPress={() => {
+                      Keyboard.dismiss();
                       setRemoving(undefined);
                       setEditing(value => !value);
                     }} />
                   ) : null}
                 </View>
-                {searching && pending ? <T role="note" style={{ marginTop: 8 }}>正在搜索…</T> : null}
-                {message ? <T role="note" style={{ marginTop: 8 }}>{message}</T> : null}
-                {searching && searchFailed && <TextButton label="重新搜索" onPress={() => setRetry(value => value + 1)} />}
+                {message ? <View accessibilityLiveRegion="polite" style={{ marginTop: 8 }}><T role="note">{message}</T></View> : null}
+                {result?.failed ? <TextButton label="重新搜索" onPress={() => setRetry(value => value + 1)} /> : null}
+                {searching && full ? (
+                  <TextButton label="管理常用城市" onPress={() => {
+                    Keyboard.dismiss();
+                    setQuery('');
+                    setEditing(true);
+                  }} />
+                ) : null}
                 {visiblePlaces.length ? <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
-                  {visiblePlaces.map((p, i) => (
-                    <View key={p.id}>
-                      <Row
-                        first={i === 0}
-                        title={p.name}
-                        sub={placeSubtitle(p)}
-                        current={p.id === place.id}
-                        icon="pin"
-                        value={p.id === place.id ? (locationOptIn ? '当前位置' : '当前') : undefined}
-                        chevron={!editing && p.id !== place.id}
-                        onPress={editing ? undefined : () => {
-                          if (searching) {
-                            if (!addPlace(p)) {
-                              setMessage('已保存 12 个城市。请先移除一个，再添加新城市。');
+                  {visiblePlaces.map((p, i) => {
+                    const saved = searching ? places.find(item => samePlace(item, p)) : p;
+                    const current = saved?.id === place.id;
+                    return (
+                      <View key={p.id}>
+                        <Row
+                          first={i === 0}
+                          title={p.name}
+                          sub={placeSubtitle(p)}
+                          current={current}
+                          icon="pin"
+                          value={current ? (locationOptIn ? '自动定位' : '当前') : searching && saved ? '已添加' : undefined}
+                          chevron={!editing && !current}
+                          onPress={editing ? undefined : () => {
+                            if (closing.current) return;
+                            if (!current && saved) setPlace(saved);
+                            if (!saved && !addPlace(p)) {
+                              Keyboard.dismiss();
+                              setFull(true);
                               return;
                             }
-                          } else if (p.id !== place.id) setPlace(p);
-                          close();
-                        }}
-                      />
-                      {editing && places.length > 1 ? (
-                        <View style={{ paddingHorizontal: layout.panelPadX, paddingBottom: 8 }}>
-                          {removing === p.id ? (
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                              <RemoveSlider name={p.name} confirm={() => { setRemoving(undefined); if (places.length === 2) setEditing(false); removePlace(p.id); }} />
-                              <TextButton label="取消" onPress={() => setRemoving(undefined)} />
-                            </View>
-                          ) : (
-                            <GlassSurface tone="control" containerStyle={{ alignSelf: 'flex-end' }}
-                              style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 4 }}>
-                              <TextButton
-                                label="上移"
-                                onPress={() => movePlace(p.id, -1)}
-                                disabled={i === 0}
-                                accessibilityLabel={`上移 ${p.name}`}
-                              />
-                              <TextButton
-                                label="下移"
-                                onPress={() => movePlace(p.id, 1)}
-                                disabled={i === places.length - 1}
-                                accessibilityLabel={`下移 ${p.name}`}
-                              />
-                              <TextButton
-                                label="移除"
-                                onPress={() => setRemoving(p.id)}
-                                accessibilityLabel={`从常用城市中移除 ${p.name}`}
-                              />
-                            </GlassSurface>
-                          )}
-                        </View>
-                      ) : null}
-                    </View>
-                  ))}
+                            close();
+                          }}
+                        />
+                        {editing && places.length > 1 ? (
+                          <View style={{ paddingHorizontal: layout.panelPadX, paddingBottom: 8 }}>
+                            {removing === p.id ? (
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                <RemoveSlider name={p.name} confirm={() => { setRemoving(undefined); if (places.length === 2) setEditing(false); removePlace(p.id); }} />
+                                <TextButton label="取消" onPress={() => setRemoving(undefined)} />
+                              </View>
+                            ) : (
+                              <GlassSurface tone="control" containerStyle={{ alignSelf: 'flex-end' }}
+                                style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 4 }}>
+                                <TextButton
+                                  label="上移"
+                                  onPress={() => movePlace(p.id, -1)}
+                                  disabled={i === 0}
+                                  accessibilityLabel={`上移 ${p.name}`}
+                                />
+                                <TextButton
+                                  label="下移"
+                                  onPress={() => movePlace(p.id, 1)}
+                                  disabled={i === places.length - 1}
+                                  accessibilityLabel={`下移 ${p.name}`}
+                                />
+                                <TextButton
+                                  label="移除"
+                                  onPress={() => setRemoving(p.id)}
+                                  accessibilityLabel={`从常用城市中移除 ${p.name}`}
+                                />
+                              </GlassSurface>
+                            )}
+                          </View>
+                        ) : null}
+                      </View>
+                    );
+                  })}
                 </Panel> : null}
               </View>
             </ScrollView>

@@ -3,7 +3,7 @@ import { act } from 'react';
 import { Platform } from 'react-native';
 import { useSettings } from '@/data/store';
 import { getPushStatusSnapshot, remotePushConfigured, syncRemotePush } from '@/data/pushNotifications';
-import { locateCurrentPlace, watchLocationAccess } from '@/data/location';
+import { locateCurrentPlace, readLocationAccess, watchLocationAccess } from '@/data/location';
 import { SettingsScreen } from './SettingsScreen';
 import PermissionPage from '../../../app/permission';
 
@@ -11,7 +11,7 @@ jest.mock('@/data/storage', () => ({
   KEYS: { settings: 'settings' }, kv: { getItem: async () => null, setItem: async () => undefined },
 }));
 jest.mock('@/data/providers', () => ({ provider: { id: 'bff' } }));
-jest.mock('@/data/location', () => ({ watchLocationAccess: jest.fn(), locateCurrentPlace: jest.fn() }));
+jest.mock('@/data/location', () => ({ watchLocationAccess: jest.fn(), readLocationAccess: jest.fn(), locateCurrentPlace: jest.fn() }));
 jest.mock('@/data/pushNotifications', () => ({
   subscribePushStatus: () => () => {}, getPushStatusSnapshot: jest.fn(),
   remotePushConfigured: jest.fn(), syncRemotePush: jest.fn(),
@@ -118,4 +118,25 @@ test('关闭自动定位保留当前城市，不申请新权限', async () => {
   await act(async () => nodes('TextButton')[0].props.onPress());
   expect(useSettings.getState()).toMatchObject({ locationOptIn: false, place });
   expect(locateCurrentPlace).not.toHaveBeenCalled();
+});
+
+test('定位失败后复查授权，切换到应用设置入口并恢复按钮', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  jest.mocked(locateCurrentPlace).mockRejectedValueOnce(new Error('native failure'));
+  jest.mocked(readLocationAccess).mockResolvedValueOnce('settings');
+  await act(async () => root.render(<PermissionPage />));
+  const press = nodes('PrimaryButton')[0].props.onPress;
+  await act(async () => { press(); press(); });
+  expect(locateCurrentPlace).toHaveBeenCalledTimes(1);
+  expect(warn).toHaveBeenCalled();
+  expect(nodes('PrimaryButton')[0].props).toMatchObject({ label: '打开应用设置', disabled: false });
+  expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+});
+
+test('远程提醒说明保留静默时段的红色预警例外', async () => {
+  jest.mocked(remotePushConfigured).mockResolvedValue(true);
+  jest.mocked(getPushStatusSnapshot).mockReturnValue({ status: 'enabled' });
+  useSettings.setState({ pushAlertsEnabled: true });
+  await act(async () => root.render(<SettingsScreen />));
+  expect(nodes('T').some((node: Node) => String(node.props.children).includes('仅发送红色预警'))).toBe(true);
 });

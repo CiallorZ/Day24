@@ -24,7 +24,7 @@ import {
   type PushStatusSnapshot,
   type PushSyncResult,
 } from '@/data/pushNotifications';
-import { WeatherText, type WeatherCode } from '@day24/contract';
+import { PUSH_POLICY, WeatherText, type WeatherCode } from '@day24/contract';
 import { Icon, weatherIcon } from '@/design/icons';
 import { LiquidGlassSwitch } from '@/components/liquidGlass';
 
@@ -81,7 +81,7 @@ function WeatherPreviewButton({ weather, selected, onPress }: {
 
 function pushStatusNote(status: PushStatusSnapshot): string | null {
   if (status.status === 'syncing') return '正在同步通知设置…';
-  if (status.status === 'enabled') return '已开启 · 22:30–07:00 静默，每日最多 4 条';
+  if (status.status === 'enabled') return `远程提醒每日最多 ${PUSH_POLICY.dailyBudget} 条。当地时间 ${PUSH_POLICY.quietStart}–${PUSH_POLICY.quietEnd} 仅发送红色预警。`;
   if (status.status === 'permission-denied') return '请在系统设置中允许廿四时发送通知。';
   if (status.status === 'unavailable') {
     if (status.reason === 'missing-project-id') return '当前版本暂不支持远程提醒。';
@@ -91,17 +91,24 @@ function pushStatusNote(status: PushStatusSnapshot): string | null {
   }
   if (status.status === 'error') {
     return status.reason === 'unsubscribe-failed'
-      ? '已在本机关闭，退订会在网络恢复后再同步。'
-      : '上次同步没有成功，回到前台时会自动重试。';
+      ? '本机已关闭提醒，退订尚未成功。下次打开应用时会重试。'
+      : '提醒设置未同步，请检查网络后重试。';
   }
   return null;
 }
 
 function showPushFailure(result: PushSyncResult): void {
   if (result.status === 'permission-denied') {
-    Alert.alert('未开启通知权限', '请在系统设置中允许廿四时发送降雨提醒和天气预警。', [
+    Alert.alert('未开启通知权限', '请在系统设置中允许廿四时发送通知，再返回这里开启提醒。', [
       { text: '取消', style: 'cancel' },
-      { text: '去设置', onPress: () => void Linking.openSettings() },
+      { text: '打开设置', onPress: async () => {
+        try {
+          await Linking.openSettings();
+        } catch (error) {
+          console.warn('无法打开通知设置', error);
+          Alert.alert('无法打开设置', '请在手机设置中找到廿四时，允许发送通知。');
+        }
+      } },
     ]);
     return;
   }
@@ -132,8 +139,8 @@ export function SettingsScreen() {
   const s = useSettings();
   const [access, setAccess] = useState<LocationAccess>('unknown');
   useFocusEffect(useCallback(() => watchLocationAccess(setAccess), []));
-  const locationStatus = access === 'ready' ? (s.locationOptIn ? '自动定位' : '手动选择 · 已授权')
-    : access === 'request' && !s.locationOptIn ? '手动选择'
+  const locationStatus = !s.locationOptIn ? '手动选择'
+    : access === 'ready' ? '自动定位'
     : access === 'services' ? '系统定位已关闭'
     : access === 'restricted' ? '位置访问受限'
     : access === 'unknown' ? '定位状态待确认' : '位置未授权';
@@ -158,9 +165,9 @@ export function SettingsScreen() {
   ] as const;
   const pushNote = pushStatus.status === 'error' && pushStatus.reason === 'unsubscribe-failed'
     ? pushStatusNote(pushStatus)
-    : pushReady === false && reminders.some(item => item.enabled)
-      ? '远程提醒暂不可用，可关闭已保存的提醒。'
-      : pushReady ? pushStatusNote(pushStatus) : null;
+    : !canEnablePush
+      ? reminders.some(item => item.enabled) && pushReady !== null ? '远程提醒暂不可用，仍可关闭已保存的提醒。' : null
+      : pushStatusNote(pushStatus);
   const togglePush = async (kind: 'rain' | 'alerts', enabled: boolean) => {
     if (pushBusy || (enabled && !canEnablePush)) return;
     const rain = kind === 'rain' ? enabled : s.pushRainEnabled;
@@ -286,7 +293,7 @@ export function SettingsScreen() {
             <View>
               <SectionLabel>位置与隐私</SectionLabel>
               <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
-                <Row first icon="pin" title="天气位置" sub={locationStatus + ' · ' + s.place.name} chevron onPress={() => router.push('/permission')} />
+                <Row first icon="pin" title="天气位置" sub={s.place.id ? locationStatus + ' · ' + s.place.name : '尚未选择城市'} chevron onPress={() => router.push('/permission')} />
                 <Row icon="settings" title="隐私政策" chevron onPress={() => router.push('/privacy')} />
               </Panel>
             </View>
