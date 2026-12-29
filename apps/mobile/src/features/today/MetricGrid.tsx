@@ -27,7 +27,7 @@ type TileProps = {
   title: string;
   icon: IconName;
   label: string;
-  sizing: { padding: number; contentWidth: number; labelSize: number };
+  sizing: { single: boolean; padding: number; contentWidth: number; labelSize: number };
   children: ReactNode;
   onPress?: () => void;
   hint?: string;
@@ -39,6 +39,7 @@ function Tile({ title, icon, label, sizing, children, onPress, hint }: TileProps
   const press = useSharedValue(0);
   // 放大字体时先给标题让出装饰图标的位置，保留可点击卡片的箭头。
   const showIcon = title.length * sizing.labelSize + layout.rowIconSize + 5 + (onPress ? 19 : 0) <= sizing.contentWidth;
+  const cell = sizing.single ? styles.full : styles.cell;
   const surface = (
     <GlassSurface tone="sheet" shapeRadius={radius.tile} allowBlur={false}
       highlight={onPress ? press : undefined} containerStyle={styles.grow}
@@ -52,13 +53,13 @@ function Tile({ title, icon, label, sizing, children, onPress, hint }: TileProps
     </GlassSurface>
   );
   if (!onPress) return (
-    <View style={styles.cell} accessible accessibilityRole="text" accessibilityLabel={label}>{surface}</View>
+    <View style={cell} accessible accessibilityRole="text" accessibilityLabel={label}>{surface}</View>
   );
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} onPress={onPress}
       onPressIn={() => { press.value = withTiming(1, { duration: motion.lgPressedFadeMs }); }}
       onPressOut={() => { press.value = withTiming(0, { duration: motion.lgReleaseFadeMs }); }}
-      style={({ pressed }) => [styles.cell, pressed && styles.pressed]}>
+      style={({ pressed }) => [cell, pressed && styles.pressed]}>
       {surface}
     </Pressable>
   );
@@ -109,7 +110,7 @@ function Bar({ kind, reading, left, right, splitNote }: {
           </>}
         </View>
         <View style={styles.ends}>
-          <T role="axis" tabularNums>{left}</T><T role="axis" tabularNums>{right}</T>
+          <T role="note" tabularNums>{left}</T><T role="note" tabularNums>{right}</T>
         </View>
       </View>
     </>
@@ -133,16 +134,16 @@ const gaugeTicks = ticks(40, 180, 5);
 const Compass = memo(function Compass({ bearing }: { bearing?: number }) {
   const { c } = useTheme();
   return (
-    <Svg width="100%" height={94} viewBox="0 0 100 100">
+    <Svg width="100%" height={106} viewBox="0 0 100 100">
       <Path d={compassTicks} stroke={c.ink2} strokeWidth={1.25} strokeLinecap="round" />
       {(['北', '东', '南', '西'] as const).map((point, i) => (
-        <SvgText key={point} x={[50, 83, 50, 17][i]} y={[21, 54, 87, 54][i]} textAnchor="middle"
-          fontSize={typeScale.roles.axis.size} fill={i === 0 ? c.ink : c.ink2}>{point}</SvgText>
+        <SvgText key={point} x={[50, 82, 50, 18][i]} y={[22, 55, 88, 55][i]} textAnchor="middle"
+          fontSize={typeScale.roles.callout.size} fill={i === 0 ? c.ink : c.ink2}>{point}</SvgText>
       ))}
       {bearing !== undefined && (
         <G rotation={bearing} origin="50, 50">
-          <Path d="M50 25L56 50H44Z" fill={c.tint} />
-          <Path d="M50 75L56 50H44Z" fill={c.ink3} />
+          <Path d="M50 28L56 50H44Z" fill={c.tint} />
+          <Path d="M50 72L56 50H44Z" fill={c.ink3} />
           <Circle cx={50} cy={50} r={4} stroke={c.canvas} strokeWidth={2} fill={c.ink} />
         </G>
       )}
@@ -168,8 +169,8 @@ const PressureGauge = memo(function PressureGauge({ fraction }: { fraction?: num
           <Circle cx={50} cy={50} r={5} fill={c.tint} stroke={c.canvas} strokeWidth={2} />
         </G>
       )}
-      <SvgText x={9} y={64} textAnchor="middle" fontSize={typeScale.roles.axis.size} fill={c.ink2}>低</SvgText>
-      <SvgText x={91} y={64} textAnchor="middle" fontSize={typeScale.roles.axis.size} fill={c.ink2}>高</SvgText>
+      <SvgText x={9} y={64} textAnchor="middle" fontSize={typeScale.roles.callout.size} fill={c.ink2}>低</SvgText>
+      <SvgText x={91} y={64} textAnchor="middle" fontSize={typeScale.roles.callout.size} fill={c.ink2}>高</SvgText>
     </Svg>
   );
 });
@@ -205,8 +206,8 @@ function SunTrack({ sun }: { sun: ReturnType<typeof solarReading> }) {
         </>}
       </Svg>
       <View style={[styles.ends, styles.clocks]}>
-        <View style={styles.time}><Icon name="sunrise" size={14} color={c.ink2} /><T role="axis" tabularNums>{sun.sunrise}</T></View>
-        <View style={styles.time}><Icon name="sunset" size={14} color={c.ink2} /><T role="axis" tabularNums>{sun.sunset}</T></View>
+        <View style={styles.time}><Icon name="sunrise" size={14} color={c.ink2} /><T role="note" tabularNums>{sun.sunrise}</T></View>
+        <View style={styles.time}><Icon name="sunset" size={14} color={c.ink2} /><T role="note" tabularNums>{sun.sunset}</T></View>
       </View>
     </View>
   );
@@ -219,12 +220,14 @@ export function MetricGrid({ data, now, hour12, onUv, onSun }: Props) {
   const { fontScale, width: screenWidth } = useWindowDimensions();
   const [width, setWidth] = useState(screenWidth);
   const padding = width < 330 || fontScale > 1.2 ? layout.panelGapTight : layout.panelPadX;
+  const half = (width - layout.panelGap) / 2;
+  const single = half - 2 * (padding + stroke.rim) < 7 * typeScale.roles.note.size * fontScale;
   const sizing = {
-    padding, contentWidth: (width - layout.panelGap) / 2 - 2 * (padding + stroke.rim),
+    single, padding, contentWidth: (single ? width : half) - 2 * (padding + stroke.rim),
     labelSize: typeScale.roles.label.size * fontScale,
   };
   // 双列卡片预留一个字的排版余量，放大字体时按语义把评价和建议分行。
-  const splitNote = fontScale >= 1.2 || sizing.contentWidth < 8 * typeScale.roles.note.size * fontScale;
+  const splitNote = sizing.contentWidth < 8 * typeScale.roles.note.size * fontScale;
   const { uv, humidity, feels, pressure, wind } = useMemo(() => metricReadings(data), [data]);
   const sun = useMemo(() => solarReading(data, now, hour12), [data, now, hour12]);
   const sunLabel = [sun.title, sun.label, sun.sunrise && '日出 ' + sun.sunrise, sun.sunset && '日落 ' + sun.sunset].filter(Boolean).join('，');
@@ -245,7 +248,7 @@ export function MetricGrid({ data, now, hour12, onUv, onSun }: Props) {
         <Tile title="风向风速" icon="wind" sizing={sizing} label={[wind.direction, wind.scale, wind.speed].filter(Boolean).join('，')}>
           <Reading value={wind.direction} unit={wind.scale} small />
           <View style={styles.plot}><Compass bearing={wind.bearing} /></View>
-          <T role="callout" tabularNums style={styles.speed}>{wind.speed}</T>
+          <T role="note" tabularNums style={styles.speed}>{wind.speed}</T>
         </Tile>
       </View>
       <View style={styles.row}>
@@ -265,20 +268,21 @@ export function MetricGrid({ data, now, hour12, onUv, onSun }: Props) {
 
 const styles = StyleSheet.create({
   grid: { alignSelf: 'stretch', gap: layout.panelGap },
-  row: { flexDirection: 'row', gap: layout.panelGap },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: layout.panelGap },
+  full: { width: '100%' },
   cell: { flex: 1, minWidth: 0 },
   grow: { flexGrow: 1 },
-  body: { flexGrow: 1, paddingVertical: layout.panelPadY, gap: 6 },
+  body: { flexGrow: 1, paddingVertical: layout.panelPadY, gap: 8 },
   head: { flexDirection: 'row', gap: 5, alignItems: 'center' },
-  pressed: { opacity: 0.85 },
+  pressed: { opacity: motion.pressOpacity },
   barArea: { marginTop: 'auto', paddingTop: layout.panelGap, gap: 10 },
   track: { height: 6, borderRadius: radius.progress },
   dot: { position: 'absolute', top: -3, marginLeft: -6, width: 12, height: 12, borderRadius: radius.circle, borderWidth: 2 },
   ticks: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  ends: { flexDirection: 'row', justifyContent: 'space-between', gap: 4 },
+  ends: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4 },
   plot: { flexGrow: 1, justifyContent: 'center' },
   polar: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   speed: { textAlign: 'center' },
-  clocks: { flexWrap: 'wrap', rowGap: 4 },
-  time: { flexDirection: 'row', gap: 3, alignItems: 'center' },
+  clocks: { rowGap: 6, marginTop: 6 },
+  time: { flexDirection: 'row', gap: 5, alignItems: 'center' },
 });

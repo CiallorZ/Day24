@@ -18,28 +18,27 @@ export function RainPanel({ hours, width, labels, time }: Props) {
   const [selected, select] = useState<number | null>(null);
   const index = selected === null ? peak : Math.min(selected, hours.length - 1);
   const hour = hours[index];
-  const summary = rainSummary(hours, time, series);
   const reading = selected !== null && hour
     ? time(hour.at) + ' · ' + (values[index] == null ? '暂无数据' : values[index] + '%')
-    : summary;
+    : rainSummary(hours, time, series);
   const showChart = known > 1 && !(flat && complete);
   const inspect = (x: number) => select(rainIndex(x, width, hours.length));
 
   return (
     <Panel>
-      <PanelHead title="降水概率" separateSummary summary={reading} />
+      <PanelHead title="降水概率" separateSummary={showChart} summary={reading} />
       {showChart ? (
         <HourInspector label="逐小时降水概率" reading={reading} count={hours.length} index={index} select={select} inspect={inspect}>
           <Bars values={values} width={width} height={74} selected={selected === null && flat ? -1 : index} />
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 7 }}>
-            {labels.map(label => <T key={label} role="axis">{label}</T>)}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+            {labels.map((label, i) => <T key={label} role={i === 0 ? 'axisCurrent' : 'axis'}>{label}</T>)}
           </View>
         </HourInspector>
       ) : null}
       {!known ? <T role="note">暂无逐时降水概率。</T> : null}
       {known === 1 && !complete ? <T role="note">仅有一个时段的数据。</T> : null}
       {showChart ? <T role="caption" style={{ marginTop: 8 }}>
-        {complete ? '每柱代表一小时，按住滑动查看。' : '空白时段暂无数据，按住滑动查看。'}
+        {complete ? '每柱代表一小时。' : '每柱代表一小时，空白时段暂无数据。'}
       </T> : null}
     </Panel>
   );

@@ -8,7 +8,7 @@ import { lifeTileCopy } from '@/lib/lifeAdvice';
 // 隔离原生弹层与图表，保留真实按钮、九宫格状态和弹层内容。
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 jest.mock('@/components/chrome', () => ({ Sheet: 'Sheet' }));
-jest.mock('@/components/charts', () => ({}));
+jest.mock('@/components/charts', () => ({ Curve: 'Curve' }));
 jest.mock('@/components/glass', () => ({ GlassSurface: 'GlassSurface' }));
 jest.mock('react-native-gesture-handler', () => ({}));
 jest.mock('react-native-reanimated', () => ({}));
@@ -40,5 +40,18 @@ test('九个按钮均可读出分类和短句，点击打开对应建议，关�
     expect(buttons()[index].props.accessibilityState.expanded).toBe(false);
     expect(sheet().props.visible).toBe(false);
   }
+  await act(async () => renderer.unmount());
+});
+
+test('仅一小时的空气趋势保留曲线，终点刻度只出现一次', async () => {
+  const airTrend = [0, 1].map(i => ({ at: new Date(1760000000000 + i * 3600000).toISOString(), aqi: 50 + i }));
+  const data = {
+    place: { tz: 'Asia/Shanghai' }, insights: { airTrend },
+    air: { aqi: 50, at: airTrend[0]!.at, scale: 'cn', category: '优', pollutants: [] },
+  } as unknown as ScreenBundle;
+  const renderer = createRoot();
+  await act(async () => renderer.render(<WeatherDetailCard kind="air" data={data} width={340} hour12={false} />));
+  expect(renderer.container.queryAll((n: { type: string }) => n.type === 'Curve')[0].props.values).toEqual([50, 51]);
+  expect(renderer.container.queryAll((n: { children: unknown[] }) => n.children.join('') === '1 小时后')).toHaveLength(1);
   await act(async () => renderer.unmount());
 });

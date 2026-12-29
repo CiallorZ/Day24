@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useIsFocused, useRouter } from 'expo-router';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
@@ -15,9 +15,9 @@ import { useMotionPreference } from '@/lib/useMotionPreference';
 import { travelOutlook } from './weatherDetailItems';
 
 const pages = [
-  { key: 'rain', label: '降水预报' },
-  { key: 'travel', label: '出行建议' },
-  { key: 'temperature', label: '今日气温' },
+  { key: 'rain', label: '降水预报', short: '降水' },
+  { key: 'travel', label: '出行建议', short: '出行' },
+  { key: 'temperature', label: '今日气温', short: '气温' },
 ] as const;
 type Page = (typeof pages)[number]['key'];
 
@@ -58,47 +58,61 @@ function Rain({ rain, width, selected }: { rain: RainOutlook; width: number; sel
   const { c } = useTheme();
   const router = useRouter();
   const { minutes } = rain;
+  const { fontScale } = useWindowDimensions();
+  const compact = width < 230 * fontScale;
   const label = (n: number) => n % 60 === 0 ? n / 60 + ' 小时后' : n + ' 分钟后';
   return <Pressable accessibilityRole="button" accessibilityLabel={rain.title + '，查看降水雷达地图'}
     onPress={() => router.push('/radar')} style={({ pressed }) => ({ opacity: pressed ? motion.pressOpacity : 1 })}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 112 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: layout.panelGapTight, minHeight: 112 }}>
       <View style={{ flex: 1, gap: 6 }}>
         <T role="statement">{rain.title}</T>
         {!!rain.rates.length && <T role="note" color={c.ink2}>{rain.hint}</T>}
         <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-          <T role="callout" color={c.alertBlue}>查看降水雷达</T>
+          <T role="label" color={c.alertBlue} style={{ flexShrink: 1 }}>查看降水雷达</T>
           <Icon name="chevron" size={14} color={c.alertBlue} />
         </View>
       </View>
-      {width >= 242 && <Radar selected={selected} />}
+      {width >= 104 + 148 * fontScale && <Radar selected={selected} />}
     </View>
-    {!rain.dry && rain.rates.some(value => value > 0) && minutes > 0 && <>
+    {!rain.dry && rain.rates.some(value => value > 0) && minutes > 0 && <View style={{ marginTop: 8, gap: 6 }}>
       <Curve values={rain.rates} width={width} height={66} nowIndex={0}
         accessibilityLabel={'未来 ' + minutes + ' 分钟降水强度曲线'} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        {['现在', minutes > 1 ? label(Math.round(minutes / 2)) : '', label(minutes)].map(text =>
-          <T key={text} role="axis" color={c.ink2}>{text}</T>)}
+        {['现在', minutes > 1 && !compact ? label(Math.round(minutes / 2)) : '', label(minutes)].map(text =>
+          text ? <T key={text} role="note" style={{ flexShrink: 1 }}>{text}</T> : null)}
       </View>
-    </>}
+    </View>}
   </Pressable>;
 }
 
 type Props = { data: ScreenBundle; now: Date; hour12: boolean; children: ReactNode };
 
-function Travel({ data, now, hour12 }: Omit<Props, 'children'>) {
+function Travel({ data, now, hour12, width }: Omit<Props, 'children'> & { width: number }) {
   const { c } = useTheme();
   const { hours } = travelOutlook(data, now);
-  return <>
-    <T role="rowTitle">{hours.length ? '接下来三小时' : '逐时预报暂缺'}</T>
-    <View style={{ flexDirection: 'row', marginTop: layout.panelGap }}>
-      {hours.map(h => <View key={h.at} style={{ flex: 1, alignItems: 'center', gap: 5 }}>
-        <T role="caption" tabularNums>{formatClock(h.at, data.place.tz, hour12)}</T>
-        <Icon name={weatherIcon[h.condition]} color={c.tint} size={26} />
-        <T role="rowValue">{Math.round(h.temperature)}°</T>
-        <T role="caption">{h.pop === undefined ? '降水暂缺' : '降水 ' + formatPercent(h.pop)}</T>
+  const peak = hours.reduce<typeof hours[number] | undefined>((highest, h) =>
+    (h.pop ?? 0) > (highest?.pop ?? 0) ? h : highest, undefined);
+  const maximum = peak?.pop ?? 0;
+  const compare = hours.length > 1 && maximum >= 0.3
+    && hours.every(h => h.pop !== undefined && (h === peak || h.pop < maximum));
+  const title = compare && peak ? formatClock(peak.at, data.place.tz, hour12) + ' 降水概率最高' : '接下来三小时';
+  const { fontScale } = useWindowDimensions();
+  const compact = width < hours.length * (hour12 ? 84 : 76) * fontScale + (hours.length - 1) * 8;
+  return <View style={{ gap: layout.panelGap }}>
+    <T role="statement">{hours.length ? title : '逐时预报暂缺'}</T>
+    <View style={{ flexDirection: compact ? 'column' : 'row', gap: 8 }}>
+      {hours.map(h => <View key={h.at} style={compact
+        ? { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6 }
+        : { flex: 1, alignItems: 'center', gap: 8 }}>
+        <T role="note" tabularNums>{formatClock(h.at, data.place.tz, hour12)}</T>
+        <View style={{ flexDirection: compact ? 'row' : 'column', alignItems: 'center', gap: 6 }}>
+          <Icon name={weatherIcon[h.condition]} color={h.condition === 'clear' ? c.tint : c.ink2} size={24} />
+          <T role="rowValueCurrent" tabularNums>{Math.round(h.temperature)}°</T>
+        </View>
+        <T role="note" tabularNums>{h.pop === undefined ? '降水暂缺' : '降水 ' + formatPercent(h.pop)}</T>
       </View>)}
     </View>
-  </>;
+  </View>;
 }
 
 /** 用实际内宽分页，字体放大时由最高一页撑开整个卡片。 */
@@ -107,22 +121,41 @@ export function WeatherPager({ data, now, hour12, children, rain }: Props & { ra
   const reduced = useMotionPreference();
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
+  const { fontScale } = useWindowDimensions();
+  const compactTabs = width > 0 && width < 210 * fontScale;
+  const alignedWidth = useRef(0);
+  const target = useRef<number | null>(null);
   const select = (key: Page) => {
     const next = pages.findIndex(p => p.key === key);
+    if (next === index) return;
+    target.current = next;
     setIndex(next);
     pager.current?.scrollTo({ x: next * width, animated: !reduced });
   };
   return <Panel>
-      <Segmented items={[...pages]} value={pages[index]!.key} onChange={select} />
+      <Segmented items={pages.map(({ key, label, short }) => ({ key, label: compactTabs ? short : label }))} value={pages[index]!.key} onChange={select} />
       <View style={{ marginTop: layout.panelGap }} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
         {width > 0 && <ScrollView horizontal pagingEnabled directionalLockEnabled ref={pager}
-          key={width} showsHorizontalScrollIndicator={false} bounces={false}
-          onContentSizeChange={() => pager.current?.scrollTo({ x: index * width, animated: false })}
-          onMomentumScrollEnd={e => setIndex(Math.min(pages.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / width))))}>
+          showsHorizontalScrollIndicator={false} bounces={false}
+          onContentSizeChange={() => {
+            // 仅宽度变化需要重新对齐。曲线加载或文案换行不应打断横滑。
+            if (alignedWidth.current === width) return;
+            alignedWidth.current = width;
+            if (index === 0) return;
+            pager.current?.scrollTo({ x: index * width, animated: false });
+          }}
+          onScrollBeginDrag={() => { target.current = null; }}
+          onMomentumScrollEnd={e => {
+            const page = Math.min(pages.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / width)));
+            // 快速连点时，前一次滚动的结束事件可能晚于下一次选择。
+            if (target.current !== null && target.current !== page) return;
+            target.current = null;
+            setIndex(page);
+          }}>
           {pages.map(({ key }, i) => <View key={key} style={{ width, justifyContent: 'center', overflow: 'hidden' }}
             accessibilityElementsHidden={i !== index} importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}>
             {key === 'temperature' ? children : key === 'rain' ? <Rain rain={rain} selected={index === i} width={width} />
-              : <Travel data={data} now={now} hour12={hour12} />}
+              : <Travel width={width} data={data} now={now} hour12={hour12} />}
           </View>)}
         </ScrollView>}
       </View>

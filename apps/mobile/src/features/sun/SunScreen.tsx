@@ -1,12 +1,13 @@
 /**
  * 日出日落（docs/04 §5）
- * 详情页模板：返回圆钮 → 大数字（剩余日照）→ 弧线 → 四行事实 → 底部玻璃提醒栏。
+ * 详情页模板：返回圆钮 → 大数字（剩余日照）→ 弧线 → 光线时刻 → 底部玻璃提醒栏。
  */
 import { useMemo, useState } from 'react';
 import { Alert, Linking, ScrollView, Share, View } from 'react-native';
 import { compassZh, solarPosition } from '@day24/core';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { FIGURE_MAX_FONT_SCALE } from '@/lib/figureA11y';
 import { layout } from '@/design/tokens';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { useTheme } from '@/design/theme';
@@ -24,7 +25,7 @@ import { GlassActionBar, StatusBarVeil } from '@/components/Immersive';
 
 export function SunScreen() {
   const insets = useSafeAreaInsets();
-  const { readingWidth: width } = useAdaptiveLayout();
+  const { readingWidth: width, fontScale } = useAdaptiveLayout();
   const { c } = useTheme();
   const router = useRouter();
   const now = useNow();
@@ -61,6 +62,16 @@ export function SunScreen() {
   const parts = splitDuration(detail?.remainMinutes ?? 0);
   const chartW = width - layout.pageMarginList * 2 - layout.panelPadX * 2;
   const polar = data.sun.polar !== 'none';
+  const polarLabel = data.sun.polar === 'midnightSun' ? '极昼' : '极夜';
+  const compact = width - layout.pageMarginHero * 2 < 320 * Math.min(fontScale, FIGURE_MAX_FONT_SCALE);
+  const sunrise = formatLocalClock(data.sun.sunrise, hour12);
+  const sunset = formatLocalClock(data.sun.sunset, hour12);
+  const noon = formatLocalClock(data.sun.solarNoon, hour12);
+  const shareText = polar ? polarLabel + ' · 昼长 ' + formatDuration(data.sun.dayLengthMinutes)
+    : '日出 ' + sunrise + ' · 日落 ' + sunset;
+  // 太阳算法在没有对应时刻时返回正午，仍保留高纬地区实际存在的暮光。
+  const golden = data.sun.goldenHour !== data.sun.solarNoon;
+  const blue = data.sun.blueHour !== data.sun.solarNoon;
   const position = solarPosition(now, data.place.lat, data.place.lon);
   const toggleReminder = async () => {
     setReminderBusy(true);
@@ -86,7 +97,7 @@ export function SunScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Atmosphere variant={detail?.phase === 'afterSunset' ? 'quiet' : 'warm'} />
+      <Atmosphere variant={data.sun.polar === 'polarNight' || detail?.phase === 'afterSunset' ? 'quiet' : 'warm'} />
       <ScrollView
         style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}
         contentContainerStyle={{ width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: layout.panelGap }}
@@ -94,10 +105,10 @@ export function SunScreen() {
       >
         <Toolbar
           back={() => router.back()}
-          actions={[{ icon: 'share', label: '分享', onPress: () => void Share.share({ message: `${data.place.name} · 日出 ${formatLocalClock(data.sun.sunrise, hour12)} · 日落 ${formatLocalClock(data.sun.sunset, hour12)}` }) }]}
+          actions={[{ icon: 'share', label: '分享', onPress: () => void Share.share({ message: data.place.name + ' · ' + shareText }) }]}
         />
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
-          <T role="eyebrow">{polar ? (data.sun.polar === 'midnightSun' ? '极昼' : '极夜') : detail?.eyebrow}</T>
+          <T role="eyebrow">{polar ? polarLabel : detail?.eyebrow ?? '日出日落'}</T>
           <View style={{ marginTop: 2 }}>
             {polar ? (
               <T role="statement">{data.sun.polar === 'midnightSun' ? '太阳不会落下' : '太阳不会升起'}</T>
@@ -106,33 +117,35 @@ export function SunScreen() {
             ) : detail.remainMinutes === 0 ? (
               <T role="statement">不足 1 分钟</T>
             ) : (
-              <Figure size="hero" pairs={[{ n: Number(parts.h), u: 'h', animate: true }, { n: Number(parts.m), u: 'm', animate: true }]} />
+              <Figure size={compact ? 'panel' : 'hero'} pairs={[{ n: parts.h, u: 'h' }, { n: parts.m, u: 'm' }]} />
             )}
           </View>
-          <T role="statement" style={{ marginTop: 6 }}>{polar ? '当地今天没有日出日落' : detail?.statement}</T>
-          <T role="note" style={{ marginTop: 3 }}>{polar ? `昼长 ${formatDuration(data.sun.dayLengthMinutes)}` : detail?.note}</T>
+          {!polar && detail && <T role="statement" style={{ marginTop: 6 }}>{detail.statement}</T>}
+          <T role="note" style={{ marginTop: 6 }}>{!polar && detail ? detail.note : '昼长 ' + formatDuration(data.sun.dayLengthMinutes)}</T>
         </View>
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.heroToPanel }}>
           <Panel variant="hero">
             <PanelHead title="太阳路径" summary={`现在 ${Math.round(position.altitude)}° · ${compassZh(position.azimuth)}`} />
-            <SunArc progress={progress} width={chartW} height={140} />
-            <Stamps
-              items={[
-                { label: '日出', value: formatLocalClock(data.sun.sunrise, hour12) },
-                { label: '正午', value: formatLocalClock(data.sun.solarNoon, hour12) },
-                { label: '日落', value: formatLocalClock(data.sun.sunset, hour12) },
-              ]}
-            />
+            {polar ? <T role="note" tabularNums>正午 {noon}</T> : (
+              <>
+                <SunArc progress={progress} width={chartW} height={140} />
+                <Stamps items={[
+                  { label: '日出', value: sunrise },
+                  { label: '正午', value: noon },
+                  { label: '日落', value: sunset },
+                ]} />
+              </>
+            )}
           </Panel>
         </View>
 
-        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
+        {(golden || blue) && <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <Panel variant="list" padded={false}>
-            <Row first icon="sun" title={`黄金时刻 ${formatLocalClock(data.sun.goldenHour, hour12)}`} sub="日落前的低角度暖光" />
-            <Row icon="sunset" title="蓝调时刻" sub="日落后的暮光" value={formatLocalClock(data.sun.blueHour, hour12)} />
+            {golden && <Row first icon="sun" title="黄金时刻" sub={polar ? '低角度暖光' : '日落前的低角度暖光'} value={formatLocalClock(data.sun.goldenHour, hour12)} />}
+            {blue && <Row first={!golden} icon="sunset" title="蓝调时刻" sub={polar ? '暮光' : '日落后的暮光'} value={formatLocalClock(data.sun.blueHour, hour12)} />}
           </Panel>
-        </View>
+        </View>}
       </ScrollView>
       <StatusBarVeil />
 

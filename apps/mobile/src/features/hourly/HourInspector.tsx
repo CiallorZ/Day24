@@ -23,7 +23,8 @@ export function HourInspector({ label, reading, count, index, select, inspect, c
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }]}
       onAccessibilityAction={({ nativeEvent: { actionName } }) => {
         if (actionName === 'activate') select(null);
-        else select(Math.min(count - 1, Math.max(0, index + (actionName === 'increment' ? 1 : -1))));
+        else if (actionName === 'increment') select(Math.min(count - 1, index + 1));
+        else if (actionName === 'decrement') select(Math.max(0, index - 1));
       }}
       onStartShouldSetResponder={() => true}
       onResponderGrant={event => inspect(event.nativeEvent.locationX)}

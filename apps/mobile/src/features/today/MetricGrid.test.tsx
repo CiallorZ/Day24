@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 import { act } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { StyleSheet, useWindowDimensions } from 'react-native';
 import type { ScreenBundle } from '@day24/contract';
 import { ThemeProvider } from '@/design/theme';
 import { MetricGrid } from './MetricGrid';
@@ -37,6 +37,7 @@ test.each(['light', 'dark'] as const)('%s 模式下六张玻璃卡分组朗读�
   const buttons = renderer.container.queryAll((item: { props: { accessibilityRole?: string } }) =>
     item.props.accessibilityRole === 'button');
   expect(buttons).toHaveLength(2);
+  expect(StyleSheet.flatten(buttons[0].props.style).width).toBe('100%');
   expect(buttons[0].props.accessibilityLabel).toContain('紫外线指数，0');
   expect(buttons[1].props.accessibilityLabel).toContain('距日落，10小时26分');
   expect(buttons[1].props.accessibilityLabel).toContain(preference === 'dark' ? '下午5:51' : '17:51');

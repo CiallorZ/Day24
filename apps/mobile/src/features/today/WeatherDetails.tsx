@@ -1,8 +1,8 @@
 import { memo, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import type { ScreenBundle } from '@day24/contract';
-import { layout } from '@/design/tokens';
+import { layout, motion } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { Icon } from '@/design/icons';
 import { Panel, PanelHead, T } from '@/components/primitives';
@@ -26,6 +26,9 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
   const { c } = useTheme();
   const focused = useIsFocused();
   const chartWidth = width - layout.panelPadX * 2;
+  const { fontScale } = useWindowDimensions();
+  const available = chartWidth / Math.max(1, fontScale);
+  const column = available >= 288 ? styles.third : available >= 192 ? styles.half : styles.full;
 
   if (kind === 'air' && data.air) {
     const trend = airTrendForChart(data);
@@ -33,39 +36,41 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
     return <Panel>
       <PanelHead title="空气质量" summary={`${data.air.aqi} ${data.air.category} · ${aqiScaleCaption(aqiScale ?? data.air.scale, data.air.scale)}`} />
       {airSuggestion ? <T role="statement">{airSuggestion}</T> : null}
-      <T role="caption" style={{ marginTop: 6 }}>
-        {data.air.primary ? `首要污染物 ${data.air.primary} · ` : ''}监测数据 {formatDateTime(data.air.at, data.place.tz, hour12)}
+      <T role="note" style={{ marginTop: 6 }}>
+        {data.air.primary ? `首要污染物 ${data.air.primary} · ` : ''}监测于 {formatDateTime(data.air.at, data.place.tz, hour12)}
       </T>
-      {trend.length > 1 ? <View style={{ marginTop: 12 }}>
+      {trend.length > 1 ? <View style={{ marginTop: layout.panelGapTight, gap: 6 }}>
         {focused ? <Curve values={trend.map((point) => point.aqi)} nowIndex={0} width={chartWidth} height={76} accessibilityLabel={`未来 ${trend.length - 1} 小时空气质量趋势，现在 ${data.air.aqi}。`} /> : <View style={{ height: 76 }} />}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <T role="axis">现在</T><T role="axis">{Math.floor(trend.length / 2)} 小时后</T><T role="axis">{trend.length - 1} 小时后</T>
+          <T role="note">现在</T>
+          {trend.length > 2 && available >= 220 && <T role="note">{(trend.length - 1) / 2} 小时后</T>}
+          <T role="note">{trend.length - 1} 小时后</T>
         </View>
-      </View> : data.insights?.airTrend.length ? <T role="caption" style={{ marginTop: 6 }}>空气质量趋势暂缺</T> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 14 }}>
-        {data.air.pollutants.map((item) => <View key={item.key} style={{ width: '33.333%', paddingVertical: 8 }}>
-          <T role="caption" color={c.ink2}>{item.key.replace('pm2_5', 'PM2.5').toUpperCase()}</T>
-          <T role="rowValue">{item.value} <T role="caption" color={c.ink2}>{item.unit}</T></T>
+      </View> : data.insights?.airTrend.length ? <T role="note" style={{ marginTop: 6 }}>空气质量趋势暂缺</T> : null}
+      <View style={styles.readings}>
+        {data.air.pollutants.map((item) => <View key={item.key} style={[styles.reading, column]}>
+          <T role="note" color={c.ink2}>{item.key.replace('pm2_5', 'PM2.5').toUpperCase()}</T>
+          <T role="rowValue" color={c.ink} tabularNums style={{ flexShrink: 1 }}>{item.value} <T role="note" color={c.ink2}>{item.unit}</T></T>
         </View>)}
       </View>
     </Panel>;
   }
 
-  if (kind === 'life') return <LifeGrid data={data} />;
+  if (kind === 'life') return <LifeGrid data={data} available={available} />;
 
   const facts = weatherFactDetails(data);
   return <Panel>
-    <PanelHead title="此刻的天气细节" />
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 6 }}>
-      {facts.metrics.filter(item => item.label !== '相对湿度' && item.label !== '海平面气压').map(({ label, value }) => <View key={label} style={{ width: '50%', paddingVertical: 10 }}>
-        <T role="caption" color={c.ink2}>{label}</T>
-        <T role="rowValue" style={{ marginTop: 3 }}>{value}</T>
+    <PanelHead title="天气实况" />
+    <View style={styles.readings}>
+      {facts.metrics.filter(item => item.label !== '相对湿度' && item.label !== '海平面气压').map(({ label, value }) => <View key={label} style={[styles.reading, available < 210 ? styles.full : styles.half]}>
+        <T role="note" color={c.ink2}>{label}</T>
+        <T role="rowValue" color={c.ink} tabularNums style={{ flexShrink: 1 }}>{value}</T>
       </View>)}
     </View>
   </Panel>;
 });
 
-function LifeGrid({ data }: { data: ScreenBundle }) {
+function LifeGrid({ data, available }: { data: ScreenBundle; available: number }) {
   const { c } = useTheme();
   const now = useNow();
   const tiles = useMemo(() => lifeTiles(data, now), [data, now]);
@@ -85,9 +90,9 @@ function LifeGrid({ data }: { data: ScreenBundle }) {
               accessibilityRole="button" accessibilityLabel={accessibilityLabel}
               accessibilityState={{ expanded: selection.visible && selection.index === index }}
               accessibilityHint="查看天气依据和具体建议" onPress={() => setSelection({ index, visible: true })}
-              style={({ pressed }) => [styles.lifeTile, pressed && styles.pressed]}>
-              <Icon name={icon} size={40} strokeWidth={1.6} color={c.tint} />
-              <T role="callout" style={styles.lifeText}>{text}</T>
+              style={({ pressed }) => [styles.lifeTile, available < 228 ? styles.lifeRow : styles.third, pressed && styles.pressed]}>
+              <Icon name={icon} size={32} strokeWidth={1.6} color={c.tint} />
+              <T role="note" color={c.ink} style={styles.lifeText}>{text}</T>
             </Pressable>
           );
         })}
@@ -103,9 +108,15 @@ function LifeGrid({ data }: { data: ScreenBundle }) {
 }
 
 const styles = StyleSheet.create({
+  readings: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6, rowGap: layout.panelPadY },
+  reading: { gap: 5, paddingRight: 6 },
+  third: { width: '33.333%' },
+  half: { width: '50%' },
+  full: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
+  lifeRow: { width: '100%', flexDirection: 'row', justifyContent: 'flex-start' },
   lifeGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: layout.panelPadX, paddingVertical: 4 },
-  lifeTile: { width: '33.333%', alignItems: 'center', gap: 6, paddingHorizontal: 2 },
-  lifeText: { textAlign: 'center' },
-  pressed: { opacity: 0.65 },
+  lifeTile: { minHeight: layout.controlMinTarget, alignItems: 'center', gap: 8, paddingHorizontal: 4 },
+  lifeText: { textAlign: 'center', flexShrink: 1 },
+  pressed: { opacity: motion.pressOpacity },
   lifeDetail: { gap: layout.panelGapTight, paddingHorizontal: layout.panelPadX },
 });

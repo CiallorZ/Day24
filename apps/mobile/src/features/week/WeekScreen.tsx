@@ -1,7 +1,6 @@
 /**
  * 多日预报（docs/04 §4）
- * 行高 54 的单行列表；第一行是「今天」，用 ink 与 tint 强调，其余靠层级退后。
- * 行里只放：星期 · 现象 · 图标 · 温度区间；明显降水只在温度右侧补充概率。
+ * 日期和降水概率分两行显示，窄屏或大字号时温度范围独占下一行。
  */
 import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
@@ -51,11 +50,17 @@ export function WeekScreen({ extended = false }: { extended?: boolean } = {}) {
 
   const todayKey = localDay(now, data.place.tz);
   const days = data.days.filter(d => d.date >= todayKey);
+  const rows = days.map(day => ({
+    day,
+    label: forecastDayName(day.date, now, data.place.tz),
+    date: day.date.slice(5).replace('-', '/'),
+  }));
+  const hasUv = days.some(day => day.uvIndexMax !== undefined);
   const minTemp = Math.min(...days.map((d) => d.min));
   const maxTemp = Math.max(...days.map((d) => d.max));
   const rowWidth = (width - 2 * layout.pageMarginList - (columns - 1) * layout.panelGap) / columns - 2 * layout.panelPadX;
   const scale = Math.max(1, fontScale);
-  const stackedRows = rowWidth < 282 * scale || fontScale > 1.25;
+  const stackedRows = rowWidth < 300 * scale || fontScale > 1.25;
   const outlook = buildWeekOutlook(days, now.toISOString(), data.place.tz, data.units);
 
   return (
@@ -67,34 +72,35 @@ export function WeekScreen({ extended = false }: { extended?: boolean } = {}) {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.ink3} progressViewOffset={toolbarContentTop(insets.top)} />}
       >
-        {extended ? <Toolbar back={() => router.back()} actions={[]} /> : <WeatherToolbar
+        {extended ? <Toolbar back={back} actions={[]} /> : <WeatherToolbar
           width={width} city={placeName} data={data} now={now} hour12={hour12}
           stale={isError || fromSnapshot} open={alertsOpen} onOpenChange={setAlertsOpen}
         />}
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
 
-        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-          <TabHeading><T role="largeTitle">{days.length ? `${days.length} 日预报` : '多日预报'}</T></TabHeading>
-            {extended && <T role="note" style={{ marginTop: 6 }}>
-              {data.place.name}{days.length > 1 ? ' · ' + days[0]!.date.slice(5).replace('-', '/') + ' – ' + days[days.length - 1]!.date.slice(5).replace('-', '/') : ''}
-            </T>}
-        </View>
+        <TabHeading style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
+          <T role="largeTitle">{days.length ? `${days.length} 日预报` : '多日预报'}</T>
+          {extended && <T role="note" tabularNums style={{ marginTop: 6 }}>
+            {data.place.name}{rows.length > 1 ? ' · ' + rows[0]!.date + ' – ' + rows[rows.length - 1]!.date : ''}
+          </T>}
+        </TabHeading>
         <AdaptiveColumns columns={columns} style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <AdaptiveColumn columns={columns}>
           <Panel variant="list" padded={false} style={{ paddingVertical: 6 }}>
             {days.length === 0 ? <T role="note" style={{ padding: 16 }}>暂无多日预报，请稍后下拉刷新。</T> : null}
-            {days.map((d, i) => {
-              const label = forecastDayName(d.date, now, data.place.tz);
+            {rows.map(({ day: d, label, date }, i) => {
               const today = label === '今天';
-              const date = d.date.slice(5, 10).replace('-', '/');
               const { left, width: length } = temperatureRange(d.min, d.max, minTemp, maxTemp);
               const popLabel = d.pop === undefined ? '暂缺' : formatPercent(d.pop);
               const range = (
                 <View style={{ flex: stackedRows ? undefined : 1, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                   <T role="rowValue" tabularNums style={{ minWidth: 36 * scale, textAlign: 'right' }}>{Math.round(d.min)}°</T>
                   <View style={{ flex: 1, height: 6, backgroundColor: c.well, borderRadius: radius.progress, overflow: 'hidden' }}>
-                    <LinearGradient colors={today ? [c.glow, c.tint] : [c.ink3, c.ink3]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-                      style={{ position: 'absolute', left: `${left}%`, width: `${length}%`, height: '100%', borderRadius: radius.progress, opacity: today ? 1 : 0.65 }} />
+                    <View style={{ left: `${left}%`, width: `${length}%`, height: '100%', borderRadius: radius.progress,
+                      backgroundColor: today ? undefined : c.ink3, opacity: today ? 1 : 0.65 }}>
+                      {today && <LinearGradient colors={[c.glow, c.tint]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                        style={{ flex: 1, borderRadius: radius.progress }} />}
+                    </View>
                   </View>
                   <T role="rowTitle" tabularNums style={{ minWidth: 36 * scale, textAlign: 'right' }}>{Math.round(d.max)}°</T>
                 </View>
@@ -102,7 +108,7 @@ export function WeekScreen({ extended = false }: { extended?: boolean } = {}) {
               return (
                 <View key={d.date} accessible
                   accessibilityLabel={`${date} ${label}，${d.text}，降水概率 ${popLabel}，最低 ${Math.round(d.min)} 度，最高 ${Math.round(d.max)} 度`}
-                  style={{ marginHorizontal: layout.panelPadX, paddingVertical: 10, borderTopWidth: i ? stroke.hairline : 0,
+                  style={{ marginHorizontal: layout.panelPadX, paddingVertical: layout.panelGapTight, borderTopWidth: i ? stroke.hairline : 0,
                     borderTopColor: c.hairline, flexDirection: stackedRows ? 'column' : 'row', alignItems: stackedRows ? 'stretch' : 'center', gap: 8 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <View style={{ width: 46 * scale }}>
@@ -110,7 +116,7 @@ export function WeekScreen({ extended = false }: { extended?: boolean } = {}) {
                       <T role="caption" tabularNums color={c.ink2}>{date}</T>
                     </View>
                     <Icon name={weatherIcon[d.condition]} size={19} color={c.ink2} />
-                    <View style={stackedRows ? { flex: 1 } : { width: 72 * scale }}>
+                    <View style={stackedRows ? { flex: 1 } : { width: 80 * scale }}>
                       <T role="rowTitle">{d.text}</T>
                       <T role="caption" tabularNums color={c.ink2}>降水 {popLabel}</T>
                     </View>
@@ -122,22 +128,22 @@ export function WeekScreen({ extended = false }: { extended?: boolean } = {}) {
             {!extended && <View style={{ paddingHorizontal: layout.panelPadX, paddingBottom: 8 }}><MoreForecastButton /></View>}
           </Panel>
           </AdaptiveColumn>
-          <AdaptiveColumn columns={columns}>
+          {(outlook || hasUv) && <AdaptiveColumn columns={columns}>
             {outlook ? <Panel>
               <PanelHead title="天气趋势" />
               <T role="statement">{outlook.title}</T>
               <T role="note" style={{ marginTop: 6 }}>{outlook.detail}</T>
             </Panel> : null}
-            {days.some(d => d.uvIndexMax !== undefined) ? <Panel>
+            {hasUv ? <Panel>
               <PanelHead title="每日最高紫外线指数" />
-              {days.map(d => (
+              {rows.map(({ day: d, label, date }) => (
                 <View key={d.date} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }}>
-                  <T role="note" tabularNums style={{ flex: 1 }}>{forecastDayName(d.date, now, data.place.tz)} · {d.date.slice(5).replace('-', '/')}</T>
+                  <T role="note" tabularNums style={{ flex: 1 }}>{label} · {date}</T>
                   <T role="rowTitle" tabularNums>{d.uvIndexMax === undefined ? '暂缺' : Math.round(d.uvIndexMax)}</T>
                 </View>
               ))}
             </Panel> : null}
-          </AdaptiveColumn>
+          </AdaptiveColumn>}
         </AdaptiveColumns>
 
         <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 6 }}>

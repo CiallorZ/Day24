@@ -39,7 +39,7 @@ function TemperaturePanel({ hours, width, nowIndex, labels, time, summary }: {
   const [selected, select] = useState<number | null>(null);
   const values = useMemo(() => hours.map(hour => hour.temperature), [hours]);
   const peak = values.indexOf(Math.max(...values));
-  const index = selected ?? peak;
+  const index = selected === null ? peak : Math.min(selected, hours.length - 1);
   const hour = hours[index];
   const reading = hour && (selected === null
     ? time(hour.at) + ' · 最高 ' + Math.round(hour.temperature) + '°'
@@ -51,13 +51,13 @@ function TemperaturePanel({ hours, width, nowIndex, labels, time, summary }: {
       {hours.length > 1 ? (
         <HourInspector label={temperatureAccessibilityLabel(values)!} reading={reading} count={hours.length}
           index={index} select={select} inspect={x => select(temperatureIndex(x, width, hours.length))}>
-          <Curve values={values} nowIndex={nowIndex} selectedIndex={selected ?? undefined} width={width} height={96} />
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Curve values={values} nowIndex={nowIndex} selectedIndex={selected === null ? undefined : index} width={width} height={96} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
             {labels.map((label, i) => <T key={label} role={i === 0 ? 'axisCurrent' : 'axis'}>{label}</T>)}
           </View>
         </HourInspector>
       ) : <T role="note">{hours.length ? '仅有一个时段的气温数据。' : '暂无逐时气温数据。'}</T>}
-      {hours.length > 1 ? <T role="caption" style={{ marginTop: 8 }}>按住曲线滑动，查看各时段气温。</T> : null}
+      {hours.length > 1 ? <T role="caption" style={{ marginTop: 8 }}>沿图表滑动，查看逐时数据。</T> : null}
     </Panel>
   );
 }
@@ -90,7 +90,16 @@ export function HourlyScreen() {
   const bottomInset = navigation === 'rail' ? layout.panelGap * 2 : layout.scrollBottomInset;
   const start = upcoming[0] ? formatClock(upcoming[0].at, data.place.tz, hour12) : '';
   const labels = forecastAxis(upcoming.length, chartW, fontScale, start);
-  const localTime = (at: string) => forecastTime(at, now, data.place.tz, hour12);
+  // 同一轮渲染中，图表滑动和明细行复用已格式化的当地时间。
+  const times = new Map<string, string>();
+  const localTime = (at: string) => {
+    const cached = times.get(at);
+    if (cached !== undefined) return cached;
+    const label = forecastTime(at, now, data.place.tz, hour12);
+    times.set(at, label);
+    return label;
+  };
+  const windowKey = [data.place.lat, data.place.lon, upcoming[0]?.at, upcoming.length].join(',');
   const windWindow = upcoming.slice(0, 12);
   const windPeak = windWindow.reduce<(typeof hours)[number] | undefined>((best, hour) => {
     if (hour.windDirection === undefined || !Number.isFinite(hour.windSpeed)) return best;
@@ -116,20 +125,20 @@ export function HourlyScreen() {
         />
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} />
 
-        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-            <TabHeading><T role="largeTitle">逐时</T></TabHeading>
-        </View>
+        <TabHeading style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
+          <T role="largeTitle">逐时</T>
+        </TabHeading>
         <AdaptiveColumns columns={columns} style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
           <AdaptiveColumn columns={columns}>
-            <TemperaturePanel key={data.place.lat + ',' + data.place.lon + upcoming[0]?.at} hours={upcoming} width={chartW}
+            <TemperaturePanel key={windowKey} hours={upcoming} width={chartW}
               nowIndex={Math.max(0, nowIndex - startIndex)} labels={labels} time={localTime} summary={summary || undefined} />
-            <RainPanel key={data.place.tz + upcoming[0]?.at} hours={upcoming} width={chartW} labels={labels} time={localTime} />
+            <RainPanel key={"rain-" + windowKey} hours={upcoming} width={chartW} labels={labels} time={localTime} />
           </AdaptiveColumn>
           <AdaptiveColumn columns={columns}>
             <Panel>
               <PanelHead
                 title={windPeak ? '风力预报' : '当前风况'}
-                summary={windPeak ? `${localTime(windPeak.at)} 最强` : `当前 ${formatWind(windSpeed, data.units)}`}
+                summary={windPeak ? `${localTime(windPeak.at)} 最强` : undefined}
               />
               <View style={{ alignItems: 'center', marginTop: 2 }}>
                 <Dial size={Math.min(chartW, 108)} direction={windDirection} label={windCompass} sublabel={formatWind(windSpeed, data.units)} />
