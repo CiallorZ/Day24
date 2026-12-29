@@ -10,9 +10,9 @@ import { useTheme } from '@/design/theme';
 import { useAdaptiveLayout } from '@/design/adaptive';
 import { AdaptiveColumn, AdaptiveColumns } from '@/components/AdaptiveColumns';
 import { Panel, Row, SectionLabel, Segmented, T } from '@/components/primitives';
-import { Toolbar } from '@/components/chrome';
+import { Sheet, Toolbar } from '@/components/chrome';
 import { Atmosphere } from '@/components/Atmosphere';
-import { StatusBarVeil } from '@/components/Immersive';
+import { BottomSafeVeil, StatusBarVeil } from '@/components/Immersive';
 import { watchLocationAccess, type LocationAccess } from '@/data/location';
 import { useSettings } from '@/data/store';
 import { provider } from '@/data/providers';
@@ -26,10 +26,13 @@ import {
 } from '@/data/pushNotifications';
 import { WeatherText, type WeatherCode } from '@day24/contract';
 import { Icon, weatherIcon } from '@/design/icons';
-import { BottomSafeVeil } from '@/components/Immersive';
 import { LiquidGlassSwitch } from '@/components/liquidGlass';
 
 const PREVIEW_WEATHERS: Array<WeatherCode | 'auto'> = ['auto', 'clear', 'clearNight', 'partlyCloudy', 'cloudy', 'overcast', 'fog', 'drizzle', 'rain', 'thunder', 'snow', 'sleet', 'windy', 'haze', 'dust', 'heavyRain', 'heavySnow'];
+
+function weatherLabel(weather: WeatherCode | 'auto') {
+  return weather === 'auto' ? '自动' : weather === 'clearNight' ? '晴夜' : WeatherText[weather];
+}
 
 function WeatherPreviewButton({ weather, selected, onPress }: {
   weather: WeatherCode | 'auto';
@@ -39,7 +42,7 @@ function WeatherPreviewButton({ weather, selected, onPress }: {
   const { c } = useTheme();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const label = weather === 'auto' ? '自动' : weather === 'clearNight' ? '晴夜' : WeatherText[weather];
+  const label = weatherLabel(weather);
   return (
     <Pressable
       accessibilityRole="radio"
@@ -135,7 +138,6 @@ export function SettingsScreen() {
     : access === 'restricted' ? '位置访问受限'
     : access === 'unknown' ? '定位状态待确认' : '位置未授权';
   const pushStatus = useSyncExternalStore(subscribePushStatus, getPushStatusSnapshot, getPushStatusSnapshot);
-  const pushNote = pushStatusNote(pushStatus);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushReady, setPushReady] = useState<boolean | null>(null);
   useEffect(() => {
@@ -148,9 +150,19 @@ export function SettingsScreen() {
     });
     return () => { active = false; };
   }, []);
-  const showPushControls = pushReady || s.pushRainEnabled || s.pushAlertsEnabled;
+  // 通道未配置时只允许关闭已有订阅，临时注册失败仍可重试。
+  const canEnablePush = pushReady && !(pushStatus.status === 'unavailable' && pushStatus.reason !== 'token-failed');
+  const reminders = [
+    { kind: 'rain', title: '降雨提醒', enabled: s.pushRainEnabled },
+    { kind: 'alerts', title: '天气预警', enabled: s.pushAlertsEnabled },
+  ] as const;
+  const pushNote = pushStatus.status === 'error' && pushStatus.reason === 'unsubscribe-failed'
+    ? pushStatusNote(pushStatus)
+    : pushReady === false && reminders.some(item => item.enabled)
+      ? '远程提醒暂不可用，可关闭已保存的提醒。'
+      : pushReady ? pushStatusNote(pushStatus) : null;
   const togglePush = async (kind: 'rain' | 'alerts', enabled: boolean) => {
-    if (pushBusy || (enabled && !pushReady)) return;
+    if (pushBusy || (enabled && !canEnablePush)) return;
     const rain = kind === 'rain' ? enabled : s.pushRainEnabled;
     const alerts = kind === 'alerts' ? enabled : s.pushAlertsEnabled;
     const next = { rain, alerts };
@@ -174,6 +186,53 @@ export function SettingsScreen() {
     }
   };
 
+  function preference<K extends string>(title: string, value: K, labels: Record<K, string>, onChange: (key: K) => void) {
+    return {
+      title,
+      value: labels[value],
+      render: () => (
+        <Segmented
+          items={(Object.keys(labels) as K[]).map(key => ({ key, label: labels[key] }))}
+          value={value}
+          onChange={key => { close(); onChange(key); }}
+        />
+      ),
+    };
+  }
+
+  const preferences = {
+    appearance: preference('外观', s.appearance, { system: '跟随系统', light: '浅色', dark: '深色' }, s.setAppearance),
+    units: preference('单位', s.units, { metric: '℃ · km/h', imperial: '℉ · mph' }, s.setUnits),
+    air: preference('空气质量标准', s.aqiScale, { cn: '中国标准', us: '美国 AQI' }, s.setAqiScale),
+    time: preference('时间格式', s.hour12 ? '12' : '24', { '24': '24 小时制', '12': '12 小时制' }, key => s.setHour12(key === '12')),
+    age: preference('数据状态预览', s.mockAgeMinutes > 180 ? 'severe' : s.mockAgeMinutes > 60 ? 'stale' : 'fresh',
+      { fresh: '新鲜', stale: '偏旧', severe: '陈旧' }, key => {
+        s.setMockAgeMinutes(key === 'severe' ? 240 : key === 'stale' ? 90 : 0);
+        router.navigate('/');
+      }),
+    weather: {
+      title: '天气动效预览',
+      value: weatherLabel(s.mockWeather),
+      render: () => (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {PREVIEW_WEATHERS.map(weather => (
+            <WeatherPreviewButton key={weather} weather={weather} selected={s.mockWeather === weather}
+              onPress={() => { close(); s.setMockWeather(weather); router.navigate('/'); }} />
+          ))}
+        </View>
+      ),
+    },
+  };
+  type Preference = keyof typeof preferences;
+  // 退出动画结束前保留当前选项，避免弹层收起时内容跳变。
+  const [selection, setSelection] = useState<{ key: Preference; visible: boolean } | null>(null);
+  const active = selection && preferences[selection.key];
+  const close = () => setSelection(current => current && { ...current, visible: false });
+  const row = (key: Preference) => ({
+    title: preferences[key].title, value: preferences[key].value, chevron: true,
+    onPress: () => setSelection({ key, visible: true }),
+  });
+
   return (
     <View style={{ flex: 1 }}>
       <Atmosphere variant="quiet" />
@@ -187,168 +246,71 @@ export function SettingsScreen() {
           <T role="largeTitle">设置</T>
         </View>
 
-        <AdaptiveColumns columns={columns}>
+        <AdaptiveColumns columns={columns} style={{ marginTop: 18, paddingHorizontal: layout.pageMarginList }}>
           <AdaptiveColumn columns={columns}>
-        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: 18 }}>
-          <SectionLabel>外观</SectionLabel>
-          <Panel style={{ marginTop: 6 }}>
-            <Segmented
-              items={[
-                { key: 'system', label: '跟随系统' },
-                { key: 'light', label: '浅色' },
-                { key: 'dark', label: '深色' },
-              ]}
-              value={s.appearance}
-              onChange={s.setAppearance}
-            />
-          </Panel>
-        </View>
-
-        {provider.id === 'mock' ? <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-            <SectionLabel>天气动效预览</SectionLabel>
-            <Panel style={{ marginTop: 6 }}>
-              <T role="note" style={{ marginBottom: 12 }}>选择一种本地示例天气，返回今日查看动态场景。</T>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {PREVIEW_WEATHERS.map((weather) => (
-                  <WeatherPreviewButton
-                    key={weather}
-                    weather={weather}
-                    selected={s.mockWeather === weather}
-                    onPress={() => { s.setMockWeather(weather); router.navigate('/'); }}
-                  />
-                ))}
-              </View>
-            </Panel>
-        </View> : null}
-
-        {provider.id === 'mock' ? <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-          <SectionLabel>数据状态预览</SectionLabel>
-          <Panel style={{ marginTop: 6 }}>
-            <Segmented
-              items={[{ key: 'fresh', label: '新鲜' }, { key: 'stale', label: '偏旧' }, { key: 'severe', label: '陈旧' }]}
-              value={s.mockAgeMinutes > 180 ? 'severe' : s.mockAgeMinutes > 60 ? 'stale' : 'fresh'}
-              onChange={(value) => { s.setMockAgeMinutes(value === 'severe' ? 240 : value === 'stale' ? 90 : 0); router.navigate('/'); }}
-            />
-          </Panel>
-        </View> : null}
-
-        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-          <SectionLabel>单位</SectionLabel>
-          <Panel style={{ marginTop: 6 }}>
-            <Segmented
-              items={[
-                { key: 'metric', label: '℃ · km/h' },
-                { key: 'imperial', label: '℉ · mph' },
-              ]}
-              value={s.units}
-              onChange={s.setUnits}
-            />
-          </Panel>
-        </View>
-
-        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-          <SectionLabel>空气质量标准</SectionLabel>
-          <Panel style={{ marginTop: 6 }}>
-            <Segmented
-              items={[
-                { key: 'cn', label: '中国标准' },
-                { key: 'us', label: '美国 AQI' },
-              ]}
-              value={s.aqiScale}
-              onChange={s.setAqiScale}
-            />
-          </Panel>
-        </View>
-
-        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-          <SectionLabel>时间格式</SectionLabel>
-          <Panel style={{ marginTop: 6 }}>
-            <Segmented
-              items={[{ key: '24', label: '24 小时制' }, { key: '12', label: '12 小时制' }]}
-              value={s.hour12 ? '12' : '24'}
-              onChange={value => s.setHour12(value === '12')}
-            />
-          </Panel>
-        </View>
-
+            <View>
+              <SectionLabel>显示偏好</SectionLabel>
+              <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
+                <Row first icon="sun" {...row('appearance')} />
+                <Row icon="thermometer" {...row('units')} />
+                <Row icon="air" {...row('air')} />
+                <Row icon="clock" {...row('time')} />
+              </Panel>
+            </View>
+            {provider.id === 'mock' ? (
+              <Panel variant="list" padded={false}>
+                <Row first icon="cloud-sun" {...row('weather')} />
+                <Row icon="chart" {...row('age')} />
+              </Panel>
+            ) : null}
           </AdaptiveColumn>
           <AdaptiveColumn columns={columns}>
-        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-          <SectionLabel>提醒</SectionLabel>
-          <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
-            <Row
-              first
-              icon="bell"
-              title="日出提醒"
-              value={s.sunriseReminderEnabled ? '已开启' : '未开启'}
-              chevron
-              onPress={() => router.push('/sun')}
-            />
-            {!showPushControls && pushReady === false ? (
-              <Row icon="info" title="降雨与预警推送暂不可用" sub="逐时页查看降水，首页铃铛查看预警。" />
-            ) : null}
-          </Panel>
-        </View>
-
-        {showPushControls ? <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-          <SectionLabel>消息推送</SectionLabel>
-          <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <T role="rowTitle">降雨提醒</T>
-                <T role="note" style={{ marginTop: 2 }}>在降雨开始和结束前提醒</T>
-              </View>
-              <LiquidGlassSwitch
-                value={s.pushRainEnabled}
-                disabled={pushBusy || (!pushReady && !s.pushRainEnabled)}
-                onValueChange={(value) => void togglePush('rain', value)}
-                accessibilityLabel="降雨提醒"
-              />
+            <View>
+              <SectionLabel>提醒</SectionLabel>
+              <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
+                <Row first icon="bell" title="日出提醒" value={s.sunriseReminderEnabled ? '已开启' : '未开启'}
+                  chevron onPress={() => router.push('/sun')} />
+                {reminders.map(({ kind, title, enabled }) => canEnablePush || enabled ? (
+                  <View key={kind}>
+                    <View style={[styles.switchSeparator, { backgroundColor: c.hairline }]} />
+                    <View style={styles.switchRow}>
+                      <T role="rowTitle" style={{ flex: 1 }}>{title}</T>
+                      <LiquidGlassSwitch value={enabled} disabled={pushBusy} accessibilityLabel={title}
+                        onValueChange={value => void togglePush(kind, value)} />
+                    </View>
+                  </View>
+                ) : null)}
+              </Panel>
+              {pushNote ? <T role="note" style={{ marginTop: 8, paddingHorizontal: 4 }}>{pushNote}</T> : null}
             </View>
-            <View style={[styles.switchSeparator, { backgroundColor: c.hairline }]} />
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <T role="rowTitle">天气预警</T>
-                <T role="note" style={{ marginTop: 2 }}>收到新预警或预警升级时提醒</T>
-              </View>
-              <LiquidGlassSwitch
-                value={s.pushAlertsEnabled}
-                disabled={pushBusy || (!pushReady && !s.pushAlertsEnabled)}
-                onValueChange={(value) => void togglePush('alerts', value)}
-                accessibilityLabel="天气预警"
-              />
+            <View>
+              <SectionLabel>位置与隐私</SectionLabel>
+              <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
+                <Row first icon="pin" title="天气位置" sub={locationStatus + ' · ' + s.place.name} chevron onPress={() => router.push('/permission')} />
+                <Row icon="settings" title="隐私政策" chevron onPress={() => router.push('/privacy')} />
+              </Panel>
             </View>
-          </Panel>
-          {pushNote ? <T role="note" style={{ marginTop: 8, paddingHorizontal: 4 }}>{pushNote}</T> : null}
-        </View> : null}
-
-        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-          <SectionLabel>位置与隐私</SectionLabel>
-          <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
-            <Row first icon="pin" title="天气位置" sub={locationStatus + ' · ' + s.place.name} chevron onPress={() => router.push('/permission')} />
-            <Row icon="settings" title="隐私政策" chevron onPress={() => router.push('/privacy')} />
-          </Panel>
-        </View>
-
-        <View style={{ paddingHorizontal: layout.pageMarginList, marginTop: layout.panelGap }}>
-          <SectionLabel>关于</SectionLabel>
-          <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
-            <Row first icon="info" title="关于廿四时" chevron onPress={() => router.push('/about')} />
-            <Row icon="layers" title="数据说明" chevron onPress={() => router.push('/debug')} />
-          </Panel>
-        </View>
+            <Panel variant="list" padded={false}>
+              <Row first icon="info" title="关于廿四时" chevron onPress={() => router.push('/about')} />
+              <Row icon="layers" title="数据说明" chevron onPress={() => router.push('/debug')} />
+            </Panel>
           </AdaptiveColumn>
         </AdaptiveColumns>
       </ScrollView>
       <StatusBarVeil />
       <BottomSafeVeil />
+      {active && selection ? (
+        <Sheet visible={selection.visible} title={active.title} onClose={close}>
+          <View style={{ paddingHorizontal: layout.panelPadX }}>{active.render()}</View>
+        </Sheet>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   switchRow: {
-    minHeight: layout.rowDouble,
+    minHeight: layout.rowSingle,
     paddingHorizontal: 18,
     flexDirection: 'row',
     alignItems: 'center',

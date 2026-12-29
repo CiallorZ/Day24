@@ -72,12 +72,14 @@ appId: app.day24.mobile
 - tapOn: "预报"
 - tapOn: "城市"
 - tapOn: "设置"
+- tapOn: "外观，.*"
 - tapOn: "深色"
-- assertVisible: "单位"
+- assertVisible: "外观，深色"
+- assertVisible: "单位，.*"
 - takeScreenshot: e2e/screens/05-settings-dark
-- tapOn: "返回"
 
 # 多预警列表与第二条预警详情
+- tapOn: "天气动效预览，.*"
 - tapOn: "预览雷阵雨"
 - tapOn: "通知中心.*"
 - swipe:

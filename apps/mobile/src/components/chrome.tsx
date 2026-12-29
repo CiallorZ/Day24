@@ -531,43 +531,40 @@ export function Sheet({
                 material="regular"
                 allowBlur
                 frostedBackdrop={hasBackdrop}
-                surfaceColor={hasBackdrop ? c.glass : c.glassOpaque}
+                surfaceColor={hasBackdrop ? c.glass : withAlpha(isDark ? c.well : c.markerRing, reduceTransparency ? 1 : 0.96)}
                 shapeRadius={radius.sheet}
                 style={styles.sheet}
                 containerStyle={styles.sheet}
               >
-                <GestureDetector gesture={pan}>
-                  <View style={styles.grabberArea}>
-                    <View style={[styles.grabber, { backgroundColor: withAlpha(c.ink3, 0.9) }]} />
-                  </View>
-                </GestureDetector>
                 <ScrollView
                   style={styles.sheetScroll}
                   contentContainerStyle={{ paddingBottom: layout.panelPadY }}
                   keyboardShouldPersistTaps="handled"
                   alwaysBounceVertical={false}
                 >
-                  <View style={[styles.sheetHead, { paddingHorizontal: layout.panelPadX }]}>
-                    <View style={[styles.sheetHeadText, stacked && styles.sheetHeadStacked]}>
-                      <Text ref={heading} accessible accessibilityRole="header" style={[font('statement'), { color: c.ink }]}>{title}</Text>
-                      {summary ? (
-                        <Text style={[font('note'), { color: c.ink2, flexShrink: 1, textAlign: stacked ? 'left' : 'right' }]}>
-                          {summary}
-                        </Text>
-                      ) : null}
+                  <GestureDetector gesture={pan}>
+                    <View style={[styles.sheetHead, { paddingHorizontal: layout.panelPadX }]}>
+                      <View style={[styles.sheetHeadText, stacked && styles.sheetHeadStacked]}>
+                        <Text ref={heading} accessible accessibilityRole="header" style={[font('statement'), { color: c.ink }]}>{title}</Text>
+                        {summary ? (
+                          <Text style={[font('note'), { color: c.ink2, flexShrink: 1, textAlign: stacked ? 'left' : 'right' }]}>
+                            {summary}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <GlassPressable
+                        onPress={onClose}
+                        accessibilityLabel="关闭"
+                        accessibilityRole="button"
+                        shapeRadius={radius.circle}
+                        tone="control"
+                        hitSlop={6}
+                        style={styles.sheetClose}
+                      >
+                        <Icon name="close" size={16} color={c.ink2} />
+                      </GlassPressable>
                     </View>
-                    <GlassPressable
-                      onPress={onClose}
-                      accessibilityLabel="关闭"
-                      accessibilityRole="button"
-                      shapeRadius={radius.circle}
-                      tone="control"
-                      hitSlop={6}
-                      style={styles.sheetClose}
-                    >
-                      <Icon name="close" size={16} color={c.ink2} />
-                    </GlassPressable>
-                  </View>
+                  </GestureDetector>
                   {children}
                 </ScrollView>
               </GlassSurface>
@@ -734,13 +731,8 @@ const styles = StyleSheet.create({
   sheet: {
     flexShrink: 1,
   },
-  grabberArea: {
-    paddingTop: 8,
-    paddingBottom: 8,
-    alignItems: 'center',
-  },
-  grabber: { width: 36, height: 5, borderRadius: radius.progress },
   sheetHead: {
+    paddingTop: layout.panelPadY,
     flexDirection: 'row',
     alignItems: 'center',
     gap: layout.panelGapTight,

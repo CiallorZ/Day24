@@ -74,11 +74,11 @@ export function LegalScreen({ page }: { page: LegalPage }) {
       >
         <Toolbar back={() => router.back()} actions={[]} />
         {page === 'about' ? (
-          <View style={{ alignItems: 'center', paddingHorizontal: layout.pageMarginHero, marginVertical: 28, gap: 8 }}>
-            <Image source={require('../../../assets/icon.png')} style={{ width: 84, height: 84, borderRadius: radius.tile }} />
+          <View style={{ alignItems: 'center', paddingHorizontal: layout.pageMarginHero, marginTop: 32, marginBottom: 18, gap: 8 }}>
+            <Image source={require('../../../assets/icon.png')} style={{ width: 76, height: 76, borderRadius: radius.tile }} />
             <T role="largeTitle">{content.title}</T>
-            <T role="note">版本 {version}</T>
-            <T role="rowTitle" style={{ textAlign: 'center', marginTop: 8 }}>{content.subtitle}</T>
+            <T role="note" style={{ textAlign: 'center' }}>{content.subtitle}</T>
+            <T role="caption">版本 {version}</T>
           </View>
         ) : (
           <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
