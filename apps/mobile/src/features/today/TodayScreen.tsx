@@ -25,6 +25,7 @@ import { useNow, nowIndexAt } from '@/lib/now';
 import { formatClock } from '@/lib/format';
 import { CloudySkeleton } from './Skeleton';
 import { WeatherDataState, WeatherErrorState } from '@/components/WeatherDataState';
+import { WeatherHorizon } from '@/components/WeatherLandscape';
 import { WeatherMotion } from '@/components/WeatherMotion';
 import { solarReading } from '@/lib/sunDetail';
 import { WeatherDetailCard } from './WeatherDetails';
@@ -144,7 +145,7 @@ export function TodayScreen() {
     ...weatherDetailItems(data).filter(kind => kind !== 'life')];
   const notice = !warning && !fromSnapshot && !isError ? rainNotice(rain, data) : null;
   const headerHeight = forecastTop(availableHeight, navigation === 'rail' ? layout.panelGap : layout.scrollBottomInset);
-  const night = solarReading(data, now, hour12).night;
+  const night = solarReading(data, now, hour12).night ?? (data.current.condition === 'clearNight');
   const scrollToAir = () => {
     const index = detailItems.indexOf('air');
     if (index >= 0) {
@@ -231,9 +232,12 @@ export function TodayScreen() {
         <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} showRefresh={!refreshing} />
 
         <View style={[styles.hero, { paddingTop: Math.max(8, Math.min(48, (headerHeight - 300) * 0.22)) }]}>
+          <View pointerEvents="none" style={styles.horizon}>
+            <WeatherHorizon width={width} isNight={night} />
+          </View>
           <View style={styles.heroRow}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <T role="statement">{data.current.text}</T>
+              <T role="statement" color={c.ink2}>{data.current.text}</T>
               <Figure size={figureSize} pairs={[{ n: temperature, u: '°' }]} />
             </View>
             <WeatherMotion isNight={night} condition={data.current.condition} width={artWidth} visibilityRef={weatherVisibility} active={!uvOpen && !alertsOpen && !analysisOpen} />
@@ -327,6 +331,7 @@ export function TodayScreen() {
 
 const styles = StyleSheet.create({
   hero: { paddingHorizontal: layout.pageMarginHero, paddingBottom: layout.panelPadX },
+  horizon: { position: 'absolute', left: 0, bottom: -54 },
   heroRow: { flexDirection: 'row', alignItems: 'center' },
   summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 4 },
   air: { minHeight: layout.controlMinTarget, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 },

@@ -17,7 +17,6 @@ function specks(count: number, seed: number) {
   }).join('');
 }
 
-const grain = specks(640, 716);
 const glints = specks(19, 24);
 const starlight = specks(16, 315);
 const dust = specks(88, 731);
@@ -37,12 +36,12 @@ function SoftLight({ id, color }: { id: string; color: string }) {
 export const SkyLight = memo(function SkyLight({ scene, width, height }: LayerProps) {
   const { c, isDark } = useTheme();
   const { isNight, sky, open, veil } = scene;
-  const cool = isNight || scene.wet || sky === 'cloud' || sky === 'fog';
+  const cool = isNight || scene.wet || sky === 'fog';
   const light = isDark ? c.ink : cool ? c.markerRing : c.cream;
   const halo = cool ? (isDark ? c.ink2 : c.ridge) : c.glow;
-  const x = sky === 'broken' ? 113 : 147;
-  const y = sky === 'broken' ? 81 : 93;
-  const radius = isNight ? 25 : sky === 'clear' ? 34 : 27;
+  const x = sky === 'broken' ? 119 : 157;
+  const y = sky === 'broken' ? 81 : 100;
+  const radius = isNight ? 24 : sky === 'clear' ? 36 : 28;
   return (
     <Svg width={width} height={height} viewBox={viewBox}>
       <Defs>
@@ -67,9 +66,9 @@ export const SkyLight = memo(function SkyLight({ scene, width, height }: LayerPr
           <Stop offset="1" stopColor={halo} stopOpacity={0} />
         </RadialGradient>
       </Defs>
-      <Ellipse cx={145} cy={108} rx={142} ry={108} fill="url(#air)" opacity={isNight ? 0.68 : 0.34} />
+      <Ellipse cx={145} cy={108} rx={142} ry={108} fill="url(#air)" opacity={isNight ? 0.38 : 0.17} />
       <Ellipse cx={145} cy={154} rx={142} ry={49} fill="url(#horizon)" opacity={isDark ? 0.11 : 0.73} />
-      <Ellipse cx={x} cy={y} rx={109} ry={93} fill="url(#aureole)" opacity={open ? 1 : 0.6} />
+      <Ellipse cx={x} cy={y} rx={109} ry={93} fill="url(#aureole)" opacity={open ? 1 : scene.wet ? 0.38 : 0.68} />
       {open || veil ? (
         <G opacity={open ? 1 : sky === 'fog' ? 0.28 : 0.55}>
           <Circle cx={x} cy={y} r={radius} fill={isNight ? 'url(#disc)' : 'url(#goldenHour)'} />
@@ -93,18 +92,18 @@ function CloudBank({ scene }: Pick<LayerProps, 'scene'>) {
   const dense = storm || condition === 'overcast';
   const light = isNight ? c.mist : isDark ? c.ink : c.cream;
   const top = isNight ? (isDark ? c.ink2 : c.mist) : light;
-  const body = isDark ? c.ink3 : dense || wet ? c.ink3 : c.mist;
-  const base = isDark ? c.ridge : storm ? c.ink : c.ink2;
-  const edge = isDark ? c.alertBlue : c.markerRing;
+  const body = isDark ? c.ink3 : dense || wet ? c.ridge : c.mist;
+  const base = isDark ? c.mist : storm ? c.ink2 : c.ridge;
+  const edge = isDark ? c.ink2 : c.markerRing;
   return (
-    <G y={sky === 'broken' ? 42 : wet ? -8 : 6}>
+    <G y={sky === 'broken' ? 40 : wet ? -4 : 18}>
       <Defs>
         <SoftLight id="drift" color={body} />
         <SoftLight id="silver" color={edge} />
         <LinearGradient id="bank" x1="45%" y1="0%" x2="53%" y2="100%">
           <Stop offset="0" stopColor={top} stopOpacity={0.96} />
           <Stop offset="0.43" stopColor={body} stopOpacity={0.96} />
-          <Stop offset="0.74" stopColor={base} stopOpacity={dense ? 0.9 : 0.56} />
+          <Stop offset="0.74" stopColor={base} stopOpacity={dense ? 0.81 : 0.48} />
           <Stop offset="1" stopColor={body} stopOpacity={0} />
         </LinearGradient>
         <LinearGradient id="cloudLip" x2="0%" y2="100%">
@@ -115,10 +114,10 @@ function CloudBank({ scene }: Pick<LayerProps, 'scene'>) {
       </Defs>
       <Ellipse cx={151} cy={91} rx={138} ry={63} fill="url(#drift)" opacity={0.8} />
       <Ellipse cx={125} cy={64} rx={82} ry={38} fill="url(#silver)" opacity={0.62} />
-      <Path fill="url(#bank)" d="M40 114 Q38 100 57 96 Q61 85 83 86 C88 71 99 67 115 68 Q126 61 132 62 C143 37 176 35 190 56 C201 54 211 62 214 71 Q235 71 239 91 Q256 91 269 106 Q241 128 194 128 L76 128 Q50 127 40 114Z" />
-      <Path fill="url(#cloudLip)" opacity={0.78} d="M76 98 Q97 80 119 86 C129 69 147 67 161 77 Q182 75 187 91 Q204 87 227 104 L193 115 L95 116Z" />
-      <Path fill="url(#cloudLip)" d="M13 118 Q30 109 48 109 Q58 96 75 99 C85 83 109 84 120 100 Q136 96 150 111 L189 122 L42 132Z" />
-      <Ellipse cx={167} cy={114} rx={116} ry={17} fill="url(#drift)" />
+      <Path fill="url(#bank)" d="M17 117C57 109 57 87 95 87C125 86 129 54 164 54C196 54 199 76 219 80C251 87 244 103 279 110C248 130 213 139 169 140S54 148 17 117Z" />
+      <Path fill="url(#cloudLip)" opacity={0.84} d="M51 117C108 117 111 73 164 83C194 89 203 113 261 114Q144 165 51 117Z" />
+      <Path fill="url(#cloudLip)" d="M14 121C62 120 68 96 105 99C136 102 141 130 206 122Q110 157 14 121Z" />
+      <Ellipse cx={167} cy={118} rx={119} ry={35} opacity={0.66} fill="url(#drift)" />
       <Ellipse cx={99} cy={116} rx={86} ry={6} fill="url(#silver)" opacity={0.64} />
       <Ellipse cx={211} cy={108} rx={69} ry={6} fill="url(#silver)" opacity={0.46} />
     </G>
@@ -149,10 +148,10 @@ export const WeatherAir = memo(function WeatherAir({ scene, width, height, front
       </Defs>
       {!front && cloud ? <CloudBank scene={scene} /> : null}
       {front ? (
-        <G opacity={veil ? 0.9 : isDark ? 0.36 : 0.73}>
+        <G opacity={veil ? 0.86 : scene.wet ? 0.24 : isDark ? 0.34 : 0.56}>
           <Ellipse cx={109} cy={167} rx={104} ry={veil ? 26 : 11} fill="url(#vapor)" />
           <Ellipse cx={177} cy={186} rx={108} ry={veil ? 16 : 8} fill="url(#vapor)" />
-          <Ellipse cx={161} cy={144} rx={115} ry={veil ? 16 : 6} fill="url(#shadow)" opacity={0.42} />
+          <Ellipse cx={161} cy={149} rx={115} ry={veil ? 16 : 14} fill="url(#shadow)" opacity={0.42} />
           {cloud ? (
             <G y={scene.wet ? -26 : 13}>
               <Ellipse cx={88} cy={126} rx={72} ry={17} fill="url(#shadow)" opacity={0.74} />
@@ -162,7 +161,7 @@ export const WeatherAir = memo(function WeatherAir({ scene, width, height, front
           ) : null}
         </G>
       ) : (
-        <G opacity={veil ? 0.84 : isDark ? 0.32 : 0.58}>
+        <G opacity={veil ? 0.84 : scene.wet ? 0.17 : isDark ? 0.3 : 0.54}>
           <Ellipse cx={115} cy={veil ? 86 : 121} rx={111} ry={veil ? 38 : 9} fill="url(#vapor)" />
           <Ellipse cx={176} cy={veil ? 119 : 134} rx={109} ry={veil ? 30 : 7} fill="url(#shadow)" opacity={0.63} />
           <Ellipse cx={168} cy={138} rx={110} ry={veil ? 24 : 7} fill="url(#vapor)" />
@@ -190,38 +189,25 @@ export const WeatherAir = memo(function WeatherAir({ scene, width, height, front
   );
 });
 
-export const Valley = memo(function Valley({ scene, width, height }: LayerProps) {
+// 横贯首屏的远近山脊共享背景的雾色，随实况一起滚动。下缘逐层消融在留白里。
+export const WeatherHorizon = memo(function WeatherHorizon({ width, isNight }: { width: number; isNight: boolean }) {
   const { c, isDark } = useTheme();
-  const { isNight, veil, open, sky } = scene;
-  const ridge = sky === 'dust' ? c.tint : isDark ? c.ink2 : c.alertBlue;
-  const light = isNight || scene.wet ? c.markerRing : c.glow;
+  const ridge = isDark ? c.ink3 : c.ridge;
+  const light = isDark || isNight ? c.mist : c.cream;
   return (
-    <Svg width={width} height={height} viewBox={viewBox}>
+    <Svg width={width} height={156} viewBox="0 0 400 156" preserveAspectRatio="none">
       <Defs>
-        <LinearGradient id="ridge" x2="0%" y2="100%">
-          <Stop offset="0" stopColor={ridge} stopOpacity={isDark ? 0.62 : 0.74} />
-          <Stop offset="0.62" stopColor={ridge} stopOpacity={0.32} />
+        <LinearGradient id="far" x2="0%" y2="100%">
+          <Stop offset="0" stopColor={ridge} stopOpacity={isDark ? 0.42 : 0.5} />
+          <Stop offset="0.82" stopColor={ridge} stopOpacity={0.04} />
           <Stop offset="1" stopColor={ridge} stopOpacity={0} />
         </LinearGradient>
-        <SoftLight id="water" color={light} />
-        <SoftLight id="valleyMist" color={isDark ? c.mist : c.markerRing} />
+        <SoftLight id="valleyMist" color={light} />
       </Defs>
-      <G opacity={veil ? 0.5 : isNight ? 0.95 : 0.84} fill="url(#ridge)">
-        <Path opacity={0.6} d="M8 187L53 166 71 161 83 155 94 156 119 138 127 140 133 137 151 150 158 149 175 157 200 154 225 166 243 169 282 187V194H8Z" />
-        <Path opacity={0.86} d="M49 198L100 177 122 173 146 163 150 164 180 145 187 146 204 135 210 136 216 132 227 143 232 144 246 161 257 166 282 196V202H49Z" />
-        <Path d="M8 210Q31 186 55 181L73 173 89 170 101 173 115 179 125 179Q146 190 187 195L219 212H8Z" />
-        <Path opacity={0.88} d="M119 216L157 199 175 197 195 190 208 188 230 176 240 175 255 181 280 207V216Z" />
-      </G>
-      <Ellipse cx={147} cy={179} rx={124} ry={20} fill="url(#valleyMist)" opacity={0.54} />
-      <Path d="M74 205Q123 194 148 199T231 201M100 211Q127 207 162 210T204 210" stroke={ridge} strokeWidth={1.2} opacity={0.21} fill="none" />
-      {open ? (
-        <G x={sky === 'broken' ? -28 : 0}>
-          <Ellipse cx={147} cy={201} rx={82} ry={19} fill="url(#water)" opacity={isDark ? 0.23 : 0.5} />
-          <Path d="M135 189h21m-14 3h23m-39 3h12m4 0h13m-24 4h18m5 2h10m-24 2h15m-22 5h8m4 0h6m-3 4h10"
-            stroke={c.markerRing} strokeWidth={1.35} strokeLinecap="round" opacity={isDark ? 0.52 : 0.92} />
-        </G>
-      ) : null}
-      <Path d={grain} fill="none" stroke={isDark ? c.ink : c.ink2} strokeWidth={0.9} strokeLinecap="round" opacity={isDark ? 0.11 : 0.13} />
+      <Path fill="url(#far)" opacity={0.64} d="M0 62Q30 39 58 47T101 53C134 45 136 39 166 51S211 58 236 43Q252 34 270 36C294 37 302 19 330 24S370 49 400 34V121H0Z" />
+      <Ellipse cx={279} cy={66} rx={158} ry={34} fill="url(#valleyMist)" opacity={0.78} />
+      <Path fill="url(#far)" opacity={0.82} d="M0 82C50 76 63 47 109 58S170 89 222 73C260 62 261 53 296 55S359 31 400 51V151H0Z" />
+      <Path fill="url(#far)" d="M0 107C51 96 65 77 113 82S164 107 231 93C266 87 282 71 315 74S367 95 400 80V156H0Z" />
     </Svg>
   );
 });
@@ -240,7 +226,7 @@ export const LightBreak = memo(function LightBreak({ scene, width, height }: Lay
             <Stop offset="1" stopColor={light} stopOpacity={0} />
           </LinearGradient>
         </Defs>
-        <G x={scene.sky === 'broken' ? 113 : 147} y={scene.sky === 'broken' ? 81 : 93}>
+        <G x={scene.sky === 'broken' ? 119 : 157} y={scene.sky === 'broken' ? 81 : 100}>
           <Path d="M-16 0L-117 120H-78L-8 0M-4 0L-64 120H-56L0 0M4 0L-37 120H15L14 0" fill="url(#rays)" />
           <Ellipse rx={111} ry={6} cx={0} cy={1} fill="url(#flare)" />
           <Ellipse rx={61} ry={55} cx={0} cy={0} fill="url(#flare)" opacity={scene.isNight ? 0.32 : 0.88} />
@@ -254,8 +240,8 @@ export const LightBreak = memo(function LightBreak({ scene, width, height }: Lay
     return (
       <Svg width={width} height={height} viewBox={viewBox}>
         <Defs><SoftLight id="silverLight" color={scene.isNight ? c.alertBlue : c.markerRing} /></Defs>
-        <Ellipse cx={159} cy={87} rx={80} ry={52} fill="url(#silverLight)" opacity={0.68} />
-        <Ellipse cx={145} cy={136} rx={114} ry={13} fill="url(#silverLight)" />
+        <Ellipse cx={159} cy={87} rx={80} ry={52} fill="url(#silverLight)" opacity={0.52} />
+        <Ellipse cx={145} cy={136} rx={114} ry={21} fill="url(#silverLight)" />
       </Svg>
     );
   }

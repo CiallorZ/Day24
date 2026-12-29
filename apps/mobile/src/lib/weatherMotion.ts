@@ -94,6 +94,12 @@ export function precipitationPaths(condition: WeatherCode, near: boolean) {
   return { rain, snow };
 }
 
+/** 暂停后恢复到原相位，避免重新开始或逐次缩短周期。 */
+export function cycleStart(phase: number) {
+  'worklet';
+  return Number.isFinite(phase) ? phase - Math.floor(phase) : 0;
+}
+
 export function precipitationPose(
   phase: number,
   kind: PrecipitationKind,

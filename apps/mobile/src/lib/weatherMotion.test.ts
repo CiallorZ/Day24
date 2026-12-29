@@ -1,7 +1,7 @@
 /// <reference types="jest" />
 import { WeatherCode } from '@day24/contract';
 import {
-  cloudFrontPose, skyDrift, scatteredLight, lightningOpacity, precipitationPaths, precipitationPose, rainSlope, SCENE_WIDTH, starOpacity,
+  cloudFrontPose, cycleStart, skyDrift, scatteredLight, lightningOpacity, precipitationPaths, precipitationPose, rainSlope, SCENE_WIDTH, starOpacity,
   sunlightPose, TILE_HEIGHT, weatherGlow, weatherParticleDensity, weatherScene,
 } from './weatherMotion';
 
@@ -111,4 +111,15 @@ test('云层位移与散射光闭环，轻点能增强光感且不超出透明�
     }
   }
   expect(scatteredLight(0.25, 1).opacity).toBeGreaterThan(scatteredLight(0.25, 0).opacity);
+});
+
+test('退到后台再恢复时沿用暂停相位，雨丝和雷光可跨周期连续播放', () => {
+  for (const pause of [0, 0.12, 0.62, 0.91, 1.64]) {
+    const start = cycleStart(pause);
+    const end = cycleStart(start + 1);
+    expect(start).toBeCloseTo(end, 7);
+    expect(precipitationPose(start, 'rain', true, 0.2).y).toBeCloseTo(precipitationPose(end, 'rain', true, 0.2).y, 7);
+    expect(lightningOpacity(start, 0)).toBeCloseTo(lightningOpacity(end, 0), 7);
+  }
+  expect(cycleStart(Number.NaN)).toBe(0);
 });

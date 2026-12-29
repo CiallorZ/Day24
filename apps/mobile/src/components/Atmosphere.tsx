@@ -54,7 +54,7 @@ export const Atmosphere = memo(function Atmosphere({ variant = 'quiet', conditio
         style={{ height: topHeight }}
       />
 
-      <Svg width={width / rasterScale} height={topHeight / rasterScale} viewBox={`0 0 ${width} ${topHeight}`} style={{ position: 'absolute', top: 0, left: 0, transformOrigin: 'top left', transform: [{ scale: rasterScale }] }}>
+      {!scenicWeather && <Svg width={width / rasterScale} height={topHeight / rasterScale} viewBox={`0 0 ${width} ${topHeight}`} style={{ position: 'absolute', top: 0, left: 0, transformOrigin: 'top left', transform: [{ scale: rasterScale }] }}>
         <Defs>
           <RadialGradient id="glow" cx={glow.x} cy={glow.y} r={glow.r} gradientUnits="userSpaceOnUse">
             <Stop offset="0" stopColor={c.glow} stopOpacity={glow.alpha * weatherAlpha} />
@@ -67,9 +67,9 @@ export const Atmosphere = memo(function Atmosphere({ variant = 'quiet', conditio
           </RadialGradient>
         </Defs>
         <Rect x={0} y={0} width={width} height={topHeight} fill="url(#glow)" />
-        {variant !== 'quiet' && !scenicWeather ? <Circle cx={glow.x} cy={glow.y} r={19} fill="url(#disc)" /> : null}
-      </Svg>
-      {variant === 'scenic' ? (
+        {variant !== 'quiet' ? <Circle cx={glow.x} cy={glow.y} r={19} fill="url(#disc)" /> : null}
+      </Svg>}
+      {variant === 'scenic' && !scenicWeather ? (
         <Svg width={width / rasterScale} height={200 / rasterScale} viewBox="0 0 393 200" preserveAspectRatio="none" style={{ position: 'absolute', top: 250, left: 0, transformOrigin: 'top left', transform: [{ scale: rasterScale }] }}>
           <Defs>
             <SvgGradient id="ridgefade" x1="0" y1="0" x2="0" y2="1">
