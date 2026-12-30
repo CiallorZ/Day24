@@ -11,7 +11,10 @@ jest.mock('@/data/storage', () => ({
   KEYS: { settings: 'settings' }, kv: { getItem: async () => null, setItem: async () => undefined },
 }));
 jest.mock('@/data/providers', () => ({ provider: { id: 'bff' } }));
-jest.mock('@/data/location', () => ({ watchLocationAccess: jest.fn(), readLocationAccess: jest.fn(), locateCurrentPlace: jest.fn() }));
+jest.mock('@/data/location', () => ({
+  LocationFixError: class extends Error {},
+  watchLocationAccess: jest.fn(), readLocationAccess: jest.fn(), locateCurrentPlace: jest.fn(),
+}));
 jest.mock('@/data/pushNotifications', () => ({
   subscribePushStatus: () => () => {}, getPushStatusSnapshot: jest.fn(),
   remotePushConfigured: jest.fn(), syncRemotePush: jest.fn(),
@@ -71,6 +74,42 @@ test('显示偏好按需打开同一弹层，选择后更新摘要并收起，�
   expect(useSettings.getState()).toMatchObject({ appearance: 'dark', units: 'imperial', aqiScale: 'us', hour12: true });
 });
 
+test.each([
+  ['android', 'precise', '精确位置'],
+  ['android', 'ready', '大致位置'],
+  ['ios', 'ready', '自动定位'],
+  ['android', 'services', '系统定位已关闭'],
+  ['android', 'settings', '位置未授权'],
+] as const)('%s 授权为 %s 时显示%s，关闭自动定位后只显示手选', async (os, access, label) => {
+  jest.replaceProperty(Platform, 'OS', os);
+  const stop = jest.fn();
+  jest.mocked(watchLocationAccess).mockImplementation(change => { change(access); return stop; });
+  useSettings.setState({ locationOptIn: true, place: { id: 'sg', name: '新加坡', lat: 1.35, lon: 103.82, tz: 'Asia/Singapore' } });
+  await act(async () => root.render(<SettingsScreen />));
+  expect(row('天气位置').sub).toBe(label + ' · 新加坡');
+  await act(async () => useSettings.getState().setLocationOptIn(false));
+  expect(row('天气位置').sub).toBe('手动选择 · 新加坡');
+  expect(stop).toHaveBeenCalledTimes(1);
+  expect(locateCurrentPlace).not.toHaveBeenCalled();
+});
+
+test('手选时不查定位，重复选择当前外观不写入设置或重绘提醒', async () => {
+  await act(async () => root.render(<SettingsScreen />));
+  expect(watchLocationAccess).not.toHaveBeenCalled();
+  const reminder = row('日出提醒').onPress;
+  const changed = jest.fn();
+  const unsubscribe = useSettings.subscribe(changed);
+  try {
+    await act(async () => row('外观').onPress());
+    await act(async () => nodes('Segmented')[0].props.onChange('system'));
+    expect(nodes('Sheet')[0].props.visible).toBe(false);
+    expect(changed).not.toHaveBeenCalled();
+    expect(row('日出提醒').onPress).toBe(reminder);
+  } finally {
+    unsubscribe();
+  }
+});
+
 test('无推送通道时仅保留日出提醒和已开启偏好的退订操作', async () => {
   useSettings.setState({ pushRainEnabled: true });
   await act(async () => root.render(<SettingsScreen />));
@@ -115,7 +154,8 @@ test('关闭自动定位保留当前城市，不申请新权限', async () => {
   useSettings.setState({ locationOptIn: true, place });
   await act(async () => root.render(<PermissionPage />));
   expect(nodes('PrimaryButton')[0].props.label).toBe('更新当前位置');
-  await act(async () => nodes('TextButton')[0].props.onPress());
+  const stop = nodes('TextButton').find((node: Node) => node.props.label === '停止自动定位，保留当前城市');
+  await act(async () => stop.props.onPress());
   expect(useSettings.getState()).toMatchObject({ locationOptIn: false, place });
   expect(locateCurrentPlace).not.toHaveBeenCalled();
 });

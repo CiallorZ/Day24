@@ -1,6 +1,10 @@
 # apps/bff · Day24 聚合层（Cloudflare Worker）
 
-客户端只请求一次 `GET /v1/screen?lat&lon&tz&hours&days&units&aqiScale&name`。Worker 持有天气源凭据，聚合数据、换算单位、校验共享契约，并按 0.01° 网格缓存。新鲜窗口 300 秒；过期后若仍在 900 秒陈旧窗口内，先返回旧包，再用 `waitUntil` 后台刷新。同 colo 另用 Cache API 加速，不新增 KV 或 Durable Object 绑定。若以后需要跨 isolate 严格单飞，再单独加 Durable Object。
+默认请求 `GET /v1/screen?lat&lon&tz&hours&days&units&aqiScale&name`。Worker 持有天气源凭据，聚合数据、换算单位、校验共享契约，并按 0.01° 网格缓存。新鲜窗口 300 秒；过期后若仍在 900 秒陈旧窗口内，先返回旧包，再用 `waitUntil` 后台刷新。同 colo 另用 Cache API 加速，不新增 KV 或 Durable Object 绑定。若以后需要跨 isolate 严格单飞，再单独加 Durable Object。
+
+七日请求可传 `x-day24-progressive: 1`。Worker 并行直连彩云与和风，首家有效后最多再等 80 ms 合并另一家。收到 `x-day24-stage: initial` 时先展示，客户端随即用普通请求静默续取完整包。首包不缓存，完整包在后台继续融合并写入网格缓存。同一实例中进行中的融合会被复用。新鲜缓存、默认请求和十四日请求都可直接返回 `full`。天气源密钥仅存放在 Worker。
+
+2026-12-30 生产版本 `8847d600-5186-4fa6-ade2-10dc6ac13ec5`。广州公开坐标经开发机代理验证首包、续取、缓存与十四日请求，均返回 HTTP 200。耗时见[开发计划](../../docs/09-dev-plan.md)。
 
 ## 当前数据源
 

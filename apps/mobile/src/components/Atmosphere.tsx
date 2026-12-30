@@ -5,19 +5,23 @@
  * warm    日出日落：dusk 顶色 + 更大的暖光，位置更低
  */
 import { memo } from 'react';
+import Animated, { useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
+import { useMotionPreference } from '@/lib/useMotionPreference';
+import { motion } from '@/design/tokens';
 import { Platform, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useAtmosphere, useTheme } from '@/design/theme';
 import { withAlpha } from '@/lib/color';
 import type { WeatherCode } from '@day24/contract';
-import { weatherGlow } from './WeatherMotion';
+import { weatherGlow } from '@/lib/weatherMotion';
 
 export type AtmosphereVariant = 'quiet' | 'scenic' | 'warm';
 
-export const Atmosphere = memo(function Atmosphere({ variant = 'quiet', condition, transparent = false, style }: {
+export const Atmosphere = memo(function Atmosphere({ variant = 'quiet', condition, isNight, transparent = false, style }: {
   variant?: AtmosphereVariant;
   condition?: WeatherCode;
+  isNight?: boolean;
   transparent?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -27,11 +31,24 @@ export const Atmosphere = memo(function Atmosphere({ variant = 'quiet', conditio
 
   // Android SVG caches an ARGB bitmap at its measured size. The soft
   // atmosphere can use half the dimensions while retaining its full layout.
-  const rasterScale = Platform.OS === 'android' ? 2 : 1;
+  const rasterScale = Platform.OS === 'android' ? 3 : 1;
   const topHeight = variant === 'quiet' ? 330 : 580;
-  const weatherAlpha = condition ? weatherGlow(condition) : 1;
+  const weatherAlpha = condition ? weatherGlow(condition, isNight) : 1;
   const scenicWeather = variant === 'scenic' && condition !== undefined && condition !== 'unknown';
   const coolSky = scenicWeather && weatherAlpha < 0.6;
+  const bleed = scenicWeather ? Math.min(300, width / 2) : 0;
+  const skyWidth = width + 2 * bleed;
+  const reduced = useMotionPreference();
+  const center = condition === 'cloudy' || condition === 'overcast' || condition === 'windy'
+    || condition === 'snow' || condition === 'heavySnow' || condition === 'sleet';
+  const offset = scenicWeather ? width * (center ? -0.3 : isNight && (condition === 'clearNight' || condition === 'clear' || condition === 'partlyCloudy') ? -0.58 : -0.08) : 0;
+  const skyStyle = useAnimatedStyle(() => {
+    const config = { duration: motion.duration.weatherTransition, easing: Easing.linear };
+    return {
+      transform: [{ translateX: reduced ? offset : withTiming(offset, config) }],
+      opacity: reduced ? weatherAlpha : withTiming(weatherAlpha, config),
+    };
+  });
   const glow =
     variant === 'quiet'
       ? { x: width * 0.92, y: 85, r: 250, alpha: a.glowSoft }
@@ -54,11 +71,12 @@ export const Atmosphere = memo(function Atmosphere({ variant = 'quiet', conditio
         style={{ height: topHeight }}
       />
 
-      {!scenicWeather && <Svg width={width / rasterScale} height={topHeight / rasterScale} viewBox={`0 0 ${width} ${topHeight}`} style={{ position: 'absolute', top: 0, left: 0, transformOrigin: 'top left', transform: [{ scale: rasterScale }] }}>
+      <Animated.View style={[StyleSheet.absoluteFill, skyStyle]}>
+      <Svg width={skyWidth / rasterScale} height={topHeight / rasterScale} viewBox={`${-bleed} 0 ${skyWidth} ${topHeight}`} style={{ position: 'absolute', top: 0, left: -bleed, transformOrigin: 'top left', transform: [{ scale: rasterScale }] }}>
         <Defs>
           <RadialGradient id="glow" cx={glow.x} cy={glow.y} r={glow.r} gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor={c.glow} stopOpacity={glow.alpha * weatherAlpha} />
-            <Stop offset="0.33" stopColor={c.glow} stopOpacity={glow.alpha * weatherAlpha * (variant === 'quiet' ? 0.4 : 0.29)} />
+            <Stop offset="0" stopColor={c.glow} stopOpacity={glow.alpha} />
+            <Stop offset="0.33" stopColor={c.glow} stopOpacity={glow.alpha * (variant === 'quiet' ? 0.4 : 0.29)} />
             <Stop offset="1" stopColor={c.glow} stopOpacity={0} />
           </RadialGradient>
           <RadialGradient id="disc" cx={glow.x} cy={glow.y} r={19} gradientUnits="userSpaceOnUse">
@@ -66,9 +84,10 @@ export const Atmosphere = memo(function Atmosphere({ variant = 'quiet', conditio
             <Stop offset="1" stopColor={isDark ? c.glow : c.cream} stopOpacity={0} />
           </RadialGradient>
         </Defs>
-        <Rect x={0} y={0} width={width} height={topHeight} fill="url(#glow)" />
-        {variant !== 'quiet' ? <Circle cx={glow.x} cy={glow.y} r={19} fill="url(#disc)" /> : null}
-      </Svg>}
+        <Rect x={-bleed} y={0} width={skyWidth} height={topHeight} fill="url(#glow)" />
+        {variant !== 'quiet' && !scenicWeather ? <Circle cx={glow.x} cy={glow.y} r={19} fill="url(#disc)" /> : null}
+      </Svg>
+      </Animated.View>
       {variant === 'scenic' && !scenicWeather ? (
         <Svg width={width / rasterScale} height={200 / rasterScale} viewBox="0 0 393 200" preserveAspectRatio="none" style={{ position: 'absolute', top: 250, left: 0, transformOrigin: 'top left', transform: [{ scale: rasterScale }] }}>
           <Defs>

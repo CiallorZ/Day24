@@ -9,9 +9,13 @@ import { motion } from '@/design/tokens';
 import { useMotionPreference } from '@/lib/useMotionPreference';
 import { WeatherMotion } from './WeatherMotion';
 
+jest.mock('react-native-worklets', () => ({ scheduleOnUI: (run: () => void) => run() }));
 jest.mock('expo-router', () => ({ useIsFocused: jest.fn() }));
 jest.mock('@/lib/useMotionPreference', () => ({ useMotionPreference: jest.fn() }));
-// 保留真实的按钮和 SVG 渲染，记录交给原生动画线程的调用。
+jest.mock('@shopify/react-native-skia', () => ({
+  Canvas: 'Canvas', Circle: 'Circle', Group: 'Group', LinearGradient: 'LinearGradient', Path: 'Path',
+  RadialGradient: 'RadialGradient', BlurMask: 'BlurMask', Rect: 'Rect', vec: (x: number, y: number) => ({ x, y }),
+}));
 jest.mock('react-native-reanimated', () => {
   const { View, Easing } = jest.requireActual('react-native');
   const { useRef } = jest.requireActual('react');
@@ -61,7 +65,7 @@ test.each([
         <WeatherMotion width={196} active isNight={isNight} condition={condition} />
       </ThemeProvider>);
     });
-    const layers = root.container.queryAll((node: { type: string }) => node.type === 'RNSVGSvgView');
+    const layers = root.container.queryAll((node: { type: string }) => node.type === 'Canvas');
     expect(layers.length > 0).toBe(condition !== 'unknown');
     const buttons = root.container.queryAll(button);
     expect(buttons).toHaveLength(condition === 'unknown' ? 0 : 1);
@@ -90,20 +94,20 @@ test('入场时可以点击，离屏取消待机，前后台和减弱动画切�
   expect(root.container.queryAll(button)).toHaveLength(0);
   await render(true);
   settle();
-  expect(withRepeat).toHaveBeenCalledTimes(3);
+  expect(withRepeat).toHaveBeenCalledTimes(2);
   jest.mocked(cancelAnimation).mockClear();
   await act(async () => updateState('background'));
-  expect(cancelAnimation).toHaveBeenCalledTimes(4);
+  expect(cancelAnimation).toHaveBeenCalledTimes(3);
   await act(async () => updateState('active'));
   settle();
-  expect(withRepeat).toHaveBeenCalledTimes(6);
+  expect(withRepeat).toHaveBeenCalledTimes(4);
   await render(true, true);
   settle();
   expect(root.container.queryAll(button)).toHaveLength(0);
-  expect(withRepeat).toHaveBeenCalledTimes(6);
+  expect(withRepeat).toHaveBeenCalledTimes(4);
   await render(true, false, false);
   settle();
-  expect(withRepeat).toHaveBeenCalledTimes(6);
+  expect(withRepeat).toHaveBeenCalledTimes(4);
   await act(async () => root.unmount());
 });
 
@@ -117,8 +121,28 @@ test('滚动跨越首屏时只通过场景句柄暂停和恢复动画', async ()
   expect(root.container.queryAll(button)).toHaveLength(0);
   await act(async () => visibilityRef.current!(true));
   jest.advanceTimersByTime(motion.duration.base);
-  expect(withRepeat).toHaveBeenCalledTimes(3);
+  expect(withRepeat).toHaveBeenCalledTimes(2);
   expect(root.container.queryAll(button)).toHaveLength(1);
   await act(async () => root.unmount());
   expect(visibilityRef.current).toBeNull();
+});
+
+test('离屏暂停时保留两层光影纹理，切页后释放', async () => {
+  const root = createRoot();
+  const visibilityRef = createRef<(visible: boolean) => void>();
+  const render = async (focused: boolean) => act(async () => {
+    root.render(<Focused.Provider value={focused}>
+      <WeatherMotion condition="rain" width={196} active visibilityRef={visibilityRef} />
+    </Focused.Provider>);
+  });
+  const textures = () => root.container.queryAll((node: { props: { renderToHardwareTextureAndroid?: boolean } }) =>
+    node.props.renderToHardwareTextureAndroid === true);
+  await render(true);
+  expect(textures()).toHaveLength(2);
+  await act(async () => visibilityRef.current?.(false));
+  expect(root.container.queryAll(button)).toHaveLength(0);
+  expect(textures()).toHaveLength(2);
+  await render(false);
+  expect(textures()).toHaveLength(0);
+  await act(async () => root.unmount());
 });

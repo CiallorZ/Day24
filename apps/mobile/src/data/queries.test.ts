@@ -1,5 +1,6 @@
 /// <reference types="jest" />
 import type { ScreenBundle } from '@day24/contract';
+import * as bff from './providers/bff';
 import {
   compactSnapshots,
   loadScreenResult,
@@ -13,6 +14,7 @@ import {
 
 const mockReadJSON = jest.fn();
 const mockGetState = jest.fn();
+const mockSubscribe = jest.fn((_listener: (state: ReturnType<typeof mockGetState>) => void) => jest.fn());
 const mockGetScreen = jest.fn();
 
 jest.mock('./storage', () => ({
@@ -21,7 +23,7 @@ jest.mock('./storage', () => ({
 }));
 
 jest.mock('./store', () => ({
-  useSettings: { getState: () => mockGetState() },
+  useSettings: { getState: () => mockGetState(), subscribe: (listener: (state: unknown) => void) => mockSubscribe(listener) },
 }));
 
 jest.mock('./providers', () => ({
@@ -216,7 +218,8 @@ test('短时间再次进入也请求最新天气，同一时刻的请求合并',
   const place = { id: 'sg', name: '新加坡', tz: 'Asia/Singapore', lat: 1.35, lon: 103.82 };
   mockGetState.mockReturnValue({ place, units: 'metric', aqiScale: 'cn' });
   mockGetScreen.mockReset().mockResolvedValue(makeBundle(place));
-  await prefetchLatestWeather();
+  await prefetchLatestWeather('initial');
+  expect(mockGetScreen).toHaveBeenCalledWith(expect.objectContaining({ fresh: false }));
   await Promise.all([prefetchLatestWeather(), prefetchLatestWeather()]);
   expect(mockGetScreen).toHaveBeenCalledTimes(2);
   expect(mockGetScreen).toHaveBeenLastCalledWith(expect.objectContaining({ fresh: true }));
@@ -250,4 +253,106 @@ test('未选城市时跳过预取和快照，不向后端发送占位坐标', as
   await prefetchLatestWeather();
   expect(mockGetScreen).not.toHaveBeenCalled();
   expect(mockReadJSON).not.toHaveBeenCalled();
+});
+
+test('并发恢复只读一次，迟到快照不覆盖先返回的网络天气', async () => {
+  const saved = entry(haikou, keyFor(haikou));
+  mockGetState.mockReturnValue({ place: haikou, units: 'metric', aqiScale: 'cn' });
+  let finish!: (value: Snapshot[]) => void;
+  mockReadJSON.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const pending = Promise.all([primeFromSnapshot(), primeFromSnapshot()]);
+  expect(mockReadJSON).toHaveBeenCalledTimes(1);
+  const live = { bundle: { ...saved.bundle, updatedAt: '2026-12-24T09:00:00Z' }, fromSnapshot: false };
+  queryClient.setQueryData(JSON.parse(saved.key), live);
+  finish([saved]);
+  await pending;
+  await primeFromSnapshot();
+  expect(mockReadJSON).toHaveBeenCalledTimes(1);
+  expect(queryClient.getQueryData(JSON.parse(saved.key))).toEqual(live);
+});
+
+test('预取期间切城立即取消，已取消的迟到响应不写快照或新城市缓存', async () => {
+  const state = { place: haikou, units: 'metric', aqiScale: 'cn' };
+  mockGetState.mockReturnValue(state);
+  let resolve!: (bundle: ScreenBundle) => void;
+  mockGetScreen.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+  const pending = prefetchLatestWeather();
+  const signal = mockGetScreen.mock.calls[0]![0].signal as AbortSignal;
+  const next = { ...state, place: foshanFavorite };
+  mockGetState.mockReturnValue(next);
+  mockSubscribe.mock.calls[0]![0](next);
+  expect(signal.aborted).toBe(true);
+  resolve(makeBundle(haikou));
+  await expect(pending).rejects.toThrow('CancelledError');
+  expect(queryClient.getQueryData(JSON.parse(keyFor(foshanFavorite)))).toBeUndefined();
+  expect(queryClient.getQueryData(JSON.parse(keyFor(haikou)))).toBeUndefined();
+  expect(mockReadJSON).not.toHaveBeenCalled();
+});
+
+test('刷新失败或服务端时间倒退时保留较新的内存天气，并标记已保存', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const state = { place: haikou, units: 'metric', aqiScale: 'cn' } as const;
+  const key = JSON.parse(keyFor(haikou));
+  const newer = { ...makeBundle(haikou), updatedAt: '2026-12-24T09:00:00Z' };
+  queryClient.setQueryData(key, { bundle: newer, fromSnapshot: false });
+  mockGetState.mockReturnValue(state);
+  mockGetScreen.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(makeBundle(haikou));
+  try {
+    for (let i = 0; i < 2; i++) {
+      await prefetchLatestWeather();
+      expect(queryClient.getQueryData(key)).toEqual({ bundle: newer, fromSnapshot: true });
+    }
+    expect(mockReadJSON).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(2);
+  } finally { warn.mockRestore(); }
+});
+
+test.each([true, false])('过期网格天气先展示再校验一次，即使服务端仍返回旧包也不循环，更新成功 %s', async updated => {
+  const stale = makeBundle(haikou);
+  const live = { ...stale, updatedAt: '2026-12-24T09:00:00Z' };
+  const key = JSON.parse(keyFor(haikou));
+  const marker = jest.spyOn(bff, 'isStaleScreen').mockImplementation(value => value === stale);
+  const log = jest.spyOn(console, 'info').mockImplementation(() => {});
+  mockGetState.mockReturnValue({ place: haikou, units: 'metric', aqiScale: 'cn' });
+  let during: unknown;
+  mockGetScreen.mockResolvedValueOnce(stale).mockImplementationOnce(async () => {
+    during = queryClient.getQueryData(key);
+    return updated ? live : stale;
+  });
+  try {
+    await prefetchLatestWeather('initial');
+    expect(during).toEqual({ bundle: stale, fromSnapshot: true });
+    expect(mockGetScreen.mock.calls.map(([args]) => args.fresh)).toEqual([false, true]);
+    expect(mockGetScreen.mock.calls[1]![0].signal).toBe(mockGetScreen.mock.calls[0]![0].signal);
+    expect(queryClient.getQueryData(key)).toEqual({ bundle: updated ? live : stale, fromSnapshot: !updated });
+    expect(log).toHaveBeenCalledTimes(1);
+  } finally {
+    marker.mockRestore();
+    log.mockRestore();
+  }
+});
+
+test.each([true, false])('首包可见后再续取，补充源成功 %s，失败时不把首包标为离线', async ok => {
+  const first = { ...makeBundle(haikou), updatedAt: '2026-12-24T08:00:00Z' };
+  const full = { ...first, updatedAt: '2026-12-24T08:00:01Z' };
+  const key = JSON.parse(keyFor(haikou));
+  const marker = jest.spyOn(bff, 'isInitialScreen').mockImplementation(value => value === first);
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  mockGetState.mockReturnValue({ place: haikou, units: 'metric', aqiScale: 'cn' });
+  let during: unknown;
+  mockGetScreen.mockResolvedValueOnce(first).mockImplementationOnce(async () => {
+    during = queryClient.getQueryData(key);
+    if (!ok) throw new Error('offline');
+    return full;
+  });
+  try {
+    await prefetchLatestWeather();
+    expect(during).toEqual({ bundle: first, enriching: true, fromSnapshot: false });
+    expect(mockGetScreen.mock.calls.map(([args]) => args.progressive)).toEqual([true, undefined]);
+    expect(mockGetScreen.mock.calls[1]![0].signal).toBe(mockGetScreen.mock.calls[0]![0].signal);
+    expect(queryClient.getQueryData(key)).toEqual({ bundle: ok ? full : first, fromSnapshot: false });
+  } finally {
+    marker.mockRestore();
+    warn.mockRestore();
+  }
 });

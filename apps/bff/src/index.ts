@@ -24,7 +24,8 @@ export { PushScanLock } from './push-lock.js';
 
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'content-type,x-day24-client,x-day24-refresh,authorization',
+  'access-control-allow-headers': 'content-type,x-day24-client,x-day24-refresh,x-day24-progressive,authorization',
+  'access-control-expose-headers': 'x-cache,x-day24-stage',
   'access-control-allow-methods': 'GET,POST,OPTIONS',
 } as const;
 
@@ -82,11 +83,17 @@ export default {
       if (url.pathname === ROUTES.screen) {
         const query = ScreenQuery.parse(Object.fromEntries(url.searchParams));
         const fresh = await resolveFresh(req, env, query);
-        const { bundle, cache } = await getScreenBundle(env, query, url.searchParams.get('name') ?? '当前位置', {
+        const { bundle, cache, stage } = await getScreenBundle(env, query, url.searchParams.get('name') ?? '当前位置', {
           fresh,
+          progressive: req.headers.get('x-day24-progressive') === '1',
           waitUntil: ctx ? (promise) => ctx.waitUntil(promise) : undefined,
         });
-        return json(compactScreenBundle(bundle), { headers: { 'x-cache': cache, 'cache-control': fresh ? 'no-store' : 'public, max-age=60' } });
+        return json(compactScreenBundle(bundle), { headers: {
+          'x-cache': cache,
+          'x-day24-stage': stage,
+          'vary': 'x-day24-progressive',
+          'cache-control': fresh || stage === 'initial' ? 'no-store' : 'public, max-age=60',
+        } });
       }
 
       if (url.pathname === ROUTES.alert) {

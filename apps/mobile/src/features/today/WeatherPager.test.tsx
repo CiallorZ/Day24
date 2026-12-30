@@ -5,6 +5,17 @@ import { TodayCurve } from './TodayCurve';
 import { WeatherPager } from './WeatherPager';
 import { DailyCard, HourlyCard } from './ForecastCards';
 
+const mockViewport = jest.fn();
+import { createRadarVisibility } from '@/lib/radar';
+jest.mock('@/data/store', () => ({ useSettings: () => ({ lat: 23.02, lon: 113.12 }) }));
+jest.mock('@shopify/react-native-skia', () => ({ Canvas: 'Canvas', Image: 'Image' }));
+jest.mock('@/lib/radarQueries', () => ({
+  LOCAL_ZOOM: 7, useRadarActive: () => true,
+  useRadarViewport: (...args: unknown[]) => {
+    mockViewport(...args);
+    return { region: 'local', base: { data: { image: 'map' } }, cover: {}, echo: {} };
+  },
+}));
 const mockScroll = jest.fn();
 const mockPush = jest.fn();
 let mockReduced = true;
@@ -34,18 +45,25 @@ const data = {
 test.each([true, false])('减少动态效果 %s，快速切换忽略旧回调，手势与改宽保留当前页', async reduced => {
   mockReduced = reduced;
   const renderer = createRoot();
+  const visibility = createRadarVisibility();
   const rain = { dry: false, showHint: true, title: '有雨', hint: '留意路滑', minutes: 2, rates: [1, 1, 0] };
-  await act(async () => renderer.render(<WeatherPager data={data} now={now} hour12 rain={rain}>{null}</WeatherPager>));
+  await act(async () => renderer.render(<WeatherPager visibility={visibility} data={data} now={now} hour12 rain={rain}>{null}</WeatherPager>));
   const node = (type: string) => renderer.container.queryAll((n: { type: string }) => n.type === type)[0].props;
   const resize = (width: number) => act(async () => node('View').onLayout({ nativeEvent: { layout: { width } } }));
   const end = (x: number) => act(async () => node('Scroll').onMomentumScrollEnd({ nativeEvent: { contentOffset: { x } } }));
+  mockViewport.mockClear();
   await resize(224);
+  expect(mockViewport).not.toHaveBeenCalled();
+  await act(async () => visibility.onViewableItemsChanged({ viewableItems: [{ item: 'rain' }] }));
+  expect(mockViewport).toHaveBeenLastCalledWith(23.02, 113.12, 7, true);
+  expect(node('Image').image).toBe('map');
   expect(node('Curve').values).toEqual(rain.rates);
   const radar = renderer.container.queryAll((n: { props: { accessibilityRole?: string } }) => n.props.accessibilityRole === 'button')[0];
   await act(async () => radar.props.onClick());
   expect(mockPush).toHaveBeenLastCalledWith('/radar');
   node('Scroll').onContentSizeChange();
   await act(async () => node('Segmented').onChange('travel'));
+  expect(renderer.container.queryAll((n: { type: string }) => n.type === 'Canvas')).toHaveLength(0);
   await act(async () => node('Segmented').onChange('temperature'));
   expect(mockScroll).toHaveBeenLastCalledWith({ x: 448, animated: !reduced });
   await end(224);
@@ -93,9 +111,10 @@ test.each([
 ] as const)('出行卡仅指出有完整数据的单一降水峰值 %j', async (pops, title) => {
   const renderer = createRoot();
   const updated = { ...data, hours: data.hours.slice(0, pops.length).map((h, i) => ({ ...h, at: new Date(+now + (i + 1) * 3600000).toISOString(), pop: pops[i] })) };
+  const visibility = createRadarVisibility();
   const rain = { dry: true, title: '无雨', hint: '', minutes: 0, rates: [] };
   mockReduced = true;
-  await act(async () => renderer.render(<WeatherPager data={updated} now={now} hour12={false} rain={rain}>{null}</WeatherPager>));
+  await act(async () => renderer.render(<WeatherPager visibility={visibility} data={updated} now={now} hour12={false} rain={rain}>{null}</WeatherPager>));
   const wrapper = renderer.container.queryAll((n: { type: string }) => n.type === 'View')[0];
   await act(async () => wrapper.props.onLayout({ nativeEvent: { layout: { width: 300 } } }));
   expect(renderer.container.queryAll((n: { props: { children?: unknown } }) => n.props.children === title).length).toBeGreaterThan(0);

@@ -29,6 +29,7 @@ import { WeatherHorizon } from '@/components/WeatherLandscape';
 import { WeatherMotion } from '@/components/WeatherMotion';
 import { solarReading } from '@/lib/sunDetail';
 import { WeatherDetailCard } from './WeatherDetails';
+import { createRadarVisibility } from '@/lib/radar';
 import { WeatherPager } from './WeatherPager';
 import { travelInsights, weatherDetailItems, type WeatherDetailKind } from './weatherDetailItems';
 import { InsightCarousel } from '@/components/InsightCarousel';
@@ -59,13 +60,14 @@ export function TodayScreen() {
   const placeId = useSettings((state) => state.place.id);
   const placeName = useSettings((state) => state.nearbyLabel ?? state.place.name);
   const now = useNow();
-  const { data, error, isLoading, isError, refetch, fromSnapshot } = useScreen();
+  const { data, error, isLoading, isError, refetch, fromSnapshot, enriching } = useScreen();
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [uvOpen, setUvOpen] = useState(false);
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const weatherVisibility = useRef<((visible: boolean) => void) | null>(null);
+  const radarVisibility = useMemo(createRadarVisibility, []);
   const heroBottom = useRef(300);
   const listRef = useRef<FlashListRef<HomeCard>>(null);
   const onTodayScroll = useTodayDockScroll(listRef, !!data && navigation === 'bar', placeId, heroBottom, weatherVisibility);
@@ -175,7 +177,7 @@ export function TodayScreen() {
       case 'hours': return <HourlyCard data={data} now={now} hour12={hour12} dry={rain.dry} />;
       case 'rain':
         return (
-          <WeatherPager key={data.place.lat + ',' + data.place.lon} data={data} now={now} rain={rain} hour12={hour12}>
+          <WeatherPager visibility={radarVisibility} key={data.place.lat + ',' + data.place.lon} data={data} now={now} rain={rain} hour12={hour12}>
             {todayHours.length > 0 ? (
               <TodayCurve
                 key={data.place.tz + todayHours[0]!.at}
@@ -204,11 +206,12 @@ export function TodayScreen() {
   return (
     <View style={{ flex: 1 }}>
       <View ref={sceneRef} collapsable={false} style={{ flex: 1 }}>
-      <Atmosphere variant="scenic" condition={data.current.condition} />
+      <Atmosphere variant="scenic" isNight={night} condition={data.current.condition} />
       <FlashList
         ref={listRef}
         data={detailItems}
-        maxItemsInRecyclePool={0}
+        onViewableItemsChanged={radarVisibility.onViewableItemsChanged}
+        maxItemsInRecyclePool={4}
         keyExtractor={(item) => item}
         getItemType={(item) => item}
         renderItem={({ item }) => (
@@ -222,13 +225,13 @@ export function TodayScreen() {
         contentContainerStyle={{ width: columns === 2 ? width - layout.pageMarginHero * 2 + sectionGap : width, alignSelf: 'center', paddingTop: insets.top, paddingBottom: (navigation === 'rail' ? layout.panelGap : layout.scrollBottomInset) + insets.bottom }}
         numColumns={columns}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[c.tint]} progressBackgroundColor={c.canvas} tintColor={c.tint} progressViewOffset={toolbarContentTop(insets.top)} />}
+        refreshControl={<RefreshControl refreshing={refreshing && !enriching} onRefresh={refresh} colors={[c.tint]} progressBackgroundColor={c.canvas} tintColor={c.tint} progressViewOffset={toolbarContentTop(insets.top)} />}
         ListHeaderComponent={<View style={{ width, minHeight: headerHeight, alignSelf: 'center' }}>
         <WeatherToolbar
           width={width} city={placeName} data={data} now={now} hour12={hour12}
           stale={isError || fromSnapshot} open={alertsOpen} onOpenChange={setAlertsOpen}
         />
-        <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} showRefresh={!refreshing} />
+        <WeatherDataState data={data} fromSnapshot={fromSnapshot} refreshFailed={isError} hour12={hour12} showRefresh={!refreshing && !enriching} />
 
         <View onLayout={({ nativeEvent: { layout: box } }) => {
           // 仅按实况区域判断可见性，预警、降水提示和首屏留白不延长动画运行时间。
@@ -245,7 +248,7 @@ export function TodayScreen() {
             <WeatherMotion isNight={night} condition={data.current.condition} width={artWidth} visibilityRef={weatherVisibility} active={!uvOpen && !alertsOpen && !analysisOpen} />
           </View>
           <View style={styles.summary}>
-            <T role="rowValue" tabularNums>{today ? '最高 ' + Math.round(todayHigh.value) + '°' : '今日预报暂缺'}{!today || todayLow === undefined ? '' : '   最低 ' + Math.round(todayLow) + '°'}</T>
+            <T role="rowValue" tabularNums color={c.ink}>{today ? '最高 ' + Math.round(todayHigh.value) + '°' : '今日预报暂缺'}{!today || todayLow === undefined ? '' : '   最低 ' + Math.round(todayLow) + '°'}</T>
             {data.air && <GlassPressable accessibilityLabel={'空气质量' + data.air.category + '，指数 ' + data.air.aqi}
               onPress={scrollToAir} style={styles.air}>
               <Icon name="air" size={18} color={c.lgLabel} />
@@ -330,7 +333,7 @@ export function TodayScreen() {
 
 const styles = StyleSheet.create({
   hero: { paddingHorizontal: layout.pageMarginHero, paddingBottom: layout.panelPadX },
-  horizon: { position: 'absolute', left: 0, bottom: -54 },
+  horizon: { position: 'absolute', left: 0, bottom: -76 },
   heroRow: { flexDirection: 'row', alignItems: 'center' },
   summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 4 },
   air: { minHeight: layout.controlMinTarget, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 },

@@ -10,12 +10,14 @@ const LOCATION_TIMEOUT_MS = 6000;
 // 已有坐标时不让地址反查或时区请求耗尽首次定位的八秒预算。
 const METADATA_TIMEOUT_MS = 1500;
 
-type PermissionResult = Pick<Location.LocationPermissionResponse, 'granted' | 'status' | 'canAskAgain'>;
-type AndroidFix = { latitude: number; longitude: number; ageMs: number };
+type PermissionResult = Pick<Location.LocationPermissionResponse, 'granted' | 'status' | 'canAskAgain' | 'android'>;
+type AndroidFix = { latitude: number; longitude: number; accuracy?: number | null; ageMs: number };
 type AndroidLocation = {
   hasAccess(): boolean;
+  hasPreciseAccess(): boolean;
   readSources(): Promise<{ providers: string[]; cached: AndroidFix | null }>;
-  current(source: string, timeoutMs: number): Promise<AndroidFix | null>;
+  current(source: string, timeoutMs: number, id: number): Promise<AndroidFix | null>;
+  cancel(id: number): boolean;
 };
 
 function androidLocation() {
@@ -29,17 +31,34 @@ export function locationPermissionError(permission: PermissionResult): string | 
     : '位置权限尚未开启。去应用设置里打开，或者手动选择城市都可以。';
 }
 
+// 系统授权面板可能先返回结果，稍后才恢复应用前台生命周期。
+// 只等待刚结束的授权流程，避免在后台发起定位。
+async function awaitPermissionReturn() {
+  if (AppState.currentState !== 'background' && AppState.currentState !== 'inactive') return;
+  await new Promise<void>(resolve => {
+    const finish = () => { clearTimeout(timer); listener.remove(); resolve(); };
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') finish(); });
+    const timer = setTimeout(finish, 1500);
+    if (AppState.currentState === 'active') finish();
+  });
+}
+
 export async function foregroundPermission(requestPermission: boolean, stillActive = () => true): Promise<PermissionResult> {
   const permission = await Location.getForegroundPermissionsAsync();
   if (requestPermission && stillActive() && permission.canAskAgain && locationPermissionError(permission)) {
-    const result = await NextLocation.requestForegroundPermissions({ accuracy: RequestPermissionsAccuracyOption.REDUCED });
+    // Android 在一次系统弹窗中提供精确与大致两种选择。已有大致授权时不再次弹窗。
+    const result = await NextLocation.requestForegroundPermissions({
+      accuracy: Platform.OS === 'android' ? RequestPermissionsAccuracyOption.FULL : RequestPermissionsAccuracyOption.REDUCED,
+    });
     // Android 的授权回调合并了粗略和精确权限的可询问状态，重新单独读取粗略授权。
-    return Platform.OS === 'android' ? Location.getForegroundPermissionsAsync() : result;
+    if (Platform.OS !== 'android') return result;
+    await awaitPermissionReturn();
+    return Location.getForegroundPermissionsAsync();
   }
   return permission;
 }
 
-export type LocationAccess = 'ready' | 'request' | 'settings' | 'services' | 'restricted' | 'unknown';
+export type LocationAccess = 'precise' | 'ready' | 'request' | 'settings' | 'services' | 'restricted' | 'unknown';
 
 function androidAccess(): LocationAccess {
   // 定位总开关、应用权限和系统对本次访问的限制彼此独立。
@@ -50,7 +69,10 @@ function androidAccess(): LocationAccess {
 export async function readLocationAccess(): Promise<LocationAccess> {
   const permission = await foregroundPermission(false);
   if (locationPermissionError(permission)) return permission.canAskAgain ? 'request' : 'settings';
-  if (Platform.OS === 'android') return androidAccess();
+  if (Platform.OS === 'android') {
+    const access = androidAccess();
+    return access === 'ready' && permission.android?.accuracy === 'fine' && androidLocation().hasPreciseAccess() ? 'precise' : access;
+  }
   return await Location.hasServicesEnabledAsync() ? 'ready' : 'services';
 }
 
@@ -78,7 +100,7 @@ function ensureAndroidAccess(stillActive: () => boolean) {
   if (!stillActive() || AppState.currentState === 'background') throw new Error('定位已取消');
   const access = androidAccess();
   if (access === 'services') throw new Error('手机的定位服务已关闭，请打开后再试。');
-  if (access === 'restricted') throw new Error('系统未允许访问粗略位置，请检查应用的位置权限。');
+  if (access === 'restricted') throw new Error('位置访问受限，请检查应用权限。');
 }
 
 function fresh(fix: AndroidFix | null, maxAgeMs: number): fix is AndroidFix {
@@ -86,7 +108,11 @@ function fresh(fix: AndroidFix | null, maxAgeMs: number): fix is AndroidFix {
     && Math.abs(fix.latitude) <= 90 && Math.abs(fix.longitude) <= 180;
 }
 
-export async function getAndroidCoarsePosition(maxAgeMs = LOCATION_MAX_AGE_MS, stillActive = () => true): Promise<{ latitude: number; longitude: number }> {
+export class LocationFixError extends Error {}
+
+let nextLocationId = 0;
+
+export async function getAndroidPosition(maxAgeMs = LOCATION_MAX_AGE_MS, stillActive = () => true): Promise<{ latitude: number; longitude: number; accuracy?: number | null }> {
   ensureAndroidAccess(stillActive);
   const native = androidLocation();
   const { providers, cached } = await native.readSources().catch((error) => {
@@ -95,27 +121,39 @@ export async function getAndroidCoarsePosition(maxAgeMs = LOCATION_MAX_AGE_MS, s
     throw new Error('无法读取手机定位源，请稍后重试或手动选择城市。');
   });
   ensureAndroidAccess(stillActive);
-  if (fresh(cached, maxAgeMs)) return { latitude: cached.latitude, longitude: cached.longitude };
-  if (!providers.length) throw new Error('手机没有可用的粗略定位源，请稍后重试或手动选择城市。');
+  if (fresh(cached, maxAgeMs)) return { latitude: cached.latitude, longitude: cached.longitude, accuracy: cached.accuracy };
+  if (!providers.length) throw new LocationFixError('没有可用的定位源，请检查系统定位服务或手动选城。');
 
-  // 只尝试系统允许的主动定位源。共用一次定位预算，某个源失效时给其余源留出时间。
-  const deadline = performance.now() + LOCATION_TIMEOUT_MS;
-  for (const [index, source] of providers.entries()) {
-    const remaining = deadline - performance.now();
-    if (remaining <= 0) break;
-    let fix: AndroidFix | null;
-    try {
-      fix = await native.current(source, Math.ceil(remaining / (providers.length - index)));
-    } catch (error) {
-      console.warn('系统定位源请求失败', source, error instanceof Error ? error.name : '未知错误');
-      ensureAndroidAccess(stillActive);
-      continue;
-    }
-    ensureAndroidAccess(stillActive);
-    if (fresh(fix, maxAgeMs)) return { latitude: fix.latitude, longitude: fix.longitude };
-    console.warn('系统定位源未返回近期有效位置', source);
+  // 系统融合定位在没有对应服务的设备上可能一直等待。各源共享整段时限，
+  // 首个有效位置即结束，按请求编号取消其余源，不干扰其他前台请求。
+  const pending = new Set<number>();
+  let finished = false;
+  try {
+    return await new Promise<{ latitude: number; longitude: number; accuracy?: number | null }>((resolve, reject) => {
+      for (const source of providers) {
+        const id = ++nextLocationId;
+        pending.add(id);
+        void native.current(source, LOCATION_TIMEOUT_MS, id).catch(error => {
+          if (!finished) console.warn('系统定位源请求失败', source, error instanceof Error ? error.name : '未知错误');
+          return undefined;
+        }).then(fix => {
+          pending.delete(id);
+          if (finished) return;
+          ensureAndroidAccess(stillActive);
+          if (fix && fresh(fix, maxAgeMs)) {
+            finished = true;
+            resolve({ latitude: fix.latitude, longitude: fix.longitude, accuracy: fix.accuracy });
+            return;
+          }
+          if (fix !== undefined) console.warn('系统定位源未返回近期有效位置', source);
+          if (!pending.size) reject(new LocationFixError('暂未获得新位置。可开启精确位置，或到开阔处重试。'));
+        }).catch(error => { finished = true; reject(error); });
+      }
+    });
+  } finally {
+    finished = true;
+    for (const id of pending) native.cancel(id);
   }
-  throw new Error('这次没拿到近期位置。请稍后重试或手动选择城市。');
 }
 
 export async function locateCurrentPlace(requestPermission: boolean, maxAgeMs = LOCATION_MAX_AGE_MS, stillActive = () => true) {
@@ -132,7 +170,7 @@ export async function locateAuthorizedPlace(maxAgeMs = LOCATION_MAX_AGE_MS, stil
   }
 
   if (!stillActive()) throw new Error('定位已取消');
-  const coordinates = Platform.OS === 'android' ? await getAndroidCoarsePosition(maxAgeMs, stillActive) : await (async () => {
+  const coordinates = Platform.OS === 'android' ? await getAndroidPosition(maxAgeMs, stillActive) : await (async () => {
     const cached = await Location.getLastKnownPositionAsync({ maxAge: maxAgeMs }).catch((error) => {
       console.warn('读取近期位置失败，改用本次定位', error instanceof Error ? error.name : '未知错误');
       return null;
@@ -144,9 +182,14 @@ export async function locateAuthorizedPlace(maxAgeMs = LOCATION_MAX_AGE_MS, stil
   if (!stillActive()) throw new Error('定位已取消');
   const lat = Math.round(coordinates.latitude * 100) / 100;
   const lon = Math.round(coordinates.longitude * 100) / 100;
+  // 仅在系统允许精确定位且定位误差较小时，交给系统地理编码器识别道路。
+  // 天气、时区、推送及本机持久化始终只使用约一公里的网格。
+  const precise = Platform.OS === 'android' && coordinates.accuracy != null && coordinates.accuracy >= 0
+    && coordinates.accuracy <= 150 && androidLocation().hasPreciseAccess();
+  const addressPoint = precise ? { latitude: coordinates.latitude, longitude: coordinates.longitude } : { latitude: lat, longitude: lon };
   let geocodeTimeout: ReturnType<typeof setTimeout> | undefined;
   const addressLookup = Promise.race([
-    Location.reverseGeocodeAsync({ latitude: lat, longitude: lon }).catch((error) => {
+    Location.reverseGeocodeAsync(addressPoint).catch((error) => {
       console.warn('位置名称反查失败，保留粗略坐标', error instanceof Error ? error.name : '未知错误');
       return [];
     }),
@@ -158,9 +201,9 @@ export async function locateAuthorizedPlace(maxAgeMs = LOCATION_MAX_AGE_MS, stil
     }),
   ]).finally(() => clearTimeout(geocodeTimeout));
   const [[address], tz] = await Promise.all([addressLookup, resolvePlaceTimezone(lat, lon)]);
-  // 反查的是约一公里的网格中心，不能把道路当作精确定位或发送给天气服务。
+  // 街道只在当前会话显示，避免把网格中心的道路误认为用户所在街道。
   const district = address?.district?.trim();
-  const road = address?.street?.trim();
+  const road = Platform.OS !== 'android' || precise ? address?.street?.trim() : undefined;
   const street = road && !/^(?:unnamed(?: road| street)?|无名路|未命名道路)$/i.test(road) ? road : undefined;
   const nearbyLabel = street ? [district ?? address?.city, street + '附近'].filter(Boolean).join(' ') : district;
   return {

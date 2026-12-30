@@ -9,6 +9,8 @@ export type ScreenRequest = {
   signal?: AbortSignal;
   /** 用户下拉刷新时绕过 BFF 边缘缓存。 */
   fresh?: boolean;
+  /** 七日首屏允许先返回国内源，续取全量时关闭。 */
+  progressive?: boolean;
   mockWeather?: WeatherCode;
   mockAgeMinutes?: number;
 };

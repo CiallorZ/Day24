@@ -3,7 +3,7 @@
  * 内容面板只合成光学层，不做实时模糊。内部保持超薄面纱，避免乳白叠层把页面洗成不通透。
  */
 import { useMotionPreference } from '@/lib/useMotionPreference';
-import { useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
   AccessibilityInfo,
   Platform,
@@ -11,12 +11,12 @@ import {
   StyleSheet,
   View,
   type AccessibilityRole,
-  type GestureResponderEvent,
   type StyleProp,
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import Animated, {
@@ -299,28 +299,49 @@ export function GlassPressable({
   const [focused, setFocused] = useState(false);
   const initialSize: { width: number; height: number } = { width: layout.lgButtonHeight, height: layout.lgButtonHeight };
   const size = useSharedValue(initialSize);
-  const start = useRef({ active: false, x: 0, y: 0, ...initialSize });
+  const origin = useSharedValue({ x: 0, y: 0 });
   const dynamicLight = deviceTier() !== 'low' && !reduced && !disabled;
 
-  const pressIn = (event: GestureResponderEvent) => {
-    const origin = start.current;
-    origin.active = true;
-    origin.x = finiteOr(event.nativeEvent.locationX, origin.width / 2);
-    origin.y = finiteOr(event.nativeEvent.locationY, origin.height / 2);
-    if (dynamicLight) {
-      touchX.value = origin.x;
-      touchY.value = origin.y;
-      glow.value = withSpring(1, lgSpring('glowIn'));
-    }
-    press.value = reduced ? 1 : withSpring(1, lgSpring(large ? 'heldLarge' : 'held'));
-  };
-  const pressOut = () => {
-    start.current.active = false;
-    press.value = reduced ? 0 : withSpring(0, lgSpring(large ? 'releaseLarge' : 'release'));
-    glow.value = dynamicLight ? withSpring(0, lgSpring('glowOut')) : 0;
-    leanX.value = reduced ? 0 : withSpring(0, lgSpring('release'));
-    leanY.value = reduced ? 0 : withSpring(0, lgSpring('release'));
-  };
+  // 手势只负责按压光影，不激活识别器。滚动和读屏点击仍交给原生列表及 Pressable。
+  const feedback = useMemo(() => Gesture.Manual().enabled(!disabled && !reduced)
+    .onTouchesDown((event, manager) => {
+      const finger = event.allTouches[0];
+      if (!finger || event.numberOfTouches !== 1) { manager.fail(); return; }
+      manager.begin();
+      const x = finiteOr(finger.x, size.value.width / 2);
+      const y = finiteOr(finger.y, size.value.height / 2);
+      origin.value = { x, y };
+      if (dynamicLight) {
+        touchX.value = x;
+        touchY.value = y;
+        glow.value = withSpring(1, lgSpring('glowIn'));
+      }
+      press.value = withSpring(1, lgSpring(large ? 'heldLarge' : 'held'));
+    })
+    .onTouchesMove((event, manager) => {
+      const finger = event.allTouches[0];
+      if (!finger) return;
+      const { x, y } = origin.value;
+      const dx = finger.x - x;
+      const dy = finger.y - y;
+      if (dx * dx + dy * dy > 16 * 16) { manager.fail(); return; }
+      const { width, height } = size.value;
+      const length = Math.max(width, height);
+      leanX.value = leanTowardFinger(dx, length, x, width);
+      leanY.value = leanTowardFinger(dy, length, y, height);
+      if (dynamicLight) {
+        touchX.value = finger.x;
+        touchY.value = finger.y;
+      }
+    })
+    .onTouchesUp((_, manager) => manager.fail())
+    .onTouchesCancelled((_, manager) => manager.fail())
+    .onFinalize(() => {
+      press.value = withSpring(0, lgSpring(large ? 'releaseLarge' : 'release'));
+      if (dynamicLight) glow.value = withSpring(0, lgSpring('glowOut'));
+      if (leanX.value) leanX.value = withSpring(0, lgSpring('release'));
+      if (leanY.value) leanY.value = withSpring(0, lgSpring('release'));
+    }), [disabled, reduced, size, origin, dynamicLight, glow, touchX, touchY, press, large, leanX, leanY]);
   const motionStyle = useAnimatedStyle(() => {
     const p = reduced ? 0 : finiteOr(press.value, 0);
     const x = reduced ? 0 : finiteOr(leanX.value, 0);
@@ -337,58 +358,47 @@ export function GlassPressable({
   }));
 
   return (
-    <Pressable
-      onPress={onPress}
-      onHoverIn={() => setHovered(true)}
-      onHoverOut={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      onPressIn={pressIn}
-      onPressOut={pressOut}
-      onTouchMove={(event) => {
-        if (reduced || disabled || !start.current.active) return;
-        const { x, y, width, height } = start.current;
-        const length = Math.max(width, height);
-        leanX.value = leanTowardFinger(event.nativeEvent.locationX - x, length, x, width);
-        leanY.value = leanTowardFinger(event.nativeEvent.locationY - y, length, y, height);
-        if (dynamicLight) {
-          touchX.value = finiteOr(event.nativeEvent.locationX, x);
-          touchY.value = finiteOr(event.nativeEvent.locationY, y);
-        }
-      }}
-      disabled={disabled}
-      accessibilityRole={accessibilityRole}
-      accessibilityLabel={accessibilityLabel}
-      accessibilityHint={accessibilityHint}
-      accessibilityState={{ ...accessibilityState, disabled: disabled || accessibilityState?.disabled, selected: selected ?? accessibilityState?.selected }}
-      hitSlop={hitSlop}
-      testID={testID}
-      onLayout={(event) => {
-        const { width, height } = event.nativeEvent.layout;
-        start.current.width = positiveSize(width, layout.lgButtonHeight);
-        start.current.height = positiveSize(height, layout.lgButtonHeight);
-        size.value = { width: start.current.width, height: start.current.height };
-      }}
-      style={[styles.pressLayout, containerStyle, disabled && { opacity: motion.pressDisabledOpacity }]}
-    >
-      <Animated.View style={[styles.pressInner, motionStyle]}>
-        <GlassSurface
-          tone={tone}
-          material={material}
-          tint={tint ?? (hovered ? c.lgHighlight : undefined)}
-          allowBlur={allowBlur}
-          blurTarget={blurTarget}
-          shapeRadius={shapeRadius}
-          highlight={press}
-          glow={dynamicLight ? glow : undefined}
-          touchX={touchX}
-          touchY={touchY}
-        >
-          <Animated.View style={[style, labelStyle]}>{children}</Animated.View>
-        </GlassSurface>
-        {focused ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 2, borderColor: c.tint, borderRadius: shapeRadius }]} /> : null}
-      </Animated.View>
-    </Pressable>
+    <GestureDetector gesture={feedback}>
+      <Pressable
+        onPress={onPress}
+        onHoverIn={() => setHovered(true)}
+        onHoverOut={() => setHovered(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onPressIn={reduced ? () => { press.value = 1; } : undefined}
+        onPressOut={reduced ? () => { press.value = 0; } : undefined}
+        disabled={disabled}
+        accessibilityRole={accessibilityRole}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}
+        accessibilityState={{ ...accessibilityState, disabled: disabled || accessibilityState?.disabled, selected: selected ?? accessibilityState?.selected }}
+        hitSlop={hitSlop}
+        testID={testID}
+        onLayout={(event) => {
+          const { width, height } = event.nativeEvent.layout;
+          size.value = { width: positiveSize(width, layout.lgButtonHeight), height: positiveSize(height, layout.lgButtonHeight) };
+        }}
+        style={[styles.pressLayout, containerStyle, disabled && { opacity: motion.pressDisabledOpacity }]}
+      >
+        <Animated.View style={[styles.pressInner, motionStyle]}>
+          <GlassSurface
+            tone={tone}
+            material={material}
+            tint={tint ?? (hovered ? c.lgHighlight : undefined)}
+            allowBlur={allowBlur}
+            blurTarget={blurTarget}
+            shapeRadius={shapeRadius}
+            highlight={press}
+            glow={dynamicLight ? glow : undefined}
+            touchX={touchX}
+            touchY={touchY}
+          >
+            <Animated.View style={[style, labelStyle]}>{children}</Animated.View>
+          </GlassSurface>
+          {focused ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 2, borderColor: c.tint, borderRadius: shapeRadius }]} /> : null}
+        </Animated.View>
+      </Pressable>
+    </GestureDetector>
   );
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "@day24/mobile",
-  "version": "26.1229.4",
+  "version": "26.1230.1",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {

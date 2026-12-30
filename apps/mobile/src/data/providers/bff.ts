@@ -2,13 +2,23 @@
  * 走自建 BFF：客户端零密钥，只认 /v1/screen 与 /v1/place/search。
  * 响应必须通过 zod 校验才允许进 UI —— 契约漂移的 bug 在边界就被拦下。
  */
-import { Alert, Place, ScreenBundle, ROUTES } from '@day24/contract';
+import { Alert, Place, ScreenBundle, ROUTES, gridKey } from '@day24/contract';
 import { z } from 'zod';
 import type { ScreenRequest, WeatherProvider } from './types';
 import { BFF_CLIENT_KEY, getBffBaseUrls } from '../bffConfig';
 import { normalizeSavedPlaces } from '../placeIdentity';
 
 const TIMEOUT_MS = 15_000;
+// 天气上游有 8 秒预算，配置备用地址时为切换预留时间。
+const SCREEN_PRIMARY_MS = 9_000;
+const initialScreens = new WeakSet<ScreenBundle>();
+export const isInitialScreen = (bundle: ScreenBundle) => initialScreens.has(bundle);
+
+const staleScreens = new WeakSet<ScreenBundle>();
+
+export function isStaleScreen(bundle: ScreenBundle) {
+  return staleScreens.has(bundle);
+}
 const MAX_ERROR_MESSAGE_LENGTH = 160;
 const MAX_ZOD_ISSUES = 3;
 
@@ -45,7 +55,7 @@ export type BffDiagnostic = Readonly<{
 }>;
 
 type BffTransportMeta = Omit<BffDiagnostic, 'stage' | 'status' | 'errorType' | 'errorMessage' | 'issues'>;
-type BffTransportResult = { value: unknown; meta: BffTransportMeta };
+type BffTransportResult = { value: unknown; meta: BffTransportMeta; stale: boolean; initial: boolean };
 type AttemptFailure = { stage: 'fetch' | 'http' | 'json'; error: unknown; status?: number };
 
 let lastWeatherDiagnostic: BffDiagnostic | null = null;
@@ -122,6 +132,7 @@ async function getJson(path: string, signal?: AbortSignal, headers?: Record<stri
   const bases = getBffBaseUrls();
   let lastError: unknown;
   const template = pathTemplate(path);
+  const deadline = Date.now() + TIMEOUT_MS;
   for (let index = 0; index < bases.length; index += 1) {
     if (signal?.aborted) throw lastError ?? new Error('request aborted');
     const baseUrl = bases[index]!;
@@ -129,33 +140,42 @@ async function getJson(path: string, signal?: AbortSignal, headers?: Record<stri
     const ctrl = new AbortController();
     let timedOut = false;
     let callerAborted = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      ctrl.abort();
-    }, TIMEOUT_MS);
-    const onAbort = () => {
-      callerAborted = true;
+    const remaining = template === ROUTES.screen ? deadline - startedAt : TIMEOUT_MS;
+    if (remaining <= 0) throw lastError;
+    const budget = template === ROUTES.screen && index === 0 && bases.length > 1
+      ? Math.min(SCREEN_PRIMARY_MS, remaining) : remaining;
+    // 部分原生传输在终止后仍会返回数据，读取响应体也必须遵守同一截止时间。
+    let interrupt!: (error: Error) => void;
+    const interrupted = new Promise<never>((_, reject) => { interrupt = reject; });
+    const stop = () => {
+      const error = new Error(timedOut ? 'request timed out' : 'request aborted');
+      error.name = 'AbortError';
+      interrupt(error);
       ctrl.abort();
     };
-    if (signal?.aborted) {
+    const timer = setTimeout(() => {
+      timedOut = true;
+      stop();
+    }, budget);
+    const onAbort = () => {
       callerAborted = true;
-      ctrl.abort();
-    } else {
-      signal?.addEventListener('abort', onAbort);
-    }
-
+      stop();
+    };
+    signal?.addEventListener('abort', onAbort);
+    let stale = false;
+    let initial = false;
     let value: unknown;
     let failure: AttemptFailure | undefined;
     try {
       let res: Response | undefined;
       try {
-        res = await fetch(`${baseUrl}${path}`, {
+        res = await Promise.race([fetch(`${baseUrl}${path}`, {
           headers: {
             ...(BFF_CLIENT_KEY ? { 'x-day24-client': BFF_CLIENT_KEY } : {}),
             ...headers,
           },
           signal: ctrl.signal,
-        });
+        }), interrupted]);
       } catch (error) {
         failure = { stage: 'fetch', error };
       }
@@ -166,7 +186,9 @@ async function getJson(path: string, signal?: AbortSignal, headers?: Record<stri
           failure = { stage: 'http', error: new BffHttpError(res.status), status: res.status };
         } else {
           try {
-            value = await res.json();
+            initial = res.headers?.get('x-day24-stage') === 'initial';
+            stale = res.headers?.get('x-cache') === 'stale';
+            value = await Promise.race([res.json(), interrupted]);
           } catch (error) {
             failure = { stage: 'json', error };
           }
@@ -177,6 +199,9 @@ async function getJson(path: string, signal?: AbortSignal, headers?: Record<stri
       signal?.removeEventListener('abort', onAbort);
     }
 
+    if (!failure && (callerAborted || timedOut)) {
+      failure = { stage: 'fetch', error: Object.assign(new Error('request aborted'), { name: 'AbortError' }) };
+    }
     const meta: BffTransportMeta = {
       host: readDiagnosticHost(baseUrl),
       path: template,
@@ -188,7 +213,7 @@ async function getJson(path: string, signal?: AbortSignal, headers?: Record<stri
     };
     if (!failure) {
       recordBffDiagnostic({ ...meta, stage: 'ok' });
-      return { value, meta };
+      return { value, meta, stale, initial };
     }
 
     lastError = failure.error;
@@ -245,7 +270,7 @@ async function expectSchema<TSchema extends z.ZodTypeAny>(
 
 export const bffProvider: WeatherProvider = {
   id: 'bff',
-  async getScreen({ place, hours, days, units, aqiScale, signal, fresh }: ScreenRequest) {
+  async getScreen({ place, hours, days, units, aqiScale, signal, fresh, progressive }: ScreenRequest) {
     const q = new URLSearchParams({
       lat: String(place.lat),
       lon: String(place.lon),
@@ -256,13 +281,21 @@ export const bffProvider: WeatherProvider = {
       aqiScale,
       name: place.name,
     });
-    return expectSchema(
-      ScreenBundle,
-      `${ROUTES.screen}?${q}`,
-      'ScreenBundle',
-      signal,
-      fresh ? { 'x-day24-refresh': '1', 'cache-control': 'no-cache' } : undefined,
+    const response = await getJson(
+      `${ROUTES.screen}?${q}`, signal,
+      {
+        ...(fresh ? { 'x-day24-refresh': '1', 'cache-control': 'no-cache' } : {}),
+        ...(days === 7 && progressive ? { 'x-day24-progressive': '1' } : {}),
+      },
     );
+    const schema = ScreenBundle.refine(bundle =>
+      bundle.units === units && bundle.place.tz === place.tz
+      && gridKey(bundle.place.lat, bundle.place.lon) === gridKey(place.lat, place.lon),
+    { message: '天气响应与请求地点、时区或单位不符' });
+    const bundle = parseWithDiagnostic(schema, response, 'ScreenBundle');
+    if (response.stale) staleScreens.add(bundle);
+    if (response.initial) initialScreens.add(bundle);
+    return bundle;
   },
   async getAlert({ place, hours, days, units, aqiScale, id, signal }: ScreenRequest & { id: string }) {
     const q = new URLSearchParams({

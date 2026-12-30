@@ -36,7 +36,6 @@ export function rainWindow(data: ScreenBundle, now: Date) {
   const minutes = Math.min(120, rates.length * step - remainder);
   const wetNow = (data.current.precip.mmPerHour ?? 0) > 0
     || ['rain', 'heavyRain', 'sleet', 'drizzle', 'snow', 'heavySnow', 'thunder'].includes(data.current.condition);
-  const complete = minutes >= 120;
   const caution = activeAlerts(data.alerts, now).length > 0 || data.current.wind.scale >= 6
     || (data.air?.aqi ?? 0) > 100 || ['dust', 'fog', 'haze'].includes(data.current.condition);
   if (minutes <= 0 || rates.some(rate => !Number.isFinite(rate) || rate < 0) || !Number.isFinite(age) || age > 60 || data.insights?.coverage.minutelyAvailable === false) {
@@ -47,11 +46,11 @@ export function rainWindow(data: ScreenBundle, now: Date) {
   const firstWet = rates.findIndex(rate => rate > 0);
   const title = dry ? span + '内无降雨' : wetNow ? '当前有降水'
     : firstWet > 0 ? '约 ' + (firstWet * step - remainder) + ' 分钟后有降水' : span + '内有降水';
-  const hint = !dry ? '路面可能湿滑，出行慢些' : !complete ? '更晚的时段可看逐小时预报' : caution ? '出行前留意天气变化' : '放心出行吧';
+  const hint = !dry ? '路面可能湿滑，出行慢些' : caution ? '出行前留意天气变化' : '';
   // 预报值覆盖整个采样区间，末点对应区间末尾，首段扣除已过去的时间。
   const curve = dry ? rates : Array.from({ length: minutes + 1 }, (_, i) =>
     rates[Math.floor((Math.min(i, minutes - 1) + remainder) / step)]!);
-  return { title, hint, rates: curve, minutes, dry, showHint: !dry || !complete || caution };
+  return { title, hint, rates: curve, minutes, dry, showHint: !dry || caution };
 }
 
 /** 首页只提示正在发生或一小时内即将出现的降水。常规预报与微量痕迹不占据留白。 */

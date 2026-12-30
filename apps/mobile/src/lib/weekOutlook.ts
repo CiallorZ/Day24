@@ -48,7 +48,7 @@ export function buildWeekOutlook(days: readonly DayPoint[], updatedAt: string, t
       title: `${label}可能${event}，降水概率 ${formatPercent(wettest.pop!)}。`,
       detail: count > 1
         ? `${count} 天降水风险偏高，${rain ? '出门记得带伞。' : '出行前看看逐时预报。'}`
-        : '出行前可查看逐时预报，确认降水时段。',
+        : rain ? '出门记得带伞。' : '出行留意路面湿滑。',
     };
   }
 

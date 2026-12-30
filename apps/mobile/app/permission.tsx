@@ -9,7 +9,7 @@ import { GlassActionBar, StatusBarVeil } from '@/components/Immersive';
 import { Toolbar, PrimaryButton } from '@/components/chrome';
 import { T, TextButton } from '@/components/primitives';
 import { useSettings } from '@/data/store';
-import { locateCurrentPlace, readLocationAccess, watchLocationAccess, type LocationAccess } from '@/data/location';
+import { LocationFixError, locateCurrentPlace, readLocationAccess, watchLocationAccess, type LocationAccess } from '@/data/location';
 
 export default function PermissionPage() {
   const insets = useSafeAreaInsets();
@@ -33,14 +33,18 @@ export default function PermissionPage() {
     return () => { request.current++; stop(); };
   }, []));
 
+  const ready = access === 'ready' || access === 'precise';
   const appSettings = access === 'settings' || access === 'restricted';
   const serviceSettings = access === 'services' && Platform.OS === 'android';
   const canAct = access !== 'services' || serviceSettings;
   const label = appSettings ? '打开应用设置' : serviceSettings ? '打开定位设置'
-    : access === 'ready' ? (locationOptIn ? '更新当前位置' : '使用当前位置') : '允许并定位';
-  const hint = appSettings ? '请在应用设置中允许使用期间访问位置。只需大致位置。'
+    : ready ? (locationOptIn ? '更新当前位置' : '使用当前位置') : '允许并定位';
+  const xiaomi = Platform.OS === 'android' && /xiaomi|redmi|poco/i.test(Platform.constants.Brand + ' ' + Platform.constants.Manufacturer);
+  const hint = appSettings ? (xiaomi
+    ? '在「权限管理」中允许使用期间定位，可选精确位置。'
+    : '请在应用设置中允许使用期间访问位置。')
     : access === 'services' ? '手机的定位服务已关闭，请在系统设置中开启定位服务后重试。'
-    : access === 'ready' && locationOptIn ? '自动定位已开启。' : '';
+    : ready && locationOptIn ? '自动定位已开启。' : '';
 
   const locate = async () => {
     if (running.current || !canAct) return;
@@ -84,7 +88,8 @@ export default function PermissionPage() {
       } catch (statusError) {
         console.warn('定位失败后无法复查授权', statusError);
       }
-      if (id === request.current) setMessage('未能获取当前位置，请稍后重试或手动选择城市。');
+      if (id === request.current) setMessage(error instanceof LocationFixError
+        ? error.message : '未能获取当前位置，请稍后重试或手动选择城市。');
     } finally {
       if (id === request.current) {
         running.current = false;
@@ -105,10 +110,15 @@ export default function PermissionPage() {
         <Toolbar back={() => router.back()} actions={[]} />
         <View style={{ paddingHorizontal: layout.pageMarginHero, marginTop: 22 }}>
           <T role="largeTitle">天气位置</T>
-          <T role="rowTitle" style={{ marginTop: 24 }}>仅在使用时定位</T>
+          <T role="rowTitle" style={{ marginTop: 24 }}>{access === 'precise' ? '已允许精确位置' : access === 'ready' && Platform.OS === 'android' ? '已允许大致位置' : '仅在使用时定位'}</T>
           <T role="note" style={{ marginTop: 8 }}>
-            使用当前位置后，每次启动应用时会尝试更新位置。查询天气时，坐标取整到约 1 公里。手动选城市无需授权。
+            {Platform.OS === 'android' ? '精确位置可识别附近街道。天气查询只使用约 1 公里的区域。' : '打开应用时更新附近天气。手动选城市无需授权。'}
           </T>
+          {ready && Platform.OS === 'android' && <TextButton label={access === 'precise' ? '管理位置权限' : '设置精确位置'}
+            onPress={() => void Linking.openSettings().catch(error => {
+              console.warn('无法打开位置权限设置', error);
+              setMessage('请在系统设置中打开廿四时的位置权限。');
+            })} />}
           {message || hint ? (
             <View accessibilityLiveRegion="polite" style={{ marginTop: 16 }}>
               <T role="note">{message || hint}</T>

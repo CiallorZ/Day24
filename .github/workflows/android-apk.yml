@@ -75,7 +75,6 @@ jobs:
       - name: Ensure Android SDK packages
         env:
           COMPILE_SDK: "37"
-          TARGET_SDK: "36"
           BUILD_TOOLS: "37.0.0"
           NDK_VERSION: "27.1.12297006"
         run: |
@@ -107,9 +106,6 @@ jobs:
           if ! platform_present "$COMPILE_SDK"; then
             # API 37+ is published as platforms;android-37.0, not platforms;android-37.
             need_install+=("platforms;android-${COMPILE_SDK}.0")
-          fi
-          if ! platform_present "$TARGET_SDK"; then
-            need_install+=("platforms;android-${TARGET_SDK}")
           fi
           if [ ! -d "$SDK/build-tools/${BUILD_TOOLS}" ]; then
             need_install+=("build-tools;${BUILD_TOOLS}")

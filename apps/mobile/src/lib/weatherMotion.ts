@@ -6,25 +6,28 @@ export type PrecipitationKind = 'none' | 'drizzle' | 'rain' | 'snow' | 'sleet';
 
 const profiles = {
   clear: { sky: 'clear', precipitation: 'none', duration: motion.duration.weatherSun, glow: 1 },
-  clearNight: { sky: 'clear', precipitation: 'none', duration: motion.duration.weatherNight, glow: 0.2 },
-  partlyCloudy: { sky: 'broken', precipitation: 'none', duration: motion.duration.weatherCloud, glow: 0.88 },
-  cloudy: { sky: 'cloud', precipitation: 'none', duration: motion.duration.weatherCloud, glow: 0.32 },
-  overcast: { sky: 'cloud', precipitation: 'none', duration: motion.duration.weatherCloud, glow: 0.16 },
-  fog: { sky: 'fog', precipitation: 'none', duration: motion.duration.weatherFog, glow: 0.24 },
-  drizzle: { sky: 'cloud', precipitation: 'drizzle', duration: motion.duration.weatherDrizzle, glow: 0.24 },
-  rain: { sky: 'cloud', precipitation: 'rain', duration: motion.duration.weatherRain, glow: 0.19 },
-  thunder: { sky: 'storm', precipitation: 'rain', duration: motion.duration.weatherRain, glow: 0.13 },
-  snow: { sky: 'cloud', precipitation: 'snow', duration: motion.duration.weatherSnow, glow: 0.34 },
-  sleet: { sky: 'cloud', precipitation: 'sleet', duration: motion.duration.weatherDrizzle, glow: 0.23 },
-  windy: { sky: 'wind', precipitation: 'none', duration: motion.duration.weatherWind, glow: 0.50 },
-  haze: { sky: 'haze', precipitation: 'none', duration: motion.duration.weatherFog, glow: 0.16 },
-  dust: { sky: 'dust', precipitation: 'none', duration: motion.duration.weatherWind, glow: 0.25 },
-  heavyRain: { sky: 'storm', precipitation: 'rain', duration: Math.round(motion.duration.weatherRain * 0.72), glow: 0.13 },
-  heavySnow: { sky: 'cloud', precipitation: 'snow', duration: Math.round(motion.duration.weatherSnow * 0.82), glow: 0.24 },
-  unknown: { sky: 'none', precipitation: 'none', duration: motion.duration.weatherCloud, glow: 0.7 },
+  clearNight: { sky: 'clear', precipitation: 'none', duration: motion.duration.weatherNight, glow: 0.3 },
+  partlyCloudy: { sky: 'broken', precipitation: 'none', duration: motion.duration.weatherCloud, glow: 1 },
+  cloudy: { sky: 'cloud', precipitation: 'none', duration: motion.duration.weatherCloud, glow: 0.25 },
+  overcast: { sky: 'cloud', precipitation: 'none', duration: motion.duration.weatherCloud, glow: 0.25 },
+  fog: { sky: 'fog', precipitation: 'none', duration: motion.duration.weatherFog, glow: 0.3 },
+  drizzle: { sky: 'cloud', precipitation: 'drizzle', duration: motion.duration.weatherDrizzle, glow: 0.35 },
+  rain: { sky: 'cloud', precipitation: 'rain', duration: motion.duration.weatherRain, glow: 0.35 },
+  thunder: { sky: 'storm', precipitation: 'rain', duration: motion.duration.weatherRain, glow: 0.45 },
+  snow: { sky: 'cloud', precipitation: 'snow', duration: motion.duration.weatherSnow, glow: 0.3 },
+  sleet: { sky: 'cloud', precipitation: 'sleet', duration: motion.duration.weatherDrizzle, glow: 0.3 },
+  windy: { sky: 'wind', precipitation: 'none', duration: motion.duration.weatherWind, glow: 0.25 },
+  haze: { sky: 'haze', precipitation: 'none', duration: motion.duration.weatherFog, glow: 0.3 },
+  dust: { sky: 'dust', precipitation: 'none', duration: motion.duration.weatherWind, glow: 0.3 },
+  heavyRain: { sky: 'storm', precipitation: 'rain', duration: Math.round(motion.duration.weatherRain * 0.72), glow: 0.35 },
+  heavySnow: { sky: 'cloud', precipitation: 'snow', duration: Math.round(motion.duration.weatherSnow * 0.82), glow: 0.3 },
+  unknown: { sky: 'none', precipitation: 'none', duration: motion.duration.weatherCloud, glow: 0.3 },
 } as const satisfies Record<WeatherCode, { sky: string; precipitation: PrecipitationKind; duration: number; glow: number }>;
 
-export const weatherGlow = (condition: WeatherCode) => profiles[condition].glow;
+export const weatherGlow = (condition: WeatherCode, isNight = condition === 'clearNight') => {
+  const { sky, glow } = profiles[condition];
+  return sky === 'clear' || sky === 'broken' ? isNight ? 0.30 : 1 : glow;
+};
 
 // 昼夜取自城市日照，未传入时沿用天气码。外观只影响调色。
 export function weatherScene(condition: WeatherCode, isNight = condition === 'clearNight') {
@@ -33,8 +36,8 @@ export function weatherScene(condition: WeatherCode, isNight = condition === 'cl
   const open = profile.sky === 'clear' || profile.sky === 'broken';
   const veil = profile.sky === 'haze' || profile.sky === 'fog' || profile.sky === 'dust';
   return {
-    ...profile, condition, isNight, wet, open, veil,
-    // 远景的位移只取决于天气。晴夜星空保持稳定，雾层舒展，风沙横向掠过。
+    ...profile, glow: weatherGlow(condition, isNight), condition, isNight, wet, open, veil,
+    // 远景的位移只取决于天气。晴夜月轮保持稳定，雾层舒展，风沙横向掠过。
     drift: profile.sky === 'clear' ? (isNight ? 2 : 6)
       : profile.sky === 'wind' || profile.sky === 'dust' ? 22
       : veil ? 14 : profile.sky === 'storm' ? 16 : condition === 'overcast' ? 7 : 11,
@@ -47,11 +50,12 @@ export function weatherScene(condition: WeatherCode, isNight = condition === 'cl
 export type WeatherScene = ReturnType<typeof weatherScene>;
 
 export function weatherParticleDensity(condition: WeatherCode): number {
-  if (condition === 'drizzle') return 14;
-  if (condition === 'thunder' || condition === 'heavyRain') return 40;
-  if (condition === 'heavySnow') return 38;
-  if (condition === 'snow') return 23;
-  return condition === 'rain' || condition === 'sleet' ? 26 : 0;
+  if (condition === 'drizzle') return 20;
+  if (condition === 'thunder') return 60;
+  if (condition === 'heavyRain') return 52;
+  if (condition === 'heavySnow') return 44;
+  if (condition === 'snow' || condition === 'sleet') return 30;
+  return condition === 'rain' ? 40 : 0;
 }
 
 export const SCENE_WIDTH = 290;
@@ -127,12 +131,6 @@ export function cloudFrontPose(phase: number): { x: number; y: number } {
   return { x: Math.sin(angle + Math.PI * 0.28) * 7, y: Math.cos(angle) * 4 };
 }
 
-export function starOpacity(phase: number, alternate = false): number {
-  'worklet';
-  const angle = (Number.isFinite(phase) ? phase : 0) * Math.PI * 2 + (alternate ? Math.PI * 0.8 : 0);
-  return 0.68 + 0.24 * (0.5 + 0.5 * Math.sin(angle));
-}
-
 export function sunlightPose(phase: number, pulse = 0) {
   'worklet';
   const angle = (Number.isFinite(phase) ? phase : 0) * Math.PI * 2;
@@ -143,11 +141,11 @@ export function sunlightPose(phase: number, pulse = 0) {
 }
 
 // 只照亮一小片云心，自动雷光每个云周期出现一次。
-export function lightningOpacity(phase: number, pulse: number) {
+export function lightningOpacity(phase: number) {
   'worklet';
-  const t = Math.min(1, Math.abs(phase - 0.62) / 0.046);
+  const t = Math.min(1, Math.abs(phase - 0.62) / 0.009);
   const flash = 0.5 + 0.5 * Math.cos(t * Math.PI);
-  return Math.max(pulse * 0.78, flash * 0.66);
+  return flash * 0.6;
 }
 
 // 风推动远处云层，近处雾气逆向错开。二次谐波使回转处仍有轻微升降。
@@ -159,11 +157,4 @@ export function skyDrift(phase: number, pulse: number, distance: number) {
     y: Math.min(2.6, distance * 0.24) * (Math.sin(a * 2 + 0.62) - pulse * 1.6),
     scale: 1 + 0.009 * Math.cos(a) + pulse * 0.016,
   };
-}
-
-export function scatteredLight(phase: number, pulse: number) {
-  'worklet';
-  const a = phase * Math.PI * 2;
-  const idle = 0.09 + 0.15 * (0.5 + Math.sin(a) * 0.5);
-  return { opacity: idle + pulse * (0.78 - idle), x: 6 * Math.sin(a) + pulse * 11 };
 }

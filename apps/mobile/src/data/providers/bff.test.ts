@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 import { mockProvider } from './mock';
-import { bffProvider, getBffDiagnosticForError, getLastBffDiagnostic, getLastWeatherDiagnostic } from './bff';
+import { bffProvider, isInitialScreen, isStaleScreen, getBffDiagnosticForError, getLastBffDiagnostic, getLastWeatherDiagnostic } from './bff';
 import { getBffBaseUrls, normalizeBffBaseUrl } from '../bffConfig';
 
 const ENV_KEYS = ['EXPO_PUBLIC_BFF_URL', 'EXPO_PUBLIC_BFF_FALLBACK_URL'] as const;
@@ -404,4 +404,54 @@ test('城市搜索不会覆盖多日天气请求的诊断状态', async () => {
   expect(new URL(String(fetchSpy.mock.calls[0]![0])).searchParams.get('days')).toBe('14');
   expect(getLastWeatherDiagnostic()).toMatchObject({ stage: 'ok', path: '/v1/screen' });
   expect(getLastBffDiagnostic()).toMatchObject({ stage: 'ok', path: '/v1/place/search' });
+});
+
+test('天气主备共享总预算，原生请求忽略取消也不会无限等待', async () => {
+  jest.useFakeTimers();
+  process.env.EXPO_PUBLIC_BFF_FALLBACK_URL = 'https://fallback.example.com';
+  const spy = jest.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
+  const rejected = expect(bffProvider.getScreen(screenRequest)).rejects.toMatchObject({ name: 'AbortError' });
+  await jest.advanceTimersByTimeAsync(9000);
+  expect(spy).toHaveBeenCalledTimes(2);
+  expect(spy.mock.calls[0]![1]!.signal!.aborted).toBe(true);
+  await jest.advanceTimersByTimeAsync(6000);
+  await rejected;
+  expect(getLastWeatherDiagnostic()).toMatchObject({ timedOut: true, attempt: 2, elapsedMs: 6000 });
+});
+
+test('读取天气响应体期间取消，不切备用地址也不接受迟到数据', async () => {
+  process.env.EXPO_PUBLIC_BFF_FALLBACK_URL = 'https://fallback.example.com';
+  const ctrl = new AbortController();
+  const spy = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true, json: () => { ctrl.abort(); return new Promise(() => {}); },
+  } as Response);
+  await expect(bffProvider.getScreen({ ...screenRequest, signal: ctrl.signal })).rejects.toMatchObject({ name: 'AbortError' });
+  expect(spy).toHaveBeenCalledTimes(1);
+  expect(getLastWeatherDiagnostic()).toMatchObject({ stage: 'json', callerAborted: true });
+});
+
+test('网格中心响应可用，陈旧标记只跟随本次结果，异地响应被拒绝', async () => {
+  const sample = await mockProvider.getScreen(screenRequest);
+  const grid = { ...sample, place: { ...sample.place, lat: 23.02, lon: 113.12 } };
+  const spy = jest.spyOn(globalThis, 'fetch');
+  for (const status of ['stale', 'refresh']) {
+    spy.mockResolvedValueOnce({ ok: true, headers: new Headers({ 'x-cache': status }), json: async () => grid } as Response);
+    expect(isStaleScreen(await bffProvider.getScreen(screenRequest))).toBe(status === 'stale');
+  }
+  spy.mockResolvedValueOnce({ ok: true, json: async () => ({ ...grid, place: { ...grid.place, lat: 39.9 } }) } as Response);
+  await expect(bffProvider.getScreen(screenRequest)).rejects.toThrow('请求地点');
+  expect(getLastWeatherDiagnostic()).toMatchObject({ stage: 'zod' });
+});
+
+test('渐进式七日请求识别首包，全量续取不强制刷新、不重复请求首包', async () => {
+  const sample = await mockProvider.getScreen(screenRequest);
+  const spy = jest.spyOn(globalThis, 'fetch');
+  for (const stage of ['initial', 'full']) {
+    spy.mockResolvedValueOnce({ ok: true, headers: new Headers({ 'x-day24-stage': stage }), json: async () => sample } as Response);
+    const bundle = await bffProvider.getScreen({ ...screenRequest, progressive: stage === 'initial' });
+    expect(isInitialScreen(bundle)).toBe(stage === 'initial');
+  }
+  expect(spy.mock.calls[0]![1]?.headers).toMatchObject({ 'x-day24-progressive': '1' });
+  expect(spy.mock.calls[1]![1]?.headers).not.toHaveProperty('x-day24-progressive');
+  expect(spy.mock.calls[1]![1]?.headers).not.toHaveProperty('x-day24-refresh');
 });

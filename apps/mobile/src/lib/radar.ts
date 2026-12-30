@@ -50,3 +50,52 @@ export function radarUri(layer: RadarFrame | 'coverage', tile: MapTile) {
     ? RADAR_HOST + '/v2/coverage/0/256/' + tile.key + '/0/0_0.png'
     : RADAR_HOST + layer.path + '/512/' + tile.key + '/2/1_0.png';
 }
+
+export const RADAR_HEADERS = { 'User-Agent': 'Day24 (https://github.com/CiallorZ/Day24)' };
+export type RadarLayer = 'base' | 'coverage' | RadarFrame;
+
+// 固定像素网格与屏幕宽度无关，旋转设备不会改变瓦片或合成结果。
+export function radarPlan(lat: number, lon: number, zoom: number, layer: RadarLayer) {
+  const base = layer === 'base';
+  const tiles = mapTiles(lat, lon, zoom + Number(base), base ? 256 : 512, 512);
+  const first = tiles[0];
+  const region = first ? [first.key.replaceAll('/', '-'), Math.round(first.left), Math.round(first.top)].join('_') : '';
+  const id = typeof layer === 'string' ? layer : layer.path;
+  return { region, id, tiles };
+}
+
+export function radarExpiry(headers: Pick<Headers, 'get'>, now: number, fallback: number) {
+  const control = headers.get('cache-control') ?? '';
+  if (/\bno-store\b/i.test(control)) return 0;
+  if (/\bno-cache\b/i.test(control)) return now;
+  const age = Math.max(0, Number(headers.get('age')) || 0);
+  const max = /\bmax-age\s*=\s*"?(\d+)/i.exec(control);
+  if (max) return now + Math.max(0, Number(max[1]) - age) * 1000;
+  const expires = Date.parse(headers.get('expires') ?? '');
+  return Number.isFinite(expires) ? expires : now + fallback;
+}
+
+export function nextRadarFrame(frames: RadarFrame[], current: RadarFrame, active: boolean, paused: boolean, reduced: boolean) {
+  if (!active || paused || reduced || frames.length < 2) return undefined;
+  const index = frames.findIndex(item => item.time === current.time);
+  return frames[(index + 1) % frames.length];
+}
+
+// 订阅列表的可见项变化，避免静止时反复跨线程测量地图位置。
+export function createRadarVisibility() {
+  const listeners = new Set<() => void>();
+  let visible = false;
+  return {
+    read: () => visible,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    onViewableItemsChanged: ({ viewableItems }: { viewableItems: { item: unknown }[] }) => {
+      const next = viewableItems.some(({ item }) => item === 'rain');
+      if (next === visible) return;
+      visible = next;
+      for (const notify of listeners) notify();
+    },
+  };
+}

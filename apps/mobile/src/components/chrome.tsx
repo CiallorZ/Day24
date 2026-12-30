@@ -11,6 +11,7 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, Easing, Extrapolation, interpolate, interpolateColor, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnUI } from 'react-native-worklets';
 import { layout, motion, radius, stroke, sys } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { font } from '@/design/typography';
@@ -103,9 +104,11 @@ export function Toolbar({
             tint={a.tint}
             style={styles.circle}
           >
-            <BellMotion event={a.shakeKey}>
-              <Icon name={a.icon} size={layout.toolbarGlyph} color={a.color ?? c.lgLabel} />
-            </BellMotion>
+            {a.shakeKey ? (
+              <BellMotion event={a.shakeKey}>
+                <Icon name={a.icon} size={layout.toolbarGlyph} color={a.color ?? c.lgLabel} />
+              </BellMotion>
+            ) : <Icon name={a.icon} size={layout.toolbarGlyph} color={a.color ?? c.lgLabel} />}
             {a.badge ? <View style={{ position: 'absolute', top: 7, right: 7, width: 10, height: 10, borderWidth: stroke.rim, borderColor: c.canvas, borderRadius: radius.circle, backgroundColor: a.badgeColor ?? c.tint }} /> : null}
           </GlassPressable>
         ))}
@@ -201,7 +204,7 @@ export function TabBar({
   value: TabKey;
   onChange: (k: TabKey) => void;
   onSearch?: () => void;
-  blurTarget?: RefObject<ComponentRef<typeof View> | null>;
+  blurTarget?: RefObject<ComponentRef<typeof View> | null> & { tag: number | null };
 }) {
   const { c, isDark } = useTheme();
   const { width } = useWindowDimensions();
@@ -221,10 +224,7 @@ export function TabBar({
   const searchPressed = useSharedValue(0);
   const reducedMotion = useMotionPreference();
   const reduceTransparency = useReduceTransparency();
-  const [targetTag, setTargetTag] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    setTargetTag(blurTarget?.current ? findNodeHandle(blurTarget.current) ?? null : null);
-  }, [blurTarget]);
+  const targetTag = blurTarget?.tag ?? null;
   const sharedGlass = !!NativeGlassDock && canBlurChrome() && !reduceTransparency && targetTag !== null;
   const legacyBlurTarget = NativeGlassDock ? undefined : blurTarget;
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -276,7 +276,11 @@ export function TabBar({
     });
 
   useEffect(() => {
-    if (settledIndex.value !== index || reducedMotion) moveTo(index);
+    // 在动画线程核对路由，避免 JS 同步等待滑块位置或重启手势弹簧。
+    scheduleOnUI(() => {
+      'worklet';
+      if (settledIndex.value !== index || reducedMotion) moveTo(index);
+    });
   }, [index, reducedMotion]);
 
   const pillStyle = useAnimatedStyle(() => {
@@ -322,8 +326,7 @@ export function TabBar({
           {translucent && <LinearGradient pointerEvents="none" colors={[c.lgPill, c.lgInnerLift, c.lgHighlight]}
             start={{ x: 0.25, y: 0 }} end={{ x: 0.75, y: 1 }} style={StyleSheet.absoluteFill} />}
         </Animated.View>
-        {TABS.map((t) => {
-          const itemIndex = TABS.indexOf(t);
+        {TABS.map((t, itemIndex) => {
           return (
             <TabButton
               key={t.key}
@@ -334,7 +337,7 @@ export function TabBar({
               reducedMotion={reducedMotion}
               onPress={() => {
                 if (t.key === value) return;
-                moveTo(itemIndex);
+                scheduleOnUI(moveTo, itemIndex);
                 void select();
                 onChange(t.key);
               }}
@@ -377,15 +380,7 @@ export function TabBar({
 
 /* ---------------- 弹层 ---------------- */
 
-export function Sheet({
-  visible,
-  onClose,
-  title,
-  summary,
-  returnFocusRef,
-  blurTarget,
-  children,
-}: {
+type SheetProps = {
   visible: boolean;
   onClose: () => void;
   title: string;
@@ -393,6 +388,27 @@ export function Sheet({
   returnFocusRef?: RefObject<ComponentRef<typeof View> | null>;
   blurTarget?: RefObject<ComponentRef<typeof View> | null>;
   children: ReactNode;
+};
+
+export function Sheet(props: SheetProps) {
+  const { visible, returnFocusRef } = props;
+  const [mounted, setMounted] = useState(visible);
+  const wasMounted = useRef(mounted);
+  useEffect(() => {
+    const restore = wasMounted.current && !mounted && !visible;
+    wasMounted.current = mounted;
+    if (restore && returnFocusRef?.current) {
+      AccessibilityInfo.sendAccessibilityEvent(returnFocusRef.current, 'focus');
+    }
+  }, [mounted, visible, returnFocusRef]);
+
+  // 退出动画结束后释放手势和动画，不再订阅主题、窗口及场景背景。
+  if (visible && !mounted) setMounted(true);
+  return mounted ? <MountedSheet {...props} setMounted={setMounted} /> : null;
+}
+
+function MountedSheet({ visible, onClose, title, summary, blurTarget, children, setMounted }: SheetProps & {
+  setMounted: (mounted: boolean) => void;
 }) {
   const { c, isDark } = useTheme();
   const reduced = useMotionPreference();
@@ -401,8 +417,6 @@ export function Sheet({
   const { height, width, fontScale } = useWindowDimensions();
   const sceneTarget = useSceneCaptureTarget();
   const heading = useRef<ComponentRef<typeof Text>>(null);
-  const [mounted, setMounted] = useState(visible);
-  const wasMounted = useRef(mounted);
   const [backdropTag, setBackdropTag] = useState<number | null>(null);
   const nativeBackdrop = Platform.OS === 'android' && supportsNativeBackdrop && !reduceTransparency;
   const hasBackdrop = (Platform.OS === 'ios' && canBlurChrome() && !reduceTransparency) || (nativeBackdrop && backdropTag !== null);
@@ -413,19 +427,7 @@ export function Sheet({
   const sheetMaxHeight = Math.max(0, Math.min(height * 0.86, height - top - bottom - layout.panelGap * 2));
   const stacked = fontScale > 1.25 || sheetWidth < 320;
 
-  useEffect(() => {
-    const restore = wasMounted.current && !mounted && !visible;
-    wasMounted.current = mounted;
-    if (restore && returnFocusRef?.current) {
-      AccessibilityInfo.sendAccessibilityEvent(returnFocusRef.current, 'focus');
-    }
-  }, [mounted, visible, returnFocusRef]);
-
   useLayoutEffect(() => {
-    if (!mounted) {
-      if (visible) setMounted(true);
-      return;
-    }
     if (visible) {
       drag.value = 0;
       progress.value = reduced ? 1 : withSpring(1, { duration: motion.duration.base, dampingRatio: motion.tabPillDampingRatio });
@@ -443,16 +445,16 @@ export function Sheet({
       if (finished) runOnJS(finishClose)();
     });
     return () => { active = false; };
-  }, [drag, mounted, progress, reduced, visible]);
+  }, [drag, progress, reduced, setMounted, visible]);
 
   useLayoutEffect(() => {
-    if (!mounted || !nativeBackdrop) {
+    if (!nativeBackdrop) {
       setBackdropTag(null);
       return;
     }
     const node = blurTarget?.current ?? sceneTarget;
     setBackdropTag(node ? findNodeHandle(node) ?? null : null);
-  }, [blurTarget, mounted, nativeBackdrop, sceneTarget]);
+  }, [blurTarget, nativeBackdrop, sceneTarget]);
 
   const pan = Gesture.Pan()
     .activeOffsetY([-8, 8])
@@ -493,10 +495,8 @@ export function Sheet({
   });
   const scrimStyle = useAnimatedStyle(() => ({ opacity: reduced ? 1 : Math.max(0, Math.min(1, progress.value)) }));
 
-  if (!mounted) return null;
-
   return (
-    <Modal transparent visible={mounted} animationType="none" onRequestClose={onClose}
+    <Modal transparent hardwareAccelerated visible animationType="none" onRequestClose={onClose}
       statusBarTranslucent navigationBarTranslucent
       supportedOrientations={['portrait', 'portrait-upside-down', 'landscape']}
       onShow={() => {

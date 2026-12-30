@@ -101,8 +101,8 @@ android {
         applicationId 'app.day24.mobile'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 261229004
-        versionName "26.1229.4"
+        versionCode 261230001
+        versionName "26.1230.1"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
         externalNativeBuild {

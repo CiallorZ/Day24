@@ -195,6 +195,8 @@ test('无雨时不笼统承诺出行安全，强风仍保留提醒', () => {
   const data = lifeSample();
   data.insights!.minutely = { precipitation: Array(120).fill(0), probability: [], accumulation: [] };
   expect(rainWindow(data, now)).toMatchObject({ dry: true, showHint: false });
+  data.insights!.minutely.precipitation = Array(97).fill(0);
+  expect(rainWindow(data, now)).toMatchObject({ minutes: 97, hint: '', showHint: false });
   data.current.wind.scale = 6;
   expect(rainWindow(data, now)).toMatchObject({ dry: true, showHint: true });
 });

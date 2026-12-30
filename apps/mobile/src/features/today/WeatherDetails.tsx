@@ -1,15 +1,12 @@
 import { memo, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useIsFocused } from 'expo-router';
 import type { ScreenBundle } from '@day24/contract';
 import { layout, motion } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { Icon } from '@/design/icons';
 import { Panel, PanelHead, T } from '@/components/primitives';
 import { Sheet } from '@/components/chrome';
-import { Curve } from '@/components/charts';
-import { aqiScaleCaption, formatDateTime } from '@/lib/format';
-import { quietAirSuggestion } from '@/lib/insights';
+import { AirQualityPanel } from './AirQualityPanel';
 import { lifeTileCopy } from '@/lib/lifeAdvice';
 import { useNow } from '@/lib/now';
 import type { AqiScale } from '@day24/contract';
@@ -24,36 +21,18 @@ export const WeatherDetailCard = memo(function WeatherDetailCard({ kind, data, w
   aqiScale?: AqiScale;
 }) {
   const { c } = useTheme();
-  const focused = useIsFocused();
   const chartWidth = width - layout.panelPadX * 2;
   const { fontScale } = useWindowDimensions();
   const available = chartWidth / Math.max(1, fontScale);
-  const column = available >= 288 ? styles.third : available >= 192 ? styles.half : styles.full;
 
-  if (kind === 'air' && data.air) {
+  if (kind === 'air') {
+    if (!data.air) return null;
     const trend = airTrendForChart(data);
-    const airSuggestion = quietAirSuggestion(data.air.aqi);
-    return <Panel>
-      <PanelHead title="空气质量" summary={`AQI ${data.air.aqi} ${data.air.category} · ${aqiScaleCaption(aqiScale ?? data.air.scale, data.air.scale)}`} />
-      {airSuggestion ? <T role="statement">{airSuggestion}</T> : null}
-      <T role="note" style={{ marginTop: 6 }}>
-        {data.air.primary ? `首要污染物 ${data.air.primary} · ` : ''}监测时间 {formatDateTime(data.air.at, data.place.tz, hour12)}
-      </T>
-      {trend.length > 1 ? <View style={{ marginTop: layout.panelGapTight, gap: 6 }}>
-        {focused ? <Curve values={trend.map((point) => point.aqi)} nowIndex={0} width={chartWidth} height={76} accessibilityLabel={`未来 ${trend.length - 1} 小时空气质量趋势，现在 ${data.air.aqi}。`} /> : <View style={{ height: 76 }} />}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <T role="note">现在</T>
-          {trend.length > 2 && available >= 220 && <T role="note">{(trend.length - 1) / 2} 小时后</T>}
-          <T role="note">{trend.length - 1} 小时后</T>
-        </View>
-      </View> : data.insights?.airTrend.length ? <T role="note" style={{ marginTop: 6 }}>空气质量趋势暂缺</T> : null}
-      <View style={styles.readings}>
-        {data.air.pollutants.map((item) => <View key={item.key} style={[styles.reading, column]}>
-          <T role="note" color={c.ink2}>{item.key.replace('pm2_5', 'PM2.5').toUpperCase()}</T>
-          <T role="rowValue" color={c.ink} tabularNums style={{ flexShrink: 1 }}>{item.value} <T role="note" color={c.ink2}>{item.unit}</T></T>
-        </View>)}
-      </View>
-    </Panel>;
+    return <AirQualityPanel
+      air={data.air} scale={aqiScale ?? data.air.scale} width={chartWidth} available={available}
+      trend={trend.length ? trend : data.insights?.airTrend.length ? null : undefined}
+      timeZone={data.place.tz} hour12={hour12} attribution={data.attribution?.text}
+    />;
   }
 
   if (kind === 'life') return <LifeGrid data={data} available={available} />;

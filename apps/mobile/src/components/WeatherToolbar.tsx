@@ -95,7 +95,7 @@ export function WeatherToolbar({ width, city, data, now, hour12, stale, open, on
         />
       </View>
       {open ? (
-        <Modal transparent statusBarTranslucent animationType="none" onRequestClose={close}>
+        <Modal transparent hardwareAccelerated statusBarTranslucent animationType="none" onRequestClose={close}>
           <View style={styles.overlay} onAccessibilityEscape={close}
             onKeyDown={event => { if (event.nativeEvent.key === 'Escape') close(); }}>
             <Pressable accessible={false} onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: c.shadow }]} />

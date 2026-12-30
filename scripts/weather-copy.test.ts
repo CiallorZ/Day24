@@ -38,7 +38,7 @@ test('一周只有一天有雨时明确提醒，但不夸大整周天气', () =>
     day('2026-12-25', 10, 18, 0),
   ], updatedAt, tz);
   assert.match(outlook?.title ?? '', /可能有雨/);
-  assert.match(outlook?.detail ?? '', /逐时预报/);
+  assert.equal(outlook?.detail, '出门记得带伞。');
   assert.doesNotMatch(outlook?.detail ?? '', /适合安排户外活动/);
 });
 

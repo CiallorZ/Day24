@@ -9,7 +9,11 @@ import { ref, type Appearance } from './tokens';
 export type Palette = (typeof ref)[Appearance];
 export type Theme = { appearance: Appearance; isDark: boolean; c: Palette };
 
-const ThemeCtx = createContext<Theme>({ appearance: 'light', isDark: false, c: ref.light });
+const themes: Record<Appearance, Theme> = {
+  light: { appearance: 'light', isDark: false, c: ref.light },
+  dark: { appearance: 'dark', isDark: true, c: ref.dark },
+};
+const ThemeCtx = createContext<Theme>(themes.light);
 
 export type ThemePreference = Appearance | 'system';
 
@@ -22,11 +26,7 @@ export function ThemeProvider({
 }) {
   const system = useColorScheme();
   const appearance: Appearance = preference === 'system' ? (system === 'dark' ? 'dark' : 'light') : preference;
-  const value = useMemo<Theme>(
-    () => ({ appearance, isDark: appearance === 'dark', c: ref[appearance] }),
-    [appearance]
-  );
-  return <ThemeCtx.Provider value={value}>{children}</ThemeCtx.Provider>;
+  return <ThemeCtx.Provider value={themes[appearance]}>{children}</ThemeCtx.Provider>;
 }
 
 export const useTheme = () => useContext(ThemeCtx);

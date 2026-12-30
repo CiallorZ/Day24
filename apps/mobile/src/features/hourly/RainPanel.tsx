@@ -36,9 +36,7 @@ export function RainPanel({ hours, width, labels, time }: Props) {
       ) : null}
       {!known ? <T role="note">暂无逐时降水概率。</T> : null}
       {known === 1 && !complete ? <T role="note">仅有一个时段的数据。</T> : null}
-      {showChart ? <T role="caption" style={{ marginTop: 8 }}>
-        {complete ? '每柱代表一小时。' : '每柱代表一小时，空白时段暂无数据。'}
-      </T> : null}
+      {showChart && !complete ? <T role="caption" style={{ marginTop: 8 }}>空白时段暂无数据</T> : null}
     </Panel>
   );
 }

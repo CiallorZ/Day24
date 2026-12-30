@@ -206,7 +206,8 @@ class GlassDockView(context: Context, appContext: AppContext) : ExpoView(context
 @RequiresApi(31)
 private class BackdropRenderer {
   private val node = RenderNode("Day24GlassBackdrop")
-  private val scale = 0.35f
+  // 全屏遮罩只保留低频背景，四分之一边长采样，文字和玻璃轮廓仍按原分辨率绘制。
+  private val scale = 0.25f
   private var effectKey: List<Any>? = null
 
   fun capture(source: View, width: Int, height: Int, offsetX: Int, offsetY: Int, blurPx: Float) {

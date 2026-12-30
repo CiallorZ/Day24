@@ -15,6 +15,7 @@ import com.facebook.react.bridge.ReactContext
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -22,7 +23,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 class Day24LocationModule : Module() {
   private val context get() = checkNotNull(appContext.reactContext as? ReactContext)
-  private val pending = mutableSetOf<CompletableDeferred<Location?>>()
+  private val pending = ConcurrentHashMap<Int, CompletableDeferred<Location?>>()
   private val sources = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
 
   private fun hasAccess() = PermissionChecker.checkSelfPermission(
@@ -31,7 +32,7 @@ class Day24LocationModule : Module() {
 
   private fun manager(): LocationManager {
     check(context.lifecycleState == LifecycleState.RESUMED) { "定位仅限应用前台" }
-    check(hasAccess()) { "系统未允许访问粗略位置" }
+    check(hasAccess()) { "系统未允许访问位置" }
     val manager = checkNotNull(context.getSystemService(LocationManager::class.java))
     check(LocationManagerCompat.isLocationEnabled(manager)) { "系统定位已关闭" }
     return manager
@@ -40,6 +41,7 @@ class Day24LocationModule : Module() {
   private fun Location.snapshot() = mapOf(
     "latitude" to latitude,
     "longitude" to longitude,
+    "accuracy" to if (hasAccuracy()) accuracy.toDouble() else null,
     "ageMs" to (SystemClock.elapsedRealtimeNanos() - elapsedRealtimeNanos) / 1_000_000.0
   )
 
@@ -52,8 +54,9 @@ class Day24LocationModule : Module() {
     for (source in sources + LocationManager.PASSIVE_PROVIDER) {
       try {
         if (!LocationManagerCompat.hasProvider(manager, source) || !manager.isProviderEnabled(source)) continue
-        val cached = manager.getLastKnownLocation(source)
+        // 部分系统禁止读取上次位置，但仍允许前台单次定位。两种能力独立判断。
         if (source != LocationManager.PASSIVE_PROVIDER) enabled.add(source)
+        val cached = manager.getLastKnownLocation(source)
         if (cached != null && cached.elapsedRealtimeNanos > (newest?.elapsedRealtimeNanos ?: 0)) newest = cached
       } catch (error: SecurityException) {
         if (!hasAccess()) throw error
@@ -66,19 +69,19 @@ class Day24LocationModule : Module() {
   }
 
   @SuppressLint("MissingPermission")
-  private suspend fun current(source: String, timeoutMs: Int) = withContext(Dispatchers.Main.immediate) {
+  private suspend fun current(source: String, timeoutMs: Int, id: Int) = withContext(Dispatchers.Main.immediate) {
     require(source in sources)
     val manager = manager()
     val signal = CancellationSignal()
     val result = CompletableDeferred<Location?>()
-    pending.add(result)
+    pending[id] = result
     try {
       LocationManagerCompat.getCurrentLocation(manager, source, signal, ContextCompat.getMainExecutor(context)) {
         result.complete(it)
       }
       withTimeoutOrNull(timeoutMs.toLong()) { result.await()?.snapshot() }
     } finally {
-      pending.remove(result)
+      pending.remove(id, result)
       signal.cancel()
     }
   }
@@ -86,10 +89,14 @@ class Day24LocationModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("Day24Location")
     Function("hasAccess") { hasAccess() }
+    Function("hasPreciseAccess") {
+      PermissionChecker.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PermissionChecker.PERMISSION_GRANTED
+    }
     AsyncFunction("readSources") { readSources() }
-    AsyncFunction("current") Coroutine { source: String, timeoutMs: Int -> current(source, timeoutMs) }
+    AsyncFunction("current") Coroutine { source: String, timeoutMs: Int, id: Int -> current(source, timeoutMs, id) }
+    Function("cancel") { id: Int -> pending[id]?.complete(null) ?: false }
     OnActivityEntersBackground {
-      pending.toList().forEach { it.complete(null) }
+      pending.values.toList().forEach { it.complete(null) }
     }
   }
 }

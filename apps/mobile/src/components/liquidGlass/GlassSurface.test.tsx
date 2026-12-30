@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import { __setTierOverride } from '@/lib/deviceTier';
-import { GlassSurface } from '../glass';
+import { GlassPressable, GlassSurface } from '../glass';
 
 jest.mock('expo-device', () => ({}));
 jest.mock('expo-blur', () => ({ BlurView: 'BlurView' }));
@@ -12,7 +12,23 @@ jest.mock('expo-glass-effect', () => ({
   isLiquidGlassAvailable: () => true,
 }));
 jest.mock('./LiquidGlassOptics', () => ({ LiquidGlassOptics: 'Optics' }));
-jest.mock('react-native-reanimated', () => ({ useAnimatedStyle: (style: () => unknown) => style() }));
+jest.mock('@/lib/useMotionPreference', () => ({ useMotionPreference: () => false }));
+jest.mock('react-native-gesture-handler', () => ({
+  GestureDetector: 'GestureDetector',
+  Gesture: { Manual: () => ({
+    enabled() { return this; },
+    onTouchesDown(fn: unknown) { return Object.assign(this, { down: fn }); },
+    onTouchesMove(fn: unknown) { return Object.assign(this, { move: fn }); },
+    onTouchesUp() { return this; },
+    onTouchesCancelled() { return this; },
+    onFinalize(fn: unknown) { return Object.assign(this, { release: fn }); },
+  }) },
+}));
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true, default: { View: 'AnimatedView' },
+  useAnimatedStyle: (style: () => unknown) => style(),
+  useSharedValue: (value: unknown) => ({ value }), withSpring: (value: number) => value,
+}));
 
 const { createRoot } = jest.requireActual('test-renderer');
 
@@ -59,5 +75,27 @@ test('低档设备的浮动控件和内容面板都不挂载模糊或 Skia 画�
   });
   expect(renderer.container.queryAll((node: { type: string }) =>
     ['GlassView', 'BlurView', 'Optics'].includes(node.type))).toHaveLength(0);
+  await act(async () => renderer.unmount());
+});
+
+test('玻璃按压在滑动时释放，手势层不截获点击', async () => {
+  __setTierOverride('high');
+  const renderer = createRoot();
+  const onPress = jest.fn();
+  jest.spyOn(AccessibilityInfo, 'isReduceTransparencyEnabled').mockResolvedValue(false);
+  await act(async () => renderer.render(<GlassPressable onPress={onPress}><View /></GlassPressable>));
+  const find = (type: string) => renderer.container.queryAll((node: { type: string }) => node.type === type)[0].props;
+  const gesture = find('GestureDetector').gesture;
+  const manager = { begin: jest.fn(), fail: jest.fn(() => gesture.release()) };
+  const touch = (y: number) => ({ allTouches: [{ x: 20, y }], numberOfTouches: 1 });
+  gesture.down(touch(20), manager);
+  expect(manager.begin).toHaveBeenCalledTimes(1);
+  expect(find('Optics').glow.value).toBe(1);
+  gesture.move(touch(22), manager);
+  expect(manager.fail).not.toHaveBeenCalled();
+  gesture.move(touch(55), manager);
+  expect(manager.fail).toHaveBeenCalledTimes(1);
+  expect(find('Optics').glow.value).toBe(0);
+  expect(onPress).not.toHaveBeenCalled();
   await act(async () => renderer.unmount());
 });

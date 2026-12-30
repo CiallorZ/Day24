@@ -57,7 +57,6 @@ function TemperaturePanel({ hours, width, nowIndex, labels, time, summary }: {
           </View>
         </HourInspector>
       ) : <T role="note">{hours.length ? '仅有一个时段的气温数据。' : '暂无逐时气温数据。'}</T>}
-      {hours.length > 1 ? <T role="caption" style={{ marginTop: 8 }}>按住或左右滑动查看，松开恢复摘要。</T> : null}
     </Panel>
   );
 }

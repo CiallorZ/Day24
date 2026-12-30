@@ -1,7 +1,7 @@
 /// <reference types="jest" />
 import { WeatherCode } from '@day24/contract';
 import {
-  cloudFrontPose, cycleStart, skyDrift, scatteredLight, lightningOpacity, precipitationPaths, precipitationPose, rainSlope, SCENE_WIDTH, starOpacity,
+  cloudFrontPose, cycleStart, skyDrift, lightningOpacity, precipitationPaths, precipitationPose, rainSlope, SCENE_WIDTH,
   sunlightPose, TILE_HEIGHT, weatherGlow, weatherParticleDensity, weatherScene,
 } from './weatherMotion';
 
@@ -21,13 +21,10 @@ test('雪的前后景错位漂移，循环边界保持连续', () => {
   expect(precipitationPose(Number.NaN, 'rain').y).toBe(-120);
 });
 
-test('云前缘与晴夜星光只做克制的周期变化', () => {
+test('云前缘只做克制的周期变化', () => {
   expect(cloudFrontPose(0).x).toBeCloseTo(cloudFrontPose(1).x, 8);
   expect(cloudFrontPose(0).y).toBeCloseTo(cloudFrontPose(1).y, 8);
   expect(Math.abs(cloudFrontPose(0.25).x)).toBeLessThanOrEqual(7);
-  expect(starOpacity(0)).toBeCloseTo(starOpacity(1), 8);
-  expect(starOpacity(0.25)).toBeGreaterThanOrEqual(0.68);
-  expect(starOpacity(0.25)).toBeLessThanOrEqual(0.92);
 });
 
 test('日晕在完整周期内连续，点击扩大光晕', () => {
@@ -86,31 +83,26 @@ test('雨夹雪在每个景深都保留两种粒子，普通雪没有雨丝', ()
   }
 });
 
-test('雷光只在局部时段亮起，点击和自动雷光叠加时也不超限', () => {
-  expect(lightningOpacity(0, 0)).toBe(lightningOpacity(1, 0));
-  expect(lightningOpacity(0.62, 0)).toBeGreaterThan(lightningOpacity(0, 0));
-  expect(lightningOpacity(0, 1)).toBeGreaterThan(lightningOpacity(0, 0));
-  expect(lightningOpacity(0.62, 1)).toBeLessThanOrEqual(1);
+test('雷光只在局部时段亮起，光强不超过六成', () => {
+  expect(lightningOpacity(0)).toBe(lightningOpacity(1));
+  expect(lightningOpacity(0.62)).toBeGreaterThan(lightningOpacity(0));
+  expect(lightningOpacity(0.62)).toBeCloseTo(0.6);
+  expect(lightningOpacity(0.62)).toBeLessThanOrEqual(1);
 });
 
-test('云层位移与散射光闭环，轻点能增强光感且不超出透明度范围', () => {
+test('云影在点击和待机时均首尾衔接', () => {
   for (const pulse of [0, 0.5, 1]) {
     const start = skyDrift(0, pulse, 12);
     const end = skyDrift(1, pulse, 12);
     expect(start.x).toBeCloseTo(end.x, 7);
     expect(start.y).toBeCloseTo(end.y, 7);
     expect(start.scale).toBeCloseTo(end.scale, 7);
-    expect(scatteredLight(0, pulse).opacity).toBeCloseTo(scatteredLight(1, pulse).opacity, 7);
     for (let i = 0; i <= 60; i++) {
       const sky = skyDrift(i / 60, pulse, 12);
-      const light = scatteredLight(i / 60, pulse);
       expect(sky.scale).toBeGreaterThan(0.97);
       expect(sky.scale).toBeLessThan(1.07);
-      expect(light.opacity).toBeGreaterThan(0);
-      expect(light.opacity).toBeLessThanOrEqual(1);
     }
   }
-  expect(scatteredLight(0.25, 1).opacity).toBeGreaterThan(scatteredLight(0.25, 0).opacity);
 });
 
 test('退到后台再恢复时沿用暂停相位，雨丝和雷光可跨周期连续播放', () => {
@@ -119,7 +111,7 @@ test('退到后台再恢复时沿用暂停相位，雨丝和雷光可跨周期�
     const end = cycleStart(start + 1);
     expect(start).toBeCloseTo(end, 7);
     expect(precipitationPose(start, 'rain', true, 0.2).y).toBeCloseTo(precipitationPose(end, 'rain', true, 0.2).y, 7);
-    expect(lightningOpacity(start, 0)).toBeCloseTo(lightningOpacity(end, 0), 7);
+    expect(lightningOpacity(start)).toBeCloseTo(lightningOpacity(end), 7);
   }
   expect(cycleStart(Number.NaN)).toBe(0);
 });
@@ -130,9 +122,22 @@ test('全周期日轮保持稳定，雷光仅在云内短暂亮起，夜空比�
     expect(sunlightPose(p, 1).scale).toBeLessThan(1.09);
     expect(sunlightPose(p).scale).toBeGreaterThan(0.97);
     expect(sunlightPose(p, 1).opacity).toBeLessThanOrEqual(1);
-    if (Math.abs(p - 0.62) >= 0.046) expect(lightningOpacity(p, 0)).toBe(0);
+    if (Math.abs(p - 0.62) >= 0.046) expect(lightningOpacity(p)).toBe(0);
   }
   expect(weatherScene('clearNight').drift).toBeLessThan(weatherScene('clear').drift);
   expect(weatherScene('overcast').drift).toBeLessThan(weatherScene('cloudy').drift);
   expect(weatherScene('cloudy').drift).toBeLessThan(weatherScene('windy').drift);
+});
+
+test('说明书第八章的光强、降水密度和循环时长', () => {
+  expect(weatherScene('clear', true).glow).toBe(0.3);
+  expect(weatherScene('clear', false).glow).toBe(1);
+  expect(weatherScene('cloudy').skyDuration).toBe(60_000);
+  expect(weatherScene('fog').skyDuration).toBe(20_000);
+  expect(weatherScene('rain').duration).toBe(1200);
+  expect(weatherScene('snow').duration).toBe(8000);
+  expect(weatherScene('thunder').skyDuration).toBeGreaterThanOrEqual(30_000);
+  expect(weatherParticleDensity('rain')).toBe(40);
+  expect(weatherParticleDensity('thunder')).toBe(60);
+  expect(weatherParticleDensity('snow')).toBe(30);
 });

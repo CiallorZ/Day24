@@ -5,6 +5,7 @@ import { useMotionPreference } from '@/lib/useMotionPreference';
 import { layout, motion } from '@/design/tokens';
 import { Sheet } from './chrome';
 
+jest.mock('react-native-worklets', () => ({ scheduleOnUI: (run: () => void) => run() }));
 jest.mock('@/lib/useMotionPreference', () => ({ useMotionPreference: jest.fn() }));
 jest.mock('@/lib/deviceTier', () => ({ canBlurChrome: () => false }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -82,10 +83,28 @@ test('横屏小窗按安全区域居中，标题、长摘要与正文共用滚�
   await act(async () => root.unmount());
 });
 
+test('未打开及退出后的弹层不再参与窗口测量或读取动效偏好', async () => {
+  const root = createRoot();
+  const dimensions = jest.spyOn(require('react-native'), 'useWindowDimensions');
+  await renderSheet(root, false);
+  expect(dimensions).not.toHaveBeenCalled();
+  expect(useMotionPreference).not.toHaveBeenCalled();
+  await renderSheet(root, true);
+  expect(dimensions).toHaveBeenCalled();
+  await renderSheet(root, false);
+  await act(async () => mockExits[0]!(true));
+  jest.clearAllMocks();
+  await renderSheet(root, false);
+  expect(dimensions).not.toHaveBeenCalled();
+  expect(useMotionPreference).not.toHaveBeenCalled();
+  await act(async () => root.unmount());
+});
+
 test('短内容不撑满可用高度，横竖屏都能打开', async () => {
   const root = createRoot();
   await act(async () => root.render(<Sheet visible onClose={close} title="穿衣"><Text>带件薄外套</Text></Sheet>));
   const modal = root.container.queryAll((n: Node) => n.props.onRequestClose)[0];
+  expect(modal.props.hardwareAccelerated).toBe(true);
   expect(modal.props.supportedOrientations).toEqual(expect.arrayContaining(['portrait', 'landscape']));
   const panel = root.container.queryAll((n: Node) => n.props.accessibilityViewIsModal)[0];
   const style = StyleSheet.flatten(panel.props.style);

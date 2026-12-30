@@ -4,6 +4,7 @@ import Animated, {
   cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
+import { scheduleOnUI } from 'react-native-worklets';
 import Svg, { Path } from 'react-native-svg';
 import { useIsFocused } from 'expo-router';
 import { WeatherText, type WeatherCode } from '@day24/contract';
@@ -11,8 +12,8 @@ import { motion } from '@/design/tokens';
 import { useTheme } from '@/design/theme';
 import { useMotionPreference } from '@/lib/useMotionPreference';
 import {
-  cloudFrontPose, cycleStart, skyDrift, scatteredLight, FALL_MARGIN, lightningOpacity, precipitationPaths, precipitationPose, rainSlope,
-  SCENE_HEIGHT, SCENE_WIDTH, starOpacity, sunlightPose, TILE_HEIGHT, weatherScene, type WeatherScene,
+  cloudFrontPose, cycleStart, skyDrift, FALL_MARGIN, lightningOpacity, precipitationPaths, precipitationPose, rainSlope,
+  SCENE_HEIGHT, SCENE_WIDTH, sunlightPose, TILE_HEIGHT, weatherScene, type WeatherScene,
 } from '@/lib/weatherMotion';
 import { LightBreak, SkyLight, WeatherAir } from './WeatherLandscape';
 
@@ -31,12 +32,14 @@ function useCycle(active: boolean, duration: number) {
   const phase = useSharedValue(0);
   useEffect(() => {
     if (!active) return;
-    const timer = setTimeout(() => {
+    // 在动画线程读取暂停位置，避免回到首屏时逐层同步等待。
+    const timer = setTimeout(() => scheduleOnUI(() => {
+      'worklet';
       // 重新可见时从暂停点继续一个完整周期，不让雾层和雨丝跳回原位。
       const start = cycleStart(phase.value);
       phase.value = start;
       phase.value = withRepeat(withTiming(start + 1, { duration, easing: Easing.linear }), -1, false);
-    }, motion.duration.base);
+    }), motion.duration.instant);
     return () => {
       clearTimeout(timer);
       cancelAnimation(phase);
@@ -49,15 +52,15 @@ type FallProps = {
   scene: WeatherScene;
   near: boolean;
   scale: number;
-  running: boolean;
+  phase: SharedValue<number>;
   pulse: SharedValue<number>;
 };
 
-const Fall = memo(function Fall({ scene, near, scale, running, pulse }: FallProps) {
+const Fall = memo(function Fall({ scene, near, scale, phase, pulse }: FallProps) {
   const { c, isDark } = useTheme();
   const { condition, precipitation } = scene;
   const { rain, snow } = useMemo(() => precipitationPaths(condition, near), [condition, near]);
-  const phase = useCycle(running, near ? scene.duration : Math.round(scene.duration * 1.42));
+
   const slope = rainSlope(condition);
   const style = useAnimatedStyle(() => {
     const pose = precipitationPose(cycleStart(phase.value), precipitation, near, slope);
@@ -80,23 +83,6 @@ const Fall = memo(function Fall({ scene, near, scale, running, pulse }: FallProp
   );
 });
 
-function LocalLight({ scene, width, height, phase, pulse }: {
-  scene: WeatherScene; width: number; height: number; phase: SharedValue<number>; pulse: SharedValue<number>;
-}) {
-  const thunder = scene.condition === 'thunder';
-  const scale = width / SCENE_WIDTH;
-  const style = useAnimatedStyle(() => {
-    if (thunder) return { opacity: lightningOpacity(cycleStart(phase.value), pulse.value) };
-    const light = scatteredLight(phase.value, pulse.value);
-    return { opacity: light.opacity, transform: [{ translateX: light.x * scale }] };
-  });
-  return (
-    <Animated.View style={[StyleSheet.absoluteFill, style]}>
-      <LightBreak scene={scene} width={width} height={height} />
-    </Animated.View>
-  );
-}
-
 export const WeatherMotion = memo(function WeatherMotion({ condition, width, active, isNight, visibilityRef }: Props) {
   // 滚动越过首屏时只暂停场景，避免重建整页卡片及图表。
   const [inViewport, setInViewport] = useState(true);
@@ -107,8 +93,12 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const visible = inViewport && focused && active && foreground && condition !== 'unknown' && width > 0;
   const running = visible && !reduced;
+  // 刚滚出首屏时保留已栅格化的光影，反向滚动无需重新上传。切页或退后台即释放。
+  const cacheLayers = focused && active && foreground && !reduced;
   const phase = useCycle(running, scene.skyDuration);
+  const fall = useCycle(running && scene.wet, scene.duration);
   const pulse = useSharedValue(0);
+
   const scale = width / SCENE_WIDTH;
   const height = SCENE_HEIGHT * scale;
   const layer = { scene, width, height };
@@ -123,19 +113,20 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
     return () => cancelAnimation(pulse);
   }, [running, scene, pulse]);
 
-  // 一次轻点让云层错开、散射光扩展，再缓缓合拢。连续点击从当前强度接续。
-  const play = () => {
-    if (!running) return;
+  // 轻触增强光影、推开前后云层，雷光始终只受慢速时钟控制。
+  const animateTouch = () => {
+    'worklet';
     pulse.value = withSequence(
-      withTiming(1, { duration: motion.duration.base, easing: Easing.out(Easing.quad) }),
+      withTiming(1, { duration: motion.duration.fast, easing: Easing.out(Easing.cubic) }),
       withTiming(0, { duration: motion.duration.slow + motion.duration.count + motion.duration.fast, easing: Easing.inOut(Easing.quad) }),
     );
   };
 
   const wind = scene.sky === 'wind' || scene.sky === 'dust';
   const drift = scene.drift;
-  const nightSky = scene.open && scene.isNight;
+
   const frontSnow = scene.precipitation === 'snow' || scene.precipitation === 'sleet';
+  const lightning = useAnimatedStyle(() => ({ opacity: running ? lightningOpacity(cycleStart(phase.value)) : 0 }));
   const lightStyle = useAnimatedStyle(() => {
     const light = sunlightPose(phase.value, pulse.value);
     return { opacity: light.opacity, transform: [{ scale: light.scale }] };
@@ -143,7 +134,7 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
   const airStyle = useAnimatedStyle(() => {
     const pose = skyDrift(phase.value, pulse.value, drift);
     return {
-      opacity: (nightSky ? starOpacity(phase.value, true) : 1) - pulse.value * 0.14,
+      opacity: 1 - pulse.value * 0.14,
       transform: [
         { translateX: pose.x * scale },
         { translateY: pose.y * scale },
@@ -154,10 +145,10 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
   const frontStyle = useAnimatedStyle(() => {
     const pose = cloudFrontPose(phase.value);
     return {
-      opacity: nightSky ? starOpacity(phase.value) : 1,
+      opacity: 1,
       transform: [
-        { translateX: (-pose.x * (wind ? 3.2 : nightSky ? 0.3 : 1.35) + pulse.value * drift) * scale },
-        { translateY: (pose.y * (nightSky ? 0.18 : 0.68) + pulse.value * 2) * scale },
+        { translateX: (-pose.x * (wind ? 3.2 : 1.35) + pulse.value * drift) * scale },
+        { translateY: (pose.y * 0.68 + pulse.value * 2) * scale },
       ],
     };
   });
@@ -170,29 +161,33 @@ export const WeatherMotion = memo(function WeatherMotion({ condition, width, act
       accessible={running}
       accessibilityRole="button"
       accessibilityLabel={`${WeatherText[condition]}，播放天气动效`}
-      onPress={play}
+      onPress={running ? () => scheduleOnUI(animateTouch) : undefined}
       style={[styles.scene, { width, height }]}
     >
       <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
-        <Animated.View renderToHardwareTextureAndroid={running} style={[StyleSheet.absoluteFill, lightStyle]}>
+        <Animated.View renderToHardwareTextureAndroid={cacheLayers} style={[StyleSheet.absoluteFill, lightStyle]}>
           <SkyLight {...layer} />
         </Animated.View>
         {scene.wet ? (
           <View style={[styles.rain, { top: 80 * scale, height: TILE_HEIGHT * scale }]}>
-            <Fall scene={scene} near={false} scale={scale} running={running} pulse={pulse} />
-            {!frontSnow && <Fall scene={scene} near scale={scale} running={running} pulse={pulse} />}
+            <Fall scene={scene} near={false} scale={scale} phase={fall} pulse={pulse} />
+            {!frontSnow && <Fall scene={scene} near scale={scale} phase={fall} pulse={pulse} />}
           </View>
         ) : null}
-        <Animated.View renderToHardwareTextureAndroid={running} style={[StyleSheet.absoluteFill, airStyle]}>
-          <WeatherAir {...layer} front={false} />
-        </Animated.View>
-        {scene.open || scene.sky === 'cloud' || scene.sky === 'storm' || scene.veil ? <LocalLight {...layer} phase={phase} pulse={pulse} /> : null}
-        <Animated.View style={[StyleSheet.absoluteFill, frontStyle]}>
-          <WeatherAir {...layer} front />
-        </Animated.View>
+        {scene.sky !== 'clear' && <>
+          <Animated.View renderToHardwareTextureAndroid={cacheLayers} style={[StyleSheet.absoluteFill, airStyle]}>
+            <WeatherAir {...layer} front={false} />
+          </Animated.View>
+          {condition === 'thunder' && <Animated.View style={[StyleSheet.absoluteFill, lightning]}>
+            <LightBreak {...layer} />
+          </Animated.View>}
+          <Animated.View style={[StyleSheet.absoluteFill, frontStyle]}>
+            <WeatherAir {...layer} front />
+          </Animated.View>
+        </>}
         {frontSnow && (
           <View style={[styles.rain, { top: 102 * scale, height: TILE_HEIGHT * scale }]}>
-            <Fall scene={scene} near scale={scale} running={running} pulse={pulse} />
+            <Fall scene={scene} near scale={scale} phase={fall} pulse={pulse} />
           </View>
         )}
       </View>

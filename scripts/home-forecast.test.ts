@@ -52,7 +52,7 @@ test('风级从零开始，英制和公制在边界上保持一致', () => {
 test('降水缺测、过期和当前有雨时不展示无雨结论', async () => {
   const data = await sample();
   assert.equal(rainWindow(data, now).title, '2 小时内无降雨');
-  assert.equal(rainWindow(data, now).hint, '放心出行吧');
+  assert.equal(rainWindow(data, now).hint, '');
   assert.equal(rainWindow(data, new Date(+now + 600_000)).title, '110 分钟内无降雨');
   assert.equal(rainWindow(data, new Date(+now + 7200_000)).dry, false);
   data.current.precip.mmPerHour = 1;

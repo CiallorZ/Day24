@@ -1,10 +1,11 @@
+import { isCancelledError } from '@tanstack/react-query';
 import { prefetchLatestWeather, primeFromSnapshot } from './queries';
 import { samePlace } from './placeIdentity';
 import { useSettings } from './store';
 import { foregroundPermission, locateAuthorizedPlace, locationPermissionError } from './location';
 
 const SNAPSHOT_WAIT_MS = 350;
-const LOCATION_HEAD_START_MS = 320;
+const LOCATION_HEAD_START_MS = 100;
 const FIRST_LOCATION_TIMEOUT_MS = 8000;
 const RECENT_LOCATION_MS = 60_000;
 
@@ -20,10 +21,11 @@ async function waitAtMost<T>(work: Promise<T>, ms: number): Promise<T | undefine
   }
 }
 
-async function prefetchWeather() {
+async function prefetchWeather(mode: 'initial' | 'refresh' = 'refresh') {
   try {
-    await prefetchLatestWeather();
+    await prefetchLatestWeather(mode);
   } catch (error) {
+    if (isCancelledError(error)) return;
     console.warn('天气预取失败，交由页面加载', error instanceof Error ? error.name : '未知错误');
   }
 }
@@ -41,8 +43,8 @@ export async function requestInitialLocation(inForeground = () => true): Promise
       const next = await waitAtMost(locateAuthorizedPlace(RECENT_LOCATION_MS, canLocate), FIRST_LOCATION_TIMEOUT_MS);
       if (!pending()) return;
       if (next && inForeground() && useSettings.getState().setLocatedPlace(next)) {
-        // 天气请求与首页共享查询键，网络慢时也可立即进入首页。
-        void prefetchWeather();
+        // 首次定位没有本地快照，允许复用网格缓存。后续回前台与下拉都主动刷新。
+        void prefetchWeather('initial');
         return 'home';
       }
       if (inForeground()) console.warn(next ? '收藏已满，转入手选城市' : '首次定位超时，转入手选城市');
@@ -97,7 +99,7 @@ export async function refreshForegroundWeather(stillActive: () => boolean): Prom
   }
   const next = useSettings.getState().place;
   if (!stillActive() || !next.id) return;
-  if (started && next.id === place.id && next.lat === place.lat && next.lon === place.lon) await started;
+  if (started && next.id === place.id && next.lat.toFixed(3) === place.lat.toFixed(3) && next.lon.toFixed(3) === place.lon.toFixed(3)) await started;
   else await prefetchWeather();
 }
 

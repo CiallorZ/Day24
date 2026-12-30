@@ -402,11 +402,47 @@ export function fuseBundles(primary: Bundle, secondary: Bundle, secondaryData?: 
   return fuseBundleSources({ id: 'caiyun', bundle: primary }, [{ id: 'open-meteo', bundle: secondary, openMeteo: secondaryData }]);
 }
 
-export async function buildFusedBundle(env: Env, query: ScreenQuery, name: string): Promise<Bundle> {
-  const ids = ['qweather', 'caiyun', 'open-meteo', 'met-norway', 'nws'] as const;
-  const requests = [
+const ids = ['qweather', 'caiyun', 'open-meteo', 'met-norway', 'nws'] as const;
+const DOMESTIC_MERGE_MS = 80;
+type SourceRequest = Promise<SourcedBundle | null>;
+
+function fuseAvailable(query: ScreenQuery, available: SourcedBundle[], metar?: MetarObs | null) {
+  // 同优先级保持请求目录顺序，不按网络返回先后决定主源。
+  const primary = [...available].sort((left, right) =>
+    primaryRank(left.id, query.lat, query.lon) - primaryRank(right.id, query.lat, query.lon))[0]!;
+  const requestedDays = Math.min(MAX_FORECAST_DAYS, Math.max(query.days, primary.bundle.days.length));
+  const fused = fuseBundleSources(primary, available.filter((source) => source !== primary), metar, Date.now(), requestedDays);
+  return { primary, fused };
+}
+
+async function domesticBundle(query: ScreenQuery, requests: readonly [SourceRequest, SourceRequest]): Promise<Bundle | null> {
+  // 全量分支保留原始异常和来源诊断。首个结束的是缺源或失败时，继续等另一家。
+  const domestic = requests.map((request) => request.catch(() => null));
+  const first = await Promise.race(domestic);
+  const both = Promise.all(domestic);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const results = first ? await Promise.race([
+      both,
+      new Promise<SourcedBundle[]>((resolve) => {
+        timer = setTimeout(() => resolve([first]), DOMESTIC_MERGE_MS);
+      }),
+    ]) : await both;
+    const available = results.filter((source) => source !== null);
+    return available.length ? fuseAvailable(query, available).fused : null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 两阶段只启动一组请求，普通调用不额外计算首屏。 */
+export function startWeatherFusion(env: Env, query: ScreenQuery, name: string) {
+  const domestic = [
     qweatherConfigured(env) ? buildQweatherBundle(env, query, name).then((bundle) => ({ id: 'qweather', bundle }) satisfies SourcedBundle) : Promise.resolve(null),
     buildCaiyunBundle(env, query, name).then((bundle) => ({ id: 'caiyun', bundle }) satisfies SourcedBundle),
+  ] as const;
+  const requests = [
+    ...domestic,
     fetchOpenMeteo(query).then((data) => ({ id: 'open-meteo', bundle: buildOpenMeteoBundle(data, query, name), openMeteo: data }) satisfies SourcedBundle),
     fetchMetNorway(query, env.PUBLIC_API_CONTACT).then((data) => ({ id: 'met-norway', bundle: buildMetNorwayBundle(data, query, name) }) satisfies SourcedBundle),
     fetchNws(query, env.PUBLIC_API_CONTACT).then((data) => data ? ({
@@ -416,20 +452,29 @@ export async function buildFusedBundle(env: Env, query: ScreenQuery, name: strin
     }) satisfies SourcedBundle : null),
   ] as const;
   const metarPromise = fetchNearestMetar(query.lat, query.lon, query.units, env.PUBLIC_API_CONTACT);
-  const results = await Promise.allSettled(requests);
-  const metar = await metarPromise;
+  const full = Promise.all([Promise.allSettled(requests), metarPromise])
+    .then(([results, metar]) => finishFusion(env, query, results, metar));
+  let initial: Promise<Bundle | null> | undefined;
+  return {
+    full,
+    initial: () => initial ??= domesticBundle(query, domestic).catch((error) => {
+      console.warn('initial weather fusion failed', error instanceof Error ? error.message : String(error));
+      return null;
+    }),
+  };
+}
+
+export async function buildFusedBundle(env: Env, query: ScreenQuery, name: string): Promise<Bundle> {
+  return startWeatherFusion(env, query, name).full;
+}
+
+function finishFusion(env: Env, query: ScreenQuery, results: PromiseSettledResult<SourcedBundle | null>[], metar: MetarObs | null): Bundle {
   const available = results.flatMap((result) => result.status === 'fulfilled' && result.value ? [result.value] : []);
   if (!available.length) {
     const failed = results.find((result) => result.status === 'rejected');
     throw failed?.status === 'rejected' ? failed.reason : new Error('all weather sources unavailable');
   }
-  const primary = [...available].sort((left, right) => {
-    const rank = primaryRank(left.id, query.lat, query.lon) - primaryRank(right.id, query.lat, query.lon);
-    return rank || ids.indexOf(left.id) - ids.indexOf(right.id);
-  })[0]!;
-  // 保留短请求原有的主源最小返回范围，长请求最多取契约允许的本地日数。
-  const requestedDays = Math.min(MAX_FORECAST_DAYS, Math.max(query.days, primary.bundle.days.length));
-  const fused = fuseBundleSources(primary, available.filter((source) => source !== primary), metar, Date.now(), requestedDays);
+  const { primary, fused } = fuseAvailable(query, available, metar);
   const active = new Set(available.map((source) => source.id));
   const minutelySource = fused.insights?.minutely?.source;
   const sources: NonNullable<WeatherInsights['sources']> = ids.map((id, index) => {

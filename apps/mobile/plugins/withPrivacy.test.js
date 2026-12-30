@@ -1,4 +1,4 @@
-const { applyAndroidManifest, applyExpoAndroidManifest } = require('./withPrivacy');
+const { applyAndroidManifest, applyExpoAndroidManifest, applyTargetSdk } = require('./withPrivacy');
 
 function fixture() {
   return {
@@ -6,6 +6,7 @@ function fixture() {
     'uses-permission': [
       { $: { 'android:name': 'android.permission.INTERNET' } },
       { $: { 'android:name': 'android.permission.READ_CONTACTS' } },
+      ...require('../app.json').expo.android.permissions.map(name => ({ $: { 'android:name': 'android.permission.' + name } })),
     ],
     application: [{
       $: {},
@@ -48,12 +49,35 @@ describe('Android privacy and adaptive-window manifest', () => {
     });
   });
 
+  test('预构建和原生工程均避免 Android 17 隐式本地网络授权', () => {
+    const key = 'android.targetSdkVersion';
+    const file = require('node:path').join(__dirname, '../android/gradle.properties');
+    const gradle = require('node:fs').readFileSync(file, 'utf8');
+    expect(Number(gradle.match(/^android\.targetSdkVersion=(\d+)/m)?.[1])).toBeGreaterThanOrEqual(37);
+    for (const value of [undefined, '36', '37', '38']) {
+      const config = { modResults: value ? [{ type: 'property', key, value }] : [] };
+      expect(applyTargetSdk(applyTargetSdk(config)).modResults).toEqual([
+        { type: 'property', key, value: value === '38' ? '38' : '37' },
+      ]);
+    }
+  });
+
   test('permission minimisation and merged-manifest removals remain intact', () => {
     const manifest = applyAndroidManifest(fixture());
     const permissions = manifest['uses-permission'].map((item) => item.$['android:name']);
     expect(permissions).toContain('android.permission.INTERNET');
     expect(permissions).not.toContain('android.permission.READ_CONTACTS');
-    expect(manifest['uses-permission'].filter((item) => item.$['tools:node'] === 'remove')).toHaveLength(5);
+    const removals = manifest['uses-permission'].filter(item => item.$['tools:node'] === 'remove').map(item => item.$['android:name']);
+    expect(permissions.filter(name => !removals.includes(name))).toEqual([
+      'android.permission.INTERNET', 'android.permission.ACCESS_COARSE_LOCATION',
+      'android.permission.ACCESS_FINE_LOCATION', 'android.permission.POST_NOTIFICATIONS',
+    ]);
+    const xml = require('fs').readFileSync(require('path').join(__dirname, '../android/app/src/main/AndroidManifest.xml'), 'utf8');
+    for (const name of removals) expect(xml).toContain('android:name="' + name + '" tools:node="remove"');
+    expect(removals).toEqual(expect.arrayContaining(['android.permission.ACCESS_BACKGROUND_LOCATION',
+      'android.permission.FOREGROUND_SERVICE_LOCATION', 'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE', 'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE']));
+    expect(xml).toContain('android:name="android.permission.ACCESS_FINE_LOCATION"/>');
     expect(manifest.application[0].$).toMatchObject({
       'android:allowBackup': 'false',
       'android:usesCleartextTraffic': 'false',

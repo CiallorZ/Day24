@@ -196,7 +196,7 @@ export function BootSplash({
         {firstLaunch ? (
           <Animated.View style={[styles.locationChoice, titleStyle]}>
             <T role="note" color={c.ink2} style={{ textAlign: 'center' }}>
-              仅在使用期间获取位置，坐标取整到约 1 公里后查询附近天气。
+              仅在使用时定位。精确位置可识别附近街道，大致位置也能查天气。
             </T>
             <PrimaryButton icon="pin" label={locating ? '正在获取位置…' : '使用当前位置'} disabled={locating} onPress={onLocate} />
             <TextButton label="手动选择城市" onPress={onChooseCity} />

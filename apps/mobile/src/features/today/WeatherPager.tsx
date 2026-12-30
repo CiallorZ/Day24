@@ -1,15 +1,17 @@
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { useIsFocused, useRouter } from 'expo-router';
-import Svg, { Circle, Line, Path } from 'react-native-svg';
+import { memo, useSyncExternalStore, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Canvas, Image, type SkImage } from '@shopify/react-native-skia';
+import { useRouter } from 'expo-router';
+import { useSettings } from '@/data/store';
+import type { createRadarVisibility } from '@/lib/radar';
+import { credit, LOCAL_ZOOM, useRadarActive, useRadarViewport } from '@/lib/radarQueries';
 import type { rainWindow } from './homeForecast';
 import type { ScreenBundle } from '@day24/contract';
 import { Panel, Segmented, T } from '@/components/primitives';
 import { Curve } from '@/components/charts';
 import { Icon, weatherIcon } from '@/design/icons';
 import { useTheme } from '@/design/theme';
-import { layout, motion } from '@/design/tokens';
+import { layout, motion, radius, stroke } from '@/design/tokens';
 import { formatClock, formatPercent } from '@/lib/format';
 import { useMotionPreference } from '@/lib/useMotionPreference';
 import { travelOutlook } from './weatherDetailItems';
@@ -23,35 +25,44 @@ type Page = (typeof pages)[number]['key'];
 
 type RainOutlook = ReturnType<typeof rainWindow>;
 
-// 圆环是进入雷达地图的动效提示，不在首页模拟雷达回波。
+const previewSize = 98;
+const bounds = { x: 0, y: 0, width: previewSize, height: previewSize };
+const PreviewMap = memo(function PreviewMap({ image }: { image: SkImage }) {
+  return <Canvas style={StyleSheet.absoluteFill}>
+    <Image image={image} {...bounds} />
+  </Canvas>;
+});
+
 function Radar({ selected }: { selected: boolean }) {
   const { c } = useTheme();
-  const reduced = useMotionPreference();
-  const focused = useIsFocused();
-  const angle = useSharedValue(0);
-  useEffect(() => {
-    if (!selected || !focused || reduced) return;
-    angle.value = 0;
-    angle.value = withTiming(360, { duration: 2000, easing: Easing.out(Easing.quad) });
-    return () => cancelAnimation(angle);
-  }, [angle, focused, reduced, selected]);
-  const rotation = useAnimatedStyle(() => ({ transform: [{ rotate: angle.value + 'deg' }] }));
-  return <View pointerEvents="none" accessible={false} style={{ width: 98, height: 98 }}>
-    <Svg width={98} height={98} viewBox="0 0 100 100">
-      {[16, 31, 46].map(r => <Circle key={r} cx={50} cy={50} r={r} stroke={c.alertBlue} strokeOpacity={0.28}
-        fill={c.alertBlue} fillOpacity={0.045} />)}
-      <Line x1={4} y1={50} x2={96} y2={50} stroke={c.alertBlue} strokeOpacity={0.17} />
-      <Line x1={50} y1={4} x2={50} y2={96} stroke={c.alertBlue} strokeOpacity={0.17} />
-      <Circle cx={50} cy={50} r={5} fill={c.alertBlue} stroke={c.canvas} strokeWidth={2} />
-    </Svg>
-    <Animated.View style={[{ position: 'absolute', top: 0, left: 0 }, rotation]}>
-      <Svg width={98} height={98} viewBox="0 0 100 100">
-        {[0, 15, 30, 45].map(deg => <Path key={deg} rotation={deg} origin="50, 50"
-          d="M50 50V4A46 46 0 0 1 61.91 5.57Z" fill={c.alertBlue} fillOpacity={0.05 + deg / 200} />)}
-        <Line x1={50} y1={50} x2={89.84} y2={27} stroke={c.alertBlue} strokeWidth={1.6} />
-      </Svg>
-    </Animated.View>
+  const active = useRadarActive();
+  return <View pointerEvents="none" accessible={false}
+    style={{ width: previewSize, height: previewSize, borderRadius: radius.ribbon, backgroundColor: c.well,
+      overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+    {selected && active ? <RadarLayers enabled={active} /> : null}
   </View>;
+}
+
+function RadarLayers({ enabled }: { enabled: boolean }) {
+  const { c } = useTheme();
+  // 和详情使用同一个设备选点，避免天气快照坐标的舍入造成重复底图。
+  const { lat, lon } = useSettings(s => s.place);
+  const { base, echo, cover, ready, failure, uncovered, region } = useRadarViewport(lat, lon, LOCAL_ZOOM, enabled);
+  return <>
+    {base.data ? <>
+      <PreviewMap image={base.data.image} />
+      {ready && echo.data && cover.data ? <Canvas style={StyleSheet.absoluteFill}>
+        <Image image={echo.data.image} {...bounds} opacity={0.88} />
+        <Image image={cover.data.image} {...bounds} opacity={0.52} />
+      </Canvas> : null}
+      <View style={{ width: 10, height: 10, borderRadius: radius.circle, borderWidth: 2 * stroke.rim,
+        borderColor: c.canvas, backgroundColor: c.ink }} />
+    </> : enabled && region && !failure ? <ActivityIndicator color={c.tint} /> : null}
+    {enabled && (!region || failure || uncovered || cover.data?.coverage === 'nearby' || !ready) ? <View style={{ position: 'absolute', bottom: 0,
+      backgroundColor: c.canvas, paddingHorizontal: 4 }}>
+      <T role="caption">{!region || failure ? '暂不可用' : uncovered || cover.data?.coverage === 'nearby' ? '中心无覆盖' : '加载中'}</T>
+    </View> : null}
+  </>;
 }
 
 function Rain({ rain, width, selected }: { rain: RainOutlook; width: number; selected: boolean }) {
@@ -62,28 +73,39 @@ function Rain({ rain, width, selected }: { rain: RainOutlook; width: number; sel
   const compact = width < 230 * fontScale;
   const hint = rain.showHint === false ? '' : rain.hint;
   const label = (n: number) => n % 60 === 0 ? n / 60 + ' 小时后' : n + ' 分钟后';
-  return <Pressable accessibilityRole="button" accessibilityLabel={[rain.title, hint, '查看降水雷达'].filter(Boolean).join('，')}
-    onPress={() => router.push('/radar')} style={({ pressed }) => ({ opacity: pressed ? motion.pressOpacity : 1 })}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: layout.panelGapTight, minHeight: 112 }}>
-      <View style={{ flex: 1, gap: 6 }}>
-        <T role="statement">{rain.title}</T>
-        {!!hint && <T role="note" color={c.ink2}>{hint}</T>}
-        <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-          <T role="label" color={c.alertBlue} style={{ flexShrink: 1 }}>查看降水雷达</T>
-          <Icon name="chevron" size={14} color={c.alertBlue} />
+  const stacked = width < 104 + 148 * fontScale;
+  return <View>
+    <Pressable accessibilityRole="button" accessibilityLabel={[rain.title, hint, '查看降水雷达'].filter(Boolean).join('，')}
+      onPress={() => router.push('/radar')} style={({ pressed }) => ({ opacity: pressed ? motion.pressOpacity : 1 })}>
+      <View style={{ flexDirection: stacked ? 'column' : 'row', alignItems: 'center', gap: layout.panelGapTight, minHeight: 112 }}>
+        <View style={{ flex: stacked ? undefined : 1, gap: 6 }}>
+          <T role="statement">{rain.title}</T>
+          {!!hint && <T role="note" color={c.ink2}>{hint}</T>}
+          <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
+            <T role="label" color={c.alertBlue} style={{ flexShrink: 1 }}>降水雷达</T>
+            <Icon name="chevron" size={14} color={c.alertBlue} />
+          </View>
         </View>
+        <Radar selected={selected} />
       </View>
-      {width >= 104 + 148 * fontScale && <Radar selected={selected} />}
+      {!rain.dry && rain.rates.some(value => value > 0) && minutes > 0 && <View style={{ marginTop: 8, gap: 6 }}>
+        <Curve values={rain.rates} width={width} height={66} nowIndex={0}
+          accessibilityLabel={'未来 ' + minutes + ' 分钟降水强度曲线'} />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          {['现在', minutes % 2 === 0 && !compact ? label(minutes / 2) : '', label(minutes)].map(text =>
+            text ? <T key={text} role="note" style={{ flexShrink: 1 }}>{text}</T> : null)}
+        </View>
+      </View>}
+    </Pressable>
+    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+      <Pressable accessibilityRole="link" onPress={() => credit('https://www.openstreetmap.org/copyright')}>
+        <T role="caption" color={c.ink2}>© OpenStreetMap contributors</T>
+      </Pressable>
+      <Pressable accessibilityRole="link" onPress={() => credit('https://www.rainviewer.com/')}>
+        <T role="caption" color={c.ink2}>RainViewer</T>
+      </Pressable>
     </View>
-    {!rain.dry && rain.rates.some(value => value > 0) && minutes > 0 && <View style={{ marginTop: 8, gap: 6 }}>
-      <Curve values={rain.rates} width={width} height={66} nowIndex={0}
-        accessibilityLabel={'未来 ' + minutes + ' 分钟降水强度曲线'} />
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        {['现在', minutes % 2 === 0 && !compact ? label(minutes / 2) : '', label(minutes)].map(text =>
-          text ? <T key={text} role="note" style={{ flexShrink: 1 }}>{text}</T> : null)}
-      </View>
-    </View>}
-  </Pressable>;
+  </View>;
 }
 
 type Props = { data: ScreenBundle; now: Date; hour12: boolean; children: ReactNode };
@@ -117,7 +139,8 @@ function Travel({ data, now, hour12, width }: Omit<Props, 'children'> & { width:
 }
 
 /** 用实际内宽分页，字体放大时由最高一页撑开整个卡片。 */
-export function WeatherPager({ data, now, hour12, children, rain }: Props & { rain: RainOutlook }) {
+export function WeatherPager({ data, now, hour12, children, rain, visibility }: Props & { rain: RainOutlook; visibility: ReturnType<typeof createRadarVisibility> }) {
+  const visible = useSyncExternalStore(visibility.subscribe, visibility.read, visibility.read);
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const reduced = useMotionPreference();
   const [width, setWidth] = useState(0);
@@ -162,7 +185,7 @@ export function WeatherPager({ data, now, hour12, children, rain }: Props & { ra
           }}>
           {pages.map(({ key }, i) => <View key={key} style={{ width, justifyContent: 'center', overflow: 'hidden' }}
             accessibilityElementsHidden={i !== index} importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}>
-            {key === 'temperature' ? children : key === 'rain' ? <Rain rain={rain} selected={index === i} width={width} />
+            {key === 'temperature' ? children : key === 'rain' ? <Rain rain={rain} selected={visible && index === i} width={width} />
               : <Travel width={width} data={data} now={now} hour12={hour12} />}
           </View>)}
         </ScrollView>}

@@ -108,6 +108,7 @@ describe('新安装', () => {
     expect(prefetch).toHaveBeenCalledTimes(1);
     expect(useSettings.getState()).toMatchObject({ initialLocation: null, onboardingComplete: true, locationOptIn: true, place: located });
     expect(requested).toHaveBeenCalledWith(located);
+  expect(prefetch).toHaveBeenCalledWith('initial');
     expect(primeFromSnapshot).not.toHaveBeenCalled();
   });
 
@@ -250,5 +251,18 @@ test('开屏结束后回前台获取新位置，先前未完成的启动定位�
   await refreshForegroundWeather(() => true);
   await jest.advanceTimersByTimeAsync(500);
   expect(useSettings.getState().place).toEqual(located);
+  expect(prefetch).toHaveBeenCalledTimes(1);
+});
+
+test('回前台慢定位只让行 100 毫秒，同一查询精度的坐标变化不重发', async () => {
+  jest.useFakeTimers();
+  useSettings.setState({ locationOptIn: true, place: located, places: [located] });
+  locate.mockImplementationOnce(() => new Promise(resolve =>
+    setTimeout(() => resolve({ ...located, lat: located.lat + 0.0001 }), 1000)));
+  const pending = refreshForegroundWeather(() => true);
+  await jest.advanceTimersByTimeAsync(100);
+  expect(prefetch).toHaveBeenCalledTimes(1);
+  await jest.advanceTimersByTimeAsync(900);
+  await pending;
   expect(prefetch).toHaveBeenCalledTimes(1);
 });
