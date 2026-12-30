@@ -3,7 +3,7 @@
  * 首屏突出当前气温、天气场景和通知中心，后续空气与生活信息向下展开。
  */
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { RefreshControl, StyleSheet, View } from 'react-native';
+import { Alert, RefreshControl, StyleSheet, View } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,7 +43,7 @@ import { forecastTop, rainNotice, rainWindow } from './homeForecast';
 import { MetricGrid } from './MetricGrid';
 import { WeatherAnalysisCard } from '@/components/WeatherAnalysisCard';
 import { buildWeatherAnalysis } from '@/lib/weatherAnalysis';
-import { shareAnalysisCard } from '@/lib/shareAnalysis';
+import { shareWeatherCard } from '@/lib/shareAnalysis';
 
 type HomeCard = 'advice' | WeatherDetailKind | 'days' | 'hours' | 'rain' | 'metrics' | 'actions';
 
@@ -71,8 +71,8 @@ export function TodayScreen() {
   const heroBottom = useRef(300);
   const listRef = useRef<FlashListRef<HomeCard>>(null);
   const onTodayScroll = useTodayDockScroll(listRef, !!data && navigation === 'bar', placeId, heroBottom, weatherVisibility);
+  const shareCardRef = useRef<ComponentRef<typeof View>>(null);
   const sceneRef = useRef<ComponentRef<typeof View>>(null);
-  const analysisRef = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
     weatherVisibility.current?.(true);
     setAlertsOpen(false);
@@ -163,7 +163,7 @@ export function TodayScreen() {
     ...(data.air ? [{ key: 'air', icon: 'air' as const, label: '空气质量', accessibilityLabel: '空气质量，查看详情', accent: data.air.aqi >= 100, onPress: scrollToAir }] : []),
     { key: 'rain', icon: 'umbrella' as const, label: '逐时天气', accessibilityLabel: '逐时天气，查看未来气温与降水', onPress: () => router.push('/hourly') },
     { key: 'sun', icon: 'sunrise' as const, label: '日出日落', onPress: () => router.push('/sun') },
-    { key: 'analysis', icon: 'chart' as const, label: '天气分析', accessibilityLabel: '天气分析', onPress: () => setAnalysisOpen(true) },
+    { key: 'analysis', icon: 'share' as const, label: '天气分享', accessibilityLabel: '天气分享', onPress: () => setAnalysisOpen(true) },
   ];
 
   const renderCard = (item: HomeCard) => {
@@ -309,19 +309,23 @@ export function TodayScreen() {
         </View>
       </Sheet>
 
-      <Sheet visible={analysisOpen} onClose={() => setAnalysisOpen(false)} blurTarget={sceneRef} title="天气分析" summary={data.place.name}>
+      <Sheet visible={analysisOpen} onClose={() => setAnalysisOpen(false)} blurTarget={sceneRef} title="天气分享" summary={data.place.name}>
         <View style={{ paddingHorizontal: layout.pageMarginHero }}>
-          <View ref={analysisRef} collapsable={false}>
+          <View ref={shareCardRef} collapsable={false}>
             <WeatherAnalysisCard analysis={analysis} />
           </View>
           <View style={{ marginTop: layout.panelPadY }}>
             <PrimaryButton
-              label={sharing ? '正在准备…' : '分享'}
+              label={sharing ? '正在生成…' : '分享天气卡片'}
               icon="share"
               disabled={sharing}
               onPress={() => {
                 setSharing(true);
-                void shareAnalysisCard(analysisRef, `${analysis.location} · ${analysis.headline}。${analysis.slogan}`).finally(() => setSharing(false));
+                void shareWeatherCard(shareCardRef, `${analysis.location} · ${analysis.headline}。 ${analysis.advice}`)
+                  .catch(error => {
+                    console.warn('生成天气卡片失败', error);
+                    Alert.alert('天气卡片暂未生成', '请稍后再试。');
+                  }).finally(() => setSharing(false));
               }}
             />
           </View>

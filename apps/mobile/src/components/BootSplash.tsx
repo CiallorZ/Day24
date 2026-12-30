@@ -67,13 +67,13 @@ export function BootSplash({
 
   useEffect(() => {
     if (!ready) return;
-    const duration = motion.duration.slow;
+    const duration = 240;
     entrance.value = reduced
       ? 1
       : withDelay(motion.duration.instant, withTiming(1, { duration, easing: Easing.out(Easing.cubic) }));
     mark.value = reduced
       ? 1
-      : withDelay(70, withTiming(1, { duration: motion.duration.count, easing: Easing.out(Easing.cubic) }));
+      : withTiming(1, { duration, easing: Easing.out(Easing.cubic) });
     line.value = reduced
       ? 1
       : withDelay(190, withTiming(1, { duration: motion.duration.base + 150, easing: Easing.out(Easing.cubic) }));
@@ -103,14 +103,14 @@ export function BootSplash({
       onFinished();
       return;
     }
-    exit.value = withTiming(1, { duration: motion.duration.slow, easing: Easing.inOut(Easing.cubic) }, (finished) => {
+    exit.value = withTiming(1, { duration: motion.duration.fast, easing: Easing.inOut(Easing.cubic) }, (finished) => {
       if (finished) runOnJS(onFinished)();
     });
     return () => cancelAnimation(exit);
   }, [exit, exiting, onFinished, ready, reduced]);
 
   const rootStyle = useAnimatedStyle(() => ({ opacity: 1 - exit.value }));
-  const sceneStyle = useAnimatedStyle(() => ({ opacity: mark.value }));
+  const sceneStyle = useAnimatedStyle(() => ({ opacity: 0.85 + 0.15 * mark.value }));
   const glowStyle = useAnimatedStyle(() => ({
     opacity: 0.34 + (0.5 - 0.5 * Math.cos(glow.value * Math.PI * 2)) * 0.26,
     transform: [{ scale: 0.9 + mark.value * 0.08 + (0.5 - 0.5 * Math.cos(glow.value * Math.PI * 2)) * 0.05 }],

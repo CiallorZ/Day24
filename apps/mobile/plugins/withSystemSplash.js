@@ -27,8 +27,8 @@ function applySplashStyles(xml, night) {
   set(app, 'windowBackground', background);
   set(splash, 'statusBarColor', background);
   set(splash, 'navigationBarColor', background);
-  // 旧系统直接展示 Expo 生成的居中图层，Android 12 起由系统分别绘制底色和透明图标。
-  set(splash, 'windowBackground', '@drawable/ic_launcher_background');
+  // 原生开屏和 React 首帧共用昼夜底色，避免图标移除后闪出启动器背景。
+  set(splash, 'windowBackground', background);
   set(splash, 'windowSplashScreenBackground', background, 's');
   set(splash, 'windowSplashScreenAnimatedIcon', logo, 's');
   Styles.removeStylesItem({ xml, parent: splash, name: 'android:windowSplashScreenIconBackgroundColor' });

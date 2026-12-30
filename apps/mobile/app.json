@@ -3,13 +3,13 @@
     "name": "廿四时",
     "slug": "day24",
     "scheme": "day24",
-    "version": "26.1230.1",
+    "version": "26.1231.1",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "app.day24.mobile",
-      "buildNumber": "261230001",
+      "buildNumber": "261231001",
       "supportsTablet": true,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "用于获取附近天气。仅在使用期间访问，坐标取整后查询。",
@@ -18,11 +18,12 @@
     },
     "android": {
       "package": "app.day24.mobile",
-      "versionCode": 261230001,
+      "versionCode": 261231001,
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
-        "POST_NOTIFICATIONS"
+        "POST_NOTIFICATIONS",
+        "VIBRATE"
       ]
     },
     "plugins": [
@@ -49,16 +50,8 @@
           }
         }
       ],
-      [
-        "expo-notifications",
-        {
-          "icon": "./assets/notification-icon.png",
-          "color": "#B4791F",
-          "enableRemoteNotifications": true
-        }
-      ],
-      "expo-sqlite",
-      "expo-sharing"
+      ["expo-notifications", { "icon": "./assets/notification-icon.png", "color": "#B4791F" }],
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true

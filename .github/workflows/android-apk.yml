@@ -326,6 +326,16 @@ jobs:
           grep -q "package: name='app.day24.mobile'" /tmp/aapt2-badging.txt
           grep -q "versionName='${VERSION}'" /tmp/aapt2-badging.txt
           grep -q "versionCode='${BUILD}'" /tmp/aapt2-badging.txt
+          grep -Eq "^(minSdkVersion|sdkVersion):'33'" /tmp/aapt2-badging.txt
+          grep -q "^targetSdkVersion:'37'" /tmp/aapt2-badging.txt
+          "$AAPT2" dump permissions "$APK" > /tmp/day24-permissions.txt
+          grep -q "name='android.permission.ACCESS_COARSE_LOCATION'" /tmp/day24-permissions.txt
+          grep -q "name='android.permission.ACCESS_FINE_LOCATION'" /tmp/day24-permissions.txt
+          grep -q "name='android.permission.INTERNET'" /tmp/day24-permissions.txt
+          if grep -E '^uses-permission' /tmp/day24-permissions.txt | grep -vE "name='(android[.]permission[.](ACCESS_COARSE_LOCATION|ACCESS_FINE_LOCATION|INTERNET|POST_NOTIFICATIONS|VIBRATE)|app[.]day24[.]mobile[.]DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)'"; then
+            echo "APK contains an unexpected permission"
+            exit 1
+          fi
           grep -q "native-code: 'arm64-v8a'" /tmp/aapt2-badging.txt
           if grep -E "native-code:.*(x86_64|armeabi-v7a|'x86')" /tmp/aapt2-badging.txt; then
             echo "APK contains unexpected ABIs"

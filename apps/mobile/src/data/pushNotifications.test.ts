@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 import { KEYS, kv } from './storage';
 import {
   getPushStatusSnapshot,
@@ -27,7 +27,7 @@ jest.mock('expo-constants', () => ({
 }));
 
 jest.mock('./storage', () => ({
-  KEYS: { pushToken: 'day24.push.token.v1' },
+  KEYS: { pushToken: 'day24.push.token.v1', miPushRegistered: 'day24.push.mipush-registered.v1' },
   kv: {
     getItem: jest.fn(),
     setItem: jest.fn(),
@@ -249,4 +249,23 @@ test('通知深链只允许日出、逐时和预警详情落点', () => {
   expect(notificationDeepLink({ url: 'day24://settings' })).toBeNull();
   expect(notificationDeepLink({ url: 'https://example.com' })).toBeNull();
   expect(notificationDeepLink(null)).toBeNull();
+});
+
+test('小米推送只在用户授权后登记 RegID，渠道不混用', async () => {
+  platform.OS = 'android';
+  const register = jest.fn().mockResolvedValue('mi-test-regid-1234567890');
+  NativeModules.Day24MiPush = { available: jest.fn().mockResolvedValue(true), register };
+  try {
+    expect(await remotePushConfigured()).toBe(true);
+    mockedNotifications.getPermissionsAsync.mockResolvedValue(undetermined);
+    await expect(syncRemotePush({ rain: true, alerts: false }, place)).resolves.toEqual({ status: 'permission-denied' });
+    expect(register).not.toHaveBeenCalled();
+    expect(mockedNotifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    await expect(syncRemotePush({ rain: true, alerts: false }, place, true)).resolves.toEqual({ status: 'enabled' });
+    expect(register).toHaveBeenCalledTimes(1);
+    expect(sentBody(fetchMock.mock.calls[0])).toMatchObject({ channel: 'mipush', token: 'mi-test-regid-1234567890' });
+    expect(mockedNotifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
+  } finally {
+    delete NativeModules.Day24MiPush;
+  }
 });

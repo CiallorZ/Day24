@@ -51,7 +51,7 @@ test.each(['light', 'dark'])('%s 原生、Android 12 系统启动图和 JS 使�
   expect(app).toMatchObject({ ...bars, 'android:windowBackground': '@color/splashscreen_background' });
   expect(splash).toMatchObject({
     ...bars,
-    'android:windowBackground': '@drawable/ic_launcher_background',
+    'android:windowBackground': '@color/splashscreen_background',
     'android:windowSplashScreenAnimatedIcon': '@drawable/splashscreen_logo',
     'android:windowSplashScreenBackground': '@color/splashscreen_background',
     windowSplashScreenAnimatedIcon: '@drawable/splashscreen_logo',
@@ -89,7 +89,7 @@ test('Expo 从空白开屏配置重建昼夜主题和 Activity，重复生成不
     for (const [styles, light] of [[day.modResults, 'true'], [await XML.parseXMLAsync(night), 'false']]) {
       expect(group(styles, 'Theme.App.SplashScreen')).toMatchObject({
         'android:windowSplashScreenAnimatedIcon': '@drawable/splashscreen_logo',
-        'android:windowBackground': '@drawable/ic_launcher_background',
+        'android:windowBackground': '@color/splashscreen_background',
         'android:windowLightStatusBar': light,
         postSplashScreenTheme: '@style/AppTheme',
       });

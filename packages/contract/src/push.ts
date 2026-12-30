@@ -8,7 +8,8 @@ export const EXPO_PUSH_TOKEN_PATTERN = /^(ExponentPushToken|ExpoPushToken)\[[A-Z
 export const UPA_CID_PATTERN = /^[A-Za-z0-9]{16,64}$/;
 
 export const PushPlatform = z.enum(['ios', 'android']);
-export const PushChannel = z.enum(['expo', 'upa']);
+export const MIPUSH_REG_ID_PATTERN = /^[A-Za-z0-9_:+/=-]{16,256}$/;
+export const PushChannel = z.enum(['expo', 'upa', 'mipush']);
 export const PushPreferences = z.object({
   rain: z.boolean(),
   alerts: z.boolean(),
@@ -31,6 +32,9 @@ export const PushSubscribeRequest = z.object({
   }
   if (channel === 'upa' && !UPA_CID_PATTERN.test(value.token)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['token'], message: 'invalid unified push cid' });
+  }
+  if (channel === 'mipush' && (value.platform !== 'android' || !MIPUSH_REG_ID_PATTERN.test(value.token))) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['token'], message: 'invalid Mi Push registration' });
   }
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: value.place.tz }).format(0);

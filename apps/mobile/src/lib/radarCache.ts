@@ -19,6 +19,8 @@ export function radarCoverage(image: SkImage) {
 
 const directory = new Directory(Paths.cache, 'day24-radar-v1');
 let cleanedAt = 0;
+const MAX_CACHE_BYTES = 24 * 1024 * 1024;
+const MAX_CACHE_FILES = 192;
 
 function decode(bytes: Uint8Array) {
   const data = Skia.Data.fromBytes(bytes);
@@ -50,10 +52,15 @@ async function saveStatic(name: string, bytes: Uint8Array, metadata: Cached) {
     if (!directory.exists) directory.create({ idempotent: true });
     await new File(directory, name + '.png').write(bytes);
     await new File(directory, name + '.json').write(JSON.stringify(metadata));
-    if (Date.now() - cleanedAt > DAY) {
+    if (Date.now() - cleanedAt > 60_000) {
       cleanedAt = Date.now();
-      for (const file of directory.list()) {
-        if (file instanceof File && (file.modificationTime ?? cleanedAt) < cleanedAt - 30 * DAY) file.delete();
+      const files = directory.list().filter((file): file is File => file instanceof File)
+        .map(file => ({ file, size: file.size, time: file.modificationTime ?? cleanedAt }))
+        .sort((a, b) => b.time - a.time);
+      let total = 0;
+      for (const [index, entry] of files.entries()) {
+        total += entry.size;
+        if (index >= MAX_CACHE_FILES || total > MAX_CACHE_BYTES || cleanedAt - entry.time > 14 * DAY) entry.file.delete();
       }
     }
   } catch (error) {

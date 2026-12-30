@@ -17,6 +17,7 @@ import { useSettings } from '@/data/store';
 import { queryClient } from '@/data/queries';
 import { prepareStartup, refreshForegroundWeather, requestInitialLocation } from '@/data/startup';
 import { BootSplash } from '@/components/BootSplash';
+import { clearLegacyShareImage } from '@/lib/shareAnalysis';
 import { syncSunriseReminder } from '@/data/sunriseNotifications';
 import { notificationDeepLink, syncRemotePush } from '@/data/pushNotifications';
 import { SceneCaptureProvider } from '@/components/SceneCapture';
@@ -150,10 +151,10 @@ export default function RootLayout() {
     if (!hydrated || useSettings.getState().initialLocation) return;
     let active = true;
     const request = generation.current;
-    const minimum = new Promise<void>((resolve) => setTimeout(resolve, 540));
+    void clearLegacyShareImage();
     const startup = prepareStartup(() => active && request === generation.current && AppState.currentState !== 'background')
       .catch((error) => console.warn('启动预取失败，交由页面加载', error instanceof Error ? error.name : '未知错误'));
-    void Promise.all([startup, minimum]).then(() => { if (active) setStartupTarget('home'); });
+    void startup.then(() => { if (active) setStartupTarget('home'); });
     return () => { active = false; };
   }, [hydrated]);
 

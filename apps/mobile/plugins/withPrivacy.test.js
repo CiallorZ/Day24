@@ -56,9 +56,10 @@ describe('Android privacy and adaptive-window manifest', () => {
     expect(Number(gradle.match(/^android\.targetSdkVersion=(\d+)/m)?.[1])).toBeGreaterThanOrEqual(37);
     for (const value of [undefined, '36', '37', '38']) {
       const config = { modResults: value ? [{ type: 'property', key, value }] : [] };
-      expect(applyTargetSdk(applyTargetSdk(config)).modResults).toEqual([
+      expect(applyTargetSdk(applyTargetSdk(config)).modResults).toEqual(expect.arrayContaining([
         { type: 'property', key, value: value === '38' ? '38' : '37' },
-      ]);
+        { type: 'property', key: 'android.minSdkVersion', value: '33' },
+      ]));
     }
   });
 
@@ -70,7 +71,7 @@ describe('Android privacy and adaptive-window manifest', () => {
     const removals = manifest['uses-permission'].filter(item => item.$['tools:node'] === 'remove').map(item => item.$['android:name']);
     expect(permissions.filter(name => !removals.includes(name))).toEqual([
       'android.permission.INTERNET', 'android.permission.ACCESS_COARSE_LOCATION',
-      'android.permission.ACCESS_FINE_LOCATION', 'android.permission.POST_NOTIFICATIONS',
+      'android.permission.ACCESS_FINE_LOCATION', 'android.permission.POST_NOTIFICATIONS', 'android.permission.VIBRATE',
     ]);
     const xml = require('fs').readFileSync(require('path').join(__dirname, '../android/app/src/main/AndroidManifest.xml'), 'utf8');
     for (const name of removals) expect(xml).toContain('android:name="' + name + '" tools:node="remove"');
@@ -78,6 +79,10 @@ describe('Android privacy and adaptive-window manifest', () => {
       'android.permission.FOREGROUND_SERVICE_LOCATION', 'android.permission.READ_EXTERNAL_STORAGE',
       'android.permission.WRITE_EXTERNAL_STORAGE', 'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE']));
     expect(xml).toContain('android:name="android.permission.ACCESS_FINE_LOCATION"/>');
+    const receiver = manifest.application[0].receiver.find(item => item.$['android:name'] === 'expo.modules.notifications.service.NotificationsService');
+    expect(receiver.$).toMatchObject({ 'android:exported': 'false', 'tools:node': 'replace' });
+    expect(receiver['intent-filter'].flatMap(filter => filter.action.map(action => action.$['android:name'])))
+      .toEqual(['expo.modules.notifications.NOTIFICATION_EVENT']);
     expect(manifest.application[0].$).toMatchObject({
       'android:allowBackup': 'false',
       'android:usesCleartextTraffic': 'false',

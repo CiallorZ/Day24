@@ -2,14 +2,18 @@ const { withAndroidManifest, withGradleProperties } = require('expo/config-plugi
 
 const ALLOWED_PERMISSIONS = new Set([
   'android.permission.INTERNET',
+  'android.permission.POST_NOTIFICATIONS',
+  'android.permission.VIBRATE',
   'android.permission.ACCESS_COARSE_LOCATION',
   'android.permission.ACCESS_FINE_LOCATION',
-  'android.permission.VIBRATE',
-  'android.permission.POST_NOTIFICATIONS',
-  'android.permission.RECEIVE_BOOT_COMPLETED',
 ]);
 
 const REMOVE_FROM_MERGED_MANIFEST = [
+  'com.google.android.c2dm.permission.RECEIVE',
+  'android.permission.RECEIVE_BOOT_COMPLETED',
+  'android.permission.WAKE_LOCK',
+  'android.permission.ACCESS_LOCAL_NETWORK',
+  'android.permission.ACCESS_NETWORK_STATE',
   // 依赖默认合入的安装来源和桌面角标权限，本应用不读取或修改。
   'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
   'com.sec.android.provider.badge.permission.READ',
@@ -45,6 +49,16 @@ function applyAndroidManifest(manifest) {
   for (const application of manifest.application ?? []) {
     application.$['android:allowBackup'] = 'false';
     application.$['android:usesCleartextTraffic'] = 'false';
+    const set = (group, attrs) => {
+      application[group] = (application[group] ?? []).filter(item => item.$['android:name'] !== attrs['android:name']);
+      application[group].push({ $: attrs });
+    };
+    set('receiver', { 'android:name': 'expo.modules.notifications.service.NotificationsService',
+      'android:exported': 'false', 'tools:node': 'replace' });
+    application.receiver.at(-1)['intent-filter'] = [{ action: [{ $: { 'android:name': 'expo.modules.notifications.NOTIFICATION_EVENT' } }] }];
+    set('meta-data', { 'android:name': 'firebase_messaging_auto_init_enabled', 'android:value': 'false' });
+    set('provider', { 'android:name': '.WeatherShareProvider', 'android:authorities': '${applicationId}.weather-share',
+      'android:exported': 'false', 'android:grantUriPermissions': 'true' });
     for (const activity of application.activity ?? []) {
       if (activity.$['android:name'] !== '.MainActivity') continue;
       // Follow the device across both landscape directions, fold/unfold and freeform windows.
@@ -82,10 +96,15 @@ module.exports = function withPrivacy(config) {
 
 function applyTargetSdk(config) {
   // Android 17 会给目标版本低于 37 的联网应用隐式授予本地网络权限。
-  const key = 'android.targetSdkVersion';
+  setMinimum(config, 'android.minSdkVersion', 33);
+  setMinimum(config, 'android.targetSdkVersion', 37);
+  return config;
+}
+
+function setMinimum(config, key, minimum) {
   const target = config.modResults.find(item => item.type === 'property' && item.key === key);
-  if (!target) config.modResults.push({ type: 'property', key, value: '37' });
-  else if (Number(target.value) < 37) target.value = '37';
+  if (!target) config.modResults.push({ type: 'property', key, value: String(minimum) });
+  else if (Number(target.value) < minimum) target.value = String(minimum);
   return config;
 }
 

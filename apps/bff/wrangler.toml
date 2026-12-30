@@ -47,6 +47,8 @@ new_classes = ["PushScanLock"]
 #     32 字节标准 Base64，或任意字符串并由服务端 SHA-256 成 32 字节 AES 密钥）
 #   wrangler secret put PUSH_SIGNING_SECRET（可选；订阅/退订专用密钥，未配置时回退 CLIENT_KEY）
 #   PUSH_AUTH_REQUIRED=1 时即使未配置 CLIENT_KEY 也强制校验订阅接口
+#   wrangler secret put MIPUSH_APP_SECRET（中国大陆版小米推送）
+#   MIPUSH_RAIN_CHANNEL_ID 和 MIPUSH_ALERT_CHANNEL_ID 取审核通过的频道 ID
 #   wrangler secret put UPA_APP_ID（统一推送联盟 / 个推）
 #   wrangler secret put UPA_APP_KEY
 #   wrangler secret put UPA_MASTER_SECRET

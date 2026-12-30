@@ -6,6 +6,18 @@
 
 ---
 
+
+## 小米 Mi Push（待审核配置）
+
+Android 的小米设备可使用单独的 `mipush` 通道。通知权限由用户点按提醒开关时申请；授权后才加载官方 AAR、登记 RegID。关闭全部远程提醒时取消 SDK 注册并向 Worker 退订。日出提醒是独立的本地计划通知，未配置厂商通道时仍可开启。
+
+- 构建环境提供官方大陆版 AAR 的本机绝对路径 `DAY24_MIPUSH_AAR`、客户端标识 `DAY24_MIPUSH_APP_ID` 和 `DAY24_MIPUSH_APP_KEY`。使用已开通服务的正式包名 `app.day24.mobile` 与对应签名。
+- Worker Secrets 配置 `MIPUSH_APP_SECRET`，通知通道配置 `MIPUSH_RAIN_CHANNEL_ID` 与 `MIPUSH_ALERT_CHANNEL_ID` 使用审核通过的频道 ID。AppSecret 不进入客户端，未配置时拒绝 Mi Push 登记。
+- 发送走大陆版 HTTPS v3 RegID 接口。服务端接收成功只表示提交获受理。正式验收需要 HyperOS 真机验证注册、离线收发、点击打开应用、撤回通知权限与取消订阅。
+- 正式 AAR 合并后重新审计应用清单及依赖，在权限门禁通过后才发包。联盟技术接入与应用市场金标认证要分别验收。
+
+依据 [小米大陆版 Android SDK](https://dev.mi.com/xiaomihyperos/documentation/detail?pId=1544)、[服务器 API](https://dev.mi.com/xiaomihyperos/documentation/detail?pId=1559)和[金标认证](https://dev.mi.com/xiaomihyperos/documentation/detail?pId=1481)。
+
 ## 1. 架构
 
 ```text

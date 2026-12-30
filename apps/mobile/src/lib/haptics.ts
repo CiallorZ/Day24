@@ -12,6 +12,7 @@ export async function tapLight() {
 }
 
 export async function select() {
+  if (Platform.OS === 'android') return;
   try {
     await Haptics.selectionAsync();
   } catch {

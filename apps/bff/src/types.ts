@@ -70,4 +70,7 @@ export interface Env {
   UPA_APP_KEY?: string;
   UPA_MASTER_SECRET?: string;
   UPA_BASE_URL?: string;
+  MIPUSH_APP_SECRET?: string;
+  MIPUSH_RAIN_CHANNEL_ID?: string;
+  MIPUSH_ALERT_CHANNEL_ID?: string;
 }

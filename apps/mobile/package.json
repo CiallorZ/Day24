@@ -1,6 +1,6 @@
 {
   "name": "@day24/mobile",
-  "version": "26.1230.1",
+  "version": "26.1231.1",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
@@ -11,6 +11,11 @@
     "test": "jest --passWithNoTests",
     "e2e": "maestro test e2e",
     "doctor": "npx expo-doctor@latest"
+  },
+  "expo": {
+    "autolinking": {
+      "android": { "exclude": ["expo-haptics", "expo-sharing"] }
+    }
   },
   "dependencies": {
     "@day24/contract": "workspace:*",

@@ -81,6 +81,16 @@ def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBu
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+// 审核通过后由构建环境提供官方 AAR 和客户端标识，服务端密钥不进入 APK。
+def miPushAar = System.getenv('DAY24_MIPUSH_AAR')
+def miPushAppId = System.getenv('DAY24_MIPUSH_APP_ID') ?: ''
+def miPushAppKey = System.getenv('DAY24_MIPUSH_APP_KEY') ?: ''
+def miPushConfigured = miPushAar && miPushAppId && miPushAppKey
+if ((miPushAar || miPushAppId || miPushAppKey) && (!miPushConfigured || !file(miPushAar).isFile()
+    || !(miPushAppId ==~ /[A-Za-z0-9_-]+/) || !(miPushAppKey ==~ /[A-Za-z0-9_-]+/))) {
+    throw new GradleException('Mi Push requires a local official AAR, AppId, and AppKey')
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 
@@ -97,13 +107,17 @@ android {
     }
 
     namespace 'app.day24.mobile'
+    if (miPushConfigured) sourceSets.main.java.srcDir("src/mipush/java")
     defaultConfig {
+        manifestPlaceholders["day24MiPushEnabled"] = miPushConfigured.toString()
         applicationId 'app.day24.mobile'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 261230001
-        versionName "26.1230.1"
+        versionCode 261231001
+        versionName "26.1231.1"
 
+        buildConfigField 'String', 'MIPUSH_APP_ID', '"' + miPushAppId + '"'
+        buildConfigField 'String', 'MIPUSH_APP_KEY', '"' + miPushAppKey + '"'
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
         externalNativeBuild {
             cmake {
@@ -189,6 +203,7 @@ android {
 }
 
 dependencies {
+    if (miPushConfigured) implementation files(miPushAar)
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
 

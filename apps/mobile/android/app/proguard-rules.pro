@@ -12,3 +12,11 @@
 -keep class com.facebook.react.turbomodule.** { *; }
 
 # Add any project specific keep options here:
+
+# 保留可选 Mi Push 客户端反射入口，以及 SDK 实例化的回调接收器。
+-keep class com.xiaomi.mipush.sdk.MiPushClient {
+  public static void registerPush(android.content.Context, java.lang.String, java.lang.String);
+  public static java.lang.String getRegId(android.content.Context);
+  public static void unregisterPush(android.content.Context);
+}
+-keep class app.day24.mobile.MiPushReceiver { *; }

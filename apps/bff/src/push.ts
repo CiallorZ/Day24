@@ -9,6 +9,7 @@ import {
 import { planPushNotifications, type PushMessageDraft, type PushState, type PushSubscriptionRecord } from './push-events.js';
 import { getScreenBundle, screenCacheKey } from './screen-cache.js';
 import type { Env, KVNamespace } from './types.js';
+import { miPushConfigured, sendMiPush } from './mipush.js';
 import { sendUpaPush, upaConfigured } from './upa-push.js';
 import { fetchWithTimeout, isTimeoutError } from './timeout.js';
 import { EXPO_PUSH_TOKEN_PATTERN } from '@day24/contract';
@@ -175,6 +176,7 @@ export async function subscribePush(env: Env, input: unknown, now = new Date()):
   const existing = await parseRecord(env, await readJson<unknown>(env, key));
   const prior = existing && existing !== 'undecryptable' ? existing : null;
   const channel = request.channel ?? (EXPO_PUSH_TOKEN_PATTERN.test(request.token) ? 'expo' : 'upa');
+  if (channel === 'mipush' && !miPushConfigured(env)) throw new Error('Mi Push 通道未配置');
   const record: PushSubscriptionRecord = {
     token: request.token,
     channel,
@@ -366,6 +368,12 @@ async function processSubscription(
     return;
   }
 
+  if (record.channel === 'mipush') {
+    summary.sent += await sendMiPush(env, record.token, planned.messages);
+    delete planned.state.pendingTickets;
+    await saveStateIfChanged(env, hash, persistedState, planned.state);
+    return;
+  }
   const tickets = record.channel === 'upa' || (!record.channel && !EXPO_PUSH_TOKEN_PATTERN.test(record.token))
     ? null
     : await sendExpoPush(env, planned.messages.map((draft) => payloadFor(draft, record.token)));

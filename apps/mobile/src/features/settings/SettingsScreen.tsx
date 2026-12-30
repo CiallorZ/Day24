@@ -214,6 +214,11 @@ function Reminders() {
       <Panel variant="list" padded={false} style={{ marginTop: 6 }}>
         <Row first icon="bell" title="日出提醒" value={s.sunriseReminderEnabled ? '已开启' : '未开启'}
           chevron onPress={() => router.push('/sun')} />
+        {Platform.OS === 'android' && <Row icon="bell" title="通知与震动" chevron
+          onPress={() => { void Linking.openSettings().catch(error => {
+            console.warn('打开系统通知设置失败', error);
+            Alert.alert('暂时无法打开设置');
+          }); }} />}
         {reminders.map(({ kind, title, enabled }) => canEnablePush || enabled ? (
           <View key={kind}>
             <View style={[styles.switchSeparator, { backgroundColor: c.hairline }]} />

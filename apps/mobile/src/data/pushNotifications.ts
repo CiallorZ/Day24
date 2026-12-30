@@ -1,8 +1,9 @@
-import { Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import {
   EXPO_PUSH_TOKEN_PATTERN,
+  MIPUSH_REG_ID_PATTERN,
   PUSH_CHANNELS,
   PushSubscriptionResponse,
   ROUTES,
@@ -95,7 +96,7 @@ async function prepareChannels(): Promise<void> {
     name: '天气预警',
     description: '气象部门发布或升级预警时提醒',
     importance: Notifications.AndroidImportance.HIGH,
-    enableVibrate: true,
+    enableVibrate: false,
     showBadge: true,
   });
 }
@@ -167,6 +168,7 @@ async function postJson(path: string, body: unknown): Promise<unknown> {
 async function pushChannel() {
   const platform = currentPlatform();
   if (!platform) return { reason: 'unsupported-platform' } as const;
+  if (platform === 'android' && await NativeModules.Day24MiPush?.available()) return { platform, miPush: true } as const;
   const cid = platform === 'android' ? await storedUpaCid() : null;
   if (cid) return { platform, cid } as const;
   const projectId = projectIdFromConfig();
@@ -194,14 +196,28 @@ async function enableRemotePush(
     : await kv.getItem(KEYS.pushToken).catch(() => null);
 
   let token: string;
-  let channel: 'upa' | undefined;
-  if (cid !== undefined) {
+  let channel: 'upa' | 'mipush' | undefined;
+  if ('miPush' in config && config.miPush) {
+    try {
+      const id: unknown = await NativeModules.Day24MiPush.register();
+      if (typeof id !== 'string' || !MIPUSH_REG_ID_PATTERN.test(id)) throw new Error('无效 RegID');
+      token = id;
+      channel = 'mipush';
+    } catch (error) {
+      console.warn('小米推送登记失败', error instanceof Error ? error.name : '未知错误');
+      return { status: 'unavailable', reason: 'token-failed' };
+    }
+    sessionToken = token;
+    await kv.setItem(KEYS.pushToken, token);
+    await kv.setItem(KEYS.miPushRegistered, '1');
+  } else if (cid !== undefined) {
     token = cid;
     channel = 'upa';
     sessionToken = cid;
     await kv.setItem(KEYS.pushToken, cid).catch(() => undefined);
     await kv.setItem(KEYS.upaCid, cid).catch(() => undefined);
   } else {
+    if (!config.projectId) return { status: 'unavailable', reason: 'missing-project-id' };
     const resolved = await resolveToken(config.projectId, forceTokenRefresh);
     if ('reason' in resolved) return { status: 'unavailable', reason: resolved.reason };
     token = resolved.token;
@@ -235,10 +251,14 @@ async function enableRemotePush(
 }
 
 function validSubscriptionToken(value: unknown): value is string {
-  return validToken(value) || validUpaCid(value);
+  return validToken(value) || (typeof value === 'string' && MIPUSH_REG_ID_PATTERN.test(value));
 }
 
 async function disableRemotePush(): Promise<PushSyncResult> {
+  if (Platform.OS === 'android' && await NativeModules.Day24MiPush?.available() && await kv.getItem(KEYS.miPushRegistered) === '1') {
+    await NativeModules.Day24MiPush.unregister();
+    await kv.removeItem(KEYS.miPushRegistered);
+  }
   const stored = validSubscriptionToken(sessionToken)
     ? sessionToken
     : await kv.getItem(KEYS.pushToken).catch(() => null);
